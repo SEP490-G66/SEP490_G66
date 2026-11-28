@@ -71,8 +71,6 @@ export const checkInAppointment = (id, { doctorId } = {}) => call(() => api.post
 
 export const cancelAppointment = (id, reason) => call(() => api.post(`/api/appointments/${id}/cancel`, { reason }));
 
-export const markNoShow = (id, reason) => call(() => api.post(`/api/appointments/${id}/no-show`, { reason: reason || null }));
-
 export const createWalkIn = async (request, config = {}) => {
     const result = await call(() => api.post("/api/appointments/walk-in", request, config));
     return result.success ? result : { ...result, message: appointmentErrorText(result) };
@@ -87,9 +85,6 @@ export const findPatientsByPhone = (subscriber, config = {}) =>
 
 // ----- queue (M4) -----
 export const getWaitingList = (config = {}) => call(() => api.get("/api/appointments/waiting-list", config));
-
-export const setPriority = (id, { priority, reason }) =>
-    call(() => api.post(`/api/appointments/${id}/priority`, { priority, reason: reason || null }));
 
 // reason is required: it goes into the notification the patient receives
 export const reassignDoctor = (id, doctorId, reason) => call(() => api.post(`/api/appointments/${id}/reassign-doctor`, { doctorId, reason }));
