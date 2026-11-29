@@ -1274,9 +1274,9 @@ namespace OZE.Application.Services
             return response;
         }
 
-        // "Chỉ định chuyển phòng · tiểu phẫu": the doctor hands the visit being examined (with its diagnoses and plan) to a doctor
-        // who has started a shift in the minor surgery room. The patient leaves this doctor's queue for that doctor's,
-        // as a waiting patient with a note of where they come from; that doctor continues the same examination.
+        // "Chỉ định chuyển phòng · tiểu phẫu": the doctor sends the visit being examined (with its diagnoses and plan) to the
+        // minor surgery room. The patient leaves this doctor's queue for the room's, as a waiting patient with a note of where
+        // they come from; the doctor on shift in that room today (started or not) continues the same examination.
         public async Task<AppointmentResponse> ReferToMinorSurgeryAsync(long id, ReferMinorSurgeryRequest request, string doctorUserId, CancellationToken cancellationToken = default)
         {
             var doctorId = await _appointmentRepository.GetStaffProfileIdByUserIdAsync(doctorUserId);
@@ -1300,16 +1300,11 @@ namespace OZE.Application.Services
                     ErrorConstants.AppointmentMessage.ReferWhileImaging);
             }
 
-            var surgeonId = request.SurgeryDoctorId!.Value;
-            ConditionGuard.ThrowIf(surgeonId == doctorId, ErrorConstants.AppointmentMessage.ReferSameDoctor);
-            var shift = await FindDoctorShiftAsync(surgeonId, today, null, RoomTypeConstants.MinorSurgery);
+            var shift = await FindSurgeryRoomShiftAsync(today, doctorId.Value);
             ConditionGuard.Ensure(shift != null, ErrorConstants.AppointmentMessage.ReferNoSurgeryShift);
-            if (_queueService != null)
-            {
-                ConditionGuard.ThrowIf(await _queueService.IsDoctorOffDutyAsync(surgeonId, cancellationToken),
-                    ErrorConstants.AppointmentMessage.ReferSurgeonNotOnDuty);
-            }
-            var room = shift!.Room;
+            var surgeonId = shift!.StaffProfileId;
+            ConditionGuard.ThrowIf(surgeonId == doctorId, ErrorConstants.AppointmentMessage.ReferSameDoctor);
+            var room = shift.Room;
 
             // "Chuyển từ Phòng khám · BS. Lê Thu Hà · <ghi chú>" in the surgery doctor's queue
             var fromRoom = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(today, today, doctorId) ?? new List<StaffSchedule>())
@@ -1579,6 +1574,21 @@ namespace OZE.Application.Services
             }
 
             return shift;
+        }
+
+        // Today's shift in the minor surgery room, whether or not it has started: the one going on now, else the next one,
+        // else the first of the day. Another doctor's shift comes before the referring doctor's own.
+        private async Task<StaffSchedule?> FindSurgeryRoomShiftAsync(DateOnly date, int referringDoctorId)
+        {
+            var shifts = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(date, date, null) ?? new List<StaffSchedule>())
+                .Where(x => x.Room?.RoomType == RoomTypeConstants.MinorSurgery)
+                .OrderBy(x => x.StaffProfileId == referringDoctorId)
+                .ThenBy(x => x.ShiftStart)
+                .ToList();
+            var now = TimeOnly.FromDateTime(ClinicClock.Now);
+            return shifts.FirstOrDefault(x => x.ShiftStart <= now && now < x.ShiftEnd)
+                ?? shifts.FirstOrDefault(x => x.ShiftStart > now)
+                ?? shifts.FirstOrDefault();
         }
 
         // The patient waits for the doctor in the examination queue, in the room of the shift

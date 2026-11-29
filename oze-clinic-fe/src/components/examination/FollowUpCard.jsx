@@ -32,14 +32,11 @@ const FollowUpCard = ({ value = null, booked = null, doctor, today, onChange }) 
         <ClinicalExamSection title={TEXT.TITLE} badge={<span className="text-caption text-muted">{TEXT.OPTIONAL}</span>}>
             {doctor?.id ? (
                 <>
-                    <CompactSlotPicker today={today} initialDate={initialDate} minDate={addDaysToDate(today, 1)} doctorId={doctor.id} value={value} onChange={(next) => onChange(next ? { date: next.date, slotStart: next.slotStart, slotEnd: next.slotEnd } : null)} />
+                    <CompactSlotPicker today={today} initialDate={initialDate} minDate={addDaysToDate(today, 1)} doctorId={doctor.id} dayOnly value={value} onChange={(next) => onChange(next ? { date: next.date } : null)} />
                     <p role="status" className="alert alert-info mt-4">
                         {value ? (
                             <>
-                                {TEXT.PICKED}{" "}
-                                <strong className="num font-semibold">
-                                    {dayText(value.date, true)} · {slotRange(value.slotStart, value.slotEnd)}
-                                </strong>
+                                {TEXT.PICKED} <strong className="num font-semibold">{dayText(value.date, true)}</strong>
                                 . {TEXT.PICKED_NOTE}{" "}
                                 <button type="button" className="btn btn-link h-auto p-0 align-baseline" onClick={() => onChange(null)}>
                                     {TEXT.CLEAR}

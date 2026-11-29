@@ -75,7 +75,7 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
                             onMoveDown={() => move(index, 1)}
                             // Only a service the doctor added, before any of its sessions is done; a booked one stays
                             onRemove={
-                                service.added && !service.sessions.some((session) => session.status === "done")
+                                service.added && !service.sessions.some((session) => session.status === "done" || session.lockReason)
                                     ? () => onChange(services.filter((item) => item.id !== service.id))
                                     : undefined
                             }

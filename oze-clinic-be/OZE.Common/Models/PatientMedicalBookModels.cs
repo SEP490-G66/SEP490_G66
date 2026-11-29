@@ -94,6 +94,9 @@ namespace OZE.Common.Models
         public DateOnly? ScheduledDate { get; set; }
         public DateOnly? ActualDate { get; set; }
         public string? Notes { get; set; }
+        // Service and doctor of the session, so the patient can look for free slots when asking to move it
+        public int? ServiceId { get; set; }
+        public int? DoctorId { get; set; }
     }
 
     public class PatientBookFilmResponse
