@@ -67,8 +67,8 @@ const visitOfRow = (row) => ({
     doctorId: row.appointment ? (row.appointment.doctorId ?? null) : (row.stage?.doctorId ?? null),
 });
 
-// A visit the clinic arranged: the patient asks the front desk instead of changing it
-const clinicNotice = (appointment, request) =>
+// A visit the clinic arranged: only a request already sent is shown under the card
+const clinicNotice = (request) =>
     request
         ? {
               tone: "neutral",
@@ -80,15 +80,7 @@ const clinicNotice = (appointment, request) =>
                   </>
               ),
           }
-        : {
-              tone: "warning",
-              content: (
-                  <>
-                      {appointment.planSession ? "Buổi điều trị" : "Lịch này"} do <strong>bác sĩ và lễ tân sắp xếp</strong> nên bạn không tự đổi được. Nếu bận, bấm{" "}
-                      <strong>Đổi lịch</strong> và chọn giờ bạn muốn, lễ tân sẽ xác nhận.
-                  </>
-              ),
-          };
+        : null;
 
 const getNotice = (appointment) => {
     switch (appointment.status) {
@@ -236,7 +228,7 @@ const MyAppointments = () => {
                                 source={sourceOf(current, session)}
                                 canChange={own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status)}
                                 actions={!own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? askActions : undefined}
-                                notice={own || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? getNotice(current) : clinicNotice(current, currentRequest)}
+                                notice={own || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? getNotice(current) : clinicNotice(currentRequest)}
                                 onReschedule={() => setModal(MODAL.RESCHEDULE)}
                                 onCancel={() => setModal(MODAL.CANCEL)}
                             >
