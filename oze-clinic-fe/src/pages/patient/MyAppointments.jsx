@@ -15,7 +15,7 @@ import BookingStateBox from "@/components/booking/BookingStateBox";
 import PageHeader from "@/components/ui/PageHeader";
 import useAsync from "@/hooks/useAsync";
 import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getMyChangeRequests, withdrawChangeRequest } from "@/services/appointmentChangeRequestService";
-import { getMyAppointments } from "@/services/appointmentService";
+import { appointmentServiceParams, getMyAppointments } from "@/services/appointmentService";
 import { getMyTreatmentPlans } from "@/services/medicalBookService";
 import { formatDate, formatTimeRange, formatWeekday } from "@/utils/format";
 import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
@@ -61,7 +61,10 @@ const visitOfRow = (row) => ({
     sourceText: [visitSource(row), row.plan?.planName].filter(Boolean).join(" · "),
     appointmentId: row.appointment?.id ?? null,
     treatmentPlanStageId: row.appointment ? null : row.stage?.stageId,
-    isSession: Boolean(row.stage || row.appointment?.planSession),
+    // Free slots are looked up with the visit's services and its doctor (none: the clinic picks one)
+    date: row.date || null,
+    services: row.appointment ? appointmentServiceParams(row.appointment) : { ServiceId: row.stage?.serviceId ? [row.stage.serviceId] : [], VariantId: [] },
+    doctorId: row.appointment ? (row.appointment.doctorId ?? null) : (row.stage?.doctorId ?? null),
 });
 
 // A visit the clinic arranged: the patient asks the front desk instead of changing it
@@ -82,7 +85,7 @@ const clinicNotice = (appointment, request) =>
               content: (
                   <>
                       {appointment.planSession ? "Buổi điều trị" : "Lịch này"} do <strong>bác sĩ và lễ tân sắp xếp</strong> nên bạn không tự đổi được. Nếu bận, bấm{" "}
-                      <strong>Xin đổi lịch</strong>, lễ tân sẽ gọi lại để chọn giờ khác.
+                      <strong>Đổi lịch</strong> và chọn giờ bạn muốn, lễ tân sẽ xác nhận.
                   </>
               ),
           };
@@ -183,11 +186,11 @@ const MyAppointments = () => {
         <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-primary min-h-11 md:min-h-0" onClick={() => setAsking({ visit: currentVisit, type: CHANGE_REQUEST_TYPE.RESCHEDULE })}>
                 <CalendarClock className="size-4" aria-hidden="true" />
-                Xin đổi lịch
+                Đổi lịch
             </button>
             <button type="button" className="btn btn-secondary min-h-11 text-danger md:min-h-0" onClick={() => setAsking({ visit: currentVisit, type: CHANGE_REQUEST_TYPE.CANCEL })}>
                 <CalendarX2 className="size-4" aria-hidden="true" />
-                Xin huỷ
+                Huỷ lịch
             </button>
         </div>
     );
@@ -261,7 +264,7 @@ const MyAppointments = () => {
                         <UpcomingVisitsSection
                             rows={visits}
                             requests={requests}
-                            onRequest={(row) => setAsking({ visit: visitOfRow(row), type: CHANGE_REQUEST_TYPE.RESCHEDULE })}
+                            onRequest={(row, type) => setAsking({ visit: visitOfRow(row), type })}
                             onWithdraw={withdraw}
                         />
                     )}
