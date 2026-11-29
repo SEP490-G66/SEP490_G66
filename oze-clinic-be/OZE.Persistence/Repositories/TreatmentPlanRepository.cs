@@ -335,6 +335,15 @@ namespace OZE.Persistence.Repositories
                     && x.TreatmentPlanStage.TreatmentPlanId == treatmentPlanId, cancellationToken);
         }
 
+        public async Task<List<long>> GetInvoicedStageIdsAsync(long treatmentPlanId, CancellationToken cancellationToken = default)
+        {
+            return await _context.InvoiceItems
+                .Where(x => x.TreatmentPlanStageId != null && x.TreatmentPlanStage!.TreatmentPlanId == treatmentPlanId)
+                .Select(x => x.TreatmentPlanStageId!.Value)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+
         // Stages go with the plan (cascade)
         public void Remove(TreatmentPlan plan)
         {

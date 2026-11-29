@@ -1,39 +1,126 @@
 import { useState } from "react";
-import { CalendarClock, CalendarX2, Clock, Info, Plus, X } from "lucide-react";
 import { toast } from "react-toastify";
+import BookingDayStrip from "@/components/booking/BookingDayStrip";
+import { BookingSectionHeading } from "@/components/booking/BookingSchedule";
+import BookingSlotGrid from "@/components/booking/BookingSlotGrid";
+import BookingWeekPicker from "@/components/booking/BookingWeekPicker";
 import Modal from "@/components/ui/Modal";
+import useRescheduleWeek from "@/hooks/useRescheduleWeek";
 import { CHANGE_REQUEST_TYPE, sendChangeRequest } from "@/services/appointmentChangeRequestService";
+import { BOOKING_IDS, addDaysToDate } from "@/utils/booking";
 import { cx } from "@/utils/cx";
 import { getClinicToday } from "@/utils/format";
+import { BOOKING_MAX_DAYS_AHEAD, VALIDATION_MESSAGES } from "@/utils/messages";
 
-const REASONS = ["Bận việc", "Bị ốm", "Đi xa", "Lý do khác"];
-// Clinic opening hours, for the time picker
-const OPEN_FROM = "08:00";
-const OPEN_TO = "17:00";
-const MAX_WISHES = 3;
+const REASON_ID = "change-request-reason";
+const REASON_ERROR_ID = "change-request-reason-error";
 
-// "2026-12-07" + "09:30" -> "07/12 · 09:30"
-const wishText = ({ date, time }) => `${date.slice(8, 10)}/${date.slice(5, 7)} · ${time}`;
+// The day after the visit, kept inside the bookable window
+const preferredDateOf = (date, today) => {
+    const max = addDaysToDate(today, BOOKING_MAX_DAYS_AHEAD);
+    const next = date ? addDaysToDate(date, 1) : today;
+    if (next < today) return today;
+    return next > max ? max : next;
+};
 
-// "Xin đổi lịch / Xin huỷ" for a visit the clinic arranged. visit: { title, dateText, timeText, doctorName, sourceText,
-// appointmentId | treatmentPlanStageId, isSession }. type: CHANGE_REQUEST_TYPE (the patient can still switch).
-// onSent() after the request is saved; the visit itself does not change until the front desk acts.
-const ChangeRequestModal = ({ visit, type: initialType, onSent, onClose }) => {
+// "2026-12-07" + "09:30:00" -> "07/12 · 09:30" (the request's preferred time, as the front desk reads it)
+const wishText = (date, slotStart) => `${date.slice(8, 10)}/${date.slice(5, 7)} · ${String(slotStart).slice(0, 5)}`;
+
+const focusFirstSlot = () => (document.getElementById(BOOKING_IDS.SLOTS)?.querySelector("input:not([disabled])") ?? document.getElementById(BOOKING_IDS.WEEK_BUTTON))?.focus();
+
+// The new day and slot, picked the way the booking page does: the visit's services, with its doctor when it has one
+// (otherwise any doctor)
+const SlotPicker = ({ visit, today, slot, onSlot, error }) => {
+    const [preferredDate] = useState(() => preferredDateOf(visit.date, today));
+    const week = useRescheduleWeek(visit.services, { today, preferredDate, doctorId: visit.doctorId ? String(visit.doctorId) : "" });
+    const { day } = week;
+    const selected = slot && slot.date === day && week.slots?.some((item) => item.slotStart === slot.slotStart) ? slot : null;
+
+    return (
+        <>
+            <section>
+                <BookingSectionHeading number={1} title="Chọn ngày" />
+                <BookingWeekPicker
+                    weekStart={week.weekStart}
+                    bounds={week.bounds}
+                    today={today}
+                    calendar={week.calendar}
+                    label="Ngày muốn đổi sang"
+                    onToggle={week.actions.toggleCalendar}
+                    onMonth={week.actions.changeMonth}
+                    onWeek={week.actions.pickWeek}
+                    onClose={week.actions.closeCalendar}
+                    onPrev={week.actions.prevWeek}
+                    onThisWeek={week.actions.thisWeek}
+                    onNext={week.actions.nextWeek}
+                />
+                {week.servicesError ? (
+                    <p role="alert" className="alert alert-warning mt-3 block">
+                        {week.servicesError}
+                    </p>
+                ) : (
+                    <BookingDayStrip
+                        weekStart={week.weekStart}
+                        today={today}
+                        days={week.days}
+                        busy={week.rangeBusy}
+                        error={week.rangeError}
+                        selected={day}
+                        info={null}
+                        onSelect={(date) => {
+                            week.actions.selectDay(date);
+                            onSlot(null);
+                        }}
+                        onRetry={week.actions.retryDays}
+                    />
+                )}
+            </section>
+            {day && (
+                <section>
+                    <BookingSectionHeading number={2} title="Chọn khung giờ" />
+                    <BookingSlotGrid
+                        slots={week.slots}
+                        busy={week.slotsBusy}
+                        error={week.slotsError}
+                        selected={selected?.slotStart ?? null}
+                        warning={null}
+                        warningLive={false}
+                        slotError={error}
+                        legend="Khung giờ muốn đổi sang"
+                        onSelect={(slotStart) => {
+                            const item = week.slots?.find((entry) => entry.slotStart === slotStart);
+                            if (item) onSlot({ date: day, slotStart: item.slotStart, slotEnd: item.slotEnd });
+                        }}
+                        onRetry={week.actions.reloadSlots}
+                    />
+                </section>
+            )}
+        </>
+    );
+};
+
+// "Đổi lịch" / "Huỷ lịch" on a visit the clinic arranged: sends a request to the front desk.
+// visit: { date, services, doctorId, appointmentId | treatmentPlanStageId }. type: CHANGE_REQUEST_TYPE.
+const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
     const [today] = useState(getClinicToday);
-    const [type, setType] = useState(initialType);
-    const [reason, setReason] = useState(REASONS[0]);
-    const [otherReason, setOtherReason] = useState("");
-    const [wishes, setWishes] = useState([]);
-    const [note, setNote] = useState("");
+    const [reason, setReason] = useState("");
+    const [slot, setSlot] = useState(null);
+    const [slotError, setSlotError] = useState(null);
+    const [reasonError, setReasonError] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const reschedule = type === CHANGE_REQUEST_TYPE.RESCHEDULE;
 
     const send = async (event) => {
         event.preventDefault();
-        const finalReason = reason === "Lý do khác" ? otherReason.trim() : reason;
-        if (!finalReason) {
-            setError("Nhập lý do của bạn.");
+        if (reschedule && !slot) {
+            setSlotError(VALIDATION_MESSAGES.SLOT_REQUIRED);
+            focusFirstSlot();
+            return;
+        }
+        if (!reason.trim()) {
+            setReasonError("Nhập lý do của bạn.");
+            document.getElementById(REASON_ID)?.focus();
             return;
         }
         setBusy(true);
@@ -41,9 +128,8 @@ const ChangeRequestModal = ({ visit, type: initialType, onSent, onClose }) => {
             appointmentId: visit.appointmentId ?? null,
             treatmentPlanStageId: visit.appointmentId ? null : visit.treatmentPlanStageId,
             type,
-            reason: finalReason,
-            preferredTimes: reschedule ? wishes.filter((wish) => wish.date && wish.time).map(wishText) : [],
-            note,
+            reason: reason.trim(),
+            preferredTimes: reschedule ? [wishText(slot.date, slot.slotStart)] : [],
         });
         setBusy(false);
         if (!response.success) {
@@ -54,147 +140,52 @@ const ChangeRequestModal = ({ visit, type: initialType, onSent, onClose }) => {
         onSent();
     };
 
-    const typeButton = (value, Icon, label, hint) => {
-        const selected = type === value;
-        return (
-            <button
-                type="button"
-                aria-pressed={selected}
-                onClick={() => setType(value)}
-                className={cx(
-                    "flex flex-1 items-start gap-3 rounded-lg border-2 p-3 text-left transition-colors",
-                    selected ? (value === CHANGE_REQUEST_TYPE.CANCEL ? "border-danger-solid bg-danger-soft" : "border-primary bg-primary-softer") : "border-border hover:border-border-strong",
-                )}
-            >
-                <span className={cx("grid size-9 shrink-0 place-items-center rounded-md", selected ? "bg-canvas" : "bg-surface-tint", value === CHANGE_REQUEST_TYPE.CANCEL ? "text-danger" : "text-primary")}>
-                    <Icon className="size-5" aria-hidden="true" />
-                </span>
-                <span>
-                    <span className="block font-semibold text-ink">{label}</span>
-                    <span className="block text-caption text-muted">{hint}</span>
-                </span>
-            </button>
-        );
-    };
-
     return (
-        <Modal title="Gửi yêu cầu cho lễ tân" onClose={onClose} closeDisabled={busy}>
-            <form noValidate onSubmit={send} className="mt-5 flex flex-col gap-5">
-                <div className="flex gap-3 rounded-lg border border-border bg-surface-tint p-3">
-                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-canvas text-primary">
-                        <CalendarClock className="size-5" aria-hidden="true" />
-                    </span>
-                    <div className="min-w-0">
-                        <p className="font-semibold text-ink">{visit.title}</p>
-                        <p className="text-body-sm text-body">{[visit.dateText, visit.timeText, visit.doctorName].filter(Boolean).join(" · ")}</p>
-                        {visit.sourceText && <p className="text-caption text-muted">{visit.sourceText}</p>}
-                    </div>
-                </div>
-
-                <div className="flex flex-col gap-2 sm:flex-row">
-                    {typeButton(CHANGE_REQUEST_TYPE.RESCHEDULE, CalendarClock, "Xin đổi lịch", "Lễ tân gọi lại để chọn giờ khác")}
-                    {typeButton(CHANGE_REQUEST_TYPE.CANCEL, CalendarX2, "Xin huỷ", visit.isSession ? "Buổi quay lại \"chưa có lịch\"" : "Lễ tân xác nhận trước khi huỷ")}
-                </div>
-
-                <fieldset className="field">
-                    <legend className="label label-required">Lý do</legend>
-                    <div className="flex flex-wrap gap-2">
-                        {REASONS.map((item) => (
-                            <button
-                                key={item}
-                                type="button"
-                                aria-pressed={reason === item}
-                                onClick={() => {
-                                    setReason(item);
-                                    setError(null);
-                                }}
-                                className={cx(
-                                    "min-h-9 rounded-full border px-4 text-body-sm transition-colors",
-                                    reason === item ? "border-primary bg-primary text-on-primary" : "border-border bg-canvas text-ink hover:border-primary hover:text-primary",
-                                )}
-                            >
-                                {item}
-                            </button>
-                        ))}
-                    </div>
-                    {reason === "Lý do khác" && (
-                        <input
-                            className="input mt-2"
-                            maxLength={200}
-                            placeholder="Nhập lý do của bạn"
-                            aria-label="Lý do khác"
-                            value={otherReason}
-                            onChange={(event) => {
-                                setOtherReason(event.target.value);
-                                setError(null);
-                            }}
-                        />
-                    )}
-                </fieldset>
-
+        <Modal title={reschedule ? "Đổi lịch hẹn" : "Huỷ lịch hẹn"} size={reschedule ? "xl" : undefined} onClose={onClose} closeDisabled={busy}>
+            <form noValidate onSubmit={send} className="mt-5 flex flex-col gap-6">
                 {reschedule && (
-                    <div className="field">
-                        <p className="label">
-                            Ngày giờ bạn mong muốn <span className="font-normal text-muted">(không bắt buộc, tối đa {MAX_WISHES}, giờ làm việc {OPEN_FROM}–{OPEN_TO})</span>
-                        </p>
-                        <div className="flex flex-col gap-2">
-                            {wishes.map((wish, index) => (
-                                <div key={index} className="flex items-center gap-2">
-                                    <input
-                                        type="date"
-                                        className="input flex-1"
-                                        min={today}
-                                        aria-label={`Ngày mong muốn ${index + 1}`}
-                                        value={wish.date}
-                                        onChange={(event) => setWishes((current) => current.map((item, i) => (i === index ? { ...item, date: event.target.value } : item)))}
-                                    />
-                                    <input
-                                        type="time"
-                                        className="input w-32"
-                                        min={OPEN_FROM}
-                                        max={OPEN_TO}
-                                        step={1800}
-                                        aria-label={`Giờ mong muốn ${index + 1}`}
-                                        value={wish.time}
-                                        onChange={(event) => setWishes((current) => current.map((item, i) => (i === index ? { ...item, time: event.target.value } : item)))}
-                                    />
-                                    <button type="button" className="btn btn-icon" aria-label="Bỏ giờ này" onClick={() => setWishes((current) => current.filter((_, i) => i !== index))}>
-                                        <X className="size-4" aria-hidden="true" />
-                                    </button>
-                                </div>
-                            ))}
-                            {wishes.length === 0 && <p className="flex items-center gap-2 text-caption text-muted"><Clock className="size-4" aria-hidden="true" />Chưa chọn, lễ tân sẽ hỏi khi gọi cho bạn.</p>}
-                            {wishes.length < MAX_WISHES && (
-                                <button type="button" className="btn btn-secondary self-start" onClick={() => setWishes((current) => [...current, { date: "", time: "09:00" }])}>
-                                    <Plus className="size-4" aria-hidden="true" />
-                                    Thêm ngày giờ mong muốn
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                    <SlotPicker
+                        visit={visit}
+                        today={today}
+                        slot={slot}
+                        error={slotError}
+                        onSlot={(next) => {
+                            setSlot(next);
+                            setSlotError(null);
+                        }}
+                    />
                 )}
 
                 <div className="field">
-                    <label htmlFor="change-request-note" className="label">
-                        Ghi chú cho lễ tân <span className="font-normal text-muted">(không bắt buộc)</span>
-                    </label>
+                    {reschedule ? (
+                        <BookingSectionHeading number={3} title="Lý do" />
+                    ) : (
+                        <label htmlFor={REASON_ID} className="label label-required">
+                            Lý do
+                        </label>
+                    )}
                     <textarea
-                        id="change-request-note"
-                        rows={2}
-                        maxLength={500}
-                        className="input h-auto min-h-16 py-2"
-                        placeholder="Ví dụ: gọi sau 17h giúp tôi"
-                        value={note}
-                        onChange={(event) => setNote(event.target.value)}
+                        id={REASON_ID}
+                        rows={3}
+                        maxLength={200}
+                        className="input h-auto min-h-20 py-2"
+                        aria-label={reschedule ? "Lý do" : undefined}
+                        aria-required="true"
+                        aria-invalid={Boolean(reasonError)}
+                        aria-describedby={reasonError ? REASON_ERROR_ID : undefined}
+                        value={reason}
+                        onChange={(event) => {
+                            setReason(event.target.value);
+                            setReasonError(null);
+                            setError(null);
+                        }}
                     />
+                    {reasonError && (
+                        <p id={REASON_ERROR_ID} className="error-text">
+                            {reasonError}
+                        </p>
+                    )}
                 </div>
-
-                <p className="flex gap-2 rounded-md bg-primary-softer px-3 py-2.5 text-body-sm text-ink">
-                    <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                        Lịch <strong>vẫn giữ nguyên</strong> cho đến khi lễ tân gọi lại và xác nhận. Gấp thì gọi hotline.
-                    </span>
-                </p>
 
                 {error && (
                     <p role="alert" className="error-text">
@@ -202,7 +193,7 @@ const ChangeRequestModal = ({ visit, type: initialType, onSent, onClose }) => {
                     </p>
                 )}
 
-                <div className="modal-actions -mx-6 border-t border-border px-6 pt-4">
+                <div className="modal-actions">
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>
                         Đóng
                     </button>

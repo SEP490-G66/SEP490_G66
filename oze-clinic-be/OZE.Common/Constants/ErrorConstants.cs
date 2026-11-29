@@ -277,7 +277,9 @@ namespace OZE.Common.Constants
             public const string OpenPlanExists = "This examination already has an open treatment plan.";
             public const string StagesRequired = "Please add at least one treatment stage.";
             public const string InvalidEstimatedCost = "Estimated cost is invalid. Please check again.";
-            public const string PlanNotEditable = "Only a draft or proposed treatment plan can be edited.";
+            public const string PlanNotEditable = "Only a draft, proposed, approved or in-progress treatment plan can be edited.";
+            public const string PlanEditOnlyInExamination = "A plan the patient agreed to can only be changed while you are examining the patient.";
+            public const string LockedStageChanged = "A session already done, in progress, booked or invoiced cannot be removed.";
             public const string OnlyDraftCanBeDeleted = "Only a draft treatment plan can be deleted.";
             public const string PlanInvoiced = "This treatment plan already has an invoice, so it can no longer be changed.";
             public const string DuplicateStage = "A treatment stage is listed more than once.";
@@ -367,9 +369,8 @@ namespace OZE.Common.Constants
             // A doctor refers the patient being examined to the minor surgery room
             public const string ReferOnlyInExamination = "Only the patient you are examining can be referred to another room";
             public const string ReferWhileImaging = "The patient is waiting for an X-ray. Refer the patient after the film is done";
-            public const string ReferSameDoctor = "Choose another doctor to refer the patient to";
-            public const string ReferNoSurgeryShift = "This doctor has no shift in the minor surgery room today";
-            public const string ReferSurgeonNotOnDuty = "This doctor has not started the minor surgery shift yet";
+            public const string ReferSameDoctor = "You work in the minor surgery room today; continue the examination there instead";
+            public const string ReferNoSurgeryShift = "No doctor works in the minor surgery room today";
             public const string DoctorNoSuitableShiftToday = "The doctor has no shift today in a room that suits these services";
             public const string DoctorProfileNotFound = "No doctor profile is linked to this account";
             public const string PriorityInvalid = "Priority must be 0 (normal), 1 (high) or 2 (urgent)";

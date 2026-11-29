@@ -19,5 +19,11 @@ namespace OZE.Common.Models
         public string? AssignedDoctorName { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset? CompletedAt { get; set; }
+
+        // The appointment booked for the session, if any
+        public long? AppointmentId { get; set; }
+
+        // On an invoice already (deposit or payment): kept as it is when the plan is changed
+        public bool Invoiced { get; set; }
     }
 }
