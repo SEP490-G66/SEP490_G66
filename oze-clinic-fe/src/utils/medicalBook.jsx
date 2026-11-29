@@ -245,5 +245,7 @@ export const toDashboardPlans = (book) =>
                 stageName: stage.stageName,
                 stageStatus: stage.status,
                 scheduledDate: stage.scheduledDate,
+                serviceId: stage.serviceId ?? null,
+                doctorId: stage.doctorId ?? null,
             })),
         }));
