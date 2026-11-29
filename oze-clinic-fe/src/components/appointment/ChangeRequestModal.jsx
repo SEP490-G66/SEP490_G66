@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { CalendarClock, Info } from "lucide-react";
 import { toast } from "react-toastify";
 import BookingDayStrip from "@/components/booking/BookingDayStrip";
 import { BookingSectionHeading } from "@/components/booking/BookingSchedule";
@@ -10,11 +9,11 @@ import useRescheduleWeek from "@/hooks/useRescheduleWeek";
 import { CHANGE_REQUEST_TYPE, sendChangeRequest } from "@/services/appointmentChangeRequestService";
 import { BOOKING_IDS, addDaysToDate } from "@/utils/booking";
 import { cx } from "@/utils/cx";
-import { formatDate, formatTimeRange, formatWeekday, getClinicToday } from "@/utils/format";
+import { getClinicToday } from "@/utils/format";
 import { BOOKING_MAX_DAYS_AHEAD, VALIDATION_MESSAGES } from "@/utils/messages";
 
-const REASONS = ["Bận việc", "Bị ốm", "Đi xa", "Lý do khác"];
-const OTHER = "Lý do khác";
+const REASON_ID = "change-request-reason";
+const REASON_ERROR_ID = "change-request-reason-error";
 
 // The day after the visit, kept inside the bookable window
 const preferredDateOf = (date, today) => {
@@ -30,7 +29,7 @@ const wishText = (date, slotStart) => `${date.slice(8, 10)}/${date.slice(5, 7)} 
 const focusFirstSlot = () => (document.getElementById(BOOKING_IDS.SLOTS)?.querySelector("input:not([disabled])") ?? document.getElementById(BOOKING_IDS.WEEK_BUTTON))?.focus();
 
 // The new day and slot, picked the way the booking page does: the visit's services, with its doctor when it has one
-// (otherwise any doctor, "Phòng khám sắp xếp")
+// (otherwise any doctor)
 const SlotPicker = ({ visit, today, slot, onSlot, error }) => {
     const [preferredDate] = useState(() => preferredDateOf(visit.date, today));
     const week = useRescheduleWeek(visit.services, { today, preferredDate, doctorId: visit.doctorId ? String(visit.doctorId) : "" });
@@ -40,8 +39,7 @@ const SlotPicker = ({ visit, today, slot, onSlot, error }) => {
     return (
         <>
             <section>
-                <BookingSectionHeading number={1} title="Ngày muốn đổi sang" />
-                <p className="mb-2 text-body-sm text-muted">{visit.doctorName ? `Lịch trống của ${visit.doctorName}` : "Phòng khám sắp xếp bác sĩ"}</p>
+                <BookingSectionHeading number={1} title="Chọn ngày" />
                 <BookingWeekPicker
                     weekStart={week.weekStart}
                     bounds={week.bounds}
@@ -78,8 +76,8 @@ const SlotPicker = ({ visit, today, slot, onSlot, error }) => {
                 )}
             </section>
             {day && (
-                <section className="mt-6">
-                    <BookingSectionHeading number={2} title="Khung giờ muốn đổi sang" />
+                <section>
+                    <BookingSectionHeading number={2} title="Chọn khung giờ" />
                     <BookingSlotGrid
                         slots={week.slots}
                         busy={week.slotsBusy}
@@ -101,15 +99,14 @@ const SlotPicker = ({ visit, today, slot, onSlot, error }) => {
     );
 };
 
-// "Đổi lịch" / "Huỷ lịch" on a visit the clinic arranged: sends a request to the front desk, the visit stays as it is
-// until the desk acts. visit: { title, dateText, timeText, doctorName, sourceText, date, services, doctorId,
-// appointmentId | treatmentPlanStageId }. type: CHANGE_REQUEST_TYPE.
+// "Đổi lịch" / "Huỷ lịch" on a visit the clinic arranged: sends a request to the front desk.
+// visit: { date, services, doctorId, appointmentId | treatmentPlanStageId }. type: CHANGE_REQUEST_TYPE.
 const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
     const [today] = useState(getClinicToday);
-    const [reason, setReason] = useState(REASONS[0]);
-    const [otherReason, setOtherReason] = useState("");
+    const [reason, setReason] = useState("");
     const [slot, setSlot] = useState(null);
     const [slotError, setSlotError] = useState(null);
+    const [reasonError, setReasonError] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
     const reschedule = type === CHANGE_REQUEST_TYPE.RESCHEDULE;
@@ -121,9 +118,9 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
             focusFirstSlot();
             return;
         }
-        const finalReason = reason === OTHER ? otherReason.trim() : reason;
-        if (!finalReason) {
-            setError("Nhập lý do của bạn.");
+        if (!reason.trim()) {
+            setReasonError("Nhập lý do của bạn.");
+            document.getElementById(REASON_ID)?.focus();
             return;
         }
         setBusy(true);
@@ -131,7 +128,7 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
             appointmentId: visit.appointmentId ?? null,
             treatmentPlanStageId: visit.appointmentId ? null : visit.treatmentPlanStageId,
             type,
-            reason: finalReason,
+            reason: reason.trim(),
             preferredTimes: reschedule ? [wishText(slot.date, slot.slotStart)] : [],
         });
         setBusy(false);
@@ -145,24 +142,7 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
 
     return (
         <Modal title={reschedule ? "Đổi lịch hẹn" : "Huỷ lịch hẹn"} size={reschedule ? "xl" : undefined} onClose={onClose} closeDisabled={busy}>
-            <form noValidate onSubmit={send} className="mt-5 flex flex-col gap-5">
-                <div className="grid gap-3 rounded-xl border border-border bg-surface-tint p-4 sm:grid-cols-[1fr_1fr]">
-                    <div className="min-w-0">
-                        <p className="text-label text-muted">Lịch hiện tại</p>
-                        <p className="mt-1 font-semibold text-ink">{visit.title}</p>
-                        <p className="num text-body-sm text-body">{[visit.dateText, visit.timeText].filter(Boolean).join(" · ")}</p>
-                        <p className="text-caption text-muted">{[visit.doctorName, visit.sourceText].filter(Boolean).join(" · ")}</p>
-                    </div>
-                    {reschedule && (
-                        <div className="min-w-0 rounded-lg bg-canvas p-3">
-                            <p className="text-label text-primary">Muốn đổi sang</p>
-                            <p className="num mt-1 text-body-sm text-ink">
-                                {slot ? `${formatTimeRange(slot.slotStart, slot.slotEnd)}, ${formatWeekday(slot.date)} ${formatDate(slot.date)}` : "Chọn ngày và khung giờ bên dưới"}
-                            </p>
-                        </div>
-                    )}
-                </div>
-
+            <form noValidate onSubmit={send} className="mt-5 flex flex-col gap-6">
                 {reschedule && (
                     <SlotPicker
                         visit={visit}
@@ -176,48 +156,36 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
                     />
                 )}
 
-                <fieldset className="field">
-                    <legend className="label label-required">{reschedule ? "Lý do đổi lịch" : "Lý do huỷ"}</legend>
-                    <div className="flex flex-wrap gap-2">
-                        {REASONS.map((item) => (
-                            <button
-                                key={item}
-                                type="button"
-                                aria-pressed={reason === item}
-                                onClick={() => {
-                                    setReason(item);
-                                    setError(null);
-                                }}
-                                className={cx(
-                                    "min-h-9 rounded-full border px-4 text-body-sm transition-colors",
-                                    reason === item ? "border-primary bg-primary text-on-primary" : "border-border bg-canvas text-ink hover:border-primary hover:text-primary",
-                                )}
-                            >
-                                {item}
-                            </button>
-                        ))}
-                    </div>
-                    {reason === OTHER && (
-                        <input
-                            className="input mt-2"
-                            maxLength={200}
-                            placeholder="Nhập lý do của bạn"
-                            aria-label="Lý do khác"
-                            value={otherReason}
-                            onChange={(event) => {
-                                setOtherReason(event.target.value);
-                                setError(null);
-                            }}
-                        />
+                <div className="field">
+                    {reschedule ? (
+                        <BookingSectionHeading number={3} title="Lý do" />
+                    ) : (
+                        <label htmlFor={REASON_ID} className="label label-required">
+                            Lý do
+                        </label>
                     )}
-                </fieldset>
-
-                <p className="flex gap-2 rounded-md bg-primary-softer px-3 py-2.5 text-body-sm text-ink">
-                    <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                        Yêu cầu được gửi cho lễ tân. Lịch <strong>vẫn giữ nguyên</strong> cho đến khi lễ tân xác nhận.
-                    </span>
-                </p>
+                    <textarea
+                        id={REASON_ID}
+                        rows={3}
+                        maxLength={200}
+                        className="input h-auto min-h-20 py-2"
+                        aria-label={reschedule ? "Lý do" : undefined}
+                        aria-required="true"
+                        aria-invalid={Boolean(reasonError)}
+                        aria-describedby={reasonError ? REASON_ERROR_ID : undefined}
+                        value={reason}
+                        onChange={(event) => {
+                            setReason(event.target.value);
+                            setReasonError(null);
+                            setError(null);
+                        }}
+                    />
+                    {reasonError && (
+                        <p id={REASON_ERROR_ID} className="error-text">
+                            {reasonError}
+                        </p>
+                    )}
+                </div>
 
                 {error && (
                     <p role="alert" className="error-text">
@@ -225,13 +193,7 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
                     </p>
                 )}
 
-                <div className="modal-actions -mx-6 border-t border-border px-6 pt-4">
-                    {reschedule && (
-                        <p className="mr-auto hidden items-center gap-2 text-body-sm text-muted sm:flex">
-                            <CalendarClock className="size-4" aria-hidden="true" />
-                            Lễ tân sẽ liên hệ để xác nhận.
-                        </p>
-                    )}
+                <div className="modal-actions">
                     <button type="button" className="btn btn-secondary" disabled={busy} onClick={onClose}>
                         Đóng
                     </button>
