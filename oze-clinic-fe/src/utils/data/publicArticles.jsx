@@ -1,3 +1,20 @@
+import knBrs1 from "@/assets/knowledge/bọc răng sứ/kn-brs-1.png";
+import knBrs2 from "@/assets/knowledge/bọc răng sứ/kn-brs-2.png";
+import knBrs3 from "@/assets/knowledge/bọc răng sứ/kn-brs-3.png";
+import knBrs4 from "@/assets/knowledge/bọc răng sứ/kn-brs-4.png";
+import knNr1 from "@/assets/knowledge/niềng răng/kn-nr-1.png";
+import knNr2 from "@/assets/knowledge/niềng răng/kn-nr-2.png";
+import knNr3 from "@/assets/knowledge/niềng răng/kn-nr-3.png";
+import knNr4 from "@/assets/knowledge/niềng răng/kn-nr-4.png";
+import knTq1 from "@/assets/knowledge/tổng quát/kn-tq-1.png";
+import knTq2 from "@/assets/knowledge/tổng quát/kn-tq-2.png";
+import knTq3 from "@/assets/knowledge/tổng quát/kn-tq-3.png";
+import knTq4 from "@/assets/knowledge/tổng quát/kn-tq-4.png";
+import knTr1 from "@/assets/knowledge/trồng răng/kn-tr-1.png";
+import knTr2 from "@/assets/knowledge/trồng răng/kn-tr-2.png";
+import knTr3 from "@/assets/knowledge/trồng răng/kn-tr-3.png";
+import knTr4 from "@/assets/knowledge/trồng răng/kn-tr-4.png";
+
 export const ARTICLE_CATEGORIES = [
     { id: "boc-rang-su", label: "Bọc răng sứ" },
     { id: "nieng-rang", label: "Niềng răng" },
@@ -15,7 +32,7 @@ export const PUBLIC_ARTICLES = [
         slug: "boc-rang-su-la-gi",
         categoryId: "boc-rang-su",
         title: "Bọc răng sứ là gì? Những điều cần biết trước khi thực hiện",
-        imageUrl: "",
+        imageUrl: knBrs1,
         publishedAt: "2026-11-12",
         content: [
             paragraph(
@@ -43,7 +60,7 @@ export const PUBLIC_ARTICLES = [
         slug: "rang-su-dung-duoc-bao-lau",
         categoryId: "boc-rang-su",
         title: "Răng sứ dùng được bao lâu và cách chăm sóc sau khi bọc",
-        imageUrl: "",
+        imageUrl: knBrs2,
         publishedAt: "2026-10-08",
         content: [
             paragraph(
@@ -63,7 +80,7 @@ export const PUBLIC_ARTICLES = [
         slug: "so-sanh-boc-rang-su-va-dan-su-veneer",
         categoryId: "boc-rang-su",
         title: "So sánh bọc răng sứ và dán sứ Veneers",
-        imageUrl: "",
+        imageUrl: knBrs3,
         publishedAt: "2026-09-15",
         content: [
             paragraph(
@@ -91,7 +108,7 @@ export const PUBLIC_ARTICLES = [
         slug: "truong-hop-nen-boc-rang-su",
         categoryId: "boc-rang-su",
         title: "Những trường hợp nên cân nhắc bọc răng sứ",
-        imageUrl: "",
+        imageUrl: knBrs4,
         publishedAt: "2026-08-20",
         content: [
             paragraph(
@@ -107,7 +124,7 @@ export const PUBLIC_ARTICLES = [
         slug: "nieng-rang-mat-bao-lau",
         categoryId: "nieng-rang",
         title: "Niềng răng mất bao lâu? Các giai đoạn chỉnh nha",
-        imageUrl: "",
+        imageUrl: knNr3,
         publishedAt: "2026-11-14",
         content: [
             paragraph(
@@ -134,7 +151,7 @@ export const PUBLIC_ARTICLES = [
         slug: "mac-cai-kim-loai-hay-khay-trong-suot",
         categoryId: "nieng-rang",
         title: "Mắc cài kim loại hay khay trong suốt: nên chọn loại nào?",
-        imageUrl: "",
+        imageUrl: knNr2,
         publishedAt: "2026-10-22",
         content: [
             paragraph(
@@ -155,7 +172,7 @@ export const PUBLIC_ARTICLES = [
         slug: "ve-sinh-rang-mieng-khi-nieng-rang",
         categoryId: "nieng-rang",
         title: "Cách vệ sinh răng miệng khi đang niềng răng",
-        imageUrl: "",
+        imageUrl: knNr1,
         publishedAt: "2026-09-03",
         content: [
             paragraph(
@@ -175,7 +192,7 @@ export const PUBLIC_ARTICLES = [
         slug: "do-tuoi-phu-hop-de-nieng-rang",
         categoryId: "nieng-rang",
         title: "Độ tuổi nào phù hợp để niềng răng?",
-        imageUrl: "",
+        imageUrl: knNr4,
         publishedAt: "2026-08-12",
         content: [
             paragraph(
@@ -191,7 +208,7 @@ export const PUBLIC_ARTICLES = [
         slug: "kham-rang-dinh-ky-6-thang",
         categoryId: "tong-quat",
         title: "Vì sao nên khám răng định kỳ 6 tháng một lần?",
-        imageUrl: "",
+        imageUrl: knTq1,
         publishedAt: "2026-11-10",
         content: [
             paragraph(
@@ -211,7 +228,7 @@ export const PUBLIC_ARTICLES = [
         slug: "huong-dan-chai-rang-dung-cach",
         categoryId: "tong-quat",
         title: "Hướng dẫn chải răng đúng cách cho cả gia đình",
-        imageUrl: "",
+        imageUrl: knTq4,
         publishedAt: "2026-10-15",
         content: [
             paragraph(
@@ -237,7 +254,7 @@ export const PUBLIC_ARTICLES = [
         slug: "dau-hieu-sau-rang-som",
         categoryId: "tong-quat",
         title: "Dấu hiệu sâu răng sớm và cách phòng ngừa",
-        imageUrl: "",
+        imageUrl: knTq2,
         publishedAt: "2026-09-24",
         content: [
             paragraph(
@@ -257,7 +274,7 @@ export const PUBLIC_ARTICLES = [
         slug: "cao-rang-hinh-thanh-nhu-the-nao",
         categoryId: "tong-quat",
         title: "Cao răng hình thành như thế nào?",
-        imageUrl: "",
+        imageUrl: knTq3,
         publishedAt: "2026-08-28",
         content: [
             paragraph(
@@ -273,7 +290,7 @@ export const PUBLIC_ARTICLES = [
         slug: "quy-trinh-trong-rang-implant",
         categoryId: "trong-rang",
         title: "Trồng răng Implant: quy trình và thời gian điều trị",
-        imageUrl: "",
+        imageUrl: knTr1,
         publishedAt: "2026-11-06",
         content: [
             paragraph(
@@ -298,7 +315,7 @@ export const PUBLIC_ARTICLES = [
         slug: "mat-rang-lau-nam-anh-huong-suc-khoe",
         categoryId: "trong-rang",
         title: "Mất răng lâu năm ảnh hưởng thế nào đến sức khỏe?",
-        imageUrl: "",
+        imageUrl: knTr3,
         publishedAt: "2026-10-01",
         content: [
             paragraph(
@@ -317,7 +334,7 @@ export const PUBLIC_ARTICLES = [
         slug: "cau-rang-su-va-implant",
         categoryId: "trong-rang",
         title: "Cầu răng sứ và Implant: nên chọn phương pháp nào?",
-        imageUrl: "",
+        imageUrl: knTr2,
         publishedAt: "2026-09-10",
         content: [
             paragraph(
@@ -333,7 +350,7 @@ export const PUBLIC_ARTICLES = [
         slug: "cham-soc-rang-implant-sau-cay-ghep",
         categoryId: "trong-rang",
         title: "Chăm sóc răng Implant sau khi cấy ghép",
-        imageUrl: "",
+        imageUrl: knTr4,
         publishedAt: "2026-08-05",
         content: [
             paragraph(
