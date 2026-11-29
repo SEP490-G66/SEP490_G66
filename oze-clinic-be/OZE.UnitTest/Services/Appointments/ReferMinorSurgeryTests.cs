@@ -33,24 +33,32 @@ namespace OZE.UnitTest.Services.Appointments
                 Examination = _examination
             };
             _appointmentRepoMock.Setup(r => r.GetByIdWithExaminationAsync(Id, It.IsAny<CancellationToken>())).ReturnsAsync(_appointment);
-            Shift(SurgeonId, _surgeryRoom, started: true);
-            Shift(DoctorId, new Room { Id = 3, RoomName = "Phong kham 2", RoomType = RoomTypeConstants.GeneralTreatment }, started: true);
+            // The referring doctor's own shift (where the patient comes from) and the shifts of every doctor today
+            _appointmentRepoMock.Setup(r => r.GetDoctorShiftsInRangeAsync(Today, Today, DoctorId)).ReturnsAsync(new List<StaffSchedule>
+            {
+                ShiftOf(DoctorId, new Room { Id = 3, RoomName = "Phong kham 2", RoomType = RoomTypeConstants.GeneralTreatment }, started: true)
+            });
+            TodayShifts(ShiftOf(SurgeonId, _surgeryRoom, started: true));
         }
 
-        private void Shift(int doctorId, Room room, bool started) =>
-            _appointmentRepoMock.Setup(r => r.GetDoctorShiftsInRangeAsync(Today, Today, doctorId)).ReturnsAsync(new List<StaffSchedule>
-            {
-                new()
-                {
-                    Id = doctorId, StaffProfileId = doctorId, ScheduleDate = Today, ShiftStart = TimeOnly.MinValue, ShiftEnd = TimeOnly.MaxValue,
-                    ActualStartTime = started ? new TimeOnly(7, 55) : null, Room = room, RoomId = room.Id,
-                    StaffProfile = new StaffProfile { Id = doctorId, FullName = "BS. Ngo Van Duc" }
-                }
-            });
+        private static StaffSchedule ShiftOf(int doctorId, Room room, bool started) => new()
+        {
+            Id = doctorId, StaffProfileId = doctorId, ScheduleDate = Today, ShiftStart = TimeOnly.MinValue, ShiftEnd = TimeOnly.MaxValue,
+            ActualStartTime = started ? new TimeOnly(7, 55) : null, Room = room, RoomId = room.Id,
+            StaffProfile = new StaffProfile { Id = doctorId, FullName = "BS. Ngo Van Duc" }
+        };
 
-        private static ReferMinorSurgeryRequest Request(int surgeonId = SurgeonId) => new() { SurgeryDoctorId = surgeonId, Note = "Nho rang 38" };
+        private void TodayShifts(params StaffSchedule[] shifts) =>
+            _appointmentRepoMock.Setup(r => r.GetDoctorShiftsInRangeAsync(Today, Today, null)).ReturnsAsync(shifts.ToList());
 
-        // UTCID01 (N): the visit and the patient go to the surgery doctor, waiting there with a note of where they come from
+        private void ExpectTransfer() =>
+            _queueServiceMock
+                .Setup(q => q.TransferAsync(Id, QueueConstants.ExaminationType, _surgeryRoom.Id, SurgeonId, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 1, AppointmentId = Id, QueueNumber = 8 });
+
+        private static ReferMinorSurgeryRequest Request() => new() { Note = "Nho rang 38" };
+
+        // UTCID01 (N): the visit and the patient go to the minor surgery room's queue, with a note of where they come from
         [Fact]
         public async Task ReferToMinorSurgeryAsync_ShouldHandVisitToSurgeryDoctor()
         {
@@ -104,33 +112,37 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReferWhileImaging);
         }
 
-        // UTCID05 (A): the chosen doctor works in an examination room today, not the minor surgery room
+        // UTCID05 (A): nobody works in the minor surgery room today
         [Fact]
-        public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenDoctorHasNoSurgeryShift()
+        public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenNoSurgeryRoomShift()
         {
-            Shift(SurgeonId, new Room { Id = 1, RoomName = "Phong kham", RoomType = RoomTypeConstants.GeneralTreatment }, started: true);
+            TodayShifts(ShiftOf(SurgeonId, new Room { Id = 1, RoomName = "Phong kham", RoomType = RoomTypeConstants.GeneralTreatment }, started: true));
 
             var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReferNoSurgeryShift);
         }
 
-        // UTCID06 (A): the surgery doctor has not started the shift
+        // UTCID06 (N): the room's doctor has not started the shift yet: the patient still goes to the room's queue
         [Fact]
-        public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenSurgeonNotOnDuty()
+        public async Task ReferToMinorSurgeryAsync_ShouldRefer_WhenRoomShiftNotStarted()
         {
-            _queueServiceMock.Setup(q => q.IsDoctorOffDutyAsync(SurgeonId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            TodayShifts(ShiftOf(SurgeonId, _surgeryRoom, started: false));
+            ExpectTransfer();
 
-            var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
+            var result = await _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
 
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReferSurgeonNotOnDuty);
+            _appointment.DoctorId.Should().Be(SurgeonId);
+            result.RoomName.Should().Be("Phong tieu phau");
         }
 
-        // UTCID07 (B): referring to oneself
+        // UTCID07 (B): the referring doctor is the only one on shift in the minor surgery room
         [Fact]
         public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenSameDoctor()
         {
-            var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(DoctorId), DoctorUserId);
+            TodayShifts(ShiftOf(DoctorId, _surgeryRoom, started: true));
+
+            var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReferSameDoctor);
         }

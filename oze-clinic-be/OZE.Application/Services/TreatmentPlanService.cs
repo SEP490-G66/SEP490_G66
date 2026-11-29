@@ -185,13 +185,31 @@ namespace OZE.Application.Services
         {
             var plan = await _treatmentPlanRepository.GetTrackedByIdWithStagesAsync(treatmentPlanId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(plan != null, ErrorConstants.TreatmentPlanMessage.PlanNotFound);
-            await EnsureAccessAsync(userId, plan!);
+            var doctor = await EnsureAccessAsync(userId, plan!);
 
-            // Once approved the plan is a commitment with the patient; changes then go through a new version
-            ConditionGuard.Ensure(plan!.Status == TreatmentPlanConstants.Draft || plan.Status == TreatmentPlanConstants.Proposed,
+            ConditionGuard.Ensure(plan!.Status == TreatmentPlanConstants.Draft || plan.Status == TreatmentPlanConstants.Proposed
+                    || plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress,
                 ErrorConstants.TreatmentPlanMessage.PlanNotEditable);
-            var invoiced = await _treatmentPlanRepository.IsInvoicedAsync(plan.Id, cancellationToken);
-            ConditionGuard.ThrowIf(invoiced, ErrorConstants.TreatmentPlanMessage.PlanInvoiced);
+            // A plan the patient agreed to changes only during a visit (something came up while examining or treating),
+            // and the sessions already done, being done, booked or invoiced stay as they are
+            var agreed = plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress;
+            var lockedIds = new HashSet<long>();
+            if (agreed)
+            {
+                var examining = (await _medicalRecordRepository.GetExaminationsAsync(plan.PatientId) ?? new List<Examination>())
+                    .Any(e => e.ExaminationStatus == ExaminationConstants.InProgress && e.DoctorId == doctor.Id);
+                ConditionGuard.Ensure(examining, ErrorConstants.TreatmentPlanMessage.PlanEditOnlyInExamination);
+                var invoicedIds = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(plan.Id, cancellationToken) ?? new List<long>();
+                lockedIds = plan.Stages
+                    .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Scheduled || s.AppointmentId != null || invoicedIds.Contains(s.Id))
+                    .Select(s => s.Id)
+                    .ToHashSet();
+            }
+            else
+            {
+                var invoiced = await _treatmentPlanRepository.IsInvoicedAsync(plan.Id, cancellationToken);
+                ConditionGuard.ThrowIf(invoiced, ErrorConstants.TreatmentPlanMessage.PlanInvoiced);
+            }
 
             var validStages = await ValidateStagesAsync(request.Stages, cancellationToken);
 
@@ -200,6 +218,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(keptIds.Count == keptIds.Distinct().Count(), ErrorConstants.TreatmentPlanMessage.DuplicateStage);
             var existingStages = plan.Stages.ToDictionary(s => s.Id);
             ConditionGuard.Ensure<NotFoundException>(keptIds.All(existingStages.ContainsKey), ErrorConstants.TreatmentPlanMessage.StageNotFound);
+            ConditionGuard.Ensure(lockedIds.All(keptIds.Contains), ErrorConstants.TreatmentPlanMessage.LockedStageChanged);
 
             foreach (var removedStage in plan.Stages.Where(s => !keptIds.Contains(s.Id)).ToList())
             {
@@ -211,6 +230,12 @@ namespace OZE.Application.Services
             {
                 var stageId = request.Stages[i].Id;
                 TreatmentPlanStage stage;
+                if (stageId.HasValue && lockedIds.Contains(stageId.Value))
+                {
+                    // Kept as it is; only its place in the order follows the list
+                    existingStages[stageId.Value].StageNumber = i + 1;
+                    continue;
+                }
                 if (stageId.HasValue)
                 {
                     stage = existingStages[stageId.Value];
@@ -244,7 +269,7 @@ namespace OZE.Application.Services
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
 
             var updated = await _treatmentPlanRepository.GetByIdWithStagesAsync(plan.Id, cancellationToken);
-            return ToProgressResponse(updated!);
+            return await WithInvoicedAsync(ToProgressResponse(updated!), cancellationToken);
         }
 
         public async Task DeleteAsync(
@@ -392,7 +417,15 @@ namespace OZE.Application.Services
                 await EnsureAccessAsync(userId, plan!);
             }
 
-            return ToProgressResponse(plan!);
+            return await WithInvoicedAsync(ToProgressResponse(plan!), cancellationToken);
+        }
+
+        // Marks the sessions already on an invoice, which the doctor cannot change any more
+        private async Task<TreatmentPlanProgressResponse> WithInvoicedAsync(TreatmentPlanProgressResponse response, CancellationToken cancellationToken)
+        {
+            var invoiced = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(response.TreatmentPlanId, cancellationToken) ?? new List<long>();
+            response.Stages.ForEach(stage => stage.Invoiced = invoiced.Contains(stage.Id));
+            return response;
         }
 
         public async Task<List<TreatmentPlanSummaryResponse>> GetByPatientAsync(
@@ -866,7 +899,8 @@ namespace OZE.Application.Services
                 AssignedDoctorId = stage.AssignedDoctorId ?? plan.CreatedByDoctorId,
                 AssignedDoctorName = assignedToPlanDoctor ? plan.CreatedByDoctor?.FullName : stage.AssignedDoctor?.FullName,
                 Notes = stage.Notes,
-                CompletedAt = stage.CompletedAt
+                CompletedAt = stage.CompletedAt,
+                AppointmentId = stage.AppointmentId
             };
         }
     }
