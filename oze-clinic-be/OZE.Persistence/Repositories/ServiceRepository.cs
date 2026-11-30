@@ -96,7 +96,7 @@ namespace OZE.Persistence.Repositories
 
         public async Task<PagedResult<Service>> GetAllAsync(ServiceQueryParameters parameters, CancellationToken cancellationToken = default)
         {
-            var query = _context.Services.AsNoTracking().AsQueryable();
+            var query = _context.Services.AsNoTracking().Where(s => !s.IsArchived);
 
             if (!string.IsNullOrWhiteSpace(parameters.SearchKeyword))
             {
@@ -196,6 +196,11 @@ namespace OZE.Persistence.Repositories
         public Task<List<string>> GetServiceCodesAsync(CancellationToken cancellationToken = default)
         {
             return _context.Services.AsNoTracking().Select(s => s.ServiceCode).ToListAsync(cancellationToken);
+        }
+
+        public Task<List<ServiceVariant>> GetTrackedVariantsByServiceIdAsync(int serviceId, CancellationToken cancellationToken = default)
+        {
+            return _context.ServiceVariants.Where(v => v.ServiceId == serviceId).ToListAsync(cancellationToken);
         }
 
         public async Task<List<ServiceVariant>> GetVariantsByServiceIdAsync(int serviceId, CancellationToken cancellationToken = default)
