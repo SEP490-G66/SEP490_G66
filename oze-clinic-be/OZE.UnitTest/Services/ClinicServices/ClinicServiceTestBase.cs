@@ -28,6 +28,10 @@ namespace OZE.UnitTest.Services.ClinicServices
         protected ClinicServiceTestBase()
         {
             _serviceRepositoryMock = new Mock<IServiceRepository>();
+            // A service without types unless a test says otherwise (the status switch walks them)
+            _serviceRepositoryMock
+                .Setup(r => r.GetTrackedVariantsByServiceIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<ServiceVariant>());
             _loggerMock = new Mock<ILogger<ClinicServiceService>>();
 
             var config = new MapperConfiguration(cfg =>

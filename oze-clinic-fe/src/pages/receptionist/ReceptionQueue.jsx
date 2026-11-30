@@ -90,7 +90,9 @@ const ReceptionQueue = () => {
 
     const waiting = data?.waiting ?? [];
     const serving = (data?.today ?? []).filter((a) => a.status === "IN_SERVICE");
-    const allRooms = [...examRooms(doctors, waiting, serving), ...otherRooms(data?.entries ?? [])];
+    // A doctor on approved leave today has no room; patients still assigned to them keep a room of their own (examRooms)
+    const onDuty = doctors.filter((d) => d.status !== "OnLeave");
+    const allRooms = [...examRooms(onDuty, waiting, serving), ...otherRooms(data?.entries ?? [])];
     const allRows = orderRows([...examRows(waiting, serving, data?.entries ?? []), ...entryRows(data?.entries ?? [])], allRooms);
     const roomOf = new Map(allRooms.map((r) => [r.key, r]));
     const tabOf = (row) => roomOf.get(row.roomKey)?.tab;

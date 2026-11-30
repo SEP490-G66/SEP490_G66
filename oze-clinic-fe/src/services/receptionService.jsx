@@ -163,8 +163,14 @@ export const getAvailableSlots = ({ date, doctorId, serviceIds = [], variantIds 
     return call(() => api.get(`/api/appointments/available-slots?${params}`, config));
 };
 
-export const rescheduleAppointment = async (id, { date, slotStart, doctorId, reason }) => {
-    const result = await call(() => api.post(`/api/appointments/${id}/reschedule`, { date, slotStart, doctorId: doctorId || null, reason: reason || null }));
+// serviceId / variantId: sent only when the desk changed the services; omitted keeps the appointment's lines
+export const rescheduleAppointment = async (id, { date, slotStart, doctorId, reason, serviceId, variantId }) => {
+    const body = { date, slotStart, doctorId: doctorId || null, reason: reason || null };
+    if (serviceId !== undefined || variantId !== undefined) {
+        body.serviceId = serviceId ?? [];
+        body.variantId = variantId ?? [];
+    }
+    const result = await call(() => api.post(`/api/appointments/${id}/reschedule`, body));
     return result.success ? result : { ...result, message: appointmentErrorText(result) };
 };
 

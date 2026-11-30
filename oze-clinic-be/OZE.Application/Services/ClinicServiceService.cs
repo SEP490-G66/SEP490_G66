@@ -269,6 +269,15 @@ namespace OZE.Application.Services
             service.IsActive = isActive;
             service.UpdatedAt = ClinicClock.UtcNow;
 
+            // The service's switch covers all its types: off turns every type off, on turns every type on. One type
+            // alone is switched in the types table.
+            foreach (var variant in await _serviceRepository.GetTrackedVariantsByServiceIdAsync(service.Id, cancellationToken))
+            {
+                if (variant.IsActive == isActive) continue;
+                variant.IsActive = isActive;
+                variant.UpdatedAt = service.UpdatedAt;
+            }
+
             await _serviceRepository.UpdateAsync(service, cancellationToken);
             await _serviceRepository.SaveChangesAsync(cancellationToken);
 

@@ -146,8 +146,9 @@ namespace OZE.Persistence.Seed
         // Catalog laid out like the clinic website menu: each menu heading is a service and the items under it are its
         // variants. DV001 keeps RequiredRoomType null so the auto-added exam does not occupy a room or block the main
         // service. RecallMonths null = no auto recall (form "0").
-        // Services of the old flat list are kept but inactive: past visits and invoices still point at them.
-        private record ServiceRow(string Code, string Name, string Description, decimal Price, int Minutes, string? RoomType, int? RecallMonths = null, bool Active = true);
+        // Services of the old flat list that past visits and invoices still point at are kept, inactive and archived
+        // (off the admin list). The ones nothing pointed at were dropped; RetiredCodes archives them where they still exist.
+        private record ServiceRow(string Code, string Name, string Description, decimal Price, int Minutes, string? RoomType, int? RecallMonths = null, bool Active = true, bool Archived = false);
 
         private static readonly ServiceRow[] ServiceRows =
         {
@@ -159,24 +160,19 @@ namespace OZE.Persistence.Seed
             new("DV024", "Nha khoa tổng quát", "Điều trị nha khoa cơ bản: nhổ răng, trám răng, lấy cao răng, điều trị tủy, tẩy trắng, phục hình và bệnh nướu", 400000, 30, RoomTypeConstants.GeneralTreatment, 6),
             new("DV007", "Chụp Panorama", "Phim toàn cảnh hai hàm", 250000, 15, RoomTypeConstants.XRay),
             new("DV011", "Chụp X-quang quanh chóp", "Phim quanh chóp một răng", 100000, 15, RoomTypeConstants.XRay),
-            new("DV008", "Scan răng iTero", "Quét dấu răng kỹ thuật số", 800000, 30, RoomTypeConstants.GeneralTreatment, Active: false),
 
             // Old flat list, now variants of the services above
-            new("DV002", "Lấy cao răng", "Làm sạch cao răng, đánh bóng", 150000, 30, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV003", "Điều trị tủy răng", "Lấy tủy, làm sạch và trám bít ống tủy", 800000, 60, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV009", "Trám răng (hàn răng)", "Phục hồi răng sâu, răng mẻ bằng vật liệu trám hoặc phục hình gián tiếp", 400000, 30, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV010", "Tẩy trắng răng", "Tẩy trắng tại phòng khám hoặc tại nhà", 2500000, 60, RoomTypeConstants.GeneralTreatment, 12, Active: false),
-            new("DV013", "Dán sứ Veneer", "Phục hình thẩm mỹ bằng mặt dán sứ Veneer", 5500000, 90, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV014", "Niềng răng trẻ em", "Chỉnh nha cho trẻ em bằng phương pháp chỉnh nha sớm, mắc cài hoặc khay trong", 12000000, 60, RoomTypeConstants.GeneralTreatment, 1, Active: false),
-            new("DV015", "Nhổ răng thường", "Nhổ răng không thuộc nhóm răng khôn theo chỉ định chuyên môn", 500000, 30, RoomTypeConstants.MinorSurgery, 1, Active: false),
-            new("DV016", "Đính đá vào răng", "Đính đá trang trí lên bề mặt răng", 350000, 20, RoomTypeConstants.GeneralTreatment, Active: false),
-            new("DV017", "Cầu răng sứ", "Phục hình răng mất bằng cầu răng sứ", 7500000, 90, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV018", "Hàm răng tháo lắp", "Phục hình răng mất bằng hàm giả tháo lắp", 3000000, 60, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV019", "Cắt lợi", "Cắt lợi hoặc cắt nướu theo chỉ định điều trị", 1800000, 45, RoomTypeConstants.MinorSurgery, 1, Active: false),
-            new("DV020", "Điều trị viêm lợi (viêm nướu)", "Thăm khám và điều trị tình trạng viêm lợi, viêm nướu", 500000, 45, RoomTypeConstants.GeneralTreatment, 3, Active: false),
-            new("DV021", "Điều trị viêm nha chu", "Thăm khám và điều trị bệnh lý nha chu, chăm sóc mô quanh răng", 1500000, 60, RoomTypeConstants.GeneralTreatment, 3, Active: false),
-            new("DV022", "Phục hình sứ Inlay / Onlay / Overlay", "Phục hình khuyết hổng mô răng bằng miếng sứ Inlay, Onlay hoặc Overlay", 2500000, 60, RoomTypeConstants.GeneralTreatment, 6, Active: false),
-            new("DV023", "Phục hồi tủy nhân tạo", "Phục hồi tủy nhân tạo theo chỉ định điều trị", 1800000, 60, RoomTypeConstants.GeneralTreatment, 3, Active: false),
+            new("DV002", "Lấy cao răng", "Làm sạch cao răng, đánh bóng", 150000, 30, RoomTypeConstants.GeneralTreatment, 6, Active: false, Archived: true),
+            new("DV003", "Điều trị tủy răng", "Lấy tủy, làm sạch và trám bít ống tủy", 800000, 60, RoomTypeConstants.GeneralTreatment, 6, Active: false, Archived: true),
+            new("DV009", "Trám răng (hàn răng)", "Phục hồi răng sâu, răng mẻ bằng vật liệu trám hoặc phục hình gián tiếp", 400000, 30, RoomTypeConstants.GeneralTreatment, 6, Active: false, Archived: true),
+            new("DV010", "Tẩy trắng răng", "Tẩy trắng tại phòng khám hoặc tại nhà", 2500000, 60, RoomTypeConstants.GeneralTreatment, 12, Active: false, Archived: true),
+        };
+
+        // Dropped from the catalog: archived (never deleted) in a database that still has them
+        private static readonly string[] RetiredCodes =
+        {
+            "DV008", "DV013", "DV014", "DV015", "DV016", "DV017", "DV018", "DV019", "DV020", "DV021", "DV022", "DV023",
+            "KHAM-TQ", "NHO-RK", "IMPLANT", "XQUANG",
         };
 
         private record VariantRow(string Service, string Code, string Name, decimal Price, int Minutes, int Order, string Description, bool Active = true);
@@ -236,12 +232,6 @@ namespace OZE.Persistence.Seed
             new("DV009", "DV009-03", "Inlay / onlay sứ", 2500000, 60, 3, "Phục hình gián tiếp bằng miếng sứ Inlay hoặc Onlay.", Active: false),
             new("DV010", "DV010-01", "Tại phòng khám", 2500000, 60, 1, "Tẩy trắng bằng đèn tại phòng khám.", Active: false),
             new("DV010", "DV010-02", "Tại nhà (máng)", 1500000, 30, 2, "Máng tẩy trắng đeo tại nhà.", Active: false),
-            new("DV014", "DV014-01", "Tiền chỉnh nha / chỉnh nha sớm", 12000000, 45, 1, "Chỉnh nha sớm dành cho trẻ em.", Active: false),
-            new("DV014", "DV014-02", "Mắc cài kim loại cho trẻ em", 18000000, 60, 2, "Chỉnh nha mắc cài kim loại cho trẻ em.", Active: false),
-            new("DV014", "DV014-03", "Khay trong cho trẻ em", 30000000, 45, 3, "Chỉnh nha khay trong cho trẻ em.", Active: false),
-            new("DV022", "DV022-01", "Inlay", 2500000, 60, 1, "Phục hình gián tiếp bằng miếng sứ Inlay.", Active: false),
-            new("DV022", "DV022-02", "Onlay", 3000000, 75, 2, "Phục hình gián tiếp bằng miếng sứ Onlay.", Active: false),
-            new("DV022", "DV022-03", "Overlay", 3500000, 90, 3, "Phục hình gián tiếp bằng miếng sứ Overlay.", Active: false),
         };
 
         // MOCK_SYSTEM_CONFIGS plus the general check-up code the booking flow needs.
@@ -489,7 +479,15 @@ namespace OZE.Persistence.Seed
                     service.RequiredRoomType = row.RoomType;
                     service.RecallIntervalMonths = row.RecallMonths;
                     service.IsActive = row.Active;
+                    service.IsArchived = row.Archived;
                     _services[row.Code] = service;
+                }
+
+                foreach (var retired in existingServices.Where(s => RetiredCodes.Contains(s.ServiceCode) && !s.IsArchived))
+                {
+                    retired.IsActive = false;
+                    retired.IsArchived = true;
+                    retired.UpdatedAt = now;
                 }
 
                 foreach (var row in VariantRows)

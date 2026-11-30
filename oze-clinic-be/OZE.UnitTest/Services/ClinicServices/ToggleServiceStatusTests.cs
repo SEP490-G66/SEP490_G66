@@ -45,6 +45,28 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.UpdateAsync(service, It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // The service's switch covers all its types: off turns them all off, on turns them all on
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task ToggleServiceStatusAsync_ShouldSwitchAllItsTypes(bool isActive)
+        {
+            var service = new Service { Id = 24, ServiceCode = "DV024", ServiceName = "Nha khoa tong quat", IsActive = !isActive };
+            var types = new List<ServiceVariant>
+            {
+                new() { Id = 1, ServiceId = 24, VariantName = "Nho rang thuong", IsActive = true },
+                new() { Id = 2, ServiceId = 24, VariantName = "Tram rang", IsActive = false },
+            };
+            _serviceRepositoryMock.Setup(r => r.GetByIdAsync(24, It.IsAny<CancellationToken>())).ReturnsAsync(service);
+            _serviceRepositoryMock.Setup(r => r.GetTrackedVariantsByServiceIdAsync(24, It.IsAny<CancellationToken>())).ReturnsAsync(types);
+
+            var result = await _service.ToggleServiceStatusAsync(24, isActive);
+
+            result.Success.Should().BeTrue();
+            types.Should().OnlyContain(t => t.IsActive == isActive);
+            _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         [Fact]
         public async Task ToggleServiceStatusAsync_ShouldShortCircuit_WhenStatusUnchanged()
         {
