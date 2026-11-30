@@ -41,6 +41,8 @@ export const examRooms = (doctors, waiting, serving) => {
             off: d.status === "NotStarted",
             // Working | NotStarted | Ended | OnLeave, shown as the room's shift badge
             duty: d.status,
+            // Morning, afternoon or whole day, so two doctors sharing a room on different shifts are not read as working together
+            session: d.session,
             startAt: d.start,
             // Only a doctor working now can take patients; one whose shift has not started is not a move target
             active: d.status === "Working",

@@ -152,7 +152,14 @@ export const useDoctorsOnDuty = (refreshKey = 0) => {
         });
         // Kinds of room each doctor still works in today (shifts not ended, not on leave, not over)
         const roomTypesOf = roomTypesByDoctor(shifts.filter((s) => (s.status === "Working" || s.status === "NotStarted") && hhmm(s.shiftEnd) > now));
-        const doctors = [...map.values()].map((d) => ({ ...d, roomTypes: roomTypesOf.get(d.id) ?? [] }));
+        // Part of the day each doctor works today: a shift before noon is the morning, one past 13:00 the afternoon, both = the whole day
+        const sessionOf = (id) => {
+            const own = shifts.filter((s) => s.doctorId === id);
+            const am = own.some((s) => hhmm(s.shiftStart) < "12:00");
+            const pm = own.some((s) => hhmm(s.shiftEnd) > "13:00");
+            return am && pm ? "day" : am ? "am" : "pm";
+        };
+        const doctors = [...map.values()].map((d) => ({ ...d, session: sessionOf(d.id), roomTypes: roomTypesOf.get(d.id) ?? [] }));
         return { doctors, loaded, available: doctors.filter((d) => d.status === "Working" || d.status === "NotStarted") };
     }, [shifts, loaded]);
 };
