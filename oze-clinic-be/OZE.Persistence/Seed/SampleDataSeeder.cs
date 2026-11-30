@@ -40,6 +40,9 @@ namespace OZE.Persistence.Seed
             var addedReceptionShifts = await EnsureReceptionWeekAsync(db);
             logger.LogInformation("Reception week checked: {Count} shifts added.", addedReceptionShifts);
 
+            var addedDoctorShifts = await EnsureFullDayDoctorsAsync(db);
+            logger.LogInformation("Full-day doctors checked: {Count} shifts added.", addedDoctorShifts);
+
             if (await userManager.FindByEmailAsync(MarkerEmail) != null)
             {
                 logger.LogInformation("Sample data already seeded, skipped.");
@@ -198,6 +201,78 @@ namespace OZE.Persistence.Seed
                         });
                         added++;
                     }
+                }
+            }
+
+            await db.SaveChangesAsync();
+            return added;
+        }
+
+        // Demo day where every doctor already working gets both shifts, so booking shows slots from morning to afternoon
+        private static readonly DateOnly FullDayDoctorsDate = new(2026, 12, 1);
+
+        // Runs on every start: on FullDayDoctorsDate, a doctor who works only the morning or only the afternoon in a
+        // treatment room gets the other shift, in the same room when it is free, else in another free treatment room.
+        // Doctors on approved leave that day are left alone; nothing is changed or removed, so a second run adds nothing.
+        private static async Task<int> EnsureFullDayDoctorsAsync(AppIdentityDbContext db)
+        {
+            var date = FullDayDoctorsDate;
+            if (date < DateOnly.FromDateTime(ClinicClock.Today))
+            {
+                return 0;
+            }
+
+            var treatmentRooms = await db.Rooms
+                .Where(r => r.Status == "Active" && (r.RoomType == RoomTypeConstants.GeneralTreatment || r.RoomType == RoomTypeConstants.MinorSurgery))
+                .OrderBy(r => r.Id)
+                .Select(r => r.Id)
+                .ToListAsync();
+            var dayShifts = await db.StaffSchedules
+                .Where(s => s.ScheduleDate == date)
+                .Select(s => new { s.StaffProfileId, s.RoomId, s.ShiftStart, s.ShiftEnd })
+                .ToListAsync();
+            var onLeave = await db.LeaveRequests
+                .Where(l => l.LeaveDate == date && l.Status == LeaveRequestConstants.Approved)
+                .Select(l => l.StaffProfileId)
+                .ToListAsync();
+
+            var shifts = new[] { (Start: new TimeOnly(8, 0), End: new TimeOnly(12, 0)), (Start: new TimeOnly(13, 0), End: new TimeOnly(17, 0)) };
+            var taken = dayShifts.Select(s => (Staff: s.StaffProfileId, Room: s.RoomId, Start: s.ShiftStart, End: s.ShiftEnd)).ToList();
+            bool StaffBusy(int staffId, TimeOnly start, TimeOnly end) => taken.Any(s => s.Staff == staffId && s.Start < end && start < s.End);
+            bool RoomBusy(int roomId, TimeOnly start, TimeOnly end) => taken.Any(s => s.Room == roomId && s.Start < end && start < s.End);
+
+            var doctors = dayShifts
+                .Where(s => s.RoomId.HasValue && treatmentRooms.Contains(s.RoomId.Value) && !onLeave.Contains(s.StaffProfileId))
+                .GroupBy(s => s.StaffProfileId)
+                .Select(g => (StaffId: g.Key, RoomId: g.First().RoomId!.Value))
+                .OrderBy(d => d.StaffId)
+                .ToList();
+            var now = ClinicClock.UtcNow;
+            var added = 0;
+
+            foreach (var doctor in doctors)
+            {
+                foreach (var shift in shifts.Where(x => !StaffBusy(doctor.StaffId, x.Start, x.End)))
+                {
+                    int? roomId = !RoomBusy(doctor.RoomId, shift.Start, shift.End)
+                        ? doctor.RoomId
+                        : treatmentRooms.Where(r => !RoomBusy(r, shift.Start, shift.End)).Select(r => (int?)r).FirstOrDefault();
+                    if (roomId == null)
+                    {
+                        continue;
+                    }
+
+                    db.StaffSchedules.Add(new StaffSchedule
+                    {
+                        StaffProfileId = doctor.StaffId,
+                        RoomId = roomId,
+                        ScheduleDate = date,
+                        ShiftStart = shift.Start,
+                        ShiftEnd = shift.End,
+                        CreatedAt = now
+                    });
+                    taken.Add((doctor.StaffId, roomId, shift.Start, shift.End));
+                    added++;
                 }
             }
 

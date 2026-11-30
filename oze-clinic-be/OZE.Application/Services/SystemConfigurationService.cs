@@ -40,7 +40,8 @@ namespace OZE.Application.Services
         {
             var configs = await _repository.GetAllAsync(cancellationToken);
             // The fake clinic time has its own block on the admin screen (ClinicClockService)
-            return configs.Where(x => x.ConfigKey != ConfigKeyConstants.FakeClock).Select(ToResponse).ToList();
+            // The deposit rate is now set per service and variant; the old clinic-wide rate only serves plans chosen before
+            return configs.Where(x => x.ConfigKey != ConfigKeyConstants.FakeClock && x.ConfigKey != ConfigKeyConstants.PaymentDepositRate).Select(ToResponse).ToList();
         }
 
         public async Task<SystemConfigurationResponse> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
