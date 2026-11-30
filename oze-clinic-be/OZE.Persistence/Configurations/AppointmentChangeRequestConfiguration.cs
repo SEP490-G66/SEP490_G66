@@ -19,6 +19,17 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.HandledByUserId).HasMaxLength(450);
             builder.Property(x => x.HandlerNote).HasMaxLength(500);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            builder.Property(x => x.StopTreatment).HasDefaultValue(false);
+            builder.Property(x => x.DoctorDecision).HasMaxLength(20);
+            builder.Property(x => x.DoctorNote).HasMaxLength(500);
+
+            builder.HasOne(x => x.ReviewDoctor)
+                   .WithMany()
+                   .HasForeignKey(x => x.ReviewDoctorId)
+                   .HasConstraintName("FK_AppointmentChangeRequests_StaffProfiles_ReviewDoctor")
+                   .OnDelete(DeleteBehavior.NoAction);
+            // The doctor's list: requests waiting for them
+            builder.HasIndex(x => new { x.ReviewDoctorId, x.Status }).HasDatabaseName("IX_AppointmentChangeRequests_ReviewDoctor_Status");
 
             builder.HasOne(x => x.Patient)
                    .WithMany()

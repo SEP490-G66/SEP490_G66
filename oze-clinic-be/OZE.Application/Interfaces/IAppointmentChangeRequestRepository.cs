@@ -14,6 +14,10 @@ namespace OZE.Application.Interfaces
         Task<List<AppointmentChangeRequest>> GetByPatientAsync(int patientId, CancellationToken cancellationToken = default);
         // status null: every request; newest first
         Task<List<AppointmentChangeRequest>> GetAllAsync(string? status, CancellationToken cancellationToken = default);
+        // Requests waiting for this doctor's decision, oldest first
+        Task<List<AppointmentChangeRequest>> GetWaitingForDoctorAsync(int doctorId, CancellationToken cancellationToken = default);
+        // Paid and still owed on the plan's invoices, and the deposit taken for one session
+        Task<(decimal Paid, decimal Outstanding, decimal SessionDeposit)> GetPlanMoneyAsync(long planId, long stageId, CancellationToken cancellationToken = default);
         void Add(AppointmentChangeRequest request);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
     }

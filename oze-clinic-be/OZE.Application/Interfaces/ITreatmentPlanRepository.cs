@@ -26,6 +26,8 @@ namespace OZE.Application.Interfaces
         Task<List<PendingPlanSessionResponse>> GetPendingSessionsAsync(CancellationToken cancellationToken = default);
         // Active doctors; Suggested = has a shift in a room of this type between from and to
         Task<List<PlanDoctorOptionResponse>> GetDoctorOptionsAsync(string roomType, DateOnly from, DateOnly to, CancellationToken cancellationToken = default);
+        // Deposit taken for this session and not refunded
+        Task<decimal> GetSessionDepositAsync(long stageId, CancellationToken cancellationToken = default);
         void Remove(TreatmentPlan plan);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
     }

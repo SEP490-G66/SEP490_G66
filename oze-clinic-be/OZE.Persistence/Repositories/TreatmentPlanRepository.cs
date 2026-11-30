@@ -25,6 +25,15 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<decimal> GetSessionDepositAsync(long stageId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Payments
+                .Where(x => x.TreatmentPlanStageId == stageId
+                    && x.Purpose == PaymentConstants.PurposeDeposit
+                    && x.PaymentStatus == PaymentConstants.Confirmed)
+                .SumAsync(x => (decimal?)x.Amount, cancellationToken) ?? 0m;
+        }
+
         public async Task<TreatmentPlan?> GetByIdWithStagesAsync(long id, CancellationToken cancellationToken = default)
         {
             return await _context.TreatmentPlans

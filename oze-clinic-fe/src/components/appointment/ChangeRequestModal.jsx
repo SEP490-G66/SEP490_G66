@@ -15,6 +15,13 @@ import { BOOKING_MAX_DAYS_AHEAD, VALIDATION_MESSAGES } from "@/utils/messages";
 const REASON_ID = "change-request-reason";
 const REASON_ERROR_ID = "change-request-reason-error";
 
+// Cancelling a treatment session: just this date, or the patient does not want the session any more (the doctor
+// in charge then reviews the plan)
+const CANCEL_WISHES = [
+    { stop: false, label: "Chỉ huỷ lần hẹn này", hint: "Vẫn tiếp tục điều trị, xếp lịch khác sau." },
+    { stop: true, label: "Không muốn làm buổi điều trị này nữa", hint: "Phòng khám sẽ báo bác sĩ tư vấn." },
+];
+
 // The day after the visit, kept inside the bookable window
 const preferredDateOf = (date, today) => {
     const max = addDaysToDate(today, BOOKING_MAX_DAYS_AHEAD);
@@ -109,7 +116,9 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
     const [reasonError, setReasonError] = useState(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState(null);
+    const [stopTreatment, setStopTreatment] = useState(false);
     const reschedule = type === CHANGE_REQUEST_TYPE.RESCHEDULE;
+    const askWish = !reschedule && Boolean(visit.isSession);
 
     const send = async (event) => {
         event.preventDefault();
@@ -130,6 +139,7 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
             type,
             reason: reason.trim(),
             preferredTimes: reschedule ? [wishText(slot.date, slot.slotStart)] : [],
+            stopTreatment: askWish && stopTreatment,
         });
         setBusy(false);
         if (!response.success) {
@@ -154,6 +164,29 @@ const ChangeRequestModal = ({ visit, type, onSent, onClose }) => {
                             setSlotError(null);
                         }}
                     />
+                )}
+
+                {askWish && (
+                    <fieldset className="field">
+                        <legend className="label label-required">Bạn muốn</legend>
+                        <div className="flex flex-col gap-2">
+                            {CANCEL_WISHES.map((wish) => (
+                                <label
+                                    key={wish.label}
+                                    className={cx(
+                                        "flex cursor-pointer gap-3 rounded-lg border px-3 py-2.5",
+                                        stopTreatment === wish.stop ? "border-primary bg-primary-softer" : "border-border",
+                                    )}
+                                >
+                                    <input type="radio" name="cancel-wish" className="mt-1" checked={stopTreatment === wish.stop} onChange={() => setStopTreatment(wish.stop)} />
+                                    <span>
+                                        <span className="block font-semibold text-ink">{wish.label}</span>
+                                        <span className="block text-body-sm text-muted">{wish.hint}</span>
+                                    </span>
+                                </label>
+                            ))}
+                        </div>
+                    </fieldset>
                 )}
 
                 <div className="field">

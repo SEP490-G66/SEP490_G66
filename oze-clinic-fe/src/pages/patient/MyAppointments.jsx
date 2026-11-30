@@ -47,8 +47,12 @@ const toRequests = ({ loading, value }) => {
     const list = !loading && value?.success && Array.isArray(value.data) ? value.data : [];
     return Object.fromEntries(
         list
-            .filter((request) => request.status === CHANGE_REQUEST_STATUS.PENDING)
-            .map((request) => [request.appointmentId ? `appt-${request.appointmentId}` : `stage-${request.treatmentPlanStageId}`, request]),
+            .filter((request) => request.status === CHANGE_REQUEST_STATUS.PENDING || request.status === CHANGE_REQUEST_STATUS.WAITING_DOCTOR)
+            // Waiting for the doctor: the visit is cancelled, the request belongs to the session
+            .map((request) => [
+                request.appointmentId && request.status === CHANGE_REQUEST_STATUS.PENDING ? `appt-${request.appointmentId}` : `stage-${request.treatmentPlanStageId}`,
+                request,
+            ]),
     );
 };
 
@@ -61,6 +65,8 @@ const visitOfRow = (row) => ({
     sourceText: [visitSource(row), row.plan?.planName].filter(Boolean).join(" · "),
     appointmentId: row.appointment?.id ?? null,
     treatmentPlanStageId: row.appointment ? null : row.stage?.stageId,
+    // A treatment session: cancelling it asks whether the patient still wants the session
+    isSession: Boolean(row.stage || row.appointment?.planSession),
     // Free slots are looked up with the visit's services and its doctor (none: the clinic picks one)
     date: row.date || null,
     services: row.appointment ? appointmentServiceParams(row.appointment) : { ServiceId: row.stage?.serviceId ? [row.stage.serviceId] : [], VariantId: [] },
