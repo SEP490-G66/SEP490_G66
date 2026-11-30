@@ -34,7 +34,7 @@ const MoveButton = ({ icon: Icon, label, onClick }) => (
 // duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
 // onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
 const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMoveDown, onRemove }) => {
-    const ids = { title: useId(), date: useId(), dateHint: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
+    const ids = { title: useId(), date: useId(),duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
     const locked = Boolean(session.lockReason);
 
     return (
@@ -65,7 +65,7 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                 <input
                     id={ids.title}
                     className="input"
-                    placeholder="Ví dụ: Mở tủy và làm sạch hệ thống ống tủy răng 36"
+                    placeholder="Ví dụ: Mở tủy và làm sạch hệ thống ống tủy"
                     value={session.title}
                     aria-invalid={errors.title ? true : undefined}
                     aria-describedby={errors.title ? ids.titleError : undefined}
@@ -85,16 +85,10 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                         className="input"
                         value={session.date}
                         aria-invalid={errors.date ? true : undefined}
-                        aria-describedby={errors.date ? ids.dateError : ids.dateHint}
+                        aria-describedby={errors.date ? ids.dateError : undefined}
                         onChange={(event) => onChange({ date: event.target.value })}
                     />
-                    {errors.date ? (
-                        <FieldError id={ids.dateError} message={errors.date} />
-                    ) : (
-                        <p id={ids.dateHint} className="text-caption text-muted">
-                            Chỉ để lập kế hoạch, chưa phải lịch hẹn
-                        </p>
-                    )}
+                    <FieldError id={ids.dateError} message={errors.date} />
                 </div>
                 <div className="field">
                     <label htmlFor={ids.duration} className="label">

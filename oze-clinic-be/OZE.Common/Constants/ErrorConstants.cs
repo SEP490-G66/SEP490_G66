@@ -280,6 +280,8 @@ namespace OZE.Common.Constants
             public const string NotesRequiredWhenCostDiffers = "Please enter a note when the actual cost differs from the estimated cost.";
             // MSG66
             public const string InvalidActualCost = "Actual cost is invalid. Please check again.";
+            public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, a quantity from 1 to 1000 and a price that is not negative.";
+            public const string StageResultTooLong = "The treatment result is at most 2000 characters.";
             public const string ScheduledDateInvalid = "Scheduled date is invalid. Please check again.";
             // MSG67
             public const string NextStageNotFound = "Next treatment stage not found.";
@@ -513,6 +515,7 @@ namespace OZE.Common.Constants
             public const string PrescriptionFinalized = "The prescription is finalized. Reopen it to change it";
             public const string PrescriptionNothingToFinalize = "Add at least one medication before finalizing the prescription";
             public const string FollowUpDateMustBeFuture = "Follow-up date must be in the future";
+            public const string FollowUpDateFull = "The doctor has no free time left on the follow-up date. Please pick another day";
             public const string FollowUpNotesTooLong = "Follow-up notes are too long";
             public const string FollowUpAppointmentAlreadyScheduled = "A follow-up appointment has already been scheduled for this examination";
             public const string FollowUpNotSet = "No follow-up date has been set for this examination";

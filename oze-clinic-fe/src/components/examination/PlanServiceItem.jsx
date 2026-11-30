@@ -25,11 +25,11 @@ const MoveButton =({ icon: Icon, label, disabled, onClick }) => (
 const isFixed = (session) => session.status === "done" || Boolean(session.lockReason);
 
 // One service of the plan, in treatment order. Header: the type's name as the title ("Điều trị tủy răng"), the service
-// and its price list price under it ("Nha khoa tổng quát · 1.500.000 ₫"), then "2 buổi · 1.500.000 ₫" and the status.
+// under it ("Nha khoa tổng quát"), then "2 buổi · 1.500.000 ₫" and the status.
 // Expanded: "Loại dịch vụ" (chosen once for all the sessions; the type the patient booked, or the type of a session already
-// done or locked, is only shown), "Đơn giá" (the price list price, not changed here) and "Chi phí dự kiến" (the cost of
-// the service as a whole: the price list price unless the doctor types another), its sessions and "+ Thêm buổi điều trị".
-// price: the price list price (null = not known / no type yet); groupName: the service's own name.
+// done or locked, is only shown), "Chi phí dự kiến" (the cost of the service as a whole: filled in from the price list,
+// the doctor can type another), its sessions and "+ Thêm buổi điều trị".
+// price: the price list price used to fill the cost (null = not known / no type yet); groupName: the service's own name.
 // errors: { service?: message, type?: message, sessions: { [sessionId]: {...} } } from validatePlan.
 // onRemove: takes the service out of the plan (not given once a session is done or started).
 const PlanServiceItem = ({
@@ -57,14 +57,13 @@ const PlanServiceItem = ({
     const typeId = useId();
     const typeErrorId = useId();
     const costId = useId();
-    const priceId = useId();
     const ToggleIcon = expanded ? ChevronDown : ChevronRight;
     const hasErrors = Boolean(errors.service) || Boolean(errors.type) || Object.keys(errors.sessions ?? {}).length > 0;
     const type = typeOptions.find((option) => option.id === service.typeId);
     // The booked type, or one a done or locked session already has, stays as it is
     const typeFixed = Boolean(type) && (service.typeLocked || service.sessions.some(isFixed));
     const title = type?.name ?? groupName;
-    const subtitle = [typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null, price == null ? null : money(price)].filter(Boolean).join(" · ");
+    const subtitle = typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null;
     const cost = service.costManual ? service.cost : price;
 
     return (
@@ -135,13 +134,6 @@ const PlanServiceItem = ({
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div className="field">
-                            <label htmlFor={priceId} className="label">
-                                Đơn giá
-                            </label>
-                            <input id={priceId} className="input num" value={money(price)} readOnly disabled />
-                            <p className="text-caption text-muted">Theo bảng giá dịch vụ</p>
-                        </div>
-                        <div className="field">
                             <label htmlFor={costId} className="label">
                                 Chi phí dự kiến
                             </label>
@@ -158,18 +150,6 @@ const PlanServiceItem = ({
                                     ₫
                                 </span>
                             </div>
-                            <p className="text-caption text-muted">
-                                {service.costManual && price != null ? (
-                                    <>
-                                        Đã sửa ·{" "}
-                                        <button type="button" className="cursor-pointer text-primary underline-offset-2 hover:underline" onClick={() => onChangeCost(null)}>
-                                            Dùng lại đơn giá
-                                        </button>
-                                    </>
-                                ) : (
-                                    "Cho cả dịch vụ, chia đều cho các buổi"
-                                )}
-                            </p>
                         </div>
                     </div>
                     {service.sessions.map((session, sessionIndex) => {

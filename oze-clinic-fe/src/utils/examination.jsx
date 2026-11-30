@@ -175,12 +175,30 @@ export const parseMoney = (text) => {
 };
 
 // ---------- Step 4: treatment ----------
-// A treatment item done today: { id, content, price (VND), createdAt (ISO) }.
+// A procedure done today (TreatmentStageProcedures): { id, name, unit (PROCEDURE_UNITS), quantity, unitPrice (VND), createdAt (ISO) }.
+// The doctor types it; it is not picked from the service catalog. Its amount is quantity × unitPrice.
 
-// Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number (1-based in its service) }.
+// Units a procedure is counted in (the backend accepts only these: TreatmentPlanConstants.ProcedureUnits)
+export const PROCEDURE_UNITS = ["Răng", "Hàm", "Lần", "Buổi", "Gói", "Trụ", "Phim", "Bộ", "Ống", "Cái"];
+export const PROCEDURE_LIMITS = { name: 300, quantity: 1000, result: 2000 };
+
+export const procedureAmount = (item) => (Number.isFinite(item.quantity) && Number.isFinite(item.unitPrice) ? item.quantity * item.unitPrice : 0);
+
+// "Chi phí thực tế" of the session: the sum of its procedures' amounts
+export const proceduresTotal = (items) => items.reduce((total, item) => total + procedureAmount(item), 0);
+
+// Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number
+// (1-based in its service), sessionCount (of its service), service }.
 export const planSessionList = (services) =>
     services.flatMap((service, serviceIndex) =>
-        service.sessions.map((session, sessionIndex) => ({ ...session, serviceName: service.name, serviceIndex: serviceIndex + 1, number: sessionIndex + 1 }))
+        service.sessions.map((session, sessionIndex) => ({
+            ...session,
+            serviceName: service.name,
+            serviceIndex: serviceIndex + 1,
+            number: sessionIndex + 1,
+            sessionCount: service.sessions.length,
+            service,
+        }))
     );
 
 // Sessions done out of all planned sessions (today's counts once it is finished, not while in progress).
@@ -200,11 +218,6 @@ export const currentTreatmentSessionId = (plan, draft) => {
     return sessions.find((session) => session.status !== "done")?.id ?? "";
 };
 
-// Starting list of a new draft: today's session as one item, with its planned cost.
-export const initialTreatmentItems = (session) =>
-    session ? [{ id: `item-${session.id}`, content: session.title, price: session.cost ?? 0, createdAt: new Date().toISOString() }] : [];
-
-export const treatmentItemsTotal = (items) => items.reduce((total, item) => total + (Number.isFinite(item.price) ? item.price : 0), 0);
 
 // ---------- Step 5: prescription ----------
 // A prescribed medicine, as PrescriptionItems (F-EXM-06): { id, medicationName, dosage ("625mg"), frequency ("Ngày 2 lần"),

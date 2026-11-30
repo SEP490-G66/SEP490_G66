@@ -168,6 +168,7 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .AsSplitQuery()
                 .Include(x => x.Stages)
+                    .ThenInclude(s => s.Procedures)
                 .Include(x => x.CreatedByDoctor)
                 .Include(x => x.Examination).ThenInclude(e => e.Diagnoses)
                 .Where(x => x.PatientId == patientId && MedicalRecordConstants.PatientVisiblePlanStatuses.Contains(x.Status))

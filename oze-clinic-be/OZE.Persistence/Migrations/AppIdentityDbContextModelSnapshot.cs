@@ -3306,6 +3306,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("PerformedByDoctorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Result")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<DateOnly?>("ScheduledDate")
                         .HasColumnType("date");
 
@@ -3350,6 +3354,54 @@ namespace OZE.Persistence.Migrations
                             t.HasCheckConstraint("CK_TreatmentPlanStages_EstimatedCost", "[EstimatedCost] >= 0");
 
                             t.HasCheckConstraint("CK_TreatmentPlanStages_Status", "[StageStatus] IN ('Scheduled', 'InProgress', 'Completed', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentStageProcedure", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TreatmentPlanStageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TreatmentPlanStageId", "SortOrder")
+                        .HasDatabaseName("IX_TreatmentStageProcedures_StageId");
+
+                    b.ToTable("TreatmentStageProcedures", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TreatmentStageProcedures_Quantity", "[Quantity] >= 1");
+
+                            t.HasCheckConstraint("CK_TreatmentStageProcedures_UnitPrice", "[UnitPrice] >= 0");
                         });
                 });
 
@@ -4360,6 +4412,18 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("TreatmentPlan");
                 });
 
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentStageProcedure", b =>
+                {
+                    b.HasOne("OZE.Domain.Entities.TreatmentPlanStage", "TreatmentPlanStage")
+                        .WithMany("Procedures")
+                        .HasForeignKey("TreatmentPlanStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_TreatmentStageProcedures_Stages");
+
+                    b.Navigation("TreatmentPlanStage");
+                });
+
             modelBuilder.Entity("OZE.Domain.Entities.UserRefreshToken", b =>
                 {
                     b.HasOne("OZE.Domain.Entities.ApplicationUser", "User")
@@ -4465,6 +4529,11 @@ namespace OZE.Persistence.Migrations
             modelBuilder.Entity("OZE.Domain.Entities.TreatmentPlan", b =>
                 {
                     b.Navigation("Stages");
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentPlanStage", b =>
+                {
+                    b.Navigation("Procedures");
                 });
 #pragma warning restore 612, 618
         }

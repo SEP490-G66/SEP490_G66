@@ -58,6 +58,9 @@ const MESSAGES = [
     [/not available for booking|Service not found/i, "Có dịch vụ trong kế hoạch không còn hoạt động."],
     [/treatment stage is listed more than once/i, "Một buổi điều trị bị lặp. Tải lại trang rồi thử lại."],
     [/Only a draft treatment plan can be proposed|Only a proposed treatment plan can be approved/i, "Trạng thái kế hoạch vừa thay đổi. Tải lại trang rồi thử lại."],
+    [/Each procedure needs a name/i, "Thủ thuật chưa hợp lệ: cần tên (tối đa 300 ký tự), đơn vị tính trong danh sách, số lượng từ 1 đến 1.000 và đơn giá không âm."],
+    [/treatment result is at most/i, "Kết quả điều trị tối đa 2.000 ký tự."],
+    [/no free time left on the follow-up date/i, "Ngày tái khám vừa hết chỗ trống. Chọn ngày khác."],
     [/plan is not approved/i, "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch và bấm Lưu kế hoạch điều trị."],
     [/earlier stage is not completed/i, "Còn buổi điều trị trước chưa hoàn thành."],
     [/stage because it is not scheduled|stage because it is not in progress|plan is not in progress/i, "Buổi điều trị này đã kết thúc hoặc chưa bắt đầu. Tải lại trang để xem."],
@@ -202,6 +205,8 @@ const PLAN_EDITABLE_STATUSES = ["Draft", "Proposed"];
 const PLAN_AGREED_STATUSES = ["Approved", "InProgress"];
 // The patient did not agree to the plan made in this visit; it stays on the visit, read-only
 const PLAN_REJECTED = "Rejected";
+// Every session done: shown read-only, no new plan is suggested in its place
+const PLAN_COMPLETED = "Completed";
 const STAGE_OPEN_STATUSES = ["Scheduled", "InProgress"];
 
 // The variants of every bookable service (GET api/appointments/bookable-services), loaded once, and the services the
@@ -317,8 +322,11 @@ const planFromApi = (plan, item, doctorName) => {
 const loadPlan = async (examinationId) => {
     const visit = await call(() => api.get(`/api/medical-records/examinations/${examinationId}`));
     const plans = visit.success ? (visit.data?.treatmentPlans ?? []) : [];
-    // The plan being worked on, else the one the patient rejected in this visit
-    const summary = plans.find((plan) => PLAN_OPEN_STATUSES.includes(plan.status)) ?? plans.find((plan) => plan.status === PLAN_REJECTED);
+    // The plan being worked on, else the one finished in this visit (its last session done here), else a rejected one
+    const summary =
+        plans.find((plan) => PLAN_OPEN_STATUSES.includes(plan.status)) ??
+        plans.find((plan) => plan.status === PLAN_COMPLETED) ??
+        plans.find((plan) => plan.status === PLAN_REJECTED);
     if (!summary) return null;
     const detail = await call(() => api.get(`/api/treatmentplans/${summary.id}`));
     if (!detail.success) return null;
@@ -600,7 +608,7 @@ export const getExamRecord = async (id) => {
     // follow-up date from the examination. Once per visit, so a draft being edited is not replaced.
     if (!local.treatmentLoaded && (savedPlan || data)) {
         const running = savedPlan?.stages.find((stage) => stage.stageStatus === "InProgress");
-        if (running) local.treatment = { ...local.treatment, ...treatmentFromNotes(running.notes), sessionId: `stage-${running.id}` };
+        if (running) local.treatment = { ...local.treatment, ...treatmentFromStage(running), sessionId: `stage-${running.id}` };
         if (data?.followUpDate && !local.treatment.followUp) local.treatment = { ...local.treatment, followUp: { date: data.followUpDate } };
         local.treatmentLoaded = true;
     }
@@ -995,31 +1003,43 @@ export const confirmTreatmentPlan = async (id, plan) => {
 };
 
 // ---- Step 4 "Thực hiện điều trị": today's session is one stage of the approved plan ----
-// The stage keeps one actual cost and one note, so: ActualCost = the total of the items, Notes = one line per item
-// ("• Trám composite răng 36 — 400.000 ₫") then a blank line and the doctor's note. Read back the same way after a reload.
+// The stage keeps its procedures (TreatmentStageProcedures: name, unit, quantity, unit price), its result and the doctor's
+// note. The backend works out the actual cost from the procedures; the planned cost (EstimatedCost) is left as it is.
 
+// A session saved before procedures had their own table kept them as lines of its note ("• Trám răng 36 — 400.000 ₫")
 const ITEM_LINE = /^• (.+) — ([\d.,]+) ₫$/;
 
-const treatmentNotes = (treatment) => {
-    const lines = treatment.items.map((item) => `• ${item.content.trim()} — ${formatMoney(item.price)} ₫`);
-    return [lines.join("\n"), treatment.note?.trim()].filter(Boolean).join("\n\n") || null;
-};
-
-const formatMoney = (value) => (Number.isFinite(value) ? value : 0).toLocaleString("vi-VN");
-
-function treatmentFromNotes(notes) {
-    const lines = String(notes ?? "").split("\n");
+function treatmentFromStage(stage) {
+    const createdAt = new Date().toISOString();
+    const result = stage.result ?? "";
+    if (stage.procedures?.length) {
+        const items = stage.procedures.map((procedure) => ({
+            id: `item-${procedure.id}`,
+            name: procedure.name,
+            unit: procedure.unit,
+            quantity: procedure.quantity,
+            unitPrice: Number(procedure.unitPrice),
+            createdAt,
+        }));
+        return { items, result, note: stage.notes ?? "" };
+    }
+    const lines = String(stage.notes ?? "").split("\n");
     const items = [];
     let index = 0;
     for (; index < lines.length; index += 1) {
         const match = lines[index].match(ITEM_LINE);
         if (!match) break;
-        items.push({ id: `item-${index}`, content: match[1], price: Number(match[2].replace(/\D/g, "")) || 0, createdAt: new Date().toISOString() });
+        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, unitPrice: Number(match[2].replace(/\D/g, "")) || 0, createdAt });
     }
-    return { items, note: lines.slice(index).join("\n").trim() };
+    return { items, result, note: lines.slice(index).join("\n").trim() };
 }
 
-const itemsTotal = (treatment) => treatment.items.reduce((total, item) => total + (Number.isFinite(item.price) ? item.price : 0), 0);
+// What the stage is saved with (PATCH stages/{id} and its complete)
+const stageBody = (treatment) => ({
+    notes: treatment.note?.trim() ?? "",
+    result: treatment.result?.trim() ?? "",
+    procedures: treatment.items.map((item) => ({ name: item.name.trim(), unit: item.unit, quantity: item.quantity, unitPrice: item.unitPrice })),
+});
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend
 const sessionStage = (item, treatment) => {
@@ -1046,7 +1066,7 @@ const writeTreatment = async (item, treatment) => {
     const local = localOf(item);
     local.treatment = structuredClone(treatment);
     // Nothing done yet: the session is not started
-    if (!treatment.items.length && !treatment.note?.trim()) return success({ savedAt: Date.now() });
+    if (!treatment.items.length && !treatment.note?.trim() && !treatment.result?.trim()) return success({ savedAt: Date.now() });
 
     const { plan, stageId, error } = sessionStage(item, treatment);
     if (error) return failure(error);
@@ -1055,7 +1075,7 @@ const writeTreatment = async (item, treatment) => {
 
     const response = translate(
         await call(() =>
-            api.patch(`/api/treatmentplans/${plan.id}/stages/${stageId}`, { notes: treatmentNotes(treatment) ?? "", actualCost: itemsTotal(treatment) }),
+            api.patch(`/api/treatmentplans/${plan.id}/stages/${stageId}`, stageBody(treatment)),
         ),
     );
     return response.success ? success({ savedAt: Date.now() }) : response;
@@ -1069,7 +1089,7 @@ const queueTreatment = (item, work) => {
     return next;
 };
 
-// Draft save of step 4. treatment: { sessionId, items: [{ id, content, price, createdAt }], note, followUpDate }.
+// Draft save of step 4. treatment: { sessionId, items: [procedure], result, note, followUp }.
 export const saveTreatmentDraft = async (id, treatment) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
@@ -1081,7 +1101,7 @@ export const saveTreatmentDraft = async (id, treatment) => {
 export const completeTreatmentSession = async (id, treatment) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
-    if (!treatment.items.length) return failure("Thêm ít nhất một nội dung điều trị.");
+    if (!treatment.items.length) return failure("Thêm ít nhất một thủ thuật đã thực hiện.");
 
     return queueTreatment(item, async () => {
         const saved = await writeTreatment(item, treatment);
@@ -1097,7 +1117,7 @@ export const completeTreatmentSession = async (id, treatment) => {
 
         const completed = translate(
             await call(() =>
-                api.post(`/api/treatmentplans/${plan.id}/stages/${stageId}/complete`, { notes: treatmentNotes(treatment), actualCost: itemsTotal(treatment) }),
+                api.post(`/api/treatmentplans/${plan.id}/stages/${stageId}/complete`, stageBody(treatment)),
             ),
         );
         if (!completed.success) return completed;

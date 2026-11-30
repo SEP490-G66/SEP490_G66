@@ -227,6 +227,44 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
         }
 
+        // UTCID09 (N): the procedures replace the old ones, their total is the actual cost, the result is kept
+        [Fact]
+        public async Task UpdateStageAsync_ShouldSaveProceduresAndResult()
+        {
+            _stage1.Procedures.Add(new TreatmentStageProcedure { Name = "Cu", Unit = "Lần", Quantity = 1, UnitPrice = 1, Amount = 1 });
+            var request = new UpdateTreatmentStageRequest
+            {
+                Result = " On dinh ",
+                Procedures = new List<TreatmentProcedureRequest>
+                {
+                    new() { Name = " Tram composite ", Unit = "Răng", Quantity = 2, UnitPrice = 400000 },
+                    new() { Name = "Chup phim", Unit = "Phim", Quantity = 1, UnitPrice = 150000 }
+                }
+            };
+
+            await _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
+
+            _stage1.Procedures.Select(p => (p.SortOrder, p.Name, p.Amount)).Should().Equal((1, "Tram composite", 800000m), (2, "Chup phim", 150000m));
+            _stage1.ActualCost.Should().Be(950000);
+            _stage1.Result.Should().Be("On dinh");
+        }
+
+        // UTCID10 (B): a unit not in the list, or a quantity of 0, is refused
+        [Theory]
+        [InlineData("Viên", 1)]
+        [InlineData("Răng", 0)]
+        public async Task UpdateStageAsync_ShouldThrow_WhenProcedureInvalid(string unit, int quantity)
+        {
+            var request = new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Tram", Unit = unit, Quantity = quantity, UnitPrice = 1 } }
+            };
+
+            var act = () => _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+        }
+
         // UTCID06 (B): the next stage date is yesterday
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenNextDateInPast()
@@ -278,6 +316,25 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             _plan.Status.Should().Be(TreatmentPlanConstants.Completed);
             _stage2.ActualCost.Should().Be(2500000);
+        }
+
+        // UTCID07 (N): a cost other than planned needs no note when the procedures say what was done
+        [Fact]
+        public async Task CompleteStageAsync_ShouldComplete_WithProceduresAndNoNote()
+        {
+            InProgress(_stage1);
+            var request = new CompleteTreatmentStageRequest
+            {
+                Result = "Het dau",
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay tuy", Unit = "Răng", Quantity = 1, UnitPrice = 1300000 } }
+            };
+
+            await _service.CompleteStageAsync(PlanId, 301, request, DoctorUserId);
+
+            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Completed);
+            _stage1.ActualCost.Should().Be(1300000);
+            _stage1.Result.Should().Be("Het dau");
+            _stage1.Procedures.Should().ContainSingle();
         }
 
         // UTCID03 (A): the plan is not in progress

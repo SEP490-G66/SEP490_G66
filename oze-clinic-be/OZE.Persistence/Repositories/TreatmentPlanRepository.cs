@@ -44,6 +44,8 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(s => s.Service)
                 .Include(x => x.Stages)
                     .ThenInclude(s => s.AssignedDoctor)
+                .Include(x => x.Stages)
+                    .ThenInclude(s => s.Procedures)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
@@ -179,6 +181,8 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(s => s.Service)
                 .Include(x => x.Stages)
                     .ThenInclude(s => s.AssignedDoctor)
+                .Include(x => x.Stages)
+                    .ThenInclude(s => s.Procedures)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 

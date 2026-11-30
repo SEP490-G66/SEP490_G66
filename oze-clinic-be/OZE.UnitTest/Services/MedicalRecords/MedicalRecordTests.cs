@@ -172,4 +172,52 @@ namespace OZE.UnitTest.Services.MedicalRecords
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.AccessDenied);
         }
     }
+
+    // OZ-MR-06 GetMyMedicalBook: what the book shows of a treatment session
+    [Trait("Tab", "OZ-MR-06")]
+    public class MedicalBookSessionTests
+    {
+        private const string PatientUserId = "patient-user";
+        private readonly Mock<IMedicalRecordRepository> _repo = new();
+        private readonly MedicalRecordService _service;
+
+        public MedicalBookSessionTests()
+        {
+            _service = new MedicalRecordService(_repo.Object, new Mock<IStaffRepository>().Object);
+            _repo.Setup(r => r.GetPatientByUserIdAsync(PatientUserId, It.IsAny<CancellationToken>())).ReturnsAsync(new Patient { Id = 3, UserId = PatientUserId });
+            _repo.Setup(r => r.GetFinishedExaminationsForBookAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(new List<Examination>());
+            _repo.Setup(r => r.GetActiveMedicalProfilesAsync(3)).ReturnsAsync(new List<PatientMedicalProfile>());
+        }
+
+        private void PlanWith(params TreatmentPlanStage[] stages) =>
+            _repo.Setup(r => r.GetTreatmentPlansForBookAsync(3, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<TreatmentPlan> { new() { Id = 33, PatientId = 3, Status = TreatmentPlanConstants.InProgress, Stages = stages.ToList() } });
+
+        // UTCID01 (N): one line per procedure (a comma in its name stays), then the result, then the doctor's note
+        [Fact]
+        public async Task GetMyMedicalBookAsync_ShouldListProceduresResultAndNote()
+        {
+            var stage = new TreatmentPlanStage { Id = 65, StageNumber = 1, Result = "Tram kin", Notes = "Theo doi e buot" };
+            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 2, Name = "Chup phim", Unit = "Phim", Quantity = 1, UnitPrice = 150000, Amount = 150000 });
+            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 1, Name = "Tram mat nhai, xa", Unit = "Răng", Quantity = 2, UnitPrice = 1250000, Amount = 2500000 });
+            PlanWith(stage);
+
+            var book = await _service.GetMyMedicalBookAsync(PatientUserId);
+
+            book.TreatmentPlans.Single().Stages.Single().Notes.Should().Be(
+                "• Tram mat nhai, xa — 2 răng × 1.250.000 ₫ = 2.500.000 ₫\n• Chup phim — 1 phim × 150.000 ₫ = 150.000 ₫\nKết quả: Tram kin\nTheo doi e buot");
+        }
+
+        // UTCID02 (B): a session saved before procedures had their own table keeps its note as it was; nothing at all is null
+        [Fact]
+        public async Task GetMyMedicalBookAsync_ShouldKeepOldNote_AndNullWhenEmpty()
+        {
+            PlanWith(new TreatmentPlanStage { Id = 1, StageNumber = 1, Notes = "• Tram rang — 400.000 ₫" }, new TreatmentPlanStage { Id = 2, StageNumber = 2 });
+
+            var stages = (await _service.GetMyMedicalBookAsync(PatientUserId)).TreatmentPlans.Single().Stages;
+
+            stages[0].Notes.Should().Be("• Tram rang — 400.000 ₫");
+            stages[1].Notes.Should().BeNull();
+        }
+    }
 }
