@@ -97,6 +97,7 @@ const toStages = (stages) => {
     const sorted = [...stages].sort((a, b) => a.number - b.number);
     const nextIndex = sorted.findIndex((stage) => stage.status !== STAGE_COMPLETED && stage.status !== STAGE_CANCELLED);
     return sorted.map((stage, index) => ({
+        id: stage.id,
         number: stage.number,
         name: stage.stageName || MEDICAL_RECORD_TEXT.STAGE(stage.number),
         status: stage.status === STAGE_COMPLETED ? "done" : index === nextIndex ? "next" : "todo",
@@ -207,6 +208,7 @@ const toUpcoming = (appointments) => {
             time: formatTimeRange(item.timeSlotStart, item.timeSlotEnd),
             service: item.serviceName,
             doctor: item.doctorName,
+            stageId: item.planSession?.stageId ?? null,
             status: String(item.status).toLowerCase(),
             method: "",
         }));
@@ -240,18 +242,45 @@ const planLinkOf = (visit, plans) => {
     };
 };
 
+// Money and links of each session, read from the invoices: an invoice line carries the session it is for.
+// stage.invoice: { id, code, amount, paid, left } | null; stage.visitId: the visit it was done at; stage.booking: its upcoming appointment.
+// plan.finance: { estimated, incurred, paid, left, notIncurred, leftInvoice } (estimated = the plan total; notIncurred = sessions with no invoice yet)
+const addPlanFinance = (plan, { invoices, visits, upcoming }) => {
+    const own = invoices.filter((invoice) => invoice.treatmentPlanId === plan.id);
+    for (const stage of plan.stages) {
+        const invoice = own.find((item) => list(item.items).some((line) => line.treatmentPlanStageId === stage.id));
+        stage.invoice = invoice
+            ? { id: invoice.id, code: invoice.invoiceNumber ?? "", amount: toNumber(invoice.finalAmount), paid: toNumber(invoice.paidAmount), left: toNumber(invoice.remainingAmount) }
+            : null;
+        stage.visitId = stage.actualDate ? (visits.find((visit) => visit.isoDate === stage.actualDate && visit.plans.includes(plan.id))?.id ?? null) : null;
+        stage.booking = upcoming.find((item) => item.stageId === stage.id) ?? null;
+    }
+    const sum = (key) => own.reduce((total, invoice) => total + toNumber(invoice[key]), 0);
+    const owing = own.find((invoice) => toNumber(invoice.remainingAmount) > 0);
+    plan.finance = {
+        estimated: plan.total,
+        incurred: sum("finalAmount"),
+        paid: sum("paidAmount"),
+        left: sum("remainingAmount"),
+        notIncurred: plan.stages.filter((stage) => !stage.cancelled && !stage.invoice).reduce((total, stage) => total + stage.cost, 0),
+        leftInvoice: owing ? (owing.invoiceNumber ?? "") : "",
+    };
+};
+
 export const toMedicalRecord = (book, { invoices = [], appointments = [] } = {}) => {
     const invoicesByAppointment = new Map();
     for (const invoice of invoices.filter((item) => item.appointmentId != null)) invoicesByAppointment.set(invoice.appointmentId, [...(invoicesByAppointment.get(invoice.appointmentId) ?? []), invoice]);
     const visits = list(book.examinations).map((exam) => toVisit(exam, invoicesByAppointment));
     const plans = list(book.treatmentPlans).map((plan) => toPlan(plan, visits));
     for (const visit of visits) visit.planLink = planLinkOf(visit, plans);
+    const upcoming = toUpcoming(appointments);
+    for (const plan of plans) addPlanFinance(plan, { invoices, visits, upcoming });
     return {
         clinic: CLINIC,
         patient: { code: book.patientCode ?? "" },
         profile: toProfile(book),
         visits,
-        upcoming: toUpcoming(appointments),
+        upcoming,
         plans,
         films: list(book.films).map(toFilm),
         chart: [...list(book.chart).map(toChartEntry), ...list(book.toothFindings).map(toFinding)],

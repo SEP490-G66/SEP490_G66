@@ -215,6 +215,9 @@ namespace OZE.Common.Models
 
         /// <summary>Tên giai đoạn kế hoạch tương ứng (nếu thuộc kế hoạch điều trị).</summary>
         public string? StageName { get; set; }
+
+        /// <summary>Buổi điều trị của dòng này (nếu thuộc kế hoạch), để ghép hoá đơn với từng buổi.</summary>
+        public long? TreatmentPlanStageId { get; set; }
     }
 }
 

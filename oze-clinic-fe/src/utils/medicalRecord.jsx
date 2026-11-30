@@ -35,3 +35,6 @@ export const nextSelection = (ui, list, target, newestId, urlHasId) => {
 };
 
 export const teethLinks = (teeth) => (/^\d/.test(String(teeth ?? "")) ? String(teeth).split(/,\s*/) : null);
+
+// When a plan session is booked: "dd/mm/yyyy · hh:mm – hh:mm", or "Chưa đặt lịch"
+export const bookingText = (stage) => (stage.booking ? [stage.booking.date, stage.booking.time].filter(Boolean).join(" · ") : "Chưa đặt lịch");
