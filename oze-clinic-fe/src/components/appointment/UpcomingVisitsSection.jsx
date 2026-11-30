@@ -6,7 +6,7 @@ import ListFooter from "@/components/ui/ListFooter";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import StatusBadge from "@/components/ui/StatusBadge";
 import usePagedList from "@/hooks/usePagedList";
-import { CHANGE_REQUEST_TYPE } from "@/services/appointmentChangeRequestService";
+import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE } from "@/services/appointmentChangeRequestService";
 import { cx } from "@/utils/cx";
 import { formatDate, formatMonthShort, formatTimeRange, formatWeekday, parseDateOnly } from "@/utils/format";
 import { PATIENT_APPOINTMENT_STATUS } from "@/utils/messages";
@@ -93,7 +93,14 @@ const VisitRow = ({ row, request, onRequest, onWithdraw }) => {
                             </span>
                         )}
                     </div>
-                    {request && (
+                    {request?.status === CHANGE_REQUEST_STATUS.WAITING_DOCTOR && (
+                        <div className="mt-3 rounded-lg border border-primary/30 bg-canvas px-3 py-2 text-body-sm">
+                            <p className="text-ink">
+                                <strong>Lịch hẹn đã huỷ.</strong> Bác sĩ đang xem xét yêu cầu ngừng buổi điều trị của bạn.
+                            </p>
+                        </div>
+                    )}
+                    {request?.status === CHANGE_REQUEST_STATUS.PENDING && (
                         <div className="mt-3 rounded-lg border border-primary/30 bg-canvas px-3 py-2 text-body-sm">
                             <p className="text-ink">
                                 <strong>Đã gửi yêu cầu {request.type === "Cancel" ? "huỷ" : "đổi lịch"}</strong> lúc {formatDate(request.createdAt)}
@@ -111,7 +118,7 @@ const VisitRow = ({ row, request, onRequest, onWithdraw }) => {
             </div>
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-end">
                 {request ? (
-                    <span className="badge badge-info">Đang chờ lễ tân xử lý</span>
+                    <span className="badge badge-info">{request.status === CHANGE_REQUEST_STATUS.WAITING_DOCTOR ? "Bác sĩ đang xem xét" : "Đang chờ lễ tân xử lý"}</span>
                 ) : row.appointment ? (
                     <StatusBadge status={row.appointment.status} labels={PATIENT_APPOINTMENT_STATUS} />
                 ) : (

@@ -19,7 +19,17 @@ namespace OZE.Domain.Entities
         public string? HandlerNote { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
 
+        // Cancelling a treatment session: the patient does not want the session any more (not just this date). Once the
+        // front desk cancels the visit, the doctor in charge (ReviewDoctorId) decides: keep the session, cancel it, or
+        // stop the plan (DoctorDecision).
+        public bool StopTreatment { get; set; }
+        public int? ReviewDoctorId { get; set; }
+        public string? DoctorDecision { get; set; }
+        public string? DoctorNote { get; set; }
+        public DateTimeOffset? DoctorHandledAt { get; set; }
+
         public virtual Patient Patient { get; set; } = null!;
+        public virtual StaffProfile? ReviewDoctor { get; set; }
         public virtual Appointment? Appointment { get; set; }
         public virtual TreatmentPlanStage? TreatmentPlanStage { get; set; }
     }
