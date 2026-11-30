@@ -104,8 +104,14 @@ const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNot
     const servicesChanged = Boolean(catalog) && JSON.stringify(params) !== JSON.stringify(startParams);
     // Without the catalog the services cannot be changed: the week is searched with the appointment's own services
     const baseParams = catalog ? params : catalogFailed ? appointmentServiceParams(target) : null;
-    // A plan session is searched as one: it keeps its length and, for minor surgery, the minor surgery room
-    const searchParams = baseParams && target.planSession?.stageId ? { ...baseParams, TreatmentPlanStageId: target.planSession.stageId } : baseParams;
+    // Same services: searched from the appointment itself (its services, its plan session, its own time free), as the
+    // reschedule does. New services: searched as picked, still leaving the appointment's own time free.
+    const ownServices = { ServiceId: [], VariantId: [], AppointmentId: target.id };
+    const searchParams = !baseParams
+        ? null
+        : !servicesChanged
+          ? ownServices
+          : { ...baseParams, AppointmentId: target.id, TreatmentPlanStageId: target.planSession?.stageId ?? undefined };
 
     const week = useRescheduleWeek(searchParams, { today, preferredDate, doctorId });
     const { day } = week;
