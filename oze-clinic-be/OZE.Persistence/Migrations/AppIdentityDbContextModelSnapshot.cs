@@ -455,6 +455,17 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
+                    b.Property<string>("DoctorDecision")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset?>("DoctorHandledAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DoctorNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<DateTimeOffset?>("HandledAt")
                         .HasColumnType("datetimeoffset");
 
@@ -487,12 +498,20 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("ReviewDoctorId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Pending");
+
+                    b.Property<bool>("StopTreatment")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<long?>("TreatmentPlanStageId")
                         .HasColumnType("bigint");
@@ -507,6 +526,9 @@ namespace OZE.Persistence.Migrations
 
                     b.HasIndex("TreatmentPlanStageId")
                         .HasDatabaseName("IX_AppointmentChangeRequests_TreatmentPlanStageId");
+
+                    b.HasIndex("ReviewDoctorId", "Status")
+                        .HasDatabaseName("IX_AppointmentChangeRequests_ReviewDoctor_Status");
 
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("IX_AppointmentChangeRequests_Status_CreatedAt");
@@ -3409,6 +3431,12 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_AppointmentChangeRequests_Patients");
 
+                    b.HasOne("OZE.Domain.Entities.StaffProfile", "ReviewDoctor")
+                        .WithMany()
+                        .HasForeignKey("ReviewDoctorId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_AppointmentChangeRequests_StaffProfiles_ReviewDoctor");
+
                     b.HasOne("OZE.Domain.Entities.TreatmentPlanStage", "TreatmentPlanStage")
                         .WithMany()
                         .HasForeignKey("TreatmentPlanStageId")
@@ -3418,6 +3446,8 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("Appointment");
 
                     b.Navigation("Patient");
+
+                    b.Navigation("ReviewDoctor");
 
                     b.Navigation("TreatmentPlanStage");
                 });

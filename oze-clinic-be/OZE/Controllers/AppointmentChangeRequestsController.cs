@@ -80,5 +80,41 @@ namespace OZE.Controllers
             var resolved = await _service.ResolveAsync(CurrentUserId ?? string.Empty, id, request, cancellationToken);
             return Ok(ApiResponse<AppointmentChangeRequestResponse>.SuccessResult(resolved, ErrorConstants.AppointmentChangeRequestMessage.Resolved));
         }
+
+        /// <summary>
+        /// Front desk: money of the plan the session belongs to (paid, still owed, deposit of the session).
+        /// </summary>
+        [Authorize(Roles = RoleConstants.ReceptionistRole + "," + RoleConstants.ClinicManagerRole)]
+        [HttpGet("{id:long}/finance")]
+        public async Task<ActionResult<ApiResponse<ChangeRequestFinanceResponse>>> GetFinanceAsync(long id, CancellationToken cancellationToken)
+        {
+            var finance = await _service.GetFinanceAsync(id, cancellationToken);
+            return Ok(ApiResponse<ChangeRequestFinanceResponse>.SuccessResult(finance));
+        }
+
+        /// <summary>
+        /// Doctor: requests to stop a treatment session waiting for the signed-in doctor's decision.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpGet("waiting-doctor")]
+        public async Task<ActionResult<ApiResponse<List<AppointmentChangeRequestResponse>>>> GetWaitingForDoctorAsync(CancellationToken cancellationToken)
+        {
+            var requests = await _service.GetWaitingForDoctorAsync(CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<List<AppointmentChangeRequestResponse>>.SuccessResult(requests));
+        }
+
+        /// <summary>
+        /// Doctor: keep the session, cancel it, or stop the plan; the patient and the front desk are notified.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpPost("{id:long}/decide")]
+        public async Task<ActionResult<ApiResponse<AppointmentChangeRequestResponse>>> DecideAsync(
+            long id,
+            [FromBody] DecideAppointmentChangeRequest request,
+            CancellationToken cancellationToken)
+        {
+            var decided = await _service.DecideAsync(CurrentUserId ?? string.Empty, id, request, cancellationToken);
+            return Ok(ApiResponse<AppointmentChangeRequestResponse>.SuccessResult(decided, ErrorConstants.AppointmentChangeRequestMessage.Decided));
+        }
     }
 }

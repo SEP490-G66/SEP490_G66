@@ -69,6 +69,7 @@ import SystemSettings from "../pages/admin/SystemSettings";
 import DoctorPatientRecordPage from "../pages/doctor/DoctorPatientRecordPage";
 import DoctorPatientsPage from "../pages/doctor/DoctorPatientsPage";
 import DoctorQueuePage from "../pages/doctor/DoctorQueuePage";
+import DoctorStopRequestsPage from "../pages/doctor/DoctorStopRequestsPage";
 import ExaminationPage from "../pages/doctor/examination/ExaminationPage";
 import ImagingReviewPage from "../pages/doctor/ImagingReviewPage";
 import ImagingCapturePage from "../pages/imagingTechnician/ImagingCapturePage";
@@ -285,6 +286,7 @@ const ROLE_PAGES = {
     ),
     [ROUTES.DOCTOR_EXAMINATION]: <ExaminationPage />,
     [ROUTES.DOCTOR_IMAGING_REVIEWS]: <ImagingReviewPage />,
+    [ROUTES.DOCTOR_STOP_REQUESTS]: <DoctorStopRequestsPage />,
     [ROUTES.TECHNICIAN_IMAGING_REQUESTS]: <ImagingCapturePage />,
     [ROUTES.TECHNICIAN_IMAGING_RESULTS]: <ImagingHistoryPage />,
     [ROUTES.ADMIN_ROOMS]: <RoomManagement />,

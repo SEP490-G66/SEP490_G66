@@ -291,6 +291,9 @@ namespace OZE.Common.Constants
             public const string ExaminationIdRequired = "Examination id is required to create a treatment plan.";
             public const string CannotCreateNewVersion = "Only proposed, approved, or in-progress treatment plans can be updated with a new version.";
             public const string StageAlreadyCompleted = "This treatment stage is already completed.";
+            public const string StageNotCancellable = "Only a session not started yet can be cancelled.";
+            public const string StageHasDeposit = "This session has a deposit. Refund it before cancelling the session.";
+            public const string PlanOutcomeRequired = "This is the last session left: choose whether the plan is completed or stopped.";
             public const string FollowUpAppointmentOrPlanRequired = "Either a previous appointment ID or a treatment plan ID is required.";
         }
         public static class AppointmentChangeRequestMessage
@@ -312,6 +315,11 @@ namespace OZE.Common.Constants
             public const string Created = "Request sent. The front desk will call you.";
             public const string Withdrawn = "Request withdrawn.";
             public const string Resolved = "Request handled.";
+            public const string NotWaitingDoctor = "This request is not waiting for the doctor.";
+            public const string NotReviewDoctor = "This request was sent to another doctor.";
+            public const string DecisionInvalid = "Please choose: keep the session, cancel the session or stop the plan.";
+            public const string DoctorNoteRequired = "Please enter the result of your review.";
+            public const string Decided = "Decision saved.";
         }
 
         public static class AppointmentMessage

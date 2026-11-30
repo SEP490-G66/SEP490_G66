@@ -7,9 +7,16 @@ import PageHeader from "@/components/ui/PageHeader";
 import PageLoadState from "@/components/ui/PageLoadState";
 import StatusTabs from "@/components/ui/StatusTabs";
 import useAsync from "@/hooks/useAsync";
-import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getChangeRequests, resolveChangeRequest } from "@/services/appointmentChangeRequestService";
+import {
+    CHANGE_REQUEST_STATUS,
+    CHANGE_REQUEST_TYPE,
+    DOCTOR_DECISION,
+    getChangeRequestFinance,
+    getChangeRequests,
+    resolveChangeRequest,
+} from "@/services/appointmentChangeRequestService";
 import { cx } from "@/utils/cx";
-import { formatDate, formatDateTime, formatTimeRange, formatWeekday } from "@/utils/format";
+import { formatCurrency, formatDate, formatDateTime, formatTimeRange, formatWeekday } from "@/utils/format";
 import { phoneText } from "@/components/reception/receptionUtils";
 import { RECEPTION_PATIENT_TABS, getReceptionPatientRoute } from "@/utils/routes";
 
@@ -22,6 +29,7 @@ const OUTCOMES = {
     [CHANGE_REQUEST_STATUS.KEPT]: { label: "Giữ lịch", badge: "badge-neutral", icon: RotateCcw, button: "btn-secondary", placeholder: "Ví dụ: đã gọi, bệnh nhân vẫn đến được" },
 };
 const DONE_LABELS = { ...OUTCOMES, [CHANGE_REQUEST_STATUS.WITHDRAWN]: { label: "Bệnh nhân rút yêu cầu", badge: "badge-neutral" } };
+const OPEN_STATUSES = [CHANGE_REQUEST_STATUS.PENDING, CHANGE_REQUEST_STATUS.WAITING_DOCTOR];
 
 const initials = (name) =>
     (name ?? "")
@@ -36,10 +44,73 @@ const visitWhat = (request) => {
     return request.isFollowUp ? "Tái khám bác sĩ hẹn" : "Lịch lễ tân đặt";
 };
 
+// The patient's choice when cancelling a treatment session
+const wishText = (request) => (request.stopTreatment ? "Không muốn làm buổi điều trị này nữa" : "Chỉ huỷ lần hẹn này");
+
+const DECISION_LABELS = {
+    [DOCTOR_DECISION.KEEP_SESSION]: "Bác sĩ giữ buổi điều trị",
+    [DOCTOR_DECISION.CANCEL_SESSION]: "Bác sĩ huỷ buổi điều trị",
+    [DOCTOR_DECISION.STOP_PLAN]: "Bác sĩ ngừng kế hoạch",
+};
+
+// Paid and still owed on the plan, deposit of the session: what cancelling leaves as it is
+const FinancePanel = ({ request, toDoctor }) => {
+    const state = useAsync(() => getChangeRequestFinance(request.id), [request.id]);
+    const data = state.value?.success ? state.value.data : null;
+    const deposit = data?.sessionDeposit ?? 0;
+    const results = [
+        "Huỷ lịch hẹn và trả giờ cho bác sĩ",
+        "Giữ nguyên hoá đơn và khoản còn phải thanh toán của các buổi trước",
+        toDoctor ? `Gửi yêu cầu cho ${request.reviewDoctorName ?? "bác sĩ phụ trách"} đánh giá; buổi điều trị giữ nguyên đến khi bác sĩ quyết định` : "Giữ buổi điều trị trong kế hoạch, chờ xếp lịch mới",
+        deposit > 0 ? `Giữ tiền đặt cọc ${formatCurrency(deposit)} của buổi này, không tự hoàn` : "Không phát sinh hoàn tiền",
+    ];
+    return (
+        <div className="flex flex-col gap-3">
+            <div>
+                <p className="label">Thông tin tài chính liên quan</p>
+                {state.loading ? (
+                    <p className="text-body-sm text-muted">Đang tải…</p>
+                ) : !data ? (
+                    <p className="text-body-sm text-danger">Không tải được thông tin tài chính.</p>
+                ) : (
+                    <dl className="divide-y divide-border rounded-lg border border-border text-body-sm">
+                        {[
+                            ["Đã thanh toán các buổi trước", data.paidAmount],
+                            ["Còn phải thanh toán các buổi trước", data.outstandingAmount],
+                            ["Đặt cọc của buổi đang huỷ", deposit],
+                        ].map(([label, amount]) => (
+                            <div key={label} className="flex justify-between gap-3 px-3 py-2">
+                                <dt className="text-body">{label}</dt>
+                                <dd className="num font-semibold text-ink">{formatCurrency(amount)}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                )}
+            </div>
+            <div>
+                <p className="label">Kết quả sau khi xác nhận</p>
+                <ul className="flex flex-col gap-1 text-body-sm text-ink">
+                    {results.map((text) => (
+                        <li key={text} className="flex gap-2">
+                            <span aria-hidden="true" className="font-bold text-success">
+                                ✓
+                            </span>
+                            {text}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        </div>
+    );
+};
+
 const ResolveDialog = ({ request, outcome, onClose, onDone }) => {
     const meta = OUTCOMES[outcome];
     const [note, setNote] = useState("");
     const [busy, setBusy] = useState(false);
+    // Cancelling a treatment session: what follows depends on what the patient chose
+    const session = outcome === CHANGE_REQUEST_STATUS.CANCELLED && request.type === CHANGE_REQUEST_TYPE.CANCEL && Boolean(request.stageNumber);
+    const toDoctor = session && request.stopTreatment;
     const submit = async (event) => {
         event.preventDefault();
         setBusy(true);
@@ -49,17 +120,32 @@ const ResolveDialog = ({ request, outcome, onClose, onDone }) => {
             toast.error(response.message);
             return;
         }
-        toast.success(response.message);
+        toast.success(toDoctor ? "Đã huỷ lịch hẹn và gửi yêu cầu cho bác sĩ." : response.message);
         onDone();
     };
     return (
-        <Modal title={meta.label} description={`${request.patientName} · ${request.visitTitle}`} onClose={onClose} closeDisabled={busy}>
+        <Modal
+            title={toDoctor ? "Huỷ lịch hẹn và gửi bác sĩ" : meta.label}
+            description={`${request.patientName} · ${request.visitTitle}`}
+            size={session ? "md" : undefined}
+            onClose={onClose}
+            closeDisabled={busy}
+        >
             <form noValidate onSubmit={submit} className="mt-5 flex flex-col gap-4">
                 {outcome === CHANGE_REQUEST_STATUS.RESCHEDULED && (
                     <p className="rounded-md bg-primary-softer px-3 py-2.5 text-body-sm text-ink">
                         Đổi giờ ở <strong>hồ sơ bệnh nhân → Lịch hẹn</strong> trước (hoặc đặt buổi điều trị), rồi ghi lại ở đây để bệnh nhân nhận thông báo.
                     </p>
                 )}
+                {session && (
+                    <p className="rounded-md bg-primary-softer px-3 py-2.5 text-body-sm text-ink">
+                        <span className="text-muted">Bệnh nhân muốn:</span> <strong>{wishText(request)}</strong>.{" "}
+                        {toDoctor
+                            ? "Lịch hẹn được huỷ và yêu cầu chuyển cho bác sĩ phụ trách; chờ kết quả của bác sĩ."
+                            : "Lịch hẹn được huỷ, buổi điều trị vẫn còn trong kế hoạch."}
+                    </p>
+                )}
+                {session && <FinancePanel request={request} toDoctor={toDoctor} />}
                 <div className="field">
                     <label htmlFor="resolve-note" className="label">
                         Ghi chú cho bệnh nhân <span className="font-normal text-muted">(không bắt buộc)</span>
@@ -72,7 +158,7 @@ const ResolveDialog = ({ request, outcome, onClose, onDone }) => {
                     </button>
                     <button type="submit" className={cx("btn", meta.button === "btn-secondary" ? "btn-primary" : meta.button)} disabled={busy}>
                         {busy && <span className="btn-spinner" aria-hidden="true" />}
-                        Xác nhận: {meta.label.toLowerCase()}
+                        {toDoctor ? "Huỷ lịch và gửi bác sĩ" : `Xác nhận: ${meta.label.toLowerCase()}`}
                     </button>
                 </div>
             </form>
@@ -82,7 +168,8 @@ const ResolveDialog = ({ request, outcome, onClose, onDone }) => {
 
 const RequestCard = ({ request, onResolve }) => {
     const cancel = request.type === CHANGE_REQUEST_TYPE.CANCEL;
-    const done = request.status !== CHANGE_REQUEST_STATUS.PENDING;
+    const done = !OPEN_STATUSES.includes(request.status);
+    const waitingDoctor = request.status === CHANGE_REQUEST_STATUS.WAITING_DOCTOR;
     const result = DONE_LABELS[request.status];
     const time = formatTimeRange(request.timeSlotStart, request.timeSlotEnd);
 
@@ -122,6 +209,11 @@ const RequestCard = ({ request, onResolve }) => {
                         {cancel ? <CalendarX2 className="size-3.5" aria-hidden="true" /> : <CalendarClock className="size-3.5" aria-hidden="true" />}
                         {cancel ? "XIN HUỶ" : "XIN ĐỔI LỊCH"}
                     </span>
+                    {cancel && request.stageNumber && (
+                        <p className="mt-1 text-body-sm text-ink">
+                            <span className="text-muted">Bệnh nhân muốn:</span> <strong>{wishText(request)}</strong>
+                        </p>
+                    )}
                     <p className="mt-1 text-body-sm text-ink">
                         <span className="text-muted">Lý do:</span> {request.reason}
                     </p>
@@ -139,11 +231,19 @@ const RequestCard = ({ request, onResolve }) => {
                 </div>
 
                 <div className="flex flex-wrap gap-2 lg:w-44 lg:flex-col">
-                    {done ? (
+                    {waitingDoctor ? (
+                        <div className="flex flex-col gap-1">
+                            <span className="badge badge-warning">Chờ bác sĩ xử lý</span>
+                            <p className="text-caption text-body">Lịch hẹn đã huỷ, đã gửi {request.reviewDoctorName ?? "bác sĩ phụ trách"}</p>
+                            {request.handledAt && <p className="text-caption text-muted">{formatDateTime(request.handledAt)}</p>}
+                        </div>
+                    ) : done ? (
                         <div className="flex flex-col gap-1">
                             <span className={cx("badge", result?.badge ?? "badge-neutral")}>{result?.label ?? request.status}</span>
+                            {request.doctorDecision && <p className="text-caption font-semibold text-ink">{DECISION_LABELS[request.doctorDecision]}</p>}
+                            {request.doctorNote && <p className="text-caption text-body">{request.doctorNote}</p>}
                             {request.handlerNote && <p className="text-caption text-body">{request.handlerNote}</p>}
-                            {request.handledAt && <p className="text-caption text-muted">{formatDateTime(request.handledAt)}</p>}
+                            {(request.doctorHandledAt ?? request.handledAt) && <p className="text-caption text-muted">{formatDateTime(request.doctorHandledAt ?? request.handledAt)}</p>}
                         </div>
                     ) : (
                         <>
@@ -180,8 +280,9 @@ const ReceptionChangeRequests = () => {
     const state = useAsync(() => getChangeRequests(), [version]);
     const status = state.loading ? "loading" : state.error || !state.value?.success ? "failed" : "ready";
     const all = status === "ready" ? state.value.data : [];
-    const open = all.filter((request) => request.status === CHANGE_REQUEST_STATUS.PENDING).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const done = all.filter((request) => request.status !== CHANGE_REQUEST_STATUS.PENDING);
+    // Waiting for the doctor stays in the open tab so the desk sees it until the doctor decides
+    const open = all.filter((request) => OPEN_STATUSES.includes(request.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const done = all.filter((request) => !OPEN_STATUSES.includes(request.status));
     const rows = tab === TAB.OPEN ? open : done;
     const reload = () => setVersion((current) => current + 1);
 
