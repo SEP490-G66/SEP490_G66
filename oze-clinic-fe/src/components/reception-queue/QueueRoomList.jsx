@@ -29,7 +29,12 @@ const QueueRoomList = ({ groups, selected, onSelect }) => (
                             <span className="flex min-w-0 flex-col gap-px">
                                 <span className="text-body font-semibold text-ink">{r.name ?? TEXT.NO_ROOM}</span>
                                 {r.staff && <span className="truncate text-body-sm font-semibold text-ink">{r.staff}</span>}
-                                <DutyBadge duty={r.duty} className="mt-1 w-fit" />
+                                {(r.session || r.duty) && (
+                                    <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                                        {r.session && <span className="text-body-sm text-muted">{TEXT.SESSION[r.session]}</span>}
+                                        <DutyBadge duty={r.duty} className="w-fit" />
+                                    </span>
+                                )}
                             </span>
                             <strong className="num font-heading text-heading-2 leading-none text-ink">{r.waiting}</strong>
                         </button>
