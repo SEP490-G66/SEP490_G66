@@ -29,6 +29,10 @@ namespace OZE.Common.Models
         public DateOnly Date { get; set; }
         public TimeOnly? TimeSlotStart { get; set; }
         public TimeOnly? TimeSlotEnd { get; set; }
+        // What actually happened: arrival at the desk, then the doctor starting and finishing the exam
+        public DateTimeOffset? CheckInAt { get; set; }
+        public DateTimeOffset? StartedAt { get; set; }
+        public DateTimeOffset? CompletedAt { get; set; }
         public string? DoctorName { get; set; }
         public List<string> Services { get; set; } = new();
         public string? ChiefComplaint { get; set; }
