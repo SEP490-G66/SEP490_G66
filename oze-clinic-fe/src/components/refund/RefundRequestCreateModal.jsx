@@ -1,17 +1,51 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Inbox, Info, Send } from "lucide-react";
+import { Link } from "react-router-dom";
 import Modal from "@/components/ui/Modal";
 import { createMyRefundRequest, getMyRefundableInvoices } from "@/services/refundRequestService";
 import { cx } from "@/utils/cx";
 import { formatCurrency } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE, REFUND_REQUEST_TEXT } from "@/utils/messages";
-import { REFUND_INVOICE_ID, REFUND_REASON_ID, REFUND_REASON_MAX, REFUND_SUBMIT_ID, classifySubmitError, invoiceOptionLabel, validateRefundForm } from "@/utils/refundRequest";
+import {
+    REFUND_AMOUNT_ID,
+    REFUND_CATEGORIES,
+    REFUND_CATEGORY_ID,
+    REFUND_CONFIRM_ID,
+    REFUND_INVOICE_ID,
+    REFUND_REASON_ID,
+    REFUND_REASON_MAX,
+    REFUND_SUBMIT_ID,
+    classifySubmitError,
+    firstErrorField,
+    invoiceOptionLabel,
+    validatePatientRefundForm,
+} from "@/utils/refundRequest";
+import { getPaymentHistoryRoute } from "@/utils/routes";
 
 const INVOICES_RETRY_ID = "refund-requests-invoices-retry";
 const CLOSE_TARGET = "close";
 const PICKED_ID = "refund-requests-invoice-picked";
 const REASON_HELP_ID = "refund-requests-reason-help";
 const INVOICE_HELP_ID = "refund-requests-invoice-help";
+const CATEGORY_HELP_ID = "refund-requests-category-help";
+const AMOUNT_HELP_ID = "refund-requests-amount-help";
+const CONFIRM_HELP_ID = "refund-requests-confirm-help";
+const FIELD_ID = { invoiceId: REFUND_INVOICE_ID, category: REFUND_CATEGORY_ID, amount: REFUND_AMOUNT_ID, reason: REFUND_REASON_ID, confirmed: REFUND_CONFIRM_ID };
+const EMPTY_FORM = { invoiceId: "", category: "", amount: "", reason: "", confirmed: false };
+
+const Figure = ({ label, value, tone }) => (
+    <div className="flex flex-col gap-0.5">
+        <span className="text-caption text-muted">{label}</span>
+        <span className={cx("num font-semibold", tone ?? "text-ink")}>{value}</span>
+    </div>
+);
+
+const FieldError = ({ id, text }) =>
+    text ? (
+        <p id={id} className="error-text">
+            {text}
+        </p>
+    ) : null;
 
 const isComposingKey = (event) => (event.key === "Enter" || event.key === "Escape") && (event.nativeEvent.isComposing || event.keyCode === 229);
 
@@ -22,7 +56,7 @@ const FormAlert = ({ text, className }) =>
         </div>
     ) : null;
 
-const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSendingChange, onUncertain, onCreated, onClose }) => {
+const RefundRequestCreateModal = ({ initialInvoiceId = null, navKey, isCurrentNav, onInvoicesLoaded, onSendingChange, onUncertain, onCreated, onClose }) => {
     const closeRef = useRef(null);
     const formRef = useRef(null);
     const sendingRef = useRef(false);
@@ -31,7 +65,7 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
     const appliedFocusRef = useRef(0);
 
     const [inv, setInv] = useState({ seq: 1, status: "loading", invoices: null });
-    const [form, setForm] = useState({ invoiceId: "", reason: "" });
+    const [form, setForm] = useState(() => ({ ...EMPTY_FORM, invoiceId: initialInvoiceId ? String(initialInvoiceId) : "" }));
     const [errors, setErrors] = useState({});
     const [sending, setSending] = useState(false);
     const [focusTarget, setFocusTarget] = useState(null);
@@ -102,9 +136,9 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
         clearError("invoiceId", "form");
     };
 
-    const changeReason = (event) => {
-        setForm((current) => ({ ...current, reason: event.target.value }));
-        clearError("reason");
+    const change = (key, value) => {
+        setForm((current) => ({ ...current, [key]: value }));
+        clearError(key);
     };
 
     const handleFailure = (result) => {
@@ -112,7 +146,7 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
         if (outcome.uncertain) onUncertain();
         if (outcome.kind === "field") {
             setErrors(outcome.fields);
-            requestFocus(REFUND_REASON_ID);
+            requestFocus(FIELD_ID[firstErrorField(outcome.fields)] ?? REFUND_REASON_ID);
             return;
         }
         setErrors({ form: outcome.form });
@@ -123,10 +157,10 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
     const submit = async (event) => {
         event.preventDefault();
         if (sendingRef.current || !ready) return;
-        const found = validateRefundForm(form);
+        const found = validatePatientRefundForm(form, selected?.paidAmount);
         if (Object.keys(found).length) {
             setErrors(found);
-            requestFocus(found.invoiceId ? REFUND_INVOICE_ID : REFUND_REASON_ID);
+            requestFocus(FIELD_ID[firstErrorField(found)]);
             return;
         }
         sendingRef.current = true;
@@ -140,7 +174,10 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
         let result = null;
         let failed = false;
         try {
-            result = await createMyRefundRequest({ invoiceId: Number(form.invoiceId), reason: form.reason.normalize("NFC").trim() }, { signal: controller.signal });
+            result = await createMyRefundRequest(
+                { invoiceId: Number(form.invoiceId), reasonCategory: form.category, requestedAmount: Number(form.amount), reason: form.reason.normalize("NFC").trim() },
+                { signal: controller.signal },
+            );
         } catch (error) {
             failed = error?.name !== "AbortError";
         } finally {
@@ -240,47 +277,110 @@ const RefundRequestCreateModal = ({ navKey, isCurrentNav, onInvoicesLoaded, onSe
                             </option>
                         ))}
                     </select>
-                    {errors.invoiceId && (
-                        <p id={INVOICE_HELP_ID} className="error-text">
-                            {errors.invoiceId}
-                        </p>
-                    )}
-                    {selected && !errors.invoiceId && (
-                        <div id={PICKED_ID} className="rounded-lg border border-primary bg-primary-soft px-3 py-2.5 text-body-sm">
-                            <p className="font-semibold text-ink">{selected.accountName}</p>
-                            <p className="num text-caption text-muted">{REFUND_REQUEST_TEXT.INVOICE_PICKED(selected.doctorName, formatCurrency(selected.paidAmount))}</p>
+                    <FieldError id={INVOICE_HELP_ID} text={errors.invoiceId} />
+                </div>
+                {selected && (
+                    <div id={PICKED_ID} className="flex flex-col gap-3 rounded-lg border border-primary/30 bg-primary-soft/60 p-4">
+                        <div>
+                            <p className="font-semibold text-ink">{selected.invoiceNumber ?? selected.accountName}</p>
+                            <p className="text-caption text-muted">{[selected.date, selected.accountName, selected.doctorName].filter(Boolean).join(" · ")}</p>
                         </div>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <Figure label="Giá trị hoá đơn" value={formatCurrency(selected.finalAmount)} />
+                            <Figure label="Đã thanh toán" value={formatCurrency(selected.paidAmount)} tone="text-success" />
+                            <Figure label="Còn phải trả" value={formatCurrency(selected.remainingAmount)} tone={selected.remainingAmount > 0 ? "text-warning" : undefined} />
+                            <Figure label="Giới hạn đề nghị" value={formatCurrency(selected.paidAmount)} tone="text-primary" />
+                        </div>
+                        <Link to={getPaymentHistoryRoute(selected.invoiceId)} className="self-start text-sm font-semibold text-primary hover:underline">
+                            Xem chi tiết hoá đơn
+                        </Link>
+                    </div>
+                )}
+                <div className="field">
+                    <label htmlFor={REFUND_CATEGORY_ID} className="label label-required">
+                        Lý do yêu cầu
+                    </label>
+                    <select
+                        id={REFUND_CATEGORY_ID}
+                        className={cx("input", errors.category && "input-error")}
+                        value={form.category}
+                        disabled={sending}
+                        aria-invalid={Boolean(errors.category)}
+                        aria-describedby={errors.category ? CATEGORY_HELP_ID : undefined}
+                        onChange={(event) => change("category", event.target.value)}
+                    >
+                        <option value="">Chọn lý do</option>
+                        {REFUND_CATEGORIES.map((category) => (
+                            <option key={category} value={category}>
+                                {category}
+                            </option>
+                        ))}
+                    </select>
+                    <FieldError id={CATEGORY_HELP_ID} text={errors.category} />
+                </div>
+                <div className="field">
+                    <label htmlFor={REFUND_AMOUNT_ID} className="label label-required">
+                        Số tiền đề nghị hoàn (đ)
+                    </label>
+                    <input
+                        id={REFUND_AMOUNT_ID}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={selected?.paidAmount}
+                        step={1}
+                        className={cx("input num", errors.amount && "input-error")}
+                        value={form.amount}
+                        disabled={sending}
+                        aria-invalid={Boolean(errors.amount)}
+                        aria-describedby={errors.amount ? AMOUNT_HELP_ID : undefined}
+                        onChange={(event) => change("amount", event.target.value)}
+                    />
+                    {errors.amount ? (
+                        <FieldError id={AMOUNT_HELP_ID} text={errors.amount} />
+                    ) : (
+                        selected && <p className="num help-text">Tối đa {formatCurrency(selected.paidAmount)} · không phải số tiền được duyệt.</p>
                     )}
                 </div>
                 <div className="field">
                     <label htmlFor={REFUND_REASON_ID} className="label label-required">
-                        {REFUND_REQUEST_TEXT.REASON_LABEL}
+                        Mô tả chi tiết
                     </label>
                     <textarea
                         id={REFUND_REASON_ID}
+                        rows={3}
                         className={cx("input", errors.reason && "input-error")}
                         maxLength={REFUND_REASON_MAX}
                         value={form.reason}
                         disabled={sending}
-                        placeholder={REFUND_REQUEST_TEXT.REASON_PLACEHOLDER}
                         aria-invalid={Boolean(errors.reason)}
                         aria-describedby={errors.reason ? REASON_HELP_ID : undefined}
-                        onChange={changeReason}
+                        onChange={(event) => change("reason", event.target.value)}
                     />
                     <div className="flex justify-between gap-2">
-                        {errors.reason ? (
-                            <p id={REASON_HELP_ID} className="error-text">
-                                {errors.reason}
-                            </p>
-                        ) : (
-                            <span />
-                        )}
+                        {errors.reason ? <FieldError id={REASON_HELP_ID} text={errors.reason} /> : <span />}
                         <span className="num help-text">{REFUND_REQUEST_TEXT.REASON_COUNT(form.reason.length, REFUND_REASON_MAX)}</span>
                     </div>
                 </div>
                 <div className="alert alert-info">
                     <Info className="size-4" aria-hidden="true" />
                     <div>{REFUND_REQUEST_TEXT.NOTICE}</div>
+                </div>
+                <div className="field">
+                    <label htmlFor={REFUND_CONFIRM_ID} className="flex items-center gap-2 text-sm text-ink">
+                        <input
+                            id={REFUND_CONFIRM_ID}
+                            type="checkbox"
+                            className="size-4 accent-primary"
+                            checked={form.confirmed}
+                            disabled={sending}
+                            aria-invalid={Boolean(errors.confirmed)}
+                            aria-describedby={errors.confirmed ? CONFIRM_HELP_ID : undefined}
+                            onChange={(event) => change("confirmed", event.target.checked)}
+                        />
+                        Tôi xác nhận thông tin đề nghị là chính xác.
+                    </label>
+                    <FieldError id={CONFIRM_HELP_ID} text={errors.confirmed} />
                 </div>
                 <FormAlert text={errors.form} />
                 <div className="flex justify-end gap-2">

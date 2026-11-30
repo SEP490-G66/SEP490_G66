@@ -216,7 +216,8 @@ namespace OZE.Application.Services
                     Amount = payment.Amount,
                     PaymentMethod = payment.PaymentMethod,
                     PaymentStatus = payment.PaymentStatus,
-                    PaidAt = payment.PaidAt ?? payment.CreatedAt
+                    PaidAt = payment.PaidAt ?? payment.CreatedAt,
+                    ReceiptCode = payment.ReceiptCode
                 }).ToList();
 
         private static List<PatientRefundRequestResponse> ToRefunds(Invoice invoice) =>
