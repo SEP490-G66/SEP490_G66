@@ -15,6 +15,10 @@ namespace OZE.Common.Models
         // and a minor surgery session is held in a minor surgery room. Left out, the booking is an exam visit of one slot.
         public long? TreatmentPlanStageId { get; set; }
 
+        // Moving an existing appointment: with no ServiceId / VariantId sent, its own services and plan session are used
+        // (as the reschedule itself does), and its current time does not count as taken
+        public long? AppointmentId { get; set; }
+
         [Required]
         public DateOnly? From { get; set; }
 

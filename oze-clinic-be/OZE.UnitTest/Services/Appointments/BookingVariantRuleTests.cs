@@ -45,6 +45,23 @@ namespace OZE.UnitTest.Services.Appointments
             error.Which.Message.Should().Be(string.Format(ErrorConstants.AppointmentMessage.VariantRequired, "Nieng rang"));
         }
 
+        // Moving an appointment that holds a service now needing a variant: the free slots use the services it holds,
+        // like the reschedule, instead of refusing them as a new booking would
+        [Fact]
+        public async Task GetAvailableSlotsAsync_ShouldUseTheAppointmentServices_WhenMovingAnAppointment()
+        {
+            var braces = Braces();
+            var appointment = new Appointment { Id = 500, Status = AppointmentConstants.ConfirmedStatus };
+            appointment.ServiceItems.Add(new AppointmentServiceItem { ServiceId = 7, Service = braces });
+            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(500, It.IsAny<CancellationToken>())).ReturnsAsync(appointment);
+
+            var act = () => _service.GetAvailableSlotsAsync(new AvailableSlotRequest { AppointmentId = 500, Date = DateOnly.FromDateTime(ClinicClock.Today).AddDays(1) });
+
+            var error = await Record.ExceptionAsync(act);
+            error?.Message.Should().NotBe(string.Format(ErrorConstants.AppointmentMessage.VariantRequired, "Nieng rang"));
+            _appointmentRepoMock.Verify(r => r.GetServicesByIdsAsync(It.IsAny<IReadOnlyCollection<int>>()), Times.Never);
+        }
+
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldThrow_WhenTwoVariantsOfOneServiceArePicked()
         {

@@ -15,7 +15,7 @@ import BookingStateBox from "@/components/booking/BookingStateBox";
 import PageHeader from "@/components/ui/PageHeader";
 import useAsync from "@/hooks/useAsync";
 import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getMyChangeRequests, withdrawChangeRequest } from "@/services/appointmentChangeRequestService";
-import { appointmentServiceParams, getMyAppointments } from "@/services/appointmentService";
+import { getMyAppointments } from "@/services/appointmentService";
 import { getMyTreatmentPlans } from "@/services/medicalBookService";
 import { formatDate, formatTimeRange, formatWeekday } from "@/utils/format";
 import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
@@ -69,7 +69,8 @@ const visitOfRow = (row) => ({
     isSession: Boolean(row.stage || row.appointment?.planSession),
     // Free slots are looked up with the visit's services and its doctor (none: the clinic picks one)
     date: row.date || null,
-    services: row.appointment ? appointmentServiceParams(row.appointment) : { ServiceId: row.stage?.serviceId ? [row.stage.serviceId] : [], VariantId: [] },
+    // A booked visit is searched from the appointment itself (its services and plan session, its own time free)
+    services: row.appointment ? { ServiceId: [], VariantId: [], AppointmentId: row.appointment.id } : { ServiceId: row.stage?.serviceId ? [row.stage.serviceId] : [], VariantId: [] },
     doctorId: row.appointment ? (row.appointment.doctorId ?? null) : (row.stage?.doctorId ?? null),
 });
 
