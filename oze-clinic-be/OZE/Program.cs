@@ -37,6 +37,8 @@ builder.Services.AddEndpointsApiExplorer();
 // 2. Add Clean Architecture Layers
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddApplication(builder.Configuration);
+// The clinic manager may set a fake clinic time on the admin screen only on a test server
+builder.Services.AddSingleton(new ClinicClockOptions { AllowFake = builder.Environment.IsDevelopment() });
 
 // Reverse proxy + CORS settings (env: ReverseProxy__*, Cors__AllowedOrigins__*)
 builder.Services.Configure<ReverseProxySettings>(builder.Configuration.GetSection(ReverseProxySettings.SectionName));
@@ -269,6 +271,16 @@ app.UseMiddleware<OZE.ProjectBase.Middlewares.SlowRequestLoggingMiddleware>();
 using (var scope = app.Services.CreateScope())
 {
     var services = scope.ServiceProvider;
+    try
+    {
+        // The fake time set on the admin screen wins over Clinic:FakeNow, and is in force before seeding
+        await services.GetRequiredService<OZE.Application.Interfaces.IClinicClockService>().ApplySavedAsync();
+    }
+    catch (Exception ex)
+    {
+        clockLogger.LogWarning(ex, "Could not read the saved clinic time; the configured clock is used.");
+    }
+
     try
     {
         await DatabaseSeeder.SeedAsync(services, app.Environment.IsDevelopment());

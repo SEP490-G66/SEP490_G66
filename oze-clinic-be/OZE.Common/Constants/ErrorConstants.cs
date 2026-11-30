@@ -228,6 +228,15 @@ namespace OZE.Common.Constants
             public const string ServiceCodeNotFound = "No active service has this code.";
         }
 
+        // Fake clinic time (clinic manager, test servers only)
+        public static class ClinicClockMessage
+        {
+            public const string NotAllowed = "The clinic time can only be changed on a test server.";
+            public const string TimeRequired = "Please choose a date and time.";
+            public const string InvalidTime = "The date and time are not valid; use yyyy-MM-dd HH:mm.";
+            public const string InvalidMode = "The mode must be Frozen or Running.";
+        }
+
         // Audit log, read only (clinic manager)
         public static class AuditLogMessage
         {

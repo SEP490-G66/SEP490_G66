@@ -2,7 +2,9 @@ import { useParams } from "react-router-dom";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ImagingPanel from "@/components/medicalRecord/ImagingPanel";
 import { DiagnosisTable, PrescriptionTable, TreatmentDoneTable } from "@/components/medicalRecord/VisitDetailTables";
+import VisitHero from "@/components/medicalRecord/VisitHero";
 import VisitInfoCard from "@/components/medicalRecord/VisitInfoCard";
+import VisitPlanReference from "@/components/medicalRecord/VisitPlanReference";
 import { NextStepCard, VisitPaymentsCard } from "@/components/medicalRecord/VisitSideCards";
 import PageHeader from "@/components/ui/PageHeader";
 import PageLoadState from "@/components/ui/PageLoadState";
@@ -20,14 +22,8 @@ const historyText = (history, key) =>
 
 const usageText = (item) => [[item.dosage, item.frequency].filter(Boolean).join(" · "), item.duration, item.instructions].filter(Boolean).join(", ");
 
-// Plan stage still to do, else the follow-up the doctor set at this visit.
-const getNextStep = (visit, plans) => {
-    const plan = plans.find((item) => item.id === visit.plan);
-    const stage = plan?.stages.find((item) => item.status === "next");
-    if (plan && stage) return { title: `Buổi ${stage.number} · ${stage.name}`, line: plan.variant, planId: plan.id };
-    if (visit.next.text) return { title: "Hẹn tái khám", line: visit.next.text, planId: plan?.id ?? null };
-    return null;
-};
+// Only the follow-up the doctor set at this visit: the plan and its sessions are shown under "Nội dung điều trị đã thực hiện"
+const getNextStep = (visit) => (visit.next.text ? { title: "Hẹn tái khám", line: visit.next.text, planId: null } : null);
 
 // "Chi tiết lần khám" (Figma): visit info, diagnoses, treatment done, prescription; next step, invoices and films on the side.
 // TODO(api): ICD code, tooth and result per line are not returned yet, so those columns stay hidden.
@@ -47,27 +43,29 @@ const VisitDetail = () => {
         );
     }
 
-    const { history, plans, films } = book.data;
-    const nextStep = getNextStep(visit, plans);
+    const { history, films } = book.data;
+    const nextStep = getNextStep(visit);
     const visitFilms = films.filter((film) => film.visit === visit.id);
 
     return (
         <>
-            <PageHeader title={`Lần khám ${visit.date}`} crumb={`Lần khám ${visit.date}`} description={visit.service} back={BACK} />
+            <VisitHero back={BACK} visit={visit} />
             <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <div className="flex min-w-0 flex-col gap-5">
                     <VisitInfoCard
                         visit={{
                             date: visit.isoDate,
                             doctorName: visit.doctor,
-                            serviceName: visit.service,
+                            services: visit.done,
                             history: historyText(history, "dental"),
                             conditions: historyText(history, "disease"),
                             allergies: historyText(history, "allergy"),
                         }}
                     />
                     <DiagnosisTable diagnoses={visit.diag ? visit.diag.split("; ").map((description) => ({ description })) : []} />
-                    <TreatmentDoneTable procedures={visit.done.map((content) => ({ content }))} />
+                    <TreatmentDoneTable procedures={visit.done.map((content) => ({ content }))}>
+                        {visit.planLink && <VisitPlanReference link={visit.planLink} />}
+                    </TreatmentDoneTable>
                     <PrescriptionTable
                         prescriptions={visit.prescriptions.flatMap((prescription) => prescription.items.map((item) => ({ name: item.medicationName ?? "", usage: usageText(item), quantity: item.quantity ?? "" })))}
                     />

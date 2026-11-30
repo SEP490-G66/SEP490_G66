@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { toast } from "react-toastify";
+import ClinicClockPanel from "@/components/config/ClinicClockPanel";
 import ConfigActionBar from "@/components/config/ConfigActionBar";
 import ConfigSection from "@/components/config/ConfigSection";
 import SaveConfigPopup from "@/components/popup/config/SaveConfigPopup";
@@ -95,6 +96,8 @@ const SystemSettings = () => {
                     <h1 className="page-title">Cấu hình hệ thống</h1>
                 </div>
             </div>
+
+            <ClinicClockPanel />
 
             <SearchInput
                 id="config-search"

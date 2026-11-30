@@ -127,6 +127,7 @@ namespace OZE.Application
             services.AddScoped<IAuditLogService, AuditLogService>();
             services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
             services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
+            services.AddScoped<IClinicClockService, ClinicClockService>();
             services.AddHostedService<OZE.Application.BackgroundServices.FollowUpReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.PaymentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.AppointmentReminderBackgroundService>();

@@ -111,3 +111,22 @@ export const saveSystemConfigs = async (values, saved) => {
         message: failed ? `Không lưu được ${failed} cấu hình, vui lòng kiểm tra lại.` : "Lưu cấu hình thành công!",
     };
 };
+
+// ----- Fake clinic time (api/clinic/clock, ClinicManager, test servers only) -----
+
+const CLOCK_MESSAGES = {
+    "The clinic time can only be changed on a test server.": "Chỉ đổi được giờ hệ thống trên máy chủ thử nghiệm.",
+    "Please choose a date and time.": "Vui lòng chọn ngày và giờ.",
+    "The date and time are not valid; use yyyy-MM-dd HH:mm.": "Ngày giờ không hợp lệ.",
+    "The mode must be Frozen or Running.": "Vui lòng chọn Đứng yên hoặc Chạy tiếp.",
+};
+
+const clockResult = (result) => (result.success ? result : { ...result, message: CLOCK_MESSAGES[result.message] ?? toVietnamese(result.message) });
+
+// { allowed, isFake, isFrozen, clinicTime, fakeFrom, mode, setAt }
+export const getClinicClock = async () => clockResult(await call(() => api.get("/api/clinic/clock")));
+
+// date "yyyy-MM-dd", time "HH:mm", mode "Frozen" | "Running"
+export const setClinicClock = async ({ date, time, mode }) => clockResult(await call(() => api.put("/api/clinic/clock", { fakeNow: `${date} ${time}`, mode })));
+
+export const clearClinicClock = async () => clockResult(await call(() => api.delete("/api/clinic/clock")));
