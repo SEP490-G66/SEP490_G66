@@ -248,18 +248,22 @@ namespace OZE.Application.Services
         private static PatientBookExaminationResponse ToBookExamination(OZE.Domain.Entities.Examination exam, List<OZE.Domain.Entities.TreatmentPlan> plans)
         {
             var date = exam.Appointment.AppointmentDate;
+            // The exam queue turn of this visit: its number and when the doctor actually started and finished
+            var turn = exam.Appointment.QueueEntries
+                .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled)
+                .OrderByDescending(q => q.CreatedAt)
+                .FirstOrDefault();
             return new PatientBookExaminationResponse
             {
                 Id = exam.Id,
                 AppointmentId = exam.AppointmentId,
-                QueueNumber = exam.Appointment.QueueEntries
-                    .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled)
-                    .OrderByDescending(q => q.CreatedAt)
-                    .Select(q => (int?)q.QueueNumber)
-                    .FirstOrDefault(),
+                QueueNumber = turn?.QueueNumber,
                 Date = date,
                 TimeSlotStart = exam.Appointment.TimeSlotStart,
                 TimeSlotEnd = exam.Appointment.TimeSlotEnd,
+                CheckInAt = exam.Appointment.CheckInAt,
+                StartedAt = turn?.StartedAt,
+                CompletedAt = turn?.CompletedAt,
                 DoctorName = exam.Doctor?.FullName,
                 Services = exam.Appointment.ServiceItems
                     .Select(i => i.Variant == null ? i.Service.ServiceName : $"{i.Service.ServiceName} · {i.Variant.VariantName}")

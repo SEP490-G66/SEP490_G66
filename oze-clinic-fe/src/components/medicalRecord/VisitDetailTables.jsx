@@ -7,9 +7,10 @@ import { cx } from "@/utils/cx";
 
 const Badge = ({ value }) => (value ? <span className={cx("badge", value.badge)}>{value.label}</span> : null);
 
-const Section = ({ id, title, columns, rows, empty, rowKey }) => (
+const Section = ({ id, title, columns, rows, empty, rowKey, children }) => (
     <DashboardSection id={id} title={title}>
         <DataTable columns={columns} rows={rows} rowKey={rowKey} labelledBy={id} empty={empty} />
+        {children}
     </DashboardSection>
 );
 
@@ -29,8 +30,8 @@ export const DiagnosisTable = ({ diagnoses = [] }) => (
     />
 );
 
-// procedures: [{ tooth, content, result: { label, badge } }]
-export const TreatmentDoneTable = ({ procedures = [] }) => (
+// procedures: [{ tooth, content, result: { label, badge } }]; children: shown under the table (the plan of the visit)
+export const TreatmentDoneTable = ({ procedures = [], children }) => (
     <Section
         id="visit-procedures-title"
         title="Nội dung điều trị đã thực hiện"
@@ -42,7 +43,9 @@ export const TreatmentDoneTable = ({ procedures = [] }) => (
             { key: "content", label: "Nội dung", primary: true },
             { key: "result", label: "Kết quả", align: "right", optional: true, render: (row) => <Badge value={row.result} /> },
         ]}
-    />
+    >
+        {children}
+    </Section>
 );
 
 // prescriptions: [{ name, usage, quantity }]

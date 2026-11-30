@@ -26,6 +26,7 @@ const UPCOMING_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIR
 const toNumber = (value) => Number(value) || 0;
 const list = (value) => (Array.isArray(value) ? value : []);
 const clinicDate = (value) => (value ? getClinicDateTimeParts(new Date(value)).date : "");
+const clinicTime = (value) => (value ? getClinicDateTimeParts(new Date(value)).time.slice(0, 5) : "");
 
 const toProfile = (book) => ({
     name: book.fullName ?? "",
@@ -61,6 +62,8 @@ const toVisit = (exam, invoicesByAppointment) => {
         date: formatDate(exam.date),
         wd: formatWeekday(exam.date),
         time: formatTimeRange(exam.timeSlotStart, exam.timeSlotEnd),
+        // Recorded times of the visit (clinic time, HH:mm): check-in at the desk, then the exam start and end
+        actual: { checkIn: clinicTime(exam.checkInAt), start: clinicTime(exam.startedAt), end: clinicTime(exam.completedAt) },
         service: services.join(", "),
         doctor: exam.doctorName ?? "",
         reason: exam.chiefComplaint ?? "",
@@ -209,17 +212,47 @@ const toUpcoming = (appointments) => {
         }));
 };
 
+// The plan a visit belongs to: the session done that day (same day, in one of its plans), else the plan made at the visit.
+// { planId, name, status, made, stageNumber, stageName, done, total } or null
+const planLinkOf = (visit, plans) => {
+    const own = plans.filter((plan) => visit.plans.includes(plan.id));
+    let plan = null;
+    let stage = null;
+    for (const item of own) {
+        stage = item.stages.find((row) => row.actualDate === visit.isoDate && row.status === "done") ?? null;
+        if (stage) {
+            plan = item;
+            break;
+        }
+    }
+    plan ??= plans.find((item) => item.examinationId === visit.id) ?? null;
+    if (!plan) return null;
+    const counted = plan.stages.filter((row) => !row.cancelled);
+    return {
+        planId: plan.id,
+        name: plan.variant,
+        status: plan.status,
+        made: plan.examinationId === visit.id,
+        stageNumber: stage?.number ?? null,
+        stageName: stage?.name ?? null,
+        done: counted.filter((row) => row.status === "done").length,
+        total: counted.length,
+    };
+};
+
 export const toMedicalRecord = (book, { invoices = [], appointments = [] } = {}) => {
     const invoicesByAppointment = new Map();
     for (const invoice of invoices.filter((item) => item.appointmentId != null)) invoicesByAppointment.set(invoice.appointmentId, [...(invoicesByAppointment.get(invoice.appointmentId) ?? []), invoice]);
     const visits = list(book.examinations).map((exam) => toVisit(exam, invoicesByAppointment));
+    const plans = list(book.treatmentPlans).map((plan) => toPlan(plan, visits));
+    for (const visit of visits) visit.planLink = planLinkOf(visit, plans);
     return {
         clinic: CLINIC,
         patient: { code: book.patientCode ?? "" },
         profile: toProfile(book),
         visits,
         upcoming: toUpcoming(appointments),
-        plans: list(book.treatmentPlans).map((plan) => toPlan(plan, visits)),
+        plans,
         films: list(book.films).map(toFilm),
         chart: [...list(book.chart).map(toChartEntry), ...list(book.toothFindings).map(toFinding)],
         history: toHistory(list(book.history)),
