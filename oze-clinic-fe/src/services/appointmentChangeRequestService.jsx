@@ -10,7 +10,17 @@ import { call } from "./receptionService";
 // visitTitle, doctorName, planName, stageNumber, totalStages, isFollowUp }.
 
 export const CHANGE_REQUEST_TYPE = { RESCHEDULE: "Reschedule", CANCEL: "Cancel" };
-export const CHANGE_REQUEST_STATUS = { PENDING: "Pending", RESCHEDULED: "Rescheduled", CANCELLED: "Cancelled", KEPT: "Kept", WITHDRAWN: "Withdrawn" };
+// WAITING_DOCTOR: the visit is cancelled and the doctor in charge decides about the session the patient does not want
+export const CHANGE_REQUEST_STATUS = {
+    PENDING: "Pending",
+    WAITING_DOCTOR: "WaitingDoctor",
+    RESCHEDULED: "Rescheduled",
+    CANCELLED: "Cancelled",
+    KEPT: "Kept",
+    WITHDRAWN: "Withdrawn",
+};
+// What the doctor decided (DoctorDecision)
+export const DOCTOR_DECISION = { KEEP_SESSION: "KeepSession", CANCEL_SESSION: "CancelSession", STOP_PLAN: "StopPlan" };
 
 const MESSAGES = [
     [/choose the visit/i, "Chọn lần đến cần đổi."],
@@ -27,6 +37,15 @@ const MESSAGES = [
     [/already been handled/i, "Yêu cầu này đã được xử lý."],
     [/choose what was done/i, "Chọn kết quả xử lý."],
     [/Patient profile not found/i, "Tài khoản chưa được liên kết với hồ sơ bệnh nhân."],
+    [/not waiting for the doctor/i, "Yêu cầu này không còn chờ bác sĩ xử lý."],
+    [/sent to another doctor/i, "Yêu cầu này được gửi cho bác sĩ khác."],
+    [/keep the session, cancel the session or stop the plan/i, "Chọn phương án xử lý."],
+    [/result of your review/i, "Nhập kết quả đánh giá và tư vấn."],
+    [/last session left/i, "Đây là buổi cuối cùng còn lại: chọn kế hoạch hoàn thành hay ngừng điều trị."],
+    [/has a deposit/i, "Buổi này có tiền đặt cọc. Xử lý hoàn tiền trước khi huỷ buổi."],
+    [/Only a session not started yet/i, "Chỉ huỷ được buổi chưa bắt đầu."],
+    [/already completed or cancelled/i, "Kế hoạch đã hoàn thành hoặc đã huỷ."],
+    [/still in progress/i, "Có buổi đang làm dở, hoàn thành buổi đó trước khi ngừng kế hoạch."],
 ];
 
 const translate = (response) => {
@@ -43,12 +62,13 @@ const listOf = (response) => (response.success ? { ...response, data: response.d
 export const getMyChangeRequests = async () => listOf(translate(await call(() => api.get("/api/appointment-change-requests/my", PATIENT_CALL))));
 
 // target: { appointmentId } or { treatmentPlanStageId }. type: CHANGE_REQUEST_TYPE. preferredTimes: ["07/12 · Sáng"].
-export const sendChangeRequest = async ({ appointmentId = null, treatmentPlanStageId = null, type, reason, preferredTimes = [], note = "" }) => {
+// stopTreatment: cancelling a treatment session the patient does not want any more (not just this date).
+export const sendChangeRequest = async ({ appointmentId = null, treatmentPlanStageId = null, type, reason, preferredTimes = [], note = "", stopTreatment = false }) => {
     const response = translate(
         await call(() =>
             api.post(
                 "/api/appointment-change-requests",
-                { appointmentId, treatmentPlanStageId, type, reason: reason.trim(), preferredTimes, note: note.trim() || null },
+                { appointmentId, treatmentPlanStageId, type, reason: reason.trim(), preferredTimes, note: note.trim() || null, stopTreatment },
                 PATIENT_CALL,
             ),
         ),
@@ -67,8 +87,24 @@ export const withdrawChangeRequest = async (id) => {
 export const getChangeRequests = async (status = "") =>
     listOf(translate(await call(() => api.get("/api/appointment-change-requests", { params: status ? { status } : {} }))));
 
-// outcome: RESCHEDULED | CANCELLED | KEPT. note: what was agreed with the patient.
+// outcome: RESCHEDULED | CANCELLED | KEPT. note: what was agreed with the patient. A request to stop a treatment
+// session cancelled here goes to the doctor in charge (WAITING_DOCTOR).
 export const resolveChangeRequest = async (id, { outcome, note = "" }) => {
     const response = translate(await call(() => api.post(`/api/appointment-change-requests/${id}/resolve`, { outcome, note: note.trim() || null })));
     return response.success ? { ...response, message: "Đã ghi nhận, bệnh nhân sẽ nhận được thông báo." } : response;
+};
+
+// Money of the plan the session belongs to: { paidAmount, outstandingAmount, sessionDeposit }
+export const getChangeRequestFinance = async (id) => translate(await call(() => api.get(`/api/appointment-change-requests/${id}/finance`)));
+
+// ---- Doctor ----
+
+// Requests to stop a treatment session waiting for the signed-in doctor
+export const getWaitingDoctorRequests = async () => listOf(translate(await call(() => api.get("/api/appointment-change-requests/waiting-doctor"))));
+
+// decision: DOCTOR_DECISION. note: result of the review (required). planOutcome: "Completed" | "Cancelled" when the
+// session cancelled is the last one left.
+export const decideChangeRequest = async (id, { decision, note, planOutcome = null }) => {
+    const response = translate(await call(() => api.post(`/api/appointment-change-requests/${id}/decide`, { decision, note: note.trim(), planOutcome })));
+    return response.success ? { ...response, message: "Đã lưu quyết định. Bệnh nhân và lễ tân sẽ nhận được thông báo." } : response;
 };

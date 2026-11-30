@@ -92,6 +92,7 @@ const SIDEBAR_MENU = {
         { key: "work-schedule", label: "Lịch làm việc", icon: CalendarDays, to: ROUTES.WORK_SCHEDULE },
         { key: "queue", label: "Hàng chờ", icon: Rows3, to: ROUTES.DOCTOR_QUEUE },
         { key: "patients", label: "Hồ sơ bệnh án", icon: FileText, to: ROUTES.DOCTOR_PATIENTS },
+        { key: "stop-requests", label: "Yêu cầu ngừng điều trị", icon: ClipboardList, to: ROUTES.DOCTOR_STOP_REQUESTS },
         {
             key: "examination",
             label: "Khám & Điều trị",

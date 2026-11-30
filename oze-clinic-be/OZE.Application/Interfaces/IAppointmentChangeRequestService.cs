@@ -9,5 +9,8 @@ namespace OZE.Application.Interfaces
         Task<AppointmentChangeRequestResponse> WithdrawAsync(string patientUserId, long id, CancellationToken cancellationToken = default);
         Task<List<AppointmentChangeRequestResponse>> GetAllAsync(string? status, CancellationToken cancellationToken = default);
         Task<AppointmentChangeRequestResponse> ResolveAsync(string staffUserId, long id, ResolveAppointmentChangeRequest request, CancellationToken cancellationToken = default);
+        Task<ChangeRequestFinanceResponse> GetFinanceAsync(long id, CancellationToken cancellationToken = default);
+        Task<List<AppointmentChangeRequestResponse>> GetWaitingForDoctorAsync(string doctorUserId, CancellationToken cancellationToken = default);
+        Task<AppointmentChangeRequestResponse> DecideAsync(string doctorUserId, long id, DecideAppointmentChangeRequest request, CancellationToken cancellationToken = default);
     }
 }

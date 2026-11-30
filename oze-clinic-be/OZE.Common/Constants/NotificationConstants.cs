@@ -91,6 +91,10 @@ namespace OZE.Common.Constants
             public const string ChangeRequestedMessage = "{0} {1} {2}. Lý do: {3}";
             public const string ChangeRequestHandledTitle = "Yêu cầu đổi / huỷ lịch đã được xử lý";
             public const string ChangeRequestHandledMessage = "Lễ tân đã xử lý yêu cầu của bạn cho {0}: {1}.";
+            public const string StopTreatmentTitle = "Bệnh nhân muốn ngừng buổi điều trị";
+            public const string StopTreatmentMessage = "{0} không muốn làm tiếp {1} ({2}). Lý do: {3}. Lịch hẹn đã huỷ; xem lại kế hoạch điều trị.";
+            public const string DoctorDecidedTitle = "Bác sĩ đã xem xét yêu cầu ngừng buổi điều trị";
+            public const string DoctorDecidedMessage = "{0}: bác sĩ quyết định {1}. {2}";
             public const string PatientCancelledTitle = "Bệnh nhân tự hủy lịch";
             public const string PatientCancelledMessage = "{0} đã hủy lịch lúc {1} ngày {2}. Lý do: {3}";
             public const string NewConsultationTitle = "Có yêu cầu tư vấn mới";

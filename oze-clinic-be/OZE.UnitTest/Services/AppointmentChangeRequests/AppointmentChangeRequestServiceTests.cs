@@ -19,12 +19,18 @@ namespace OZE.UnitTest.Services.AppointmentChangeRequests
         private readonly Mock<IAppointmentChangeRequestRepository> _repository = new();
         private readonly Mock<IPatientRepository> _patientRepository = new();
         private readonly Mock<INotificationService> _notifications = new();
+        private readonly Mock<IAppointmentService> _appointments = new();
+        private readonly Mock<ITreatmentPlanService> _treatmentPlans = new();
+        private readonly Mock<IStaffRepository> _staffRepository = new();
+        private const string DoctorUserId = "doctor-user";
+        private const int DoctorId = 12;
         private readonly AppointmentChangeRequestService _service;
         private readonly Patient _patient = new() { Id = PatientId, UserId = PatientUserId, FullName = "Nguyễn Văn A" };
 
         public AppointmentChangeRequestServiceTests()
         {
-            _service = new AppointmentChangeRequestService(_repository.Object, _patientRepository.Object, _notifications.Object);
+            _service = new AppointmentChangeRequestService(_repository.Object, _patientRepository.Object, _appointments.Object, _treatmentPlans.Object, _staffRepository.Object, _notifications.Object);
+            _staffRepository.Setup(r => r.GetByUserIdAsync(DoctorUserId)).ReturnsAsync(new StaffProfile { Id = DoctorId, FullName = "BS. Trần Minh Khoa" });
             _patientRepository.Setup(r => r.GetByUserIdAsync(PatientUserId)).ReturnsAsync(_patient);
         }
 
@@ -189,6 +195,93 @@ namespace OZE.UnitTest.Services.AppointmentChangeRequests
             request.HandlerNote.Should().Be("Đã đổi sang 07/12 09:00");
             _notifications.Verify(n => n.NotifyPatientAsync(PatientId,
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.ChangeRequestHandledTitle && c.Message.Contains("đã đổi lịch")), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task ResolveAsync_ShouldCancelTheVisit_WhenTheFrontDeskConfirmsACancelRequest()
+        {
+            var request = new AppointmentChangeRequest { Id = 5, PatientId = PatientId, Patient = _patient, Status = AppointmentChangeRequestConstants.Status.Pending,
+                RequestType = AppointmentChangeRequestConstants.Type.Cancel, Reason = "Bận việc nhà", Appointment = Appointment(), AppointmentId = 50 };
+            _repository.Setup(r => r.GetTrackedAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(request);
+
+            var result = await _service.ResolveAsync(StaffUserId, 5, new ResolveAppointmentChangeRequest { Outcome = "Cancelled" });
+
+            result.Status.Should().Be(AppointmentChangeRequestConstants.Status.Cancelled);
+            _appointments.Verify(a => a.CancelAppointmentAsync(50, It.Is<CancelAppointmentRequest>(c => c.Reason == "Bận việc nhà"), StaffUserId, null, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // A request from a patient who does not want session 3 any more, waiting for the front desk or the doctor
+        private AppointmentChangeRequest StopRequest(long id, string status = AppointmentChangeRequestConstants.Status.Pending)
+        {
+            var stage = Stage();
+            stage.AssignedDoctorId = DoctorId;
+            var visit = Appointment(stageId: stage.Id);
+            visit.TreatmentPlanStage = stage;
+            var request = new AppointmentChangeRequest { Id = id, PatientId = PatientId, Patient = _patient, Status = status, StopTreatment = true,
+                RequestType = AppointmentChangeRequestConstants.Type.Cancel, Reason = "Không đủ chi phí", Appointment = visit, AppointmentId = 50,
+                ReviewDoctorId = status == AppointmentChangeRequestConstants.Status.WaitingDoctor ? DoctorId : null };
+            _repository.Setup(r => r.GetTrackedAsync(id, It.IsAny<CancellationToken>())).ReturnsAsync(request);
+            return request;
+        }
+
+        [Fact]
+        public async Task ResolveAsync_ShouldCancelTheVisitAndWaitForTheDoctor_WhenThePatientStopsTheSession()
+        {
+            var request = StopRequest(7);
+
+            var result = await _service.ResolveAsync(StaffUserId, 7, new ResolveAppointmentChangeRequest { Outcome = "Cancelled" });
+
+            _appointments.Verify(a => a.CancelAppointmentAsync(50, It.IsAny<CancelAppointmentRequest>(), StaffUserId, null, It.IsAny<CancellationToken>()), Times.Once);
+            result.Status.Should().Be(AppointmentChangeRequestConstants.Status.WaitingDoctor);
+            request.ReviewDoctorId.Should().Be(DoctorId);
+            request.Appointment!.TreatmentPlanStage!.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
+            _notifications.Verify(n => n.NotifyStaffAsync(DoctorId,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.StopTreatmentTitle && c.Message.Contains("Không đủ chi phí")), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(AppointmentChangeRequestConstants.Decision.KeepSession, 0, 0)]
+        [InlineData(AppointmentChangeRequestConstants.Decision.CancelSession, 1, 0)]
+        [InlineData(AppointmentChangeRequestConstants.Decision.StopPlan, 0, 1)]
+        public async Task DecideAsync_ShouldDoWhatTheDoctorChose(string decision, int sessionCancels, int planCancels)
+        {
+            var request = StopRequest(8, AppointmentChangeRequestConstants.Status.WaitingDoctor);
+
+            var result = await _service.DecideAsync(DoctorUserId, 8, new DecideAppointmentChangeRequest { Decision = decision, Note = " Đã tư vấn ", PlanOutcome = "Completed" });
+
+            _treatmentPlans.Verify(p => p.CancelSessionAsync(9, "Đã tư vấn", "Completed", DoctorUserId, It.IsAny<CancellationToken>()), Times.Exactly(sessionCancels));
+            _treatmentPlans.Verify(p => p.CancelAsync(3, It.Is<CancelTreatmentPlanRequest>(c => c.Reason == "Đã tư vấn"), DoctorUserId, false, It.IsAny<CancellationToken>()), Times.Exactly(planCancels));
+            result.Status.Should().Be(AppointmentChangeRequestConstants.Status.Cancelled);
+            request.DoctorDecision.Should().Be(decision);
+            request.DoctorNote.Should().Be("Đã tư vấn");
+            _notifications.Verify(n => n.NotifyPatientAsync(PatientId, It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.DoctorDecidedTitle), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task DecideAsync_ShouldRefuse_WhenTheNoteIsMissingOrAnotherDoctorDecides()
+        {
+            StopRequest(10, AppointmentChangeRequestConstants.Status.WaitingDoctor);
+            _staffRepository.Setup(r => r.GetByUserIdAsync("other-doctor")).ReturnsAsync(new StaffProfile { Id = 99 });
+
+            var noNote = () => _service.DecideAsync(DoctorUserId, 10, new DecideAppointmentChangeRequest { Decision = AppointmentChangeRequestConstants.Decision.KeepSession, Note = " " });
+            var otherDoctor = () => _service.DecideAsync("other-doctor", 10, new DecideAppointmentChangeRequest { Decision = AppointmentChangeRequestConstants.Decision.KeepSession, Note = "Ok" });
+
+            (await noNote.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.AppointmentChangeRequestMessage.DoctorNoteRequired);
+            await otherDoctor.Should().ThrowAsync<ForbiddenException>();
+        }
+
+        [Theory]
+        [InlineData("Kept", AppointmentConstants.ConfirmedStatus)]
+        [InlineData("Cancelled", AppointmentConstants.CancelledStatus)]
+        public async Task ResolveAsync_ShouldNotCancel_WhenKeptOrAlreadyCancelled(string outcome, string visitStatus)
+        {
+            var request = new AppointmentChangeRequest { Id = 6, PatientId = PatientId, Patient = _patient, Status = AppointmentChangeRequestConstants.Status.Pending,
+                RequestType = AppointmentChangeRequestConstants.Type.Cancel, Reason = "Bận", Appointment = Appointment(status: visitStatus), AppointmentId = 50 };
+            _repository.Setup(r => r.GetTrackedAsync(6, It.IsAny<CancellationToken>())).ReturnsAsync(request);
+
+            await _service.ResolveAsync(StaffUserId, 6, new ResolveAppointmentChangeRequest { Outcome = outcome });
+
+            _appointments.Verify(a => a.CancelAppointmentAsync(It.IsAny<long>(), It.IsAny<CancelAppointmentRequest>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]

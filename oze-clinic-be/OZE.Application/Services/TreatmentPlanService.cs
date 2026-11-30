@@ -388,6 +388,63 @@ namespace OZE.Application.Services
             return ToProgressResponse(plan);
         }
 
+        // One session the patient will not do: it is cancelled with its open visit; sessions done keep their invoices.
+        // When no session is left to do, the doctor says whether the plan reached its goal (Completed) or stops (Cancelled).
+        public async Task<TreatmentPlanProgressResponse> CancelSessionAsync(
+            long stageId,
+            string reason,
+            string? planOutcome,
+            string userId,
+            CancellationToken cancellationToken = default)
+        {
+            var found = await _treatmentPlanRepository.GetByStageIdWithStagesAsync(stageId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(found != null, ErrorConstants.TreatmentPlanMessage.StageNotFound);
+            var plan = await LoadForStatusChangeAsync(found!.Id, userId, canViewAll: false, cancellationToken);
+            ConditionGuard.Ensure(plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress,
+                ErrorConstants.TreatmentPlanMessage.PlanNotCancellable);
+            var stage = plan.Stages.FirstOrDefault(s => s.Id == stageId);
+            ConditionGuard.Ensure<NotFoundException>(stage != null, ErrorConstants.TreatmentPlanMessage.StageNotFound);
+            ConditionGuard.Ensure(stage!.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled, ErrorConstants.TreatmentPlanMessage.StageNotCancellable);
+            ConditionGuard.Ensure(await _treatmentPlanRepository.GetSessionDepositAsync(stageId, cancellationToken) == 0m,
+                ErrorConstants.TreatmentPlanMessage.StageHasDeposit);
+
+            var cleanReason = Clean(reason);
+            ConditionGuard.Ensure(cleanReason != null, ErrorConstants.TreatmentPlanMessage.CancelReasonRequired);
+            var lastSession = !plan.Stages.Any(s => s.Id != stageId
+                && s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
+                && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
+            ConditionGuard.Ensure(!lastSession || planOutcome == TreatmentPlanConstants.Completed || planOutcome == TreatmentPlanConstants.Cancelled,
+                ErrorConstants.TreatmentPlanMessage.PlanOutcomeRequired);
+
+            var now = ClinicClock.UtcNow;
+            stage.StageStatus = TreatmentPlanConstants.StageStatus.Cancelled;
+            stage.UpdatedAt = now;
+
+            foreach (var appointment in await _treatmentPlanRepository.GetOpenSessionAppointmentsAsync(new[] { stageId }, cancellationToken))
+            {
+                appointment.Status = AppointmentConstants.CancelledStatus;
+                appointment.CancellationReason = cleanReason;
+                appointment.CancelledAt = now;
+                appointment.CancelledByUserId = userId;
+                appointment.UpdatedAt = now;
+            }
+
+            if (lastSession)
+            {
+                plan.Status = planOutcome!;
+                plan.UpdatedAt = now;
+                if (planOutcome == TreatmentPlanConstants.Cancelled)
+                {
+                    plan.CancellationReason = cleanReason;
+                    plan.CancelledAt = now;
+                    plan.CancelledByUserId = userId;
+                }
+            }
+
+            await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
+            return ToProgressResponse(plan);
+        }
+
         private async Task<TreatmentPlan> LoadForStatusChangeAsync(
             long treatmentPlanId,
             string userId,

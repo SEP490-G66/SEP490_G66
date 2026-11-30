@@ -53,6 +53,11 @@ namespace OZE.Application.Interfaces
         Task<TreatmentPlanProgressResponse> ApproveAsync(long treatmentPlanId, string userId, bool canViewAll,
             CancellationToken cancellationToken = default);
 
+        /// <summary>Huỷ một buổi chưa làm của kế hoạch (bệnh nhân không làm buổi đó nữa). Các buổi khác giữ nguyên.
+        /// Buổi cuối cùng còn lại: planOutcome Completed hoặc Cancelled quyết định trạng thái kế hoạch.</summary>
+        Task<TreatmentPlanProgressResponse> CancelSessionAsync(long stageId, string reason, string? planOutcome, string userId,
+            CancellationToken cancellationToken = default);
+
         /// <summary>Hủy kế hoạch điều trị với lý do cụ thể.</summary>
         Task<TreatmentPlanProgressResponse> CancelAsync(long treatmentPlanId, CancelTreatmentPlanRequest request, string userId, bool canViewAll,
             CancellationToken cancellationToken = default);
