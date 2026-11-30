@@ -75,6 +75,10 @@ jobs:
           ESMS_SANDBOX=${{ secrets.ESMS_SANDBOX || '1' }}
           ESMS_OTP_TEMPLATE=${{ secrets.ESMS_OTP_TEMPLATE || '' }}
           ESMS_RESET_PASSWORD_OTP_TEMPLATE=${{ secrets.ESMS_RESET_PASSWORD_OTP_TEMPLATE || '' }}
+          SEPAY_BANK_CODE=${{ secrets.SEPAY_BANK_CODE || '' }}
+          SEPAY_ACCOUNT_NUMBER=${{ secrets.SEPAY_ACCOUNT_NUMBER || '' }}
+          SEPAY_ACCOUNT_NAME=${{ secrets.SEPAY_ACCOUNT_NAME || '' }}
+          SEPAY_WEBHOOK_API_KEY=${{ secrets.SEPAY_WEBHOOK_API_KEY || '' }}
           EOF
 
       - name: Deploy application using Docker Compose
