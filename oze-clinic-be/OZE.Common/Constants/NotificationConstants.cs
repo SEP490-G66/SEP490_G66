@@ -50,6 +50,11 @@ namespace OZE.Common.Constants
             public const string PaymentConfirmedTitle = "Đã nhận thanh toán";
             public const string PaymentConfirmedMessage = "Phòng khám đã nhận {0} cho hóa đơn {1}.";
             public const string PaymentReminderTitle = "Nhắc thanh toán";
+            public const string TransferReceivedTitle = "Đã nhận chuyển khoản";
+            public const string TransferReceivedMessage = "Phiếu {0}: đã nhận {1} qua chuyển khoản, phiếu được xác nhận tự động.";
+            public const string TransferCheckTitle = "Chuyển khoản cần kiểm tra";
+            public const string TransferAmountMismatchMessage = "Phiếu {0}: tiền về {1}, khác số tiền trên phiếu {2}. Phiếu vẫn chờ xác nhận.";
+            public const string TransferNotPendingMessage = "Phiếu {0}: nhận thêm {1} qua chuyển khoản nhưng phiếu không còn chờ xác nhận.";
             public const string FollowUpScheduledTitle = "Lịch hẹn tái khám";
             public const string FollowUpScheduledMessage = "Bạn có lịch hẹn tái khám lúc {0} ngày {1}.";
             public const string FollowUpProposedTitle = "Bác sĩ hẹn tái khám";

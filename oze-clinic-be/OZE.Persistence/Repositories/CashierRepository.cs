@@ -355,6 +355,29 @@ namespace OZE.Persistence.Repositories
             return await query.Where(p => p.ReceiptCode == receiptId).OrderBy(p => p.Id).ToListAsync(cancellationToken);
         }
 
+        public Task<List<Payment>> GetTrackedReceiptPaymentsByCodeAsync(string receiptCode, CancellationToken cancellationToken = default)
+        {
+            return _context.Payments
+                .Include(p => p.Invoice)
+                    .ThenInclude(i => i.Payments)
+                .Include(p => p.Invoice)
+                    .ThenInclude(i => i.RefundAdjustmentRequests)
+                .AsSplitQuery()
+                .Where(p => p.ReceiptCode == receiptCode)
+                .OrderBy(p => p.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<bool> BankTransactionExistsAsync(string provider, long providerTransactionId, CancellationToken cancellationToken = default)
+        {
+            return _context.BankTransactions.AnyAsync(t => t.Provider == provider && t.ProviderTransactionId == providerTransactionId, cancellationToken);
+        }
+
+        public async Task AddBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default)
+        {
+            await _context.BankTransactions.AddAsync(transaction, cancellationToken);
+        }
+
         public Task<long?> FindBookedSessionAppointmentIdAsync(long stageId, CancellationToken cancellationToken = default)
         {
             return _context.Appointments
