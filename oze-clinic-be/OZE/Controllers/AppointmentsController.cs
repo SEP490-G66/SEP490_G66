@@ -34,6 +34,15 @@ namespace OZE.Controllers
             return Ok(ApiResponse<List<BookableServiceResponse>>.SuccessResult(services));
         }
 
+        // GET api/appointments/bookable-doctors: doctors with a shift in the bookable window
+        [HttpGet("bookable-doctors")]
+        [AllowAnonymous]
+        public async Task<ActionResult<ApiResponse<List<BookableDoctorResponse>>>> GetBookableDoctorsAsync()
+        {
+            var doctors = await _appointmentService.GetBookableDoctorsAsync();
+            return Ok(ApiResponse<List<BookableDoctorResponse>>.SuccessResult(doctors));
+        }
+
         [HttpGet("available-slots")]
         [AllowAnonymous]
         public async Task<ActionResult<ApiResponse<List<AvailableSlotResponse>>>> GetAvailableSlotsAsync([FromQuery] AvailableSlotRequest request)

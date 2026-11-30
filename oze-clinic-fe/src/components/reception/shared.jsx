@@ -1,13 +1,34 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "react-toastify";
+import { X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
+import { getBookingServices } from "@/services/bookingService";
 import { PRIORITY, appointmentErrorText, clinicToday, findPatientsByKeyword, getAppointments, getAvailableSlots, getDoctorOptions, getPatient, rescheduleAppointment } from "@/services/receptionService";
 import { PRIORITY_LABEL, STATUS_LABEL, dmy, hhmm, slotText, useSubmit } from "./receptionUtils";
+import { addItem, canAddSelection, findService, isServiceFull, itemLabel, toServiceParams } from "@/utils/booking";
 import { cx } from "@/utils/cx";
 import { PATIENT_RECORD_TEXT, RESCHEDULE_TEXT, WALK_IN_TEXT } from "@/utils/messages";
 import { genderOf, phoneDisplay, walkInName } from "@/utils/patientRecord";
 import { ROOM_TYPES, fitsRoomTypes } from "@/utils/constants/room";
+
+// Appointment lines the catalog still offers (same rule as patient reschedule)
+const itemsFromAppointment = (appointment, catalog) => {
+    if (!catalog) {
+        return (appointment.services ?? []).map((line) => ({ serviceId: line.serviceId, variantId: line.variantId ?? null }));
+    }
+    const items = [];
+    (appointment.services ?? []).forEach((line) => {
+        const service = findService(catalog, line.serviceId);
+        if (!service || items.some((item) => item.serviceId === service.id)) return;
+        const variantAlive = line.variantId !== null && service.variants.some((variant) => variant.id === line.variantId);
+        if (variantAlive) items.push({ serviceId: service.id, variantId: line.variantId });
+        else if (!service.variants.length) items.push({ serviceId: service.id, variantId: null });
+    });
+    return items;
+};
+
+const paramsKey = (params) => JSON.stringify(params);
 
 // Shared pieces of the receptionist pages: formatting, status labels, page and card frames, and the dialogs.
 
@@ -63,40 +84,76 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
     const [date, setDate] = useState(a.appointmentDate >= today ? a.appointmentDate : today);
     const [doctor, setDoctor] = useState(a.doctorId ? String(a.doctorId) : "any");
     const [doctorList, setDoctorList] = useState([]);
+    const [catalog, setCatalog] = useState(null);
+    const [catalogFailed, setCatalogFailed] = useState(false);
+    const [items, setItems] = useState(() => itemsFromAppointment(a, null));
+    const [pickService, setPickService] = useState("");
+    const [pickVariant, setPickVariant] = useState("");
     const [slots, setSlots] = useState({ loading: true, ok: true, items: [] });
     const [slotStart, setSlotStart] = useState("");
     const [reason, setReason] = useState("");
     const [tried, setTried] = useState(false);
     const [busy, setBusy] = useState(false);
     const anyDoctor = doctor === "any";
-    // A treatment plan session stays with the doctor chosen for it in the plan
+    // A treatment plan session stays with the doctor and services chosen for it in the plan
     const doctorLocked = Boolean(a.planSession && a.doctorId);
+    const servicesLocked = Boolean(a.planSession);
+
+    const startParams = useMemo(() => (catalog ? toServiceParams(itemsFromAppointment(a, catalog), catalog) : null), [a, catalog]);
+    const nextParams = useMemo(() => (catalog ? toServiceParams(items, catalog) : null), [catalog, items]);
+    const servicesChanged = Boolean(startParams && nextParams && paramsKey(startParams) !== paramsKey(nextParams));
+    const slotQuery = useMemo(() => {
+        if (nextParams) return { serviceIds: nextParams.ServiceId, variantIds: nextParams.VariantId };
+        return {
+            serviceIds: (a.services ?? []).map((s) => s.serviceId),
+            variantIds: (a.services ?? []).flatMap((s) => (s.variantId ? [s.variantId] : [])),
+        };
+    }, [a.services, nextParams]);
+    const slotQueryKey = `${slotQuery.serviceIds.join(",")}|${slotQuery.variantIds.join(",")}`;
 
     useEffect(() => {
         const controller = new AbortController();
         getDoctorOptions({ skipErrorPage: true, signal: controller.signal }).then((result) => {
             if (!result.success || controller.signal.aborted) return;
-            const items = Array.isArray(result.data) ? result.data : (result.data?.items ?? []);
-            setDoctorList(items.map((d) => ({ id: String(d.id), name: d.fullName })));
+            const list = Array.isArray(result.data) ? result.data : (result.data?.items ?? []);
+            setDoctorList(list.map((d) => ({ id: String(d.id), name: d.fullName })));
         });
         return () => controller.abort();
     }, []);
 
     useEffect(() => {
         let active = true;
+        getBookingServices().then((services) => {
+            if (!active) return;
+            if (!services) {
+                setCatalogFailed(true);
+                return;
+            }
+            setCatalog(services);
+            setItems(itemsFromAppointment(a, services));
+        });
+        return () => {
+            active = false;
+        };
+    }, [a]);
+
+    useEffect(() => {
+        let active = true;
+        setSlotStart("");
+        setSlots({ loading: true, ok: true, items: [] });
         getAvailableSlots(
             {
                 date,
                 doctorId: anyDoctor ? null : Number(doctor),
-                serviceIds: (a.services ?? []).map((s) => s.serviceId),
-                variantIds: (a.services ?? []).flatMap((s) => (s.variantId ? [s.variantId] : [])),
+                serviceIds: slotQuery.serviceIds,
+                variantIds: slotQuery.variantIds,
             },
             { skipErrorPage: true },
         ).then((result) => active && setSlots({ loading: false, ok: result.success, items: result.success && Array.isArray(result.data) ? result.data : [] }));
         return () => {
             active = false;
         };
-    }, [date, doctor, anyDoctor, a]);
+    }, [date, doctor, anyDoctor, slotQueryKey]);
 
     const doctorOptions = [...doctorList];
     if (a.doctorId && !doctorOptions.some((d) => d.id === String(a.doctorId))) doctorOptions.unshift({ id: String(a.doctorId), name: a.doctorName ?? "" });
@@ -104,10 +161,37 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
     const doctorName = anyDoctor ? null : (doctorOptions.find((d) => d.id === doctor)?.name ?? slots.items[0]?.doctorName ?? null);
     const slotMissing = !slotStart;
     const reasonMissing = !reason.trim();
+    const pick = pickService ? findService(catalog ?? [], Number(pickService)) : null;
+    const canAdd = Boolean(catalog && !servicesLocked && canAddSelection(pick, pickVariant ? Number(pickVariant) : null, items));
+    const servicesText = items
+        .map((item) => {
+            const fromCatalog = catalog ? itemLabel(catalog, item) : "";
+            if (fromCatalog) return fromCatalog;
+            const line = (a.services ?? []).find((s) => s.serviceId === item.serviceId && (s.variantId ?? null) === item.variantId);
+            return line ? (line.variantName ? `${line.serviceName} · ${line.variantName}` : line.serviceName) : "";
+        })
+        .filter(Boolean)
+        .join(", ");
 
     const resetSlot = () => {
         setSlotStart("");
         setSlots({ loading: true, ok: true, items: [] });
+    };
+
+    const removeService = (item) => {
+        const service = findService(catalog ?? [], item.serviceId);
+        if (servicesLocked || service?.isMandatory) return;
+        setItems((current) => current.filter((row) => !(row.serviceId === item.serviceId && row.variantId === item.variantId)));
+        resetSlot();
+    };
+
+    const addService = () => {
+        if (!canAdd || !catalog) return;
+        const { items: next } = addItem(items, catalog, Number(pickService), pickVariant ? Number(pickVariant) : null);
+        setItems(next);
+        setPickService("");
+        setPickVariant("");
+        resetSlot();
     };
 
     const review = (event) => {
@@ -120,7 +204,13 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
     const save = async () => {
         if (busy) return;
         setBusy(true);
-        const result = await rescheduleAppointment(a.id, { date, slotStart, doctorId: anyDoctor ? null : Number(doctor), reason: reason.trim() });
+        const result = await rescheduleAppointment(a.id, {
+            date,
+            slotStart,
+            doctorId: anyDoctor ? null : Number(doctor),
+            reason: reason.trim(),
+            ...(servicesChanged && nextParams ? { serviceId: nextParams.ServiceId, variantId: nextParams.VariantId } : {}),
+        });
         setBusy(false);
         if (!result.success) {
             toast.error(appointmentErrorText(result, result.message || T.SUBMIT));
@@ -142,6 +232,12 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
                     <dd className="text-ink">{T.LINE(slotText(a), dmy(a.appointmentDate), a.doctorName)}</dd>
                     <dt className="text-muted">{T.NEW}</dt>
                     <dd className="font-semibold text-ink">{T.LINE(hhmm(slotStart), dmy(date), doctorName ?? T.AUTO_DOCTOR)}</dd>
+                    {servicesChanged && (
+                        <>
+                            <dt className="text-muted">{T.SERVICES}</dt>
+                            <dd className="text-ink">{servicesText || "—"}</dd>
+                        </>
+                    )}
                 </dl>
                 <div className="mt-6 flex flex-wrap justify-end gap-2">
                     <button type="button" className="btn btn-secondary" onClick={() => setStep("edit")} disabled={busy}>
@@ -205,6 +301,95 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
                         )}
                     </div>
                 </div>
+
+                <div className="field">
+                    <div className="label label-required" id={`${ids}-service-label`}>
+                        {T.SERVICE}
+                    </div>
+                    <div className="rounded-xl border border-border bg-canvas p-3" role="group" aria-labelledby={`${ids}-service-label`}>
+                        <ul className="flex flex-wrap gap-2">
+                            {items.map((item) => {
+                                const label =
+                                    (catalog && itemLabel(catalog, item)) ||
+                                    (() => {
+                                        const line = (a.services ?? []).find((s) => s.serviceId === item.serviceId && (s.variantId ?? null) === item.variantId);
+                                        return line ? (line.variantName ? `${line.serviceName} · ${line.variantName}` : line.serviceName) : String(item.serviceId);
+                                    })();
+                                const locked = servicesLocked || findService(catalog ?? [], item.serviceId)?.isMandatory;
+                                return (
+                                    <li
+                                        key={`${item.serviceId}-${item.variantId ?? "none"}`}
+                                        className="inline-flex max-w-full items-center gap-0.5 rounded-full border border-border-strong bg-surface-muted py-0.5 pr-0.5 pl-3 text-body-sm font-medium text-ink"
+                                    >
+                                        <span className="truncate">{label}</span>
+                                        {!locked && (
+                                            <button
+                                                type="button"
+                                                className="grid size-8 place-items-center rounded-full text-muted hover:bg-canvas hover:text-ink"
+                                                aria-label={T.SERVICE_REMOVE(label)}
+                                                onClick={() => removeService(item)}
+                                            >
+                                                <X className="size-3" aria-hidden />
+                                            </button>
+                                        )}
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        {!servicesLocked && catalog && (
+                            <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                                <select
+                                    id={`${ids}-service-pick`}
+                                    className="input min-w-0 flex-1"
+                                    value={pickService}
+                                    aria-label={T.SERVICE_ADD}
+                                    onChange={(e) => {
+                                        setPickService(e.target.value);
+                                        setPickVariant("");
+                                    }}
+                                >
+                                    <option value="">{T.SERVICE_ADD}</option>
+                                    {catalog.map((service) => {
+                                        const full = isServiceFull(service, items);
+                                        return (
+                                            <option key={service.id} value={service.id} disabled={full || service.isMandatory}>
+                                                {service.name}
+                                                {full ? " (đã chọn)" : ""}
+                                            </option>
+                                        );
+                                    })}
+                                </select>
+                                {pick?.variants.length > 0 && (
+                                    <select
+                                        id={`${ids}-variant-pick`}
+                                        className="input min-w-0 flex-1"
+                                        value={pickVariant}
+                                        aria-label="Loại của dịch vụ"
+                                        onChange={(e) => setPickVariant(e.target.value)}
+                                    >
+                                        <option value="">Chọn loại</option>
+                                        {pick.variants.map((variant) => (
+                                            <option key={variant.id} value={variant.id}>
+                                                {variant.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                )}
+                                <button type="button" className="btn btn-secondary shrink-0" disabled={!canAdd} onClick={addService}>
+                                    {T.SERVICE_ADD_BTN}
+                                </button>
+                            </div>
+                        )}
+                        {!catalog && !catalogFailed && <p className="mt-2 text-body-sm text-muted">{T.SERVICE_LOADING}</p>}
+                        {catalogFailed && <p className="mt-2 text-body-sm text-muted">{T.SERVICE_ERROR}</p>}
+                        {servicesLocked && (
+                            <p id={`${ids}-service-locked`} className="mt-2 help-text">
+                                {T.SERVICE_LOCKED}
+                            </p>
+                        )}
+                    </div>
+                </div>
+
                 <fieldset className="field" aria-describedby={`${ids}-slot-help`}>
                     <legend className="label label-required">{T.SLOTS}</legend>
                     {slots.loading ? (

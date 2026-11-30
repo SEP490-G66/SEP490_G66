@@ -133,7 +133,7 @@ const DoctorSelect = ({ doctors, value, onChange, locked = false }) => (
 // doctorLocked: the doctor cannot be changed (a treatment plan session, booked with its chosen doctor).
 // serviceFilter: which services can be picked (the receptionist cannot pick minor surgery outside a plan session)
 const BookingSchedule = ({ form, staff = false, doctorLocked = false, serviceFilter = null, onCancel }) => {
-    const { state, actions, services, earliest, unfinished, blocked, bounds, rangeBusy, slotsBusy, busy, slotsKey } = form;
+    const { state, actions, services, earliest, unfinished, blocked, bounds, rangeBusy, slotsBusy, busy, slotsKey, dayDoctorIds } = form;
     const { context } = state;
     // The services cannot go in one appointment: a message under the picker, no days or slots to choose
     const servicesError = !rangeBusy && state.range.error ? state.range.servicesError : null;
@@ -172,7 +172,9 @@ const BookingSchedule = ({ form, staff = false, doctorLocked = false, serviceFil
                 </div>
             );
         }
-        const doctorSelect = <DoctorSelect doctors={context.doctors} value={state.doctorId} onChange={actions.changeDoctor} locked={doctorLocked} />;
+        // With a day chosen, only the doctors free that day; the chosen doctor always stays so the select keeps its value
+        const doctorsOfDay = dayDoctorIds ? context.doctors.filter((d) => dayDoctorIds.has(d.doctorId) || d.doctorId === state.doctorId) : context.doctors;
+        const doctorSelect = <DoctorSelect doctors={doctorsOfDay} value={state.doctorId} onChange={actions.changeDoctor} locked={doctorLocked} />;
         const locked = state.submitting || busy;
         return (
             <>

@@ -12,6 +12,8 @@ namespace OZE.Domain.Entities
         // Months until the patient should come back for this service (e.g. scaling every 6 months); null = no recall
         public int? RecallIntervalMonths { get; set; }
         public bool IsActive { get; set; } = true;
+        // Kept only for past visits and invoices: off the admin list and never bookable
+        public bool IsArchived { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
 
