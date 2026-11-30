@@ -71,6 +71,11 @@ const toService = (item, types = []) => {
         recallIntervalMonths: item.recallIntervalMonths,
         isActive: item.isActive,
         typeCount: types.length,
+        // The types the booking form offers: the active ones, in display order
+        activeTypeNames: types
+            .filter((type) => type.isActive)
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+            .map((type) => type.name),
     };
 };
 

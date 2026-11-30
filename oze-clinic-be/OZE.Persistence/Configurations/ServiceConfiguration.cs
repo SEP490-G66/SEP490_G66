@@ -20,6 +20,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.ReferencePrice).HasPrecision(18, 2).HasDefaultValue(0m);
             builder.Property(x => x.RequiredRoomType).HasMaxLength(20);
             builder.Property(x => x.IsActive).HasDefaultValue(true).HasSentinel(true);
+            builder.Property(x => x.IsArchived).HasDefaultValue(false);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
             builder.HasIndex(x => x.ServiceCode).HasDatabaseName("IX_Services_ServiceCode").IsUnique();

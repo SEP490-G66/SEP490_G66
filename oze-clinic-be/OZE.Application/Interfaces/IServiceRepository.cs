@@ -23,6 +23,8 @@ namespace OZE.Application.Interfaces
 
         // Service variants
         Task<List<ServiceVariant>> GetVariantsByServiceIdAsync(int serviceId, CancellationToken cancellationToken = default);
+        // Tracked, so they can be switched on or off together with their service
+        Task<List<ServiceVariant>> GetTrackedVariantsByServiceIdAsync(int serviceId, CancellationToken cancellationToken = default);
         // Every service code, to find the next free one
         Task<List<string>> GetServiceCodesAsync(CancellationToken cancellationToken = default);
         Task<ServiceVariant?> GetVariantByIdAsync(int serviceId, int variantId, CancellationToken cancellationToken = default);

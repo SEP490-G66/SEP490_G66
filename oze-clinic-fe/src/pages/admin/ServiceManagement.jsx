@@ -52,6 +52,16 @@ const ServiceRow = ({ service, index, selected, onOpen, onEdit, onToggleActive }
                     {service.description}
                     {service.typeCount > 0 && ` · ${service.typeCount} loại`}
                 </p>
+                {/* What the booking form offers: nothing for a service that is not active */}
+                {service.isActive && service.activeTypeNames.length > 0 && (
+                    <ul className="mt-1 flex flex-wrap gap-1" aria-label={`Loại của ${service.name}`}>
+                        {service.activeTypeNames.map((name) => (
+                            <li key={name} className="rounded-full bg-surface-tint px-2 py-0.5 text-caption font-normal text-body">
+                                {name}
+                            </li>
+                        ))}
+                    </ul>
+                )}
             </td>
             <td data-label="Loại phòng" className={cx("whitespace-nowrap", dimmed && "opacity-60")}>{roomTypeLabel(service.roomType) || "—"}</td>
             <td data-label="Giá tham khảo" className={cx("num whitespace-nowrap text-right", dimmed && "opacity-60")}>
