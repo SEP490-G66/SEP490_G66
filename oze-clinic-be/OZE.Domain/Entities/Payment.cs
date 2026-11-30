@@ -20,6 +20,14 @@ namespace OZE.Domain.Entities
         public string? ConfirmedByUserId { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
+        // Why a waiting transfer was rejected, or why a receipt taken by mistake was voided
+        public string? StatusReason { get; set; }
+        public string? VoidedByUserId { get; set; }
+        public DateTimeOffset? VoidedAt { get; set; }
+        // A receipt taken by mistake in a shift already closed: reported to the manager, who voids it
+        public string? ReportNote { get; set; }
+        public string? ReportedByUserId { get; set; }
+        public DateTimeOffset? ReportedAt { get; set; }
 
         public virtual Invoice Invoice { get; set; } = null!;
         public virtual InstallmentPeriod? InstallmentPeriod { get; set; }

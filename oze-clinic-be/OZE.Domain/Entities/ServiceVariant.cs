@@ -11,6 +11,11 @@ namespace OZE.Domain.Entities
         // A variant is booked and priced as its own line, so it does not fall back to the service's price
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
+        // NONE / ALLOWED / REQUIRED, see DepositPolicyConstants
+        public string DepositPolicy { get; set; } = "NONE";
+        // Percent of the price taken as deposit (1-100); null when the policy is NONE
+        public decimal? DepositPercent { get; set; }
+        public string? DepositPurpose { get; set; }
         public int DisplayOrder { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTimeOffset CreatedAt { get; set; }

@@ -103,13 +103,25 @@ namespace OZE.Controllers
             return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptSaved));
         }
 
+        /// <summary>Quản lý phiếu thu: phiếu thu lập trong ngày (mặc định hôm nay), lọc theo trạng thái và bệnh nhân / mã phiếu.</summary>
+        [HttpGet("receipts")]
+        public async Task<ActionResult<ApiResponse<List<CashierReceiptListItem>>>> GetReceiptsAsync(
+            [FromQuery] CashierReceiptQuery query,
+            CancellationToken cancellationToken)
+        {
+            var result = await _cashierService.GetReceiptsAsync(query, cancellationToken);
+            return Ok(ApiResponse<List<CashierReceiptListItem>>.SuccessResult(result));
+        }
+
+        /// <summary>Xác nhận tay một phiếu chuyển khoản (dự phòng khi SePay không báo về): cần mã giao dịch trên sao kê.</summary>
         [HttpPost("patients/{patientId:int}/receipts/{receiptId}/confirm")]
         public async Task<ActionResult<ApiResponse<CashierReceiptData>>> ConfirmReceiptAsync(
             [FromRoute] int patientId,
             [FromRoute] string receiptId,
+            [FromBody] CashierConfirmReceiptRequest request,
             CancellationToken cancellationToken)
         {
-            var result = await _cashierService.ConfirmReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, cancellationToken);
+            var result = await _cashierService.ConfirmReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, request.TransactionReference, cancellationToken);
             return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptConfirmed));
         }
 
@@ -117,10 +129,35 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<CashierReceiptData>>> RejectReceiptAsync(
             [FromRoute] int patientId,
             [FromRoute] string receiptId,
+            [FromBody] CashierReceiptReasonRequest request,
             CancellationToken cancellationToken)
         {
-            var result = await _cashierService.RejectReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, cancellationToken);
+            var result = await _cashierService.RejectReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, request.Reason, cancellationToken);
             return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptRejected));
+        }
+
+        /// <summary>Huỷ phiếu đã thu ghi sai, khi ca thu phiếu còn mở. Chỉ sửa dữ liệu, không trả tiền cho bệnh nhân.</summary>
+        [HttpPost("patients/{patientId:int}/receipts/{receiptId}/void")]
+        public async Task<ActionResult<ApiResponse<CashierReceiptData>>> VoidReceiptAsync(
+            [FromRoute] int patientId,
+            [FromRoute] string receiptId,
+            [FromBody] CashierReceiptReasonRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _cashierService.VoidReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, byManager: false, request.Reason, cancellationToken);
+            return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptVoided));
+        }
+
+        /// <summary>Báo quản lý một phiếu ghi sai khi ca thu đã đóng.</summary>
+        [HttpPost("patients/{patientId:int}/receipts/{receiptId}/report")]
+        public async Task<ActionResult<ApiResponse<CashierReceiptData>>> ReportReceiptAsync(
+            [FromRoute] int patientId,
+            [FromRoute] string receiptId,
+            [FromBody] CashierReceiptReasonRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _cashierService.ReportReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, request.Reason, cancellationToken);
+            return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptReported));
         }
     }
 }

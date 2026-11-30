@@ -7,13 +7,16 @@ namespace OZE.Common.Constants
         public const string Confirmed = "CONFIRMED";
         public const string Failed = "FAILED";
         public const string Refunded = "REFUNDED";
+        // A confirmed receipt taken by mistake and voided at the desk; it no longer counts as money in
+        public const string Voided = "VOIDED";
 
         public static readonly string[] Statuses =
         {
             Pending,
             Confirmed,
             Failed,
-            Refunded
+            Refunded,
+            Voided
         };
 
         // Must match CK_Payments_PaymentMethod in PaymentConfiguration

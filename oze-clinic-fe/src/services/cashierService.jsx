@@ -21,6 +21,8 @@ const backendErrors = {
     "This treatment plan is not agreed yet or is closed.": errors.PLAN_NOT_OPEN,
     "Payment option must be FULL, PERIODS or DEPOSIT.": errors.BAD_OPTION,
     "The payment option of this plan has already been chosen and cannot be changed.": errors.OPTION_LOCKED,
+    "A service of this plan requires a deposit, so the plan must be paid with a deposit.": errors.DEPOSIT_REQUIRED,
+    "No service of this plan takes a deposit.": errors.DEPOSIT_NOT_ALLOWED,
     "Choose the payment option of the plan first.": errors.NOT_COLLECTABLE,
     "Add at least one item to the receipt.": errors.NO_LINES,
     "Amount must be a whole number greater than 0.": errors.BAD_AMOUNT,
@@ -37,6 +39,13 @@ const backendErrors = {
     "You have no open cash session. Open one first.": errors.SHIFT_CLOSED,
     "Payment method must be one of: CASH, BANK_TRANSFER, QR_TRANSFER.": errors.BAD_METHOD,
     "From date must be on or before to date.": errors.DATE_RANGE,
+    "Please enter a reason.": errors.REASON_REQUIRED,
+    "Enter the bank transaction code after checking the bank statement.": errors.REFERENCE_REQUIRED,
+    "This bank transaction code has already been recorded on another receipt.": errors.REFERENCE_USED,
+    "Only a receipt already taken can be voided.": errors.NOT_VOIDABLE,
+    "The shift that took this receipt is closed. Report it to the manager.": errors.SHIFT_OF_RECEIPT_CLOSED,
+    "The shift that took this receipt is still open. Void it instead.": errors.SHIFT_OF_RECEIPT_OPEN,
+    "This receipt has already been reported to the manager.": errors.ALREADY_REPORTED,
 };
 
 const translate = (result) => {
@@ -160,7 +169,7 @@ export const getPlan = async ({ patientId, planId }) => {
     if (!loaded.success) return loaded;
     const plan = viewOf(loaded.data).plans.find((p) => p.id === Number(planId));
     if (!plan) return fail(errors.NO_PLAN);
-    return ok({ ...plan, suggestedDepositRate: rate.success ? rate.data : null });
+    return ok({ ...plan, patient: loaded.data.patients[0], suggestedDepositRate: rate.success ? rate.data : null });
 };
 
 // Ghi nhận thu tiền: what may be added to the receipt now, and the patient worked out
@@ -241,6 +250,44 @@ export const collect = ({ patientId, lines, method, ref, note }) => {
     });
     return saveReceipt({ patientId, method, ref, note, lines: sent });
 };
+
+// ---------- Quản lý phiếu thu ----------
+
+const withClinicTimes = (r) => ({
+    ...r,
+    createdAt: clinicText(r.createdAt),
+    confirmedAt: clinicText(r.confirmedAt),
+    voidedAt: clinicText(r.voidedAt),
+    reportedAt: clinicText(r.reportedAt),
+});
+
+// Receipts made on one clinic day (YYYY-MM-DD, default today), newest first
+export const getReceiptList = async ({ date = "", status = "", search = "" } = {}) => {
+    const result = await request(() =>
+        api.get("/api/cashier/receipts", { params: { date: date || undefined, status: status || undefined, search: search.trim() || undefined }, skipErrorPage: true }),
+    );
+    return result.success ? ok(result.data.map(withClinicTimes)) : result;
+};
+
+// confirm (by hand, with the bank code) / reject / void need an open shift; report does not (the shift is closed by then)
+const receiptAction = async ({ patientId, receiptId, action, body, needShift = true }) => {
+    if (needShift) {
+        const shift = await checkShift();
+        if (!shift.success) return shift;
+    }
+    const result = await request(() => api.post(`/api/cashier/patients/${patientId}/receipts/${encodeURIComponent(receiptId)}/${action}`, body));
+    return result.success ? ok(withClinicTimes(result.data), result.message) : result;
+};
+
+export const confirmTransferByHand = ({ patientId, receiptId, reference }) =>
+    receiptAction({ patientId, receiptId, action: "confirm", body: { transactionReference: reference.trim() } });
+
+export const rejectTransfer = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "reject", body: { reason: reason.trim() } });
+
+export const voidReceipt = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "void", body: { reason: reason.trim() } });
+
+export const reportReceipt = ({ patientId, receiptId, reason }) =>
+    receiptAction({ patientId, receiptId, action: "report", body: { reason: reason.trim() }, needShift: false });
 
 // A PENDING transfer / QR receipt: the money arrived (CONFIRMED) or did not (REJECTED)
 export const setReceiptStatus = async ({ patientId, receiptId, status }) => {

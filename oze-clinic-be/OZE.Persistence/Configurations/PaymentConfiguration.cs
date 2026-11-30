@@ -12,7 +12,7 @@ namespace OZE.Persistence.Configurations
             {
                 t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
                 t.HasCheckConstraint("CK_Payments_PaymentMethod", "[PaymentMethod] IN ('CASH', 'BANK_TRANSFER', 'QR_TRANSFER')");
-                t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED')");
+                t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED', 'VOIDED')");
                 t.HasCheckConstraint("CK_Payments_Purpose", "[Purpose] IN ('Deposit', 'Regular', 'Installment')");
                 t.HasCheckConstraint(
                     "CK_Payments_InstallmentPeriod",
@@ -28,6 +28,10 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.Notes).HasMaxLength(500);
             builder.Property(x => x.ReceiptCode).HasMaxLength(30);
             builder.Property(x => x.CreatedByUserId).HasMaxLength(450);
+            builder.Property(x => x.StatusReason).HasMaxLength(500);
+            builder.Property(x => x.VoidedByUserId).HasMaxLength(450);
+            builder.Property(x => x.ReportNote).HasMaxLength(500);
+            builder.Property(x => x.ReportedByUserId).HasMaxLength(450);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
             builder.HasOne(x => x.Invoice)

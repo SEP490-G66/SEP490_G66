@@ -75,10 +75,12 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
 
             var sessionServices = await GetSessionServicesByAppointmentAsync(appointmentIds, cancellationToken);
+            var planServices = await GetServicesWithVariantsAsync(
+                plans.SelectMany(t => t.Stages).Where(s => s.ServiceId.HasValue).Select(s => s.ServiceId!.Value), cancellationToken);
 
             var userIds = invoices
                 .SelectMany(i => i.Payments)
-                .SelectMany(p => new[] { p.CreatedByUserId, p.ConfirmedByUserId })
+                .SelectMany(p => new[] { p.CreatedByUserId, p.ConfirmedByUserId, p.VoidedByUserId })
                 .Where(x => !string.IsNullOrWhiteSpace(x))
                 .Select(x => x!)
                 .Distinct()
@@ -109,7 +111,7 @@ namespace OZE.Persistence.Repositories
                 return new CashierAccountResponse
                 {
                     Patient = patient,
-                    Plans = ownPlans.Select(t => ToPlan(t, planInvoices.FirstOrDefault(i => i.TreatmentPlanId == t.Id))).ToList(),
+                    Plans = ownPlans.Select(t => ToPlan(t, planInvoices.FirstOrDefault(i => i.TreatmentPlanId == t.Id), planServices)).ToList(),
                     Visits = visits,
                     Receipts = ToReceipts(patient.Id, planInvoices.Concat(visitInvoices), names)
                 };
@@ -140,12 +142,13 @@ namespace OZE.Persistence.Repositories
         }
 
         // Plan price = estimated cost of the sessions not cancelled; a finished session adds what it cost over the estimate
-        private static CashierPlanData ToPlan(TreatmentPlan plan, Invoice? invoice)
+        private static CashierPlanData ToPlan(TreatmentPlan plan, Invoice? invoice, IReadOnlyDictionary<int, Service> services)
         {
             var stages = plan.Stages
                 .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
                 .OrderBy(s => s.StageNumber)
                 .ToList();
+            var deposit = DepositPolicyCalculator.Of(stages, services);
 
             return new CashierPlanData
             {
@@ -158,6 +161,10 @@ namespace OZE.Persistence.Repositories
                 DepositRate = plan.PaymentOption == CashierConstants.Option.Deposit && plan.DepositRate.HasValue
                     ? plan.DepositRate.Value / 100m
                     : null,
+                DepositAmount = plan.PaymentOption == CashierConstants.Option.Deposit ? plan.DepositAmount : null,
+                DepositPolicy = deposit.Policy,
+                SuggestedDeposit = deposit.Amount,
+                DepositPurpose = deposit.Purpose,
                 OptionChosenAt = plan.PaymentOptionChosenAt.HasValue
                     ? DateOnly.FromDateTime(ClinicClock.ToClinicTime(plan.PaymentOptionChosenAt.Value))
                     : null,
@@ -244,7 +251,13 @@ namespace OZE.Persistence.Repositories
                         ReceivedBy = NameOf(first.CreatedByUserId ?? first.ConfirmedByUserId),
                         ConfirmedBy = NameOf(first.ConfirmedByUserId),
                         ConfirmedAt = first.PaymentStatus == PaymentConstants.Confirmed ? first.PaidAt : null,
-                        Lines = rows.Select(x => ToLine(x.Invoice, x.Payment)).ToList()
+                        ConfirmedByUserId = first.ConfirmedByUserId,
+                        Lines = rows.Select(x => ToLine(x.Invoice, x.Payment)).ToList(),
+                        Reason = first.StatusReason,
+                        VoidedBy = NameOf(first.VoidedByUserId),
+                        VoidedAt = first.VoidedAt,
+                        Report = first.ReportNote,
+                        ReportedAt = first.ReportedAt
                     };
                 })
                 .OrderByDescending(r => r.CreatedAt)
@@ -258,6 +271,7 @@ namespace OZE.Persistence.Repositories
         {
             PaymentConstants.Confirmed => CashierConstants.ReceiptStatus.Confirmed,
             PaymentConstants.Pending => CashierConstants.ReceiptStatus.Pending,
+            PaymentConstants.Voided => CashierConstants.ReceiptStatus.Voided,
             _ => CashierConstants.ReceiptStatus.Rejected
         };
 
@@ -291,6 +305,21 @@ namespace OZE.Persistence.Repositories
                 VisitId = invoice.TreatmentPlanId.HasValue ? null : invoice.AppointmentId,
                 Amount = payment.Amount
             };
+        }
+
+        public async Task<Dictionary<int, Service>> GetServicesWithVariantsAsync(IEnumerable<int> serviceIds, CancellationToken cancellationToken = default)
+        {
+            var ids = serviceIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return new Dictionary<int, Service>();
+            }
+
+            return await _context.Services
+                .AsNoTracking()
+                .Include(s => s.Variants)
+                .Where(s => ids.Contains(s.Id))
+                .ToDictionaryAsync(s => s.Id, cancellationToken);
         }
 
         public Task<TreatmentPlan?> GetTrackedPlanAsync(long planId, CancellationToken cancellationToken = default)
@@ -354,6 +383,29 @@ namespace OZE.Persistence.Repositories
             }
 
             return await query.Where(p => p.ReceiptCode == receiptId).OrderBy(p => p.Id).ToListAsync(cancellationToken);
+        }
+
+        public Task<List<int>> GetPatientIdsWithPaymentsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
+        {
+            return _context.Payments
+                .AsNoTracking()
+                .Where(p => p.CreatedAt >= from && p.CreatedAt < to)
+                .Select(p => p.Invoice.PatientId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<Dictionary<string, DateTimeOffset>> GetOpenSessionStartsAsync(CancellationToken cancellationToken = default)
+        {
+            return _context.CashSessions
+                .AsNoTracking()
+                .Where(s => s.Status == CashSessionConstants.Open)
+                .ToDictionaryAsync(s => s.OpenedByUserId, s => s.OpenedAt, cancellationToken);
+        }
+
+        public Task<bool> TransactionReferenceExistsAsync(string reference, CancellationToken cancellationToken = default)
+        {
+            return _context.Payments.AnyAsync(p => p.TransactionReference == reference, cancellationToken);
         }
 
         public Task<List<Payment>> GetTrackedReceiptPaymentsByCodeAsync(string receiptCode, CancellationToken cancellationToken = default)

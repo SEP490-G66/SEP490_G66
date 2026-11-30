@@ -19,6 +19,8 @@ namespace OZE.Application.Interfaces
 
         /// <summary>Lấy thông tin thực thể kế hoạch điều trị kèm theo dõi (tracked).</summary>
         Task<TreatmentPlan?> GetTrackedPlanAsync(long planId, CancellationToken cancellationToken = default);
+        // Services with their variants, by id, to read their deposit policy
+        Task<Dictionary<int, Service>> GetServicesWithVariantsAsync(IEnumerable<int> serviceIds, CancellationToken cancellationToken = default);
 
         /// <summary>Lấy hóa đơn đang mở của kế hoạch điều trị kèm danh sách chi tiết (items, payments, refunds).</summary>
         Task<Invoice?> GetTrackedPlanInvoiceAsync(long planId, CancellationToken cancellationToken = default);
@@ -56,6 +58,14 @@ namespace OZE.Application.Interfaces
         Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default);
 
         /// <summary>Các dòng của phiếu thu theo mã phiếu (mọi bệnh nhân), có tracking, kèm hóa đơn và các khoản của hóa đơn.</summary>
+        // Patients with a receipt line created in [from, to)
+        Task<List<int>> GetPatientIdsWithPaymentsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
+
+        // Open cash sessions: who opened it -> when
+        Task<Dictionary<string, DateTimeOffset>> GetOpenSessionStartsAsync(CancellationToken cancellationToken = default);
+
+        Task<bool> TransactionReferenceExistsAsync(string reference, CancellationToken cancellationToken = default);
+
         Task<List<Payment>> GetTrackedReceiptPaymentsByCodeAsync(string receiptCode, CancellationToken cancellationToken = default);
 
         /// <summary>Giao dịch ngân hàng của cổng này đã được ghi nhận chưa (webhook có thể gửi lại).</summary>
