@@ -230,7 +230,7 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Services
                 .AsNoTracking()
-                .Where(s => s.IsActive)
+                .Where(s => s.IsActive && !s.IsArchived)
                 .Include(s => s.Variants.Where(v => v.IsActive).OrderBy(v => v.DisplayOrder))
                 .OrderBy(s => s.ServiceName)
                 .ToListAsync();
