@@ -1783,6 +1783,8 @@ export const QUEUE_TEXT = {
     MOVE_FOR: (name) => `Chuyển phòng cho ${name}`,
     WAITING_IN: (room, n) => `${room}: ${n} bệnh nhân đang chờ`,
     SESSION: { day: "Cả ngày", am: "Ca sáng", pm: "Ca chiều" },
+    SESSION_LABEL: "Ca",
+    SESSION_ALL: "Tất cả ca",
 };
 
 export const HANDOVER_TEXT = {
