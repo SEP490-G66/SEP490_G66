@@ -5,8 +5,15 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { formatCurrency } from "@/utils/format";
 import { REFUND_REQUEST_TEXT } from "@/utils/messages";
-import { REFUND_REQUEST_STATUS_LABELS, clinicDateTime, forWhatText, processSteps } from "@/utils/refundRequest";
-import { getPaymentDebtDetailRoute } from "@/utils/routes";
+import { REFUND_REQUEST_STATUS_LABELS, clinicDateTime, forWhatText, processSteps, refundedAmount } from "@/utils/refundRequest";
+import { getPaymentHistoryRoute } from "@/utils/routes";
+
+const AmountRow = ({ label, children }) => (
+    <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-muted">{label}</span>
+        <span className="num font-semibold text-ink">{children}</span>
+    </div>
+);
 
 const DOT_CLASS = {
     done: "bg-success-solid text-on-primary",
@@ -30,7 +37,7 @@ const RefundRequestDetailModal = ({ request, code, closeButtonRef, onClose }) =>
     }
 
     const forWhat = forWhatText(request);
-    const hasForWhat = forWhat !== REFUND_REQUEST_TEXT.NO_VALUE && request.invoiceId != null;
+    const invoiceText = [request.invoiceNumber, forWhat !== REFUND_REQUEST_TEXT.NO_VALUE ? forWhat : null].filter(Boolean).join(" · ");
 
     return (
         <Modal
@@ -40,36 +47,30 @@ const RefundRequestDetailModal = ({ request, code, closeButtonRef, onClose }) =>
             initialFocusRef={closeButtonRef}
             closeButtonRef={closeButtonRef}
         >
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-sm text-muted">{invoiceText || REFUND_REQUEST_TEXT.NO_VALUE}</span>
                 <StatusBadge status={request.status} labels={REFUND_REQUEST_STATUS_LABELS} />
             </div>
-            <dl className="mt-4 grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-3">
-                <dt className="text-muted">{REFUND_REQUEST_TEXT.FOR}</dt>
-                <dd className="sm:col-span-2">
-                    {hasForWhat ? (
-                        <Link to={getPaymentDebtDetailRoute(`invoice-${request.invoiceId}`)} className="inline-flex min-h-6 items-center text-primary hover:underline">
-                            {forWhat}
-                        </Link>
-                    ) : (
-                        forWhat
-                    )}
-                </dd>
-                <dt className="text-muted">{REFUND_REQUEST_TEXT.DOCTOR}</dt>
-                <dd className="sm:col-span-2">{request.doctorName ?? REFUND_REQUEST_TEXT.NO_VALUE}</dd>
-                <dt className="text-muted">{REFUND_REQUEST_TEXT.PAID}</dt>
-                <dd className="num sm:col-span-2">{formatCurrency(request.paidAmount)}</dd>
-                <dt className="text-muted">{REFUND_REQUEST_TEXT.REFUND_AMOUNT}</dt>
-                <dd className={cx("sm:col-span-2", request.refundAmount != null && "num font-semibold text-ink")}>
-                    {request.refundAmount != null
-                        ? formatCurrency(request.refundAmount)
-                        : request.status === "pending"
-                          ? REFUND_REQUEST_TEXT.REFUND_PENDING_TEXT
-                          : REFUND_REQUEST_TEXT.NO_VALUE}
-                </dd>
-                <dt className="text-muted">{REFUND_REQUEST_TEXT.REASON}</dt>
-                <dd className="break-words sm:col-span-2">{request.reason}</dd>
-            </dl>
-            <p className="mb-2 mt-5 text-caption text-muted">{REFUND_REQUEST_TEXT.PROCESS}</p>
+            <div className="mt-4 flex flex-col gap-2 rounded-lg bg-surface-tint p-4">
+                <span className="text-caption text-muted">Số tiền đề nghị hoàn</span>
+                <span className="num text-2xl font-bold text-ink">{request.requestedAmount != null ? formatCurrency(request.requestedAmount) : REFUND_REQUEST_TEXT.NO_VALUE}</span>
+                <div className="mt-1 flex flex-col gap-1.5 border-t border-border pt-3">
+                    <AmountRow label="Đã thanh toán">{formatCurrency(request.paidAmount)}</AmountRow>
+                    <AmountRow label="Số tiền được duyệt">{request.refundAmount != null ? formatCurrency(request.refundAmount) : "Chưa xác định"}</AmountRow>
+                    <AmountRow label="Đã hoàn thực tế">{formatCurrency(refundedAmount(request))}</AmountRow>
+                </div>
+            </div>
+            <div className="mt-4 flex flex-col gap-1 rounded-lg border border-border p-4">
+                <span className="text-caption text-muted">Lý do đề nghị</span>
+                {request.reasonCategory && <span className="font-semibold text-ink">{request.reasonCategory}</span>}
+                <span className={cx("break-words", request.reasonCategory ? "text-sm text-muted" : "text-ink")}>{request.reason}</span>
+                {request.doctorName && (
+                    <span className="mt-2 border-t border-border pt-2 text-sm text-muted">
+                        {REFUND_REQUEST_TEXT.DOCTOR}: <span className="text-ink">{request.doctorName}</span>
+                    </span>
+                )}
+            </div>
+            <p className="mb-3 mt-5 text-caption text-muted">{REFUND_REQUEST_TEXT.PROCESS}</p>
             <ol className="flex flex-col gap-3">
                 {processSteps(request).map((step) => (
                     <li key={step.key} className="flex gap-3">
@@ -87,6 +88,16 @@ const RefundRequestDetailModal = ({ request, code, closeButtonRef, onClose }) =>
                     </li>
                 ))}
             </ol>
+            <div className="modal-actions">
+                {request.invoiceId != null && (
+                    <Link to={getPaymentHistoryRoute(request.invoiceId)} className="btn btn-secondary">
+                        Xem hoá đơn
+                    </Link>
+                )}
+                <button type="button" className="btn btn-primary" onClick={onClose}>
+                    {REFUND_REQUEST_TEXT.CLOSE}
+                </button>
+            </div>
         </Modal>
     );
 };

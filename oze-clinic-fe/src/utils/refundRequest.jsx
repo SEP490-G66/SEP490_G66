@@ -10,8 +10,8 @@ export const REFUND_REQUEST_STATUSES = {
 };
 
 export const REFUND_REQUEST_STATUS_LABELS = {
-    [REFUND_REQUEST_STATUSES.PENDING]: { label: "Chờ duyệt", badge: "badge-warning" },
-    [REFUND_REQUEST_STATUSES.APPROVED]: { label: "Đã duyệt", badge: "badge-info" },
+    [REFUND_REQUEST_STATUSES.PENDING]: { label: "Chờ xét duyệt", badge: "badge-warning" },
+    [REFUND_REQUEST_STATUSES.APPROVED]: { label: "Đã duyệt · chờ chi trả", badge: "badge-info" },
     [REFUND_REQUEST_STATUSES.REFUNDED]: { label: "Đã hoàn tiền", badge: "badge-success" },
     [REFUND_REQUEST_STATUSES.REJECTED]: { label: "Từ chối", badge: "badge-danger" },
 };
@@ -34,7 +34,15 @@ export const REFUND_CREATE_ID = "refund-requests-create";
 export const REFUND_INVOICE_ID = "refund-requests-invoice";
 export const REFUND_REASON_ID = "refund-requests-reason";
 export const REFUND_SUBMIT_ID = "refund-requests-submit";
-export const REFUND_REASON_MAX = 500;
+export const REFUND_REASON_MAX = 1000;
+export const REFUND_CATEGORY_ID = "refund-requests-category";
+export const REFUND_AMOUNT_ID = "refund-requests-amount";
+export const REFUND_CONFIRM_ID = "refund-requests-confirm";
+export const REFUND_CATEGORIES = ["Thanh toán trùng giao dịch", "Thanh toán thừa", "Dịch vụ chưa thực hiện", "Sai chi phí dịch vụ", "Không hài lòng về kết quả điều trị", "Khác"];
+// Pending and approved-but-not-paid-out requests are still open: the invoice cannot get another one
+export const isOpenRefund = (request) => request.status === REFUND_REQUEST_STATUSES.PENDING || request.status === REFUND_REQUEST_STATUSES.APPROVED;
+// What has actually gone back to the patient
+export const refundedAmount = (request) => (request.status === REFUND_REQUEST_STATUSES.REFUNDED ? (request.refundAmount ?? 0) : 0);
 
 export const refundPickSelector = (code) => `[data-refund-pick="${code}"]`;
 
@@ -128,13 +136,16 @@ export const fromApiRequest = (dto) => {
         id: dto.id,
         code,
         invoiceId: Number.isSafeInteger(dto.invoiceId) ? dto.invoiceId : null,
+        invoiceNumber: textOrNull(dto.invoiceNumber),
+        reasonCategory: textOrNull(dto.reasonCategory),
+        requestedAmount: money(dto.requestedAmount),
         accountName: textOrNull(dto.accountName),
         invoiceDate: parseApiTime(dto.invoiceDate),
         doctorName: textOrNull(dto.doctorName),
         paidAmount,
         refundAmount,
         workDoneAmount: money(dto.workDoneAmount),
-        amount: refundAmount ?? paidAmount,
+        amount: refundAmount ?? money(dto.requestedAmount) ?? paidAmount,
         reason: typeof dto.reason === "string" ? dto.reason : "",
         status,
         createdAt,
@@ -153,6 +164,9 @@ export const fromApiInvoice = (dto) => {
     if (!invoiceDate || !Number.isSafeInteger(dto.invoiceId) || !paidAmount || paidAmount <= 0) return null;
     return {
         invoiceId: dto.invoiceId,
+        invoiceNumber: textOrNull(dto.invoiceNumber),
+        finalAmount: money(dto.finalAmount) ?? paidAmount,
+        remainingAmount: money(dto.remainingAmount) ?? 0,
         invoiceDate,
         date: clinicDate(invoiceDate),
         accountName: textOrNull(dto.accountName) ?? textOrNull(dto.invoiceNumber) ?? REFUND_REQUEST_TEXT.NO_VALUE,
@@ -197,7 +211,7 @@ const COMPARE = { new: byNewest, old: byOldest, amount: (a, b) => b.amount - a.a
 
 export const forWhatText = (request) => request.accountName ?? REFUND_REQUEST_TEXT.NO_VALUE;
 
-const searchText = (request) => norm([request.code, request.reason, request.accountName ?? "", clinicDate(request.createdAt)].join(" "));
+const searchText = (request) => norm([request.code, request.invoiceNumber ?? "", request.reasonCategory ?? "", request.reason, request.accountName ?? "", clinicDate(request.createdAt)].join(" "));
 
 export const filterRefunds = (items, query) => {
     const keyword = norm(query.q);
@@ -266,13 +280,30 @@ export const processSteps = (request) => {
 export const validateRefundForm = (form) => {
     const errors = {};
     if (!form.invoiceId) errors.invoiceId = REFUND_REQUEST_TEXT.ERR_INVOICE;
-    if (!form.reason.trim()) errors.reason = REFUND_REQUEST_TEXT.ERR_REASON;
+    if (!form.reason.trim()) errors.reason = REFUND_REQUEST_TEXT.ERR_REASON_SHORT;
     return errors;
 };
+
+// The patient's own form: reason, amount asked for (up to what was paid), description and a confirmation
+export const validatePatientRefundForm = (form, max) => {
+    const errors = {};
+    const amount = Number(form.amount);
+    if (!form.invoiceId) errors.invoiceId = REFUND_REQUEST_TEXT.ERR_INVOICE;
+    if (!form.category) errors.category = REFUND_REQUEST_TEXT.ERR_CATEGORY;
+    if (!Number.isInteger(amount) || amount <= 0) errors.amount = REFUND_REQUEST_TEXT.ERR_AMOUNT;
+    else if (max != null && amount > max) errors.amount = REFUND_REQUEST_TEXT.ERR_AMOUNT_MAX;
+    if (!form.reason.trim()) errors.reason = REFUND_REQUEST_TEXT.ERR_REASON;
+    if (!form.confirmed) errors.confirmed = REFUND_REQUEST_TEXT.ERR_CONFIRM;
+    return errors;
+};
+
+// The first field with an error, in the order of the form
+export const firstErrorField = (errors) => ["invoiceId", "category", "amount", "reason", "confirmed"].find((key) => errors[key]);
 
 export const classifySubmitError = (result) => {
     const code = result?.code;
     if (code === "REASON_REQUIRED") return { kind: "field", fields: { reason: REFUND_REQUEST_TEXT.ERR_REASON }, uncertain: false };
+    if (code === "AMOUNT_TOO_HIGH") return { kind: "field", fields: { amount: REFUND_REQUEST_TEXT.ERR_AMOUNT_MAX }, uncertain: false };
     if (code === "OPEN_REQUEST_EXISTS") return { kind: "reloadInvoices", form: REFUND_REQUEST_TEXT.ERR_OPEN_REQUEST, uncertain: true };
     if (INVOICE_ERRORS.has(code)) return { kind: "reloadInvoices", form: REFUND_REQUEST_TEXT.ERR_NOT_ELIGIBLE, uncertain: false };
     return { kind: "generic", form: GENERIC_ERROR_MESSAGE, uncertain: true };

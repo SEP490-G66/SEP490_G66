@@ -143,6 +143,7 @@ const CREATE_ERRORS = {
     "Refunds cannot be requested on this invoice.": "INVOICE_NOT_ELIGIBLE",
     "There are no confirmed payments to refund.": "INVOICE_NOT_ELIGIBLE",
     "Please enter a reason.": "REASON_REQUIRED",
+    "The amount asked for cannot be more than the amount paid.": "AMOUNT_TOO_HIGH",
 };
 
 export const refundCreateErrorCode = (result) => {
@@ -165,8 +166,8 @@ export const getMyRefundableInvoices = async ({ signal } = {}) => {
     return { success: true, message: null, code: null, errors: null, data: normalizeInvoiceList(result.data) ?? [] };
 };
 
-export const createMyRefundRequest = async ({ invoiceId, reason }, { signal } = {}) => {
-    const result = await call(() => api.post("/api/refund-requests/my", { invoiceId, reason }, { ...READ, signal }));
+export const createMyRefundRequest = async ({ invoiceId, reasonCategory, requestedAmount, reason }, { signal } = {}) => {
+    const result = await call(() => api.post("/api/refund-requests/my", { invoiceId, reasonCategory, requestedAmount, reason }, { ...READ, signal }));
     if (signal?.aborted) throw abortError();
     if (!result.success) {
         return patientFailure(result, refundCreateErrorCode(result));

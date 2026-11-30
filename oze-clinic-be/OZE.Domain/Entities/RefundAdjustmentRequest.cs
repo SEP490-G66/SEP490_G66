@@ -9,6 +9,9 @@ namespace OZE.Domain.Entities
         public decimal Amount { get; set; }
         public decimal? WorkDoneAmount { get; set; }
         public string Reason { get; set; } = string.Empty;
+        // What the patient chose as the reason, and the amount they asked for; the manager still decides the amount
+        public string? ReasonCategory { get; set; }
+        public decimal? RequestedAmount { get; set; }
         public string Status { get; set; } = "Pending";
         public string RequestedByUserId { get; set; } = string.Empty;
         public string? ApprovedByUserId { get; set; }
