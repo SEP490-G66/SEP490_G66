@@ -4,10 +4,9 @@ import BookingSchedule from "@/components/booking/BookingSchedule";
 import { GuestPatientFields } from "@/components/booking/GuestPatientForm";
 import PlanSessionPicker from "@/components/reception/PlanSessionPicker";
 import useBookingForm from "@/hooks/useBookingForm";
-import { RECEPTION_BOOKING_API } from "@/services/bookingService";
+import { RECEPTION_BOOKING_API, getBookingDays, getBookingSlots } from "@/services/bookingService";
 import { findPatientsByPhone, getBookablePlanSessions } from "@/services/receptionService";
 import { BOOKING_IDS, avatarLetter } from "@/utils/booking";
-import { ROOM_TYPES } from "@/utils/constants/room";
 import { formatDate, getClinicToday } from "@/utils/format";
 import { EMPTY_GUEST, firstGuestError, guestPayload, validateGuest } from "@/utils/guestBooking";
 import { BOOKING_NOTE_MAX_LENGTH, BOOKING_TEXT, RECEPTION_BOOKING_TEXT as TEXT } from "@/utils/messages";
@@ -117,8 +116,18 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
 
     const guestValues = { ...values, phone: searchedPhone };
 
+    // A picked plan session searches its slots as that session (its length set by the doctor; a minor surgery session
+    // takes a minor surgery room); any other booking is an exam visit of one slot in a general treatment room
+    const planSessionPicked = useRef(null);
+    const withPlanSession = (args) => ({ ...args, services: { ...args.services, TreatmentPlanStageId: planSessionPicked.current } });
+    const [api] = useState(() => ({
+        ...RECEPTION_BOOKING_API,
+        getDays: (args) => getBookingDays(withPlanSession(args)),
+        getSlots: (args) => getBookingSlots(withPlanSession(args)),
+    }));
+
     const form = useBookingForm({
-        api: RECEPTION_BOOKING_API,
+        api,
         initial: preset,
         embedded: { onBooked, onPatientGone },
         guest: {
@@ -150,10 +159,6 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
     const pickSession = (stageId, sessions = plan.sessions) => {
         setPlan((current) => ({ ...current, stageId }));
         const session = sessions.find((item) => item.stageId === stageId);
-        // R8: a minor surgery service stays only with the plan session that has it; leaving that session takes it out
-        state.items
-            .filter((item) => item.serviceId !== session?.serviceId && form.services.find((service) => service.id === item.serviceId)?.roomType === ROOM_TYPES.MINOR_SURGERY)
-            .forEach((item) => actions.removeService(item));
         if (session?.doctorId != null && state.doctorId !== session.doctorId) actions.changeDoctor(session.doctorId);
         const service = session?.serviceId != null ? form.services.find((item) => item.id === session.serviceId) : null;
         if (!service || state.items.some((item) => item.serviceId === service.id)) return;
@@ -186,8 +191,13 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
 
     const pickedSession = plan.patientId === foundId ? plan.sessions.find((session) => session.stageId === plan.stageId) : null;
     const lockedDoctor = pickedSession?.doctorId != null;
-    // R8: minor surgery is booked only for the treatment plan session that has it (the doctor ordered it)
-    const canPick = (service) => service.roomType !== ROOM_TYPES.MINOR_SURGERY || service.id === pickedSession?.serviceId;
+    const pickedStageId = pickedSession?.stageId ?? null;
+    useEffect(() => {
+        if (planSessionPicked.current === pickedStageId) return;
+        planSessionPicked.current = pickedStageId;
+        actions.refresh();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pickedStageId]);
 
     const changeValue = (key, value) => {
         const next = { ...values, [key]: value };
@@ -294,7 +304,7 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
                 <hr className="border-border" />
                 <section>
                     <SectionHeading number={2} title={BOOKING_TEXT.SCHEDULE_SECTION} />
-                    <BookingSchedule form={form} staff doctorLocked={lockedDoctor} serviceFilter={canPick} onCancel={onClose} />
+                    <BookingSchedule form={form} staff doctorLocked={lockedDoctor} onCancel={onClose} />
                 </section>
             </div>
             <p className="sr-only" aria-live="polite">

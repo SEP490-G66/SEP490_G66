@@ -777,6 +777,7 @@ namespace OZE.Application.Services
             stage.ServiceId = validStage.Service.Id;
             stage.EstimatedCost = validStage.Cost;
             stage.ScheduledDate = validStage.Request.ScheduledDate;
+            stage.DurationMinutes = validStage.Request.DurationMinutes;
         }
 
         // Totals are worked out by the server, never taken from the client
@@ -853,6 +854,7 @@ namespace OZE.Application.Services
             {
                 Id = stage.Id,
                 StageNumber = stage.StageNumber,
+                DurationMinutes = stage.DurationMinutes,
                 StageName = stage.StageName,
                 Description = stage.Description,
                 ServiceId = stage.ServiceId,

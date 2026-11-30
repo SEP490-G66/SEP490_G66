@@ -86,13 +86,15 @@ namespace OZE.Application.Services
         public async Task<List<AvailableSlotResponse>> GetAvailableSlotsAsync(AvailableSlotRequest request)
         {
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId);
+            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
+            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId, session: stage);
         }
 
         public async Task<List<AvailableDayResponse>> GetAvailableDaysAsync(AvailableDaysRequest request)
         {
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId);
+            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
+            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId, session: stage);
         }
 
         public async Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request)
@@ -206,7 +208,6 @@ namespace OZE.Application.Services
                 ? new List<int> { stage.ServiceId.Value }
                 : request.ServiceId;
             var lines = await ResolveBookingLinesAsync(serviceIds, request.VariantId);
-            EnsureSurgeryFromPlan(lines, stage != null);
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 doctorId, request.Note, receptionistUserId, async () =>
                 {
@@ -256,14 +257,6 @@ namespace OZE.Application.Services
             return response;
         }
 
-        // R8: the front desk does not book minor surgery on its own. The minor surgery room takes only the treatment plan
-        // sessions a doctor has set (with the doctor chosen for them); a doctor sends a patient there during a visit
-        // (ReferToMinorSurgeryAsync).
-        private static void EnsureSurgeryFromPlan(List<BookingLine> lines, bool forPlanSession)
-        {
-            var surgery = RequiredRoomTypeOf(lines.Select(l => l.Service.RequiredRoomType)) == RoomTypeConstants.MinorSurgery;
-            ConditionGuard.ThrowIf(surgery && !forPlanSession, ErrorConstants.AppointmentMessage.MinorSurgeryNeedsPlanSession);
-        }
 
         // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen);
         // the front desk cannot give it to another doctor. Any other booking keeps the doctor that was asked for.
@@ -357,7 +350,8 @@ namespace OZE.Application.Services
             return await _appointmentRepository.ExecuteSerializableAsync(async () =>
             {
                 // Re-check inside the transaction; never trust the slot sent by the client
-                var candidates = (await FindSlotsAsync(lines, date, doctorId))
+                var session = await FindSessionAsync(treatmentPlanStageId);
+                var candidates = (await FindSlotsAsync(lines, date, doctorId, session: session))
                     .Where(x => x.SlotStart == slotStart)
                     .ToList();
                 ConditionGuard.Ensure(candidates.Count > 0, ErrorConstants.AppointmentMessage.SlotNotAvailable);
@@ -369,8 +363,18 @@ namespace OZE.Application.Services
                 // A patient without a record yet (Id 0) cannot have one.
                 if (patient.Id != 0)
                 {
-                    ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(patient.Id, excludeAppointmentId),
-                        ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+                    // A plan session the desk arranges may be booked while the patient still has a visit going on (even one
+                    // in progress today), as long as the patient is not booked at the same time; self-booking keeps the rule
+                    if (treatmentPlanStageId.HasValue)
+                    {
+                        ConditionGuard.ThrowIf(await _appointmentRepository.HasPatientOverlapAsync(patient.Id, date, chosen.SlotStart, chosen.SlotEnd, excludeAppointmentId),
+                            ErrorConstants.AppointmentMessage.PatientTimeOverlap);
+                    }
+                    else
+                    {
+                        ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(patient.Id, excludeAppointmentId),
+                            ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+                    }
 
                     // A patient whose treatment plan is being carried out books only its sessions (and the doctor's follow-up)
                     // until the plan is cancelled; this holds for every way of booking
@@ -422,9 +426,9 @@ namespace OZE.Application.Services
 
         // Splits each doctor shift into slots and keeps the ones that are free and not too soon
         // excludeAppointmentId: the appointment being rescheduled, so it does not block its own new time
-        private async Task<List<AvailableSlotResponse>> FindSlotsAsync(List<BookingLine> lines, DateOnly date, int? doctorId, long? excludeAppointmentId = null)
+        private async Task<List<AvailableSlotResponse>> FindSlotsAsync(List<BookingLine> lines, DateOnly date, int? doctorId, long? excludeAppointmentId = null, TreatmentPlanStage? session = null)
         {
-            var rules = await LoadSlotRulesAsync(lines);
+            var rules = await LoadSlotRulesAsync(lines, session);
             ConditionGuard.Ensure(date >= rules.Today, ErrorConstants.AppointmentMessage.PastDate);
             ConditionGuard.Ensure(date <= rules.LastDay, ErrorConstants.AppointmentMessage.TooFarAhead);
 
@@ -443,10 +447,10 @@ namespace OZE.Application.Services
 
         // Free-slot count of every day from..to for the booking calendar: the same rules as FindSlotsAsync, but the
         // config, the services, the shifts and the appointments are read once for the whole range instead of once a day.
-        private async Task<List<AvailableDayResponse>> FindDaysAsync(List<BookingLine> lines, DateOnly from, DateOnly to, int? doctorId, long? excludeAppointmentId = null)
+        private async Task<List<AvailableDayResponse>> FindDaysAsync(List<BookingLine> lines, DateOnly from, DateOnly to, int? doctorId, long? excludeAppointmentId = null, TreatmentPlanStage? session = null)
         {
             ConditionGuard.Ensure(from <= to, ErrorConstants.AppointmentMessage.DateRangeInvalid);
-            var rules = await LoadSlotRulesAsync(lines);
+            var rules = await LoadSlotRulesAsync(lines, session);
             // Days outside the bookable window have no slot: only today..last bookable day is computed
             var first = from < rules.Today ? rules.Today : from;
             var last = to > rules.LastDay ? rules.LastDay : to;
@@ -493,21 +497,49 @@ namespace OZE.Application.Services
         // What decides the slots, read once per request
         private sealed record SlotRules(DateOnly Today, DateOnly LastDay, int SlotMinutes, DateTime EarliestStart, TimeSpan Duration, string RequiredRoomType);
 
-        private async Task<SlotRules> LoadSlotRulesAsync(List<BookingLine> lines)
+        private async Task<SlotRules> LoadSlotRulesAsync(List<BookingLine> lines, TreatmentPlanStage? session)
         {
+            var slotMinutes = await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes);
             var today = DateOnly.FromDateTime(ClinicClock.Today);
             var maxDaysAhead = await GetIntConfigAsync(ConfigKeyConstants.BookingMaxDaysAhead);
-            var slotMinutes = await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes);
             var minHoursAhead = await GetIntConfigAsync(ConfigKeyConstants.BookingMinHoursAhead);
             return new SlotRules(
                 today,
                 today.AddDays(maxDaysAhead),
+                // BR-SCH-01: start times one slot apart from the shift start
                 slotMinutes,
                 ClinicClock.Now.AddHours(minHoursAhead),
-                // Services are done one after another, so the slot must fit their total time, held in whole slots
-                // (45 min with 30-min slots holds 60); each service line still keeps its own DurationMinutes
-                TimeSpan.FromMinutes(SlotTimeHelper.HeldMinutes(lines.Sum(l => l.GetMinutes(slotMinutes)), slotMinutes)),
-                RequiredRoomTypeOf(lines.Select(l => l.Service.RequiredRoomType)));
+                TimeSpan.FromMinutes(HeldMinutesOf(lines, session, slotMinutes)),
+                RoomTypeOf(lines.Select(l => l.Service.RequiredRoomType), session != null));
+        }
+
+        // BR-SCH-02: an exam visit or routine follow-up holds one slot, whatever needs the patient picked.
+        // BR-SCH-03: a plan session holds the time its doctor set, rounded up to whole slots; without one, the session
+        // service's estimate is the hint; with neither, one slot.
+        private static int HeldMinutesOf(List<BookingLine> lines, TreatmentPlanStage? session, int slotMinutes)
+        {
+            if (session == null)
+            {
+                return slotMinutes;
+            }
+
+            var minutes = session.DurationMinutes
+                ?? lines.FirstOrDefault(l => l.Service.Id == session.ServiceId)?.GetMinutes(slotMinutes)
+                ?? slotMinutes;
+            return SlotTimeHelper.HeldMinutes(minutes, slotMinutes);
+        }
+
+        // The open plan session a staff booking is for; null when none is given
+        private async Task<TreatmentPlanStage?> FindSessionAsync(long? stageId)
+        {
+            if (!stageId.HasValue)
+            {
+                return null;
+            }
+
+            var stage = await _appointmentRepository.GetTreatmentStageAsync(stageId.Value);
+            ConditionGuard.Ensure<NotFoundException>(stage != null, ErrorConstants.AppointmentMessage.TreatmentStageNotFound);
+            return stage;
         }
 
         // The free slots of one day: each slot of each shift that fits the total time, is not taken and is not too soon
@@ -629,14 +661,7 @@ namespace OZE.Application.Services
                 return new BookingLine(variant.Service, variant);
             }));
 
-            // One appointment uses one doctor shift in one room
-            var roomTypes = lines
-                .Where(l => !string.IsNullOrWhiteSpace(l.Service.RequiredRoomType))
-                .Select(l => l.Service.RequiredRoomType)
-                .Distinct()
-                .Count();
-            ConditionGuard.Ensure(roomTypes <= 1, ErrorConstants.AppointmentMessage.ServicesNeedDifferentRooms);
-
+            // Services done in another kind of room (imaging) never block a booking: see RoomTypeOf
             return lines;
         }
 
@@ -695,7 +720,7 @@ namespace OZE.Application.Services
                     DurationMinutes = item.DurationMinutes,
                     PriceAtBooking = item.PriceAtBooking
                 }).ToList(),
-                RequiredRoomType = RequiredRoomTypeOf(lines.Select(l => l.Service.RequiredRoomType)),
+                RequiredRoomType = RoomTypeOf(lines.Select(l => l.Service.RequiredRoomType), appointment.TreatmentPlanStageId.HasValue),
                 AppointmentType = appointment.AppointmentType,
                 AppointmentDate = appointment.AppointmentDate,
                 TimeSlotStart = slot.SlotStart,
@@ -760,7 +785,7 @@ namespace OZE.Application.Services
                     RoomName = GetCurrentRoom(x.Appointment)?.RoomName,
                     Priority = x.Appointment.Priority,
                     PriorityReason = x.Appointment.PriorityReason,
-                    RequiredRoomType = RequiredRoomTypeOf(x.Appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType)),
+                    RequiredRoomType = RoomTypeOf(x.Appointment),
                     PatientPhoneNumber = x.Appointment.Patient?.PhoneNumber,
                     PatientAllergies = x.Appointment.Patient?.MedicalProfiles
                         .Where(m => m.RecordType == PatientConstants.MedicalProfile.AllergyType
@@ -897,15 +922,14 @@ namespace OZE.Application.Services
             // New services sent: checked like a booking. None sent: the services stay, so the new slot must fit the same
             // total time and room type
             var changeServices = request.ServiceId != null || request.VariantId != null;
+            // A patient changes the services only while the booking waits for confirmation; once confirmed they move the
+            // time only, and the front desk adds a service for them
+            ConditionGuard.ThrowIf(isPatient && changeServices && appointment!.Status == AppointmentConstants.ConfirmedStatus,
+                ErrorConstants.AppointmentMessage.ServicesLockedAfterConfirm);
             var lines = changeServices
                 ? await ResolveBookingLinesAsync(request.ServiceId ?? new List<int>(), request.VariantId ?? new List<int>())
                 : appointment!.ServiceItems.Select(i => new BookingLine(i.Service, i.Variant)).ToList();
             ConditionGuard.Ensure(lines.Count > 0, ErrorConstants.AppointmentMessage.ServiceNotFound);
-            // Staff changing the services cannot turn a visit outside the plans into minor surgery (R8)
-            if (changeServices && !isPatient)
-            {
-                EnsureSurgeryFromPlan(lines, appointment!.TreatmentPlanStageId.HasValue);
-            }
             var slotMinutes = changeServices ? await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes) : 0;
             var servicesBefore = DescribeServices(appointment!.ServiceItems);
 
@@ -919,7 +943,7 @@ namespace OZE.Application.Services
             var chosen = await _appointmentRepository.ExecuteSerializableAsync(async () =>
             {
                 // Re-check inside the transaction; never trust the slot sent by the client
-                var candidates = (await FindSlotsAsync(lines, date, doctorId, excludeAppointmentId: appointment.Id))
+                var candidates = (await FindSlotsAsync(lines, date, doctorId, excludeAppointmentId: appointment.Id, session: appointment.TreatmentPlanStage))
                     .Where(x => x.SlotStart == slotStart)
                     .ToList();
                 ConditionGuard.Ensure(candidates.Count > 0, ErrorConstants.AppointmentMessage.SlotNotAvailable);
@@ -1025,6 +1049,9 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
 
             ConditionGuard.ThrowIf(appointment!.Status != AppointmentConstants.PendingStatus, ErrorConstants.AppointmentMessage.OnlyPendingCanBeConfirmed);
+            // The desk confirms an online booking at least 1 hour before its time; later ones are cancelled by PendingExpiryBackgroundService
+            var visitAt = appointment.AppointmentDate.ToDateTime(appointment.TimeSlotStart ?? TimeOnly.MinValue);
+            ConditionGuard.ThrowIf(ClinicClock.Now > visitAt.AddHours(-AppointmentConstants.ConfirmCutoffHours), ErrorConstants.AppointmentMessage.ConfirmTooLate);
 
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.ConfirmedStatus;
@@ -1049,8 +1076,15 @@ namespace OZE.Application.Services
             // The receptionist confirms the booking first (this is also what filters out fake bookings)
             ConditionGuard.ThrowIf(appointment!.Status == AppointmentConstants.PendingStatus, ErrorConstants.AppointmentMessage.CheckInNeedsConfirmation);
             ConditionGuard.ThrowIf(appointment.Status != AppointmentConstants.ConfirmedStatus, ErrorConstants.AppointmentMessage.OnlyConfirmedCanBeCheckedIn);
-            // A patient may arrive at any time of that day, early or late; the waiting order decides who is seen first
+            // Check-in only on the day; the waiting order decides who is seen first
             ConditionGuard.ThrowIf(appointment.AppointmentDate != DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.AppointmentMessage.CheckInWrongDay);
+            // Early arrivals are checked in from CheckIn.EarlyMinutes before the time; late ones any time that day
+            if (appointment.TimeSlotStart.HasValue)
+            {
+                var earlyMinutes = await GetIntConfigAsync(ConfigKeyConstants.CheckInEarlyMinutes);
+                var opensAt = appointment.AppointmentDate.ToDateTime(appointment.TimeSlotStart.Value).AddMinutes(-earlyMinutes);
+                ConditionGuard.ThrowIf(ClinicClock.Now < opensAt, string.Format(ErrorConstants.AppointmentMessage.CheckInTooEarly, earlyMinutes));
+            }
 
             var priority = request?.Priority ?? PriorityConstants.Normal;
             EnsureValidPriority(priority, request?.Reason);
@@ -1064,7 +1098,7 @@ namespace OZE.Application.Services
             if (doctorChanged)
             {
                 var shift = await FindDoctorShiftAsync(newDoctorId!.Value, appointment.AppointmentDate, null,
-                    RequiredRoomTypeOf(appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType)));
+                    RoomTypeOf(appointment));
                 ConditionGuard.Ensure(shift != null, ErrorConstants.AppointmentMessage.DoctorNoSuitableShiftToday);
                 room = shift!.Room;
                 doctorName = shift.StaffProfile?.FullName;
@@ -1240,7 +1274,7 @@ namespace OZE.Application.Services
 
             // The same rule as booking: a shift in the kind of room the services need
             var shift = await FindDoctorShiftAsync(newDoctorId, today, null,
-                RequiredRoomTypeOf(appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType)));
+                RoomTypeOf(appointment));
             ConditionGuard.Ensure(shift != null, ErrorConstants.AppointmentMessage.DoctorNoSuitableShiftToday);
             var room = shift!.Room;
 
@@ -1277,6 +1311,117 @@ namespace OZE.Application.Services
         // "Chỉ định chuyển phòng · tiểu phẫu": the doctor hands the visit being examined (with its diagnoses and plan) to a doctor
         // who has started a shift in the minor surgery room. The patient leaves this doctor's queue for that doctor's,
         // as a waiting patient with a note of where they come from; that doctor continues the same examination.
+        // BR-SCH-10: what an extension of the visit would hold; reading it holds nothing
+        public async Task<ExtendAppointmentCheckResponse> CheckExtensionAsync(long id, int extraMinutes, string doctorUserId, CancellationToken cancellationToken = default)
+        {
+            ConditionGuard.Ensure(extraMinutes is >= 1 and <= 240, ErrorConstants.AppointmentMessage.ExtendMinutesInvalid);
+            var (appointment, doctorId) = await GetVisitToExtendAsync(id, doctorUserId, cancellationToken);
+            return await EvaluateExtensionAsync(appointment, doctorId, extraMinutes);
+        }
+
+        // BR-SCH-10: holds the doctor longer for the visit being examined, when the added time is free and in the shift.
+        // Checked again and saved in one serializable transaction, so a booking made meanwhile cannot be overlapped.
+        public async Task<AppointmentResponse> ExtendAppointmentAsync(long id, ExtendAppointmentRequest request, string doctorUserId, CancellationToken cancellationToken = default)
+        {
+            var reason = request.Reason?.Trim();
+            ConditionGuard.Ensure(!string.IsNullOrEmpty(reason), ErrorConstants.AppointmentMessage.ExtendReasonRequired);
+
+            var (oldEnd, newEnd, appointment) = await _appointmentRepository.ExecuteSerializableAsync(async () =>
+            {
+                var (visit, doctorId) = await GetVisitToExtendAsync(id, doctorUserId, cancellationToken);
+                var check = await EvaluateExtensionAsync(visit, doctorId, request.ExtraMinutes!.Value);
+                ConditionGuard.Ensure(check.Needed, ErrorConstants.AppointmentMessage.ExtendNotNeeded);
+                ConditionGuard.Ensure(check.CanExtend, ErrorConstants.AppointmentMessage.ExtendNotAvailable);
+
+                var before = visit.TimeSlotEnd!.Value;
+                visit.TimeSlotEnd = check.NewEnd;
+                visit.UpdatedAt = DateTimeOffset.UtcNow;
+                await _appointmentRepository.UpdateAsync(visit);
+                return (before, check.NewEnd!.Value, visit);
+            });
+
+            // The booked time stays; only the end of the time held moves
+            await _auditLogService.LogAsync(AuditConstants.AppointmentExtended, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                new { TimeSlotEnd = oldEnd }, new { TimeSlotEnd = newEnd }, reason);
+            return MapToResponse(appointment);
+        }
+
+        // The visit the doctor is examining today, with a booked time
+        private async Task<(Appointment Appointment, int DoctorId)> GetVisitToExtendAsync(long id, string doctorUserId, CancellationToken cancellationToken)
+        {
+            var doctorId = await _appointmentRepository.GetStaffProfileIdByUserIdAsync(doctorUserId);
+            ConditionGuard.Ensure<NotFoundException>(doctorId != null, ErrorConstants.AppointmentMessage.DoctorProfileNotFound);
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(id, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            ConditionGuard.Ensure<ForbiddenException>(appointment!.DoctorId == doctorId, ErrorConstants.AppointmentMessage.NotAssignedDoctor);
+            ConditionGuard.Ensure(appointment.Status == AppointmentConstants.InServiceStatus
+                && appointment.AppointmentDate == DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.AppointmentMessage.ExtendOnlyInService);
+            ConditionGuard.Ensure(appointment.TimeSlotStart.HasValue && appointment.TimeSlotEnd.HasValue, ErrorConstants.AppointmentMessage.ExtendNeedsBookedTime);
+            return (appointment, doctorId!.Value);
+        }
+
+        // Section 6 of the scheduling spec: plannedFinish = now + the work left; within the time held nothing is extended;
+        // otherwise the new end is rounded up to whole slots from the booked start and the added time must be in the shift,
+        // free of the doctor's other bookings and of the patient's own
+        private async Task<ExtendAppointmentCheckResponse> EvaluateExtensionAsync(Appointment appointment, int doctorId, int extraMinutes)
+        {
+            var date = appointment.AppointmentDate;
+            var start = appointment.TimeSlotStart!.Value;
+            var end = appointment.TimeSlotEnd!.Value;
+            var now = TimeOnly.FromDateTime(ClinicClock.Now);
+            var from = now > start ? now : start;
+            var finishMinutes = from.Hour * 60 + from.Minute + extraMinutes;
+            var result = new ExtendAppointmentCheckResponse { CurrentEnd = end };
+            // Past midnight never fits a shift
+            if (finishMinutes >= 24 * 60)
+            {
+                result.PlannedFinish = new TimeOnly(23, 59);
+                result.Needed = true;
+                return result;
+            }
+
+            var plannedFinish = new TimeOnly(finishMinutes / 60, finishMinutes % 60);
+            result.PlannedFinish = plannedFinish;
+            result.Needed = plannedFinish > end;
+            if (!result.Needed)
+            {
+                return result;
+            }
+
+            var slotMinutes = await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes);
+            var held = SlotTimeHelper.HeldMinutes((int)(plannedFinish - start).TotalMinutes, slotMinutes);
+            var newEndMinutes = start.Hour * 60 + start.Minute + held;
+            if (newEndMinutes >= 24 * 60)
+            {
+                return result;
+            }
+            var newEnd = new TimeOnly(newEndMinutes / 60, newEndMinutes % 60);
+            result.NewEnd = newEnd;
+
+            var shift = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(date, date, doctorId) ?? new List<StaffSchedule>())
+                .FirstOrDefault(x => x.ShiftStart <= start && start < x.ShiftEnd);
+            result.ShiftEnd = shift?.ShiftEnd;
+            result.WithinShift = shift != null && newEnd <= shift.ShiftEnd;
+
+            // Half-open [end, newEnd): a booking starting exactly at newEnd is not in the way
+            var conflict = (await _appointmentRepository.GetActiveAppointmentsInRangeAsync(date, date, new[] { doctorId }))
+                .Where(a => a.Id != appointment.Id
+                    && a.Status != AppointmentConstants.CompletedStatus
+                    && a.TimeSlotStart.HasValue && a.TimeSlotEnd.HasValue
+                    && a.TimeSlotStart.Value < newEnd && end < a.TimeSlotEnd.Value)
+                .OrderBy(a => a.TimeSlotStart)
+                .FirstOrDefault();
+            if (conflict != null)
+            {
+                result.ConflictStart = conflict.TimeSlotStart;
+                result.ConflictPatientName = conflict.Patient?.FullName;
+            }
+
+            result.PatientOverlap = await _appointmentRepository.HasPatientOverlapAsync(appointment.PatientId, date, end, newEnd, appointment.Id);
+            result.CanExtend = result.WithinShift && conflict == null && !result.PatientOverlap;
+            return result;
+        }
+
         public async Task<AppointmentResponse> ReferToMinorSurgeryAsync(long id, ReferMinorSurgeryRequest request, string doctorUserId, CancellationToken cancellationToken = default)
         {
             var doctorId = await _appointmentRepository.GetStaffProfileIdByUserIdAsync(doctorUserId);
@@ -1398,7 +1543,7 @@ namespace OZE.Application.Services
             // The patient is seen by the doctor they asked for, in the room of that doctor's shift
             var today = DateOnly.FromDateTime(ClinicClock.Today);
             var shift = await FindDoctorShiftAsync(request.DoctorId!.Value, today, null,
-                RequiredRoomTypeOf(lines.Select(l => l.Service.RequiredRoomType)));
+                RoomTypeOf(lines.Select(l => l.Service.RequiredRoomType), planSession: false));
             ConditionGuard.Ensure(shift != null, ErrorConstants.AppointmentMessage.DoctorNoSuitableShiftToday);
             var room = shift!.Room;
 
@@ -1551,15 +1696,23 @@ namespace OZE.Application.Services
             }
 
             var shift = await FindDoctorShiftAsync(appointment.DoctorId.Value, appointment.AppointmentDate, appointment.TimeSlotStart,
-                RequiredRoomTypeOf(appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType)));
+                RoomTypeOf(appointment));
             return shift?.Room;
         }
 
-        // The kind of room the services need; services that ask for none are done in a general treatment room
-        private static string RequiredRoomTypeOf(IEnumerable<string?> roomTypes)
+        // The kind of room an appointment is held in. A booking or walk-in is an exam visit in a general treatment room,
+        // whatever services the patient asked for: minor surgery is done later, when the doctor sends the patient there or
+        // in a plan session the desk arranges; imaging is done in the imaging room when the doctor asks for it.
+        // Only a plan session with a minor surgery service is held in a minor surgery room.
+        private static string RoomTypeOf(IEnumerable<string?> roomTypes, bool planSession)
         {
-            return roomTypes.FirstOrDefault(t => !string.IsNullOrWhiteSpace(t)) ?? RoomTypeConstants.GeneralTreatment;
+            return planSession && roomTypes.Contains(RoomTypeConstants.MinorSurgery)
+                ? RoomTypeConstants.MinorSurgery
+                : RoomTypeConstants.GeneralTreatment;
         }
+
+        private static string RoomTypeOf(Appointment appointment) =>
+            RoomTypeOf(appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType), appointment.TreatmentPlanStageId.HasValue);
 
         // The shift the patient is seen in, in the kind of room the services need; null when the doctor has none to offer today.
         // A booked patient belongs to the shift of the booked time even when arriving during an earlier shift.
@@ -2126,7 +2279,7 @@ namespace OZE.Application.Services
                     DurationMinutes = item.DurationMinutes,
                     PriceAtBooking = item.PriceAtBooking
                 }).ToList(),
-                RequiredRoomType = RequiredRoomTypeOf(appointment.ServiceItems.Select(i => i.Service?.RequiredRoomType)),
+                RequiredRoomType = RoomTypeOf(appointment),
                 AppointmentType = appointment.AppointmentType,
                 AppointmentDate = appointment.AppointmentDate,
                 TimeSlotStart = appointment.TimeSlotStart,

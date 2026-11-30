@@ -8,7 +8,8 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-25 MinorSurgeryBooking (R8): the front desk books minor surgery only for a treatment plan session
+    // OZ-APPT-25 MinorSurgeryBooking: a booking outside a plan is an exam visit in a general room, even with a minor surgery
+    // service; a plan session with minor surgery is held in a minor surgery room for the time its doctor set (BR-SCH-03)
     [Trait("Tab", "OZ-APPT-25")]
     public class MinorSurgeryBookingTests : BookingFlowTestBase
     {
@@ -52,33 +53,38 @@ namespace OZE.UnitTest.Services.Appointments
             DoctorId = DoctorId
         };
 
-        private void SetupStage()
+        private void SetupStage(int? durationMinutes = null)
         {
             var plan = new TreatmentPlan { Id = 30, PatientId = _patient.Id, CreatedByDoctorId = DoctorId, Status = TreatmentPlanConstants.Approved };
             var stage = new TreatmentPlanStage
             {
                 Id = StageId, TreatmentPlanId = plan.Id, TreatmentPlan = plan, StageNumber = 1, ServiceId = SurgeryServiceId,
-                StageStatus = TreatmentPlanConstants.StageStatus.Scheduled, AssignedDoctorId = DoctorId
+                StageStatus = TreatmentPlanConstants.StageStatus.Scheduled, AssignedDoctorId = DoctorId,
+                DurationMinutes = durationMinutes
             };
             plan.Stages.Add(stage);
             _appointmentRepoMock.Setup(r => r.GetTreatmentStageAsync(StageId)).ReturnsAsync(stage);
         }
 
-        // UTCID01 (A): minor surgery picked by the front desk on its own is refused
+        // UTCID01 (N): minor surgery picked outside a plan is only a need: the visit is a one-slot exam in a general room
         [Fact]
-        public async Task BookByReceptionistAsync_ShouldThrow_WhenSurgeryWithoutPlanSession()
+        public async Task BookByReceptionistAsync_ShouldBookExamInGeneralRoom_WhenSurgeryWithoutPlanSession()
         {
-            var act = () => _service.BookByReceptionistAsync(Request(stageId: null), "receptionist-user");
+            SetupDoctorShift(Tomorrow, new TimeOnly(8, 0), new TimeOnly(12, 0));
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
 
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.MinorSurgeryNeedsPlanSession);
-            _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
+            var result = await _service.BookByReceptionistAsync(Request(stageId: null), "receptionist-user");
+
+            result.RequiredRoomType.Should().Be(RoomTypeConstants.GeneralTreatment);
+            saved!.TimeSlotEnd.Should().Be(new TimeOnly(8, 30));
         }
 
-        // UTCID02 (N): minor surgery for a treatment plan session is booked in the surgery room
+        // UTCID02 (N): TC04 - a plan session the doctor set at 90 minutes holds 08:00-09:30 in the surgery room
         [Fact]
-        public async Task BookByReceptionistAsync_ShouldBook_WhenSurgeryForPlanSession()
+        public async Task BookByReceptionistAsync_ShouldHoldDoctorDuration_WhenSurgeryForPlanSession()
         {
-            SetupStage();
+            SetupStage(durationMinutes: 90);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
 
@@ -86,8 +92,59 @@ namespace OZE.UnitTest.Services.Appointments
 
             saved!.TreatmentPlanStageId.Should().Be(StageId);
             result.RequiredRoomType.Should().Be(RoomTypeConstants.MinorSurgery);
-            // The general exam (30') and the surgery (60') hold 90 minutes
             saved.TimeSlotEnd.Should().Be(new TimeOnly(9, 30));
+        }
+
+        // UTCID04 (N): TC04 - 45 minutes set by the doctor are held as 60 (rounded up to whole 30-minute slots)
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldRoundUpDuration_WhenSessionIsFortyFiveMinutes()
+        {
+            SetupStage(durationMinutes: 45);
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
+
+            await _service.BookByReceptionistAsync(Request(StageId), "receptionist-user");
+
+            saved!.TimeSlotEnd.Should().Be(new TimeOnly(9, 0));
+        }
+
+        // UTCID05 (N): no duration set: the session service's estimate (60') is the hint
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldUseServiceEstimate_WhenSessionHasNoDuration()
+        {
+            SetupStage();
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
+
+            await _service.BookByReceptionistAsync(Request(StageId), "receptionist-user");
+
+            saved!.TimeSlotEnd.Should().Be(new TimeOnly(9, 0));
+        }
+
+        // UTCID06 (N): TC16 - a plan session is booked while the patient's visit is still going on, when the times do not overlap
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldBookSession_WhenPatientHasUnfinishedVisitAtAnotherTime()
+        {
+            SetupStage(durationMinutes: 60);
+            _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(_patient.Id, It.IsAny<long?>())).ReturnsAsync(true);
+            _appointmentRepoMock.Setup(r => r.HasPatientOverlapAsync(_patient.Id, Tomorrow, It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>())).ReturnsAsync(false);
+
+            await _service.BookByReceptionistAsync(Request(StageId), "receptionist-user");
+
+            _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Once);
+        }
+
+        // UTCID07 (A): TC07 - the patient is already booked at that time
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldThrow_WhenSessionOverlapsPatientAppointment()
+        {
+            SetupStage(durationMinutes: 60);
+            _appointmentRepoMock.Setup(r => r.HasPatientOverlapAsync(_patient.Id, Tomorrow, It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>())).ReturnsAsync(true);
+
+            var act = () => _service.BookByReceptionistAsync(Request(StageId), "receptionist-user");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientTimeOverlap);
+            _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
         // UTCID03 (N): a general service is still booked without a plan session
@@ -105,22 +162,4 @@ namespace OZE.UnitTest.Services.Appointments
         }
     }
 
-    // OZ-APPT-25 MinorSurgeryBooking (R8): staff cannot turn a visit outside the plans into minor surgery when moving it
-    [Trait("Tab", "OZ-APPT-25")]
-    public class MinorSurgeryRescheduleTests : AppointmentActionTestBase
-    {
-        // UTCID04 (A): staff move a visit and change its service to minor surgery
-        [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenStaffChangeToSurgeryWithoutPlanSession()
-        {
-            Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            var surgery = new Service { Id = 16, ServiceName = "Nho rang khon", IsActive = true, RequiredRoomType = RoomTypeConstants.MinorSurgery };
-            _appointmentRepoMock.Setup(r => r.GetServicesByIdsAsync(It.IsAny<IReadOnlyCollection<int>>())).ReturnsAsync(new List<Service> { surgery });
-
-            var act = () => _service.RescheduleAppointmentAsync(Id,
-                new RescheduleAppointmentRequest { Date = Today.AddDays(10), SlotStart = new TimeOnly(9, 0), ServiceId = new List<int> { 16 } }, null);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.MinorSurgeryNeedsPlanSession);
-        }
-    }
 }

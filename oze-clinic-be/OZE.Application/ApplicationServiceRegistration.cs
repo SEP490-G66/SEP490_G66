@@ -129,7 +129,7 @@ namespace OZE.Application
             services.AddHostedService<OZE.Application.BackgroundServices.FollowUpReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.PaymentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.AppointmentReminderBackgroundService>();
-            services.AddHostedService<OZE.Application.BackgroundServices.PendingNoShowBackgroundService>();
+            services.AddHostedService<OZE.Application.BackgroundServices.PendingExpiryBackgroundService>();
             return services;
         }
     }

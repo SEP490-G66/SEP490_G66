@@ -5,6 +5,8 @@ import DocumentRequestDialog from "@/components/documentRequest/DocumentRequestD
 import CalledExamView from "@/components/examination/CalledExamView";
 import EndVisitDialog from "@/components/examination/EndVisitDialog";
 import ExamVisitHeader from "@/components/examination/ExamVisitHeader";
+import ExtendVisitDialog from "@/components/examination/ExtendVisitDialog";
+import VisitTime from "@/components/examination/VisitTime";
 import NoExamView from "@/components/examination/NoExamView";
 import ReferRoomDialog from "@/components/examination/ReferRoomDialog";
 import XrayRequestDialog from "@/components/examination/XrayRequestDialog";
@@ -12,6 +14,7 @@ import useSession from "@/hooks/useSession";
 import { createDocumentRequest } from "@/services/documentRequestService";
 import {
     endExamination,
+    extendVisit,
     finalizePrescription,
     getExamRecord,
     getExamWorkspace,
@@ -154,6 +157,22 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
         setAskingDocument(false);
     };
 
+    // "Gia hạn" (BR-SCH-10): only a booked visit has a time to extend
+    const [extending, setExtending] = useState(false);
+    const [savingExtension, setSavingExtension] = useState(false);
+    const saveExtension = async (request) => {
+        setSavingExtension(true);
+        const response = await extendVisit(item.id, request);
+        setSavingExtension(false);
+        if (!response.success) {
+            toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
+            return;
+        }
+        toast.success(response.message);
+        setExtending(false);
+        onReload();
+    };
+
     const sendToSurgery = async (request) => {
         setReferring(true);
         await saveRef.current?.();
@@ -173,6 +192,7 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
                 name={record.patient.name}
                 services={record.services}
                 status={status}
+                timing={<VisitTime slotStart={item.slotStart} slotEnd={item.slotEnd} startedAt={item.startedAt} />}
                 actions={
                     <>
                         <button type="button" className="btn btn-secondary" disabled={busy || referring} onClick={() => setRefer("room")}>
@@ -194,6 +214,11 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
                                 Lưu nháp
                             </button>
                         )}
+                        {item.slotEnd && (
+                            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setExtending(true)}>
+                                Gia hạn
+                            </button>
+                        )}
                         <button type="button" className="btn btn-primary" disabled={busy} onClick={onEnd}>
                             Kết thúc lượt khám
                         </button>
@@ -204,6 +229,16 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
             <div key={shown} className="flex flex-col gap-5">
                 {EXAM_TABS[shown]({ item, record, busy, handlers, goTo, onReload, draft })}
             </div>
+            {extending && (
+                <ExtendVisitDialog
+                    appointmentId={item.id}
+                    patientName={record.patient.name}
+                    slot={`${item.slotStart}–${item.slotEnd}`}
+                    busy={savingExtension}
+                    onSubmit={saveExtension}
+                    onClose={() => setExtending(false)}
+                />
+            )}
             {refer === "room" && (
                 <ReferRoomDialog
                     patientName={record.patient.name}

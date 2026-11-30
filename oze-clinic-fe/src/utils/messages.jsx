@@ -250,8 +250,6 @@ export const PUBLIC_SERVICE_TEXT = {
     LOADING: "Đang tải thông tin dịch vụ...",
     TYPE_COUNT: (count) => `${count} loại dịch vụ`,
     TYPES_TITLE: "Các loại dịch vụ",
-    DURATION: "Thời gian dự kiến",
-    MINUTES: (n) => `khoảng ${n} phút`,
     BOOK: "Đặt lịch khám",
     VIEW_TYPES: "Xem các loại dịch vụ",
     BENEFITS_TITLE: "Lợi ích sau điều trị",
@@ -835,6 +833,7 @@ export const RECEPTION_BOOKING_TEXT = {
 };
 
 export const BOOKING_TEXT = {
+    SERVICES_LOCKED: (hotline) => `Lịch đã xác nhận nên giữ nguyên dịch vụ. Muốn thêm dịch vụ, vui lòng gọi phòng khám ${hotline}.`,
     SERVICES_DIFFERENT_ROOMS: "Các dịch vụ đã chọn làm ở các phòng khác nhau nên không đặt chung một lịch được. Bỏ bớt dịch vụ, hoặc đặt mỗi dịch vụ một lịch.",
     SERVICES_INVALID: "Không đặt được các dịch vụ đã chọn. Bỏ bớt hoặc chọn lại dịch vụ.",
     TITLE: "Đặt lịch khám",
@@ -1414,6 +1413,7 @@ export const FOLLOW_UP_TEXT = {
 export const APPOINTMENT_ERROR_TEXT = [
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
+    ["confirmed at least 1 hour before", "Đã quá hạn xác nhận (trước giờ khám 1 tiếng). Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
     ["too far in advance", "Ngày hẹn vượt quá thời gian mở lịch."],
     ["date cannot be in the past", "Ngày hẹn đã qua."],
     ["not finished", "Bệnh nhân đang có một lịch hẹn chưa xong nên không đặt thêm được."],
@@ -1753,6 +1753,8 @@ export const QUEUE_TEXT = {
     COLUMNS: ["Thứ tự", "Bệnh nhân", "Phòng", "", "Trạng thái", "Ưu tiên", "Check-in", "Thao tác"],
     ALLERGY: (names) => `Dị ứng ${names.join(", ")}`,
     ENDED: "Đã kết thúc ca",
+    OVERRUN_ALERT: (doctor, room, minutes) => `${doctor}${room ? ` (${room})` : ""} đang khám quá giờ ${minutes} phút.`,
+    OVERRUN_WAITING: (count) => `Còn ${count} bệnh nhân đang chờ; có thể chuyển sang bác sĩ khác đang làm.`,
     ENDED_ALERT: (doctor, room, at) => `${doctor}${room ? ` (${room})` : ""} đã kết thúc ca${at ? ` lúc ${at}` : ""}.`,
     ENDED_WAITING: "Còn bệnh nhân đang chờ cần chuyển sang bác sĩ khác.",
     ENDED_BOOKED: "Còn lịch hẹn trong ca cần đổi.",

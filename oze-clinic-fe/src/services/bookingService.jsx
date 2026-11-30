@@ -114,7 +114,7 @@ const loadSlots = (date, doctorId, services, signal) =>
             ...READ,
             signal,
             paramsSerializer: LIST_PARAMS,
-            params: { Date: date, DoctorId: doctorId ?? undefined, ServiceId: services?.ServiceId, VariantId: services?.VariantId },
+            params: { Date: date, DoctorId: doctorId ?? undefined, ServiceId: services?.ServiceId, VariantId: services?.VariantId, TreatmentPlanStageId: services?.TreatmentPlanStageId ?? undefined },
         })
     );
 
@@ -145,7 +145,7 @@ export const getBookingDays = async ({ from, to, doctorId, services, signal } = 
             ...READ,
             signal,
             paramsSerializer: LIST_PARAMS,
-            params: { From: from, To: to, DoctorId: doctorId ?? undefined, ServiceId: services?.ServiceId, VariantId: services?.VariantId },
+            params: { From: from, To: to, DoctorId: doctorId ?? undefined, ServiceId: services?.ServiceId, VariantId: services?.VariantId, TreatmentPlanStageId: services?.TreatmentPlanStageId ?? undefined },
         })
     );
     if (signal?.aborted) throw abortError();
