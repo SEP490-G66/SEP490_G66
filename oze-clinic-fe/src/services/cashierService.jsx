@@ -182,6 +182,21 @@ export const getReceipts = async ({ patientId, planId }) => {
     );
 };
 
+// Clinic account for bank transfers (SePay), read once: { enabled, bankCode, accountNumber, accountName, qrImageUrl }
+let transferAccount = null;
+export const getTransferAccount = async () => {
+    if (transferAccount) return ok(transferAccount);
+    const result = await request(() => api.get("/api/cashier/transfer-account", { skipErrorPage: true }));
+    if (result.success) transferAccount = result.data;
+    return result;
+};
+
+// The receipt as it is now (polled while a transfer QR is shown); null when it is no longer listed
+export const getReceiptStatus = async ({ patientId, receiptId }) => {
+    const result = await request(() => api.get(`/api/cashier/patients/${patientId}/account`, { skipErrorPage: true }));
+    return result.success ? ok(result.data.receipts.find((r) => r.id === receiptId)?.status ?? null) : result;
+};
+
 export const choosePaymentOption = async ({ patientId, planId, option }) => {
     const shift = await checkShift();
     if (!shift.success) return shift;

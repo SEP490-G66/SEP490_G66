@@ -26,6 +26,10 @@ services:
       - AuthSmsSenderOptions__Sandbox=${ESMS_SANDBOX:-1}
       - AuthSmsSenderOptions__OtpTemplate=${ESMS_OTP_TEMPLATE:-}
       - AuthSmsSenderOptions__ResetPasswordOtpTemplate=${ESMS_RESET_PASSWORD_OTP_TEMPLATE:-}
+      - SePay__BankCode=${SEPAY_BANK_CODE:-}
+      - SePay__AccountNumber=${SEPAY_ACCOUNT_NUMBER:-}
+      - SePay__AccountName=${SEPAY_ACCOUNT_NAME:-}
+      - SePay__WebhookApiKey=${SEPAY_WEBHOOK_API_KEY:-}
       - ImagingStorage__RootPath=/app/data/imaging
       - ReverseProxy__UseHttpsRedirection=${REVERSE_PROXY_USE_HTTPS_REDIRECTION:-true}
       - ReverseProxy__KnownProxies__0=${REVERSE_PROXY_KNOWN_PROXIES_0:-}
