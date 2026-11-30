@@ -55,6 +55,21 @@ namespace OZE.Application.Services
             _notifications = notifications;
         }
 
+        // Doctors with a shift from today to the last bookable day: the same shifts the free slots come from, so a
+        // doctor on approved leave (shift marked absent) or with no shift at all is not offered
+        public async Task<List<BookableDoctorResponse>> GetBookableDoctorsAsync()
+        {
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
+            var maxDaysAhead = await GetIntConfigAsync(ConfigKeyConstants.BookingMaxDaysAhead);
+            var shifts = await _appointmentRepository.GetDoctorShiftsInRangeAsync(today, today.AddDays(maxDaysAhead), null)
+                ?? new List<StaffSchedule>();
+            return shifts
+                .GroupBy(x => x.StaffProfileId)
+                .Select(g => new BookableDoctorResponse { DoctorId = g.Key, DoctorName = g.First().StaffProfile.FullName })
+                .OrderBy(x => x.DoctorName)
+                .ToList();
+        }
+
         public async Task<List<BookableServiceResponse>> GetBookableServicesAsync()
         {
             var examServiceCode = await GetStringConfigAsync(ConfigKeyConstants.GeneralExamServiceCode);

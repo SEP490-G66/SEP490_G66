@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { BOOKING_IDS, addDaysToDate, buildBookingPayload, dayId, getEarliest, getPendingSelection, getRange, slotId, weekBounds } from "@/utils/booking";
 import { getClinicToday } from "@/utils/format";
 import { BOOKING_ERROR_CODE, BOOKING_TEXT } from "@/utils/messages";
@@ -62,6 +62,21 @@ const useBookingForm = ({ api, guest = null, initial = null, embedded = null }) 
         );
         return () => controller.abort();
     }, [loadEnabled, slotsKey, state.day, state.doctorId, serviceKey]);
+
+    // Doctors with a free slot on the chosen day: the doctor list follows the day as the days follow the doctor
+    const [dayDoctors, setDayDoctors] = useState({ key: null, ids: null });
+    const dayDoctorsKey = loadEnabled && state.day ? `${state.day}|${serviceKey}` : null;
+    useEffect(() => {
+        if (!dayDoctorsKey || !calls.current.getDayDoctorIds) return undefined;
+        const controller = new AbortController();
+        calls.current.getDayDoctorIds({ date: state.day, services: parseServices(serviceKey), signal: controller.signal }).then(
+            (result) => setDayDoctors({ key: dayDoctorsKey, ids: result.success ? new Set(result.data) : null }),
+            (error) => error?.name !== ABORT && setDayDoctors({ key: dayDoctorsKey, ids: null })
+        );
+        return () => controller.abort();
+    }, [dayDoctorsKey, state.day, serviceKey]);
+    // null = every doctor (no day yet, still loading, or the lookup failed)
+    const dayDoctorIds = dayDoctors.key === dayDoctorsKey ? dayDoctors.ids : null;
 
     useLayoutEffect(() => {
         const request = state.focusRequest;
@@ -162,7 +177,7 @@ const useBookingForm = ({ api, guest = null, initial = null, embedded = null }) 
         submit,
     };
 
-    return { state, actions, services, earliest, unfinished, blocked, bounds, rangeBusy, slotsBusy, busy, slotsKey };
+    return { state, actions, services, earliest, unfinished, blocked, bounds, rangeBusy, slotsBusy, busy, slotsKey, dayDoctorIds };
 };
 
 export default useBookingForm;
