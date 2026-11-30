@@ -53,6 +53,8 @@ const canMove = (row) => row.kind === "exam" && row.state === "waiting" && !row.
 const ReceptionQueue = () => {
     const { state: navState } = useLocation();
     const [kind, setKind] = useState("all");
+    // "" | "am" | "pm": a doctor working the whole day belongs to both
+    const [session, setSession] = useState("");
     const [selected, setSelected] = useState(navState?.room ?? null);
     const [keyword, setKeyword] = useState("");
     const [data, setData] = useState(null);
@@ -93,10 +95,13 @@ const ReceptionQueue = () => {
     const roomOf = new Map(allRooms.map((r) => [r.key, r]));
     const tabOf = (row) => roomOf.get(row.roomKey)?.tab;
     const isWaiting = (row) => row.state !== "serving";
+    // Rooms with no known shift (imaging, minor surgery from the queue) are never hidden by the shift filter
+    const inSession = (r) => !session || !r?.session || r.session === session || r.session === "day";
+    const sessionRows = allRows.filter((r) => inSession(roomOf.get(r.roomKey)));
 
-    const counts = Object.fromEntries([["all", allRows.filter(isWaiting).length], ...QUEUE_TABS.map((t) => [t, allRows.filter((r) => isWaiting(r) && tabOf(r) === t).length])]);
+    const counts = Object.fromEntries([["all", sessionRows.filter(isWaiting).length], ...QUEUE_TABS.map((t) => [t, sessionRows.filter((r) => isWaiting(r) && tabOf(r) === t).length])]);
     const groups = QUEUE_TABS.filter((t) => kind === "all" || t === kind)
-        .map((t) => ({ kind: t, rooms: allRooms.filter((r) => r.tab === t).map((r) => ({ ...r, waiting: waitingCount(allRows, r.key) })) }))
+        .map((t) => ({ kind: t, rooms: allRooms.filter((r) => r.tab === t && inSession(r)).map((r) => ({ ...r, waiting: waitingCount(allRows, r.key) })) }))
         .filter((g) => g.rooms.length);
     const shownRooms = groups.flatMap((g) => g.rooms);
     const room = shownRooms.find((r) => r.key === selected) ?? shownRooms[0];
@@ -110,6 +115,8 @@ const ReceptionQueue = () => {
         const first = value.trim() && allRows.find((r) => isWaiting(r) && matchesQueue(r, { ...EMPTY_QUEUE_FILTERS, keyword: value }));
         if (first) {
             setKind("all");
+            // The patient's queue is opened even when the shift filter would hide it
+            if (!inSession(roomOf.get(first.roomKey))) setSession("");
             setSelected(first.roomKey);
         }
     };
@@ -205,11 +212,21 @@ const ReceptionQueue = () => {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <QueueKindFilter counts={counts} value={kind} onChange={setKind} />
-                    <div className="w-full sm:w-80">
-                        <label htmlFor="q-search" className="sr-only">
-                            {TEXT.PATIENT}
+                    <div className="flex w-full flex-wrap gap-2.5 sm:w-auto">
+                        <label htmlFor="q-session" className="sr-only">
+                            {TEXT.SESSION_LABEL}
                         </label>
-                        <input id="q-search" type="search" className="input" placeholder={TEXT.SEARCH_PLACEHOLDER} value={keyword} onChange={(e) => onSearch(e.target.value)} />
+                        <select id="q-session" className="input w-full sm:w-40" value={session} onChange={(e) => setSession(e.target.value)}>
+                            <option value="">{TEXT.SESSION_ALL}</option>
+                            <option value="am">{TEXT.SESSION.am}</option>
+                            <option value="pm">{TEXT.SESSION.pm}</option>
+                        </select>
+                        <div className="w-full sm:w-80">
+                            <label htmlFor="q-search" className="sr-only">
+                                {TEXT.PATIENT}
+                            </label>
+                            <input id="q-search" type="search" className="input" placeholder={TEXT.SEARCH_PLACEHOLDER} value={keyword} onChange={(e) => onSearch(e.target.value)} />
+                        </div>
                     </div>
                 </div>
             </div>
