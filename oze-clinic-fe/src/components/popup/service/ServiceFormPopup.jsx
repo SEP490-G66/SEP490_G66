@@ -4,14 +4,16 @@ import { toast } from "react-toastify";
 import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopup";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
+import DepositPolicyFields from "@/components/popup/service/DepositPolicyFields";
 import { createService, getNextServiceCode, updateService } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
 import { ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
+import { EMPTY_DEPOSIT, toDepositForm, toDepositRequest, validateDeposit } from "@/utils/depositPolicy";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 // Same limits as CreateServiceRequest in the backend; the price cap keeps typing sane (999.999.999 ₫).
 const SERVICE_LIMITS = { CODE_MAX: 20, NAME_MAX: 200, DESCRIPTION_MAX: 500, PRICE_DIGITS_MAX: 9, DURATION_DIGITS_MAX: 3, RECALL_MIN: 1, RECALL_MAX: 60 };
-const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "" };
+const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_DEPOSIT };
 
 // Letters, digits and "-" / "_"; the backend stores the code in upper case.
 const CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -27,8 +29,9 @@ const formatPriceInput = (digits) => (digits === "" ? "" : priceFormatter.format
 const toNumberOrNull = (digits) => (digits === "" ? null : Number(digits));
 
 // hasTypes: the price then comes from the cheapest type, so it is not asked for.
+// The deposit is set per type when the service has types
 const validateService = (form, hasTypes) => {
-    const errors = {};
+    const errors = hasTypes ? {} : validateDeposit(form);
     if (isRequiredEmpty(form.code)) errors.code = requiredMessage("mã dịch vụ");
     else if (!CODE_PATTERN.test(form.code.trim())) errors.code = "Mã chỉ gồm chữ, số, dấu - hoặc _.";
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên dịch vụ");
@@ -52,6 +55,7 @@ const toServiceRequest = (form, hasTypes) => ({
     recallIntervalMonths: toNumberOrNull(form.recallIntervalMonths),
     roomType: form.roomType,
     description: form.description.trim(),
+    ...toDepositRequest(form),
 });
 
 // basePrice: the service's own price (shown only when it has no types).
@@ -63,6 +67,7 @@ const toServiceForm = (service) => ({
     recallIntervalMonths: service.recallIntervalMonths ? String(service.recallIntervalMonths) : "",
     roomType: service.roomType ?? "",
     description: service.description ?? "",
+    ...toDepositForm(service),
 });
 
 // Placeholder of the price field when the price comes from the types, e.g. "Từ 150.000 ₫ (theo loại rẻ nhất)".
@@ -148,7 +153,7 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
             ? await updateService(service, request)
             : await createService({
                   ...request,
-                  types: types.map(({ name, price, durationMinutes, description }) => ({ name, price, durationMinutes, description })),
+                  types: types.map((type) => ({ ...type, key: undefined })),
               });
         setSaving(false);
         if (!response.success) {
@@ -248,6 +253,16 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
                         onChange={(event) => setField("description", event.target.value)}
                     />
                 </FormField>
+
+                {!hasTypes && (
+                    <DepositPolicyFields
+                        idPrefix="service-form"
+                        form={form}
+                        errors={errors}
+                        price={form.price === "" ? null : Number(form.price)}
+                        onChange={setField}
+                    />
+                )}
 
                 {!editing && (
                     <section aria-labelledby="service-form-types-title" className="flex flex-col gap-3">

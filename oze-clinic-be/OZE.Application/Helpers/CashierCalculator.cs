@@ -71,9 +71,10 @@ namespace OZE.Application.Helpers
             receipts.SelectMany(r => r.Lines.Select(l => new Line(l.Kind, l.PlanId, l.PeriodId, l.VisitId, l.Amount, r.Status))).ToList();
 
         public static decimal DepositRequired(CashierPlanData plan) =>
-            plan.Option == CashierConstants.Option.Deposit && plan.DepositRate is > 0
-                ? Math.Round(plan.PlanPrice * plan.DepositRate.Value, 0, MidpointRounding.AwayFromZero)
-                : 0m;
+            plan.Option != CashierConstants.Option.Deposit ? 0m
+            : plan.DepositAmount is > 0 ? plan.DepositAmount.Value
+            : plan.DepositRate is > 0 ? Math.Round(plan.PlanPrice * plan.DepositRate.Value, 0, MidpointRounding.AwayFromZero)
+            : 0m;
 
         private sealed record Totals(decimal Full, decimal Deposit, Dictionary<long, decimal> PeriodPaid);
 
@@ -293,6 +294,7 @@ namespace OZE.Application.Helpers
             DateOnly? lastVisit = visitDates.Count > 0 ? visitDates.Max() : null;
 
             var statuses = new List<string>();
+            if (account.Plans.Any(p => p.Option == null)) statuses.Add(CashierConstants.PatientStatus.Setup);
             if (owedHeld > 0) statuses.Add(CashierConstants.PatientStatus.Owed);
             if (pending > 0) statuses.Add(CashierConstants.PatientStatus.Pending);
             if (refundable > 0) statuses.Add(CashierConstants.PatientStatus.Refund);

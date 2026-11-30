@@ -150,9 +150,7 @@ const SIDEBAR_MENU = {
             icon: Wallet,
             children: [
                 { key: "payments", label: "Danh sách thanh toán", to: ROUTES.RECEPTION_PAYMENTS },
-                { key: "deposits", label: "Đặt cọc dịch vụ", to: ROUTES.RECEPTION_DEPOSITS },
-                { key: "periods", label: "Thanh toán theo đợt", to: ROUTES.RECEPTION_PERIODS },
-                { key: "collect", label: "Ghi nhận thu tiền", to: ROUTES.RECEPTION_COLLECT },
+                { key: "receipts", label: "Quản lý phiếu thu", to: ROUTES.RECEPTION_RECEIPTS },
             ],
         },
         {

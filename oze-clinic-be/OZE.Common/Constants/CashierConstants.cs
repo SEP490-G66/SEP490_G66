@@ -28,6 +28,8 @@ namespace OZE.Common.Constants
             public const string Confirmed = "CONFIRMED";
             public const string Pending = "PENDING";
             public const string Rejected = "REJECTED";
+            public const string Voided = "VOIDED";
+            public static readonly string[] All = { Confirmed, Pending, Rejected, Voided };
         }
 
         public static class PeriodStatus
@@ -43,12 +45,13 @@ namespace OZE.Common.Constants
         // In the order the status column picks the first one that applies
         public static class PatientStatus
         {
+            public const string Setup = "SETUP";
             public const string Owed = "OWED";
             public const string Pending = "PENDING";
             public const string Refund = "REFUND";
             public const string Upcoming = "UPCOMING";
             public const string Settled = "SETTLED";
-            public static readonly string[] All = { Owed, Pending, Refund, Upcoming, Settled };
+            public static readonly string[] All = { Setup, Owed, Pending, Refund, Upcoming, Settled };
         }
 
         // Công nợ filter: days since the debt started

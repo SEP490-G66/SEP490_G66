@@ -137,6 +137,9 @@ namespace OZE.Common.Constants
             public const string NewLeaveRequestTitle = "Có đơn nghỉ phép chờ duyệt";
             public const string NewLeaveRequestMessage = "{0} xin nghỉ {1} ngày {2}. Lý do: {3}";
             public const string NewRefundRequestTitle = "Có yêu cầu hoàn tiền chờ duyệt";
+            public const string ReceiptReportedTitle = "Lễ tân báo phiếu thu ghi sai";
+            // {0} receipt code, {1} amount, {2} patient, {3} what the receptionist wrote
+            public const string ReceiptReportedMessage = "Phiếu {0} ({1}) của {2}: {3}";
             public const string NewRefundRequestMessage = "Yêu cầu hoàn {0} cho hóa đơn {1}. Lý do: {2}";
             public const string CashDifferenceTitle = "Bàn giao ca có chênh lệch tiền mặt";
             public const string CashDifferenceMessage = "Ca của {0} lệch {1} so với sổ sách. Ghi chú: {2}";

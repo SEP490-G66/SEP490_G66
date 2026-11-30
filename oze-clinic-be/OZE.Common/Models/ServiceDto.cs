@@ -10,6 +10,9 @@ namespace OZE.Common.Models
         public int? EstimatedMinutes { get; set; }
         public int? RecallIntervalMonths { get; set; }
         public string? RequiredRoomType { get; set; }
+        public string DepositPolicy { get; set; } = "NONE";
+        public decimal? DepositPercent { get; set; }
+        public string? DepositPurpose { get; set; }
         public bool IsActive { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

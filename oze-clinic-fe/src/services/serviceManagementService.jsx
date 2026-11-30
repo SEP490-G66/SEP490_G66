@@ -18,6 +18,8 @@ const MESSAGES = {
     "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay": ["roomType", "Loại phòng không hợp lệ."],
     "Reference price must be greater than or equal to 0": ["price", "Giá tham khảo không được âm."],
     "Estimated minutes must be greater than 0": ["durationMinutes", "Thời gian phải lớn hơn 0."],
+    "Deposit policy must be one of: NONE, ALLOWED, REQUIRED": "Chính sách đặt cọc không hợp lệ.",
+    "Deposit percent must be between 0 and 100 when a deposit is allowed or required": ["depositPercent", "Tỷ lệ cọc phải lớn hơn 0 và không quá 100%."],
     "This service is in appointments that are not finished yet; it cannot be turned off now":
         "Dịch vụ đang có lịch hẹn chưa hoàn thành nên chưa thể ngưng hoạt động.",
     "Service variant not found in system": "Loại dịch vụ không còn tồn tại.",
@@ -50,6 +52,9 @@ const toType = (item) => ({
     price: Number(item.referencePrice),
     durationMinutes: item.estimatedMinutes,
     sortOrder: item.displayOrder,
+    depositPolicy: item.depositPolicy ?? "NONE",
+    depositPercent: item.depositPercent == null ? null : Number(item.depositPercent),
+    depositPurpose: item.depositPurpose ?? "",
     isActive: item.isActive,
 });
 
@@ -69,6 +74,9 @@ const toService = (item, types = []) => {
         priceFrom: activePrices.length > 0,
         durationMinutes: item.estimatedMinutes,
         recallIntervalMonths: item.recallIntervalMonths,
+        depositPolicy: item.depositPolicy ?? "NONE",
+        depositPercent: item.depositPercent == null ? null : Number(item.depositPercent),
+        depositPurpose: item.depositPurpose ?? "",
         isActive: item.isActive,
         typeCount: types.length,
         // The types the booking form offers: the active ones, in display order
@@ -121,7 +129,7 @@ export const getNextServiceCode = async () => {
     return result.success && result.data ? result.data : `${CODE_PREFIX}001`;
 };
 
-// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths }.
+// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths, depositPolicy, depositPercent, depositPurpose }.
 const toServiceBody = (request, isActive) => ({
     serviceCode: request.code.trim(),
     serviceName: request.name.trim(),
@@ -130,6 +138,9 @@ const toServiceBody = (request, isActive) => ({
     estimatedMinutes: request.durationMinutes ?? null,
     recallIntervalMonths: request.recallIntervalMonths ?? null,
     requiredRoomType: request.roomType || null,
+    depositPolicy: request.depositPolicy ?? "NONE",
+    depositPercent: request.depositPercent ?? null,
+    depositPurpose: request.depositPurpose ?? null,
     isActive,
 });
 
@@ -139,7 +150,7 @@ const nextTypeCode = (serviceCode, types) => {
     return `${serviceCode}-${String(last + 1).padStart(2, "0")}`;
 };
 
-// request: { name, price, durationMinutes, description }.
+// request: { name, price, durationMinutes, description, depositPolicy, depositPercent, depositPurpose }.
 const toTypeBody = (request, code, displayOrder, isActive) => ({
     variantCode: code,
     variantName: request.name.trim(),
@@ -147,6 +158,9 @@ const toTypeBody = (request, code, displayOrder, isActive) => ({
     referencePrice: request.price,
     estimatedMinutes: request.durationMinutes ?? null,
     displayOrder,
+    depositPolicy: request.depositPolicy ?? "NONE",
+    depositPercent: request.depositPercent ?? null,
+    depositPurpose: request.depositPurpose ?? null,
     isActive,
 });
 

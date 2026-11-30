@@ -2,17 +2,19 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
+import DepositPolicyFields from "@/components/popup/service/DepositPolicyFields";
 import { createServiceType, updateServiceType } from "@/services/serviceManagementService";
+import { EMPTY_DEPOSIT, toDepositForm, toDepositRequest, validateDeposit } from "@/utils/depositPolicy";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 // Same limits as SaveServiceVariantRequest on the backend; the price cap keeps typing sane (999.999.999 ₫).
 const TYPE_LIMITS = { NAME_MAX: 100, DESCRIPTION_MAX: 500, PRICE_DIGITS_MAX: 9, DURATION_DIGITS_MAX: 3 };
-const EMPTY_TYPE_FORM = { name: "", price: "", durationMinutes: "", description: "" };
+const EMPTY_TYPE_FORM = { name: "", price: "", durationMinutes: "", description: "", ...EMPTY_DEPOSIT };
 
 const priceFormatter = new Intl.NumberFormat("vi-VN");
 
 const validateType = (form) => {
-    const errors = {};
+    const errors = validateDeposit(form);
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên loại");
     if (form.price === "") errors.price = requiredMessage("giá tham khảo");
     if (form.durationMinutes !== "" && Number(form.durationMinutes) === 0) errors.durationMinutes = "Thời gian phải lớn hơn 0.";
@@ -29,6 +31,7 @@ const toTypeRequest = (form) => ({
     price: Number(form.price),
     durationMinutes: form.durationMinutes === "" ? null : Number(form.durationMinutes),
     description: form.description.trim(),
+    ...toDepositRequest(form),
 });
 
 const toTypeForm = (type) => ({
@@ -36,6 +39,7 @@ const toTypeForm = (type) => ({
     price: String(type.price),
     durationMinutes: type.durationMinutes ? String(type.durationMinutes) : "",
     description: type.description ?? "",
+    ...toDepositForm(type),
 });
 
 // "Thêm loại dịch vụ" (type = null) or "Sửa loại dịch vụ" popup for a service ({ id, code, name }).
@@ -145,6 +149,13 @@ const ServiceTypeFormPopup = ({ service, type, onClose, onSaved, onSubmit }) => 
                         onChange={(event) => setField("description", event.target.value)}
                     />
                 </FormField>
+                <DepositPolicyFields
+                    idPrefix="service-type-form"
+                    form={form}
+                    errors={errors}
+                    price={form.price === "" ? null : Number(form.price)}
+                    onChange={setField}
+                />
                 {editing && !onSubmit && (
                     <p className="alert alert-warning">Đổi giá chỉ áp dụng cho lịch hẹn và hoá đơn tạo sau. Lịch đã đặt giữ giá cũ.</p>
                 )}

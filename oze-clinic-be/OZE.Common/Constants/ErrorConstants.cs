@@ -209,6 +209,8 @@ namespace OZE.Common.Constants
             public const string InvalidRoomType = "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay";
             public const string InvalidPrice = "Reference price must be greater than or equal to 0";
             public const string InvalidEstimatedMinutes = "Estimated minutes must be greater than 0";
+            public const string InvalidDepositPolicy = "Deposit policy must be one of: NONE, ALLOWED, REQUIRED";
+            public const string DepositPercentRequired = "Deposit percent must be between 0 and 100 when a deposit is allowed or required";
         }
 
         // System configuration (clinic manager)
@@ -867,6 +869,8 @@ namespace OZE.Common.Constants
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
             public const string OptionInvalid = "Payment option must be FULL, PERIODS or DEPOSIT.";
             public const string OptionLocked = "The payment option of this plan has already been chosen and cannot be changed.";
+            public const string DepositRequiredByService = "A service of this plan requires a deposit, so the plan must be paid with a deposit.";
+            public const string DepositNotAllowed = "No service of this plan takes a deposit.";
             public const string OptionNotChosen = "Choose the payment option of the plan first.";
             public const string NoLines = "Add at least one item to the receipt.";
             public const string AmountInvalid = "Amount must be a whole number greater than 0.";
@@ -885,6 +889,16 @@ namespace OZE.Common.Constants
             public const string ReceiptSaved = "Receipt has been recorded.";
             public const string ReceiptConfirmed = "Receipt has been confirmed.";
             public const string ReceiptRejected = "Receipt has been rejected.";
+            public const string ReasonRequired = "Please enter a reason.";
+            public const string ReferenceRequired = "Enter the bank transaction code after checking the bank statement.";
+            public const string ReferenceUsed = "This bank transaction code has already been recorded on another receipt.";
+            public const string ReceiptNotVoidable = "Only a receipt already taken can be voided.";
+            public const string ShiftClosed = "The shift that took this receipt is closed. Report it to the manager.";
+            public const string ShiftStillOpen = "The shift that took this receipt is still open. Void it instead.";
+            public const string AlreadyReported = "This receipt has already been reported to the manager.";
+            public const string ReceiptVoided = "Receipt has been voided.";
+            public const string ReceiptReported = "The mistake has been reported to the manager.";
+            public const string StatusInvalid = "Receipt status must be CONFIRMED, PENDING, REJECTED or VOIDED.";
             public const string DebtAgeInvalid = "Debt age must be lt7, 7to30 or gt30.";
             public const string DebtDateRangeInvalid = "From date must be on or before to date.";
         }

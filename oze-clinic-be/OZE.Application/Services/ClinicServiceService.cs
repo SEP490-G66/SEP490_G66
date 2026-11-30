@@ -143,6 +143,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
             }
 
+            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
+            if (deposit.Error != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
+            }
+
             var normalizedCode = request.ServiceCode.Trim().ToUpperInvariant();
             var isCodeInUse = await _serviceRepository.ExistsByCodeAsync(normalizedCode, null, cancellationToken);
             if (isCodeInUse)
@@ -162,6 +168,9 @@ namespace OZE.Application.Services
             service.ServiceName = request.ServiceName.Trim();
             service.Description = request.Description?.Trim();
             service.RequiredRoomType = normalizedRoomType;
+            service.DepositPolicy = deposit.Policy;
+            service.DepositPercent = deposit.Percent;
+            service.DepositPurpose = deposit.Purpose;
             service.CreatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.AddAsync(service, cancellationToken);
@@ -201,6 +210,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
             }
 
+            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
+            if (deposit.Error != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
+            }
+
             var normalizedCode = request.ServiceCode.Trim().ToUpperInvariant();
             var isCodeInUse = await _serviceRepository.ExistsByCodeAsync(normalizedCode, id, cancellationToken);
             if (isCodeInUse)
@@ -222,6 +237,9 @@ namespace OZE.Application.Services
             service.EstimatedMinutes = request.EstimatedMinutes;
             service.RecallIntervalMonths = request.RecallIntervalMonths;
             service.RequiredRoomType = normalizedRoomType;
+            service.DepositPolicy = deposit.Policy;
+            service.DepositPercent = deposit.Percent;
+            service.DepositPurpose = deposit.Purpose;
             var newIsActive = request.IsActive ?? service.IsActive;
             if (service.IsActive && !newIsActive
                 && await _serviceRepository.HasOpenAppointmentsAsync(service.Id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken))
@@ -363,6 +381,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(error);
             }
 
+            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
+            if (deposit.Error != null)
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(deposit.Error);
+            }
+
             var normalizedCode = request.VariantCode.Trim().ToUpperInvariant();
             if (await _serviceRepository.VariantCodeExistsAsync(normalizedCode, null, cancellationToken))
             {
@@ -378,6 +402,9 @@ namespace OZE.Application.Services
                 ReferencePrice = request.ReferencePrice,
                 EstimatedMinutes = request.EstimatedMinutes,
                 DisplayOrder = request.DisplayOrder,
+                DepositPolicy = deposit.Policy,
+                DepositPercent = deposit.Percent,
+                DepositPurpose = deposit.Purpose,
                 IsActive = request.IsActive ?? true,
                 CreatedAt = ClinicClock.UtcNow
             };
@@ -408,6 +435,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(error);
             }
 
+            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
+            if (deposit.Error != null)
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(deposit.Error);
+            }
+
             var normalizedCode = request.VariantCode.Trim().ToUpperInvariant();
             if (await _serviceRepository.VariantCodeExistsAsync(normalizedCode, variantId, cancellationToken))
             {
@@ -428,6 +461,9 @@ namespace OZE.Application.Services
             variant.ReferencePrice = request.ReferencePrice;
             variant.EstimatedMinutes = request.EstimatedMinutes;
             variant.DisplayOrder = request.DisplayOrder;
+            variant.DepositPolicy = deposit.Policy;
+            variant.DepositPercent = deposit.Percent;
+            variant.DepositPurpose = deposit.Purpose;
             variant.IsActive = newIsActive;
             variant.UpdatedAt = ClinicClock.UtcNow;
 
@@ -494,6 +530,29 @@ namespace OZE.Application.Services
             _logger.LogInformation("Variant {VariantId} of service {ServiceId} deleted", variantId, serviceId);
 
             return ApiResponse<bool>.SuccessResult(true, "Variant deleted successfully");
+        }
+
+        // Policy NONE (or left out) clears the percent and purpose; ALLOWED / REQUIRED need a percent above 0, up to 100
+        private static (string? Error, string Policy, decimal? Percent, string? Purpose) NormalizeDeposit(
+            string? policy, decimal? percent, string? purpose)
+        {
+            var normalized = string.IsNullOrWhiteSpace(policy) ? DepositPolicyConstants.None : policy.Trim().ToUpperInvariant();
+            if (!DepositPolicyConstants.All.Contains(normalized))
+            {
+                return (ErrorConstants.ServiceMessage.InvalidDepositPolicy, normalized, null, null);
+            }
+
+            if (normalized == DepositPolicyConstants.None)
+            {
+                return (null, normalized, null, null);
+            }
+
+            if (percent is not > 0m || percent > 100m)
+            {
+                return (ErrorConstants.ServiceMessage.DepositPercentRequired, normalized, null, null);
+            }
+
+            return (null, normalized, Math.Round(percent.Value, 2), string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim());
         }
 
         private static string? ValidateVariant(SaveServiceVariantRequest request)
