@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarCheck, Clock, Image as ImageIcon } from "lucide-react";
+import { CalendarCheck, Image as ImageIcon } from "lucide-react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import SectionHeading from "@/components/ui/SectionHeading";
@@ -24,17 +24,9 @@ const TypesSection = ({ types }) => (
     <section aria-labelledby={TYPES_TITLE_ID} className={SECTION_CLASS}>
         <SectionHeading id={TYPES_TITLE_ID}>{TEXT.TYPES_TITLE}</SectionHeading>
         <ul className={`grid grid-cols-1 gap-6 ${typeColumns(types.length)}`}>
-            {types.map(({ id, name, description, imageUrl, minutes }) => (
+            {types.map(({ id, name, description, imageUrl }) => (
                 <li key={name} id={id ? `variant-${id}` : undefined} className="flex scroll-mt-24">
-                    <ImageCard imageUrl={imageUrl} imageAlt={name} title={name} description={description} imageClassName="aspect-4/3" className="w-full" hideEmptyImage>
-                        {minutes && (
-                            <p className="mt-auto flex items-center gap-1.5 pt-2 text-label text-muted">
-                                <Clock className="size-4" aria-hidden="true" />
-                                <span className="sr-only">{TEXT.DURATION}: </span>
-                                {TEXT.MINUTES(minutes)}
-                            </p>
-                        )}
-                    </ImageCard>
+                    <ImageCard imageUrl={imageUrl} imageAlt={name} title={name} description={description} imageClassName="aspect-4/3" className="w-full" hideEmptyImage />
                 </li>
             ))}
         </ul>

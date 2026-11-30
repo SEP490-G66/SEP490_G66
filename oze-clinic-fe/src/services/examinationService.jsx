@@ -69,6 +69,12 @@ const MESSAGES = [
     [/waiting for an X-ray\. Refer/i, "Bệnh nhân đang chờ chụp chiếu. Chuyển phòng sau khi có kết quả chụp."],
     [/You work in the minor surgery room today/i, "Hôm nay bạn trực phòng tiểu phẫu, không cần chuyển bệnh nhân."],
     [/No doctor works in the minor surgery room today/i, "Hôm nay phòng tiểu phẫu không có lịch trực."],
+    // "Gia hạn"
+    [/Only a visit being examined today can be extended/i, "Chỉ gia hạn được lượt đang khám hôm nay."],
+    [/Only a visit with a booked time can be extended/i, "Lượt vãng lai không có giờ hẹn nên không gia hạn được."],
+    [/no extension is needed/i, "Lượt khám vẫn kết thúc trong giờ, không cần gia hạn."],
+    [/cannot be extended/i, "Không gia hạn được: thời gian thêm vượt ca hoặc đã có lịch khác."],
+    [/reason is required to extend/i, "Nhập lý do gia hạn."],
 ];
 
 const translate = (response) => {
@@ -244,6 +250,7 @@ const planFromApi = (plan, item, doctorName) => {
             ...described,
             typeId: described.typeId || bookedTypeId,
             date: stage.scheduledDate ?? "",
+            duration: stage.durationMinutes ? String(stage.durationMinutes) : "",
             cost: stage.estimatedCost == null ? null : Number(stage.estimatedCost),
             status: stage.stageStatus === "Completed" ? "done" : "pending",
             // Done, being done, booked or invoiced: kept as it is when the agreed plan is changed
@@ -309,6 +316,9 @@ const toQueueItem = (item) => {
         atImaging: item.atImaging,
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
+        // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
+        slotStart: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
+        slotEnd: item.timeSlotEnd ? item.timeSlotEnd.slice(0, 5) : null,
         // Shown on the doctor's "Hàng chờ" page
         patientId: item.patientId,
         patientCode: item.patientCode ?? "",
@@ -394,6 +404,14 @@ export const referToMinorSurgery = async (id, { note }) => {
         `Đã chuyển ${item.patientName} sang phòng tiểu phẫu.`,
     );
 };
+
+// "Gia hạn": what holding the doctor longer would take ({ needed, newEnd, withinShift, conflictStart, canExtend, ... })
+export const checkExtension = async (id, extraMinutes) =>
+    translate(await call(() => api.get(`/api/appointments/${id}/extension`, { params: { extraMinutes } })));
+
+// "Gia hạn": saves the new end of the visit, then reloads the room
+export const extendVisit = async (id, { extraMinutes, reason }) =>
+    thenReload(() => api.post(`/api/appointments/${id}/extend`, { extraMinutes, reason }), "Đã gia hạn lượt khám.");
 
 export const endExamination = async (id) => {
     const item = itemOf(id);
@@ -850,6 +868,7 @@ const writePlan = async (item, plan) => {
         description: describeSession(service.serviceId, session),
         estimatedCost: Number.isFinite(session.cost) ? session.cost : null,
         scheduledDate: session.date || null,
+        durationMinutes: Number(session.duration) > 0 ? Number(session.duration) : null,
         // Left out, the backend gives the session to the doctor making the plan
         assignedDoctorId: session.doctorId ? Number(session.doctorId) : null,
     }));

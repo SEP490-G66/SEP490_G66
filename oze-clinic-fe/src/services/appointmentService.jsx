@@ -22,6 +22,7 @@ export const APPOINTMENT_ACTION_CODE = {
 
 const ACTION_ERRORS = [
     ["pending or confirmed", APPOINTMENT_ACTION_CODE.NOT_ALLOWED],
+    ["keeps its services", APPOINTMENT_ACTION_CODE.NOT_ALLOWED],
     ["already confirmed", APPOINTMENT_ACTION_CODE.NOT_ALLOWED],
     ["too close to the appointment time", APPOINTMENT_ACTION_CODE.NOT_ALLOWED],
     ["no longer available", APPOINTMENT_ACTION_CODE.SLOT_TAKEN],

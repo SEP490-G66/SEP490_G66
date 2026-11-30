@@ -11,6 +11,10 @@ namespace OZE.Common.Models
         // Variants the patient picked; each one belongs to a service, which the system finds from the variant
         public List<int> VariantId { get; set; } = new();
 
+        // The treatment plan session being booked (receptionist): the slot then lasts as long as the doctor set for the session,
+        // and a minor surgery session is held in a minor surgery room. Left out, the booking is an exam visit of one slot.
+        public long? TreatmentPlanStageId { get; set; }
+
         [Required]
         public DateOnly? From { get; set; }
 

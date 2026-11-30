@@ -91,6 +91,8 @@ export const examRows = (waiting, serving, entries = []) => {
         priorityReason: priorityOf(a.priority) > 0 ? (entryOf.get(a.id)?.priorityReason ?? entryOf.get(a.id)?.notes ?? null) : null,
         requiredRoomType: a.requiredRoomType ?? null,
         checkInAt: a.checkInAt,
+        // End of the time held for the visit, for the "Quá giờ" warning (walk-ins have none)
+        slotEnd: a.timeSlotEnd ? String(a.timeSlotEnd).slice(0, 5) : null,
     }));
     const queue = waiting.map((w, index) => {
         const entry = entryOf.get(w.appointmentId);

@@ -28,6 +28,8 @@ namespace OZE.Common.Models
         public DateTimeOffset? StartedAt { get; set; }
         public DateTimeOffset? CheckInAt { get; set; }
         public TimeOnly? TimeSlotStart { get; set; }
+        // End of the time held for the visit (moves when the doctor extends it)
+        public TimeOnly? TimeSlotEnd { get; set; }
         public string? Reason { get; set; }
         // Note of the queue entry, e.g. "Chuyển từ Phòng khám · BS. Lê Thu Hà" for a patient referred to the minor surgery room
         public string? Note { get; set; }

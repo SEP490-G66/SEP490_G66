@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import DutyBadge from "./DutyBadge";
+import { OverrunBadge } from "@/components/examination/VisitTime";
+import { minutesLeft, useClinicMinute } from "@/utils/visitTime";
 import { PRIORITY_BADGE, PRIORITY_LABEL, clockOf } from "@/components/reception/receptionUtils";
 import { NO_DOCTOR_KEY, needsDecision } from "@/utils/queueBoard";
 import { QUEUE_TEXT as TEXT } from "@/utils/messages";
@@ -15,6 +17,10 @@ const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, onMove
     const waiting = rows.filter((r) => r.state !== "serving");
     const movable = waiting.filter(canMove);
     const alert = room.ended && (waiting.length > 0 || bookedLater);
+    // BR-SCH-12: the visit in the room is past the end of its time held; nothing is ended or moved on its own
+    const now = useClinicMinute();
+    const left = serving?.slotEnd ? minutesLeft(serving.slotEnd, now) : null;
+    const overrun = !room.ended && left !== null && left < 0 ? -left : 0;
 
     return (
         <section aria-labelledby="queue-room-title" aria-live="polite" className="@container overflow-hidden rounded-2xl border border-primary bg-canvas lg:sticky lg:top-4 lg:mt-7.5">
@@ -44,10 +50,30 @@ const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, onMove
                 </div>
             )}
 
+            {overrun > 0 && (
+                <div role="alert" className="flex flex-wrap items-center gap-3 bg-danger-soft px-5.5 py-3 font-medium text-danger">
+                    <span className="min-w-60 flex-1">
+                        <b>{TEXT.OVERRUN_ALERT(room.staff, room.name, overrun)}</b> {waiting.length > 0 && TEXT.OVERRUN_WAITING(waiting.length)}
+                    </span>
+                    {movable.length > 0 && (
+                        <button type="button" className="btn btn-secondary h-9 px-3" onClick={() => onMoveAll(movable, "")}>
+                            {TEXT.MOVE_ALL}
+                        </button>
+                    )}
+                </div>
+            )}
+
             {room.key !== NO_DOCTOR_KEY && (
                 <div className="border-b border-border bg-primary-softer px-5.5 py-3.5">
                     <small className="block text-body-sm text-muted">{TEXT.SERVING[room.tab]}</small>
-                    {serving ? <b className="text-body text-ink">{serving.patientName}</b> : <span className="text-placeholder">—</span>}
+                    {serving ? (
+                        <span className="flex flex-wrap items-center gap-2">
+                            <b className="text-body text-ink">{serving.patientName}</b>
+                            <OverrunBadge slotEnd={serving.slotEnd} now={now} />
+                        </span>
+                    ) : (
+                        <span className="text-placeholder">—</span>
+                    )}
                 </div>
             )}
 
