@@ -100,16 +100,35 @@ namespace OZE.Application.Services
 
         public async Task<List<AvailableSlotResponse>> GetAvailableSlotsAsync(AvailableSlotRequest request)
         {
-            var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
-            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId, session: stage);
+            var (lines, stage, excludeId) = await ResolveSlotLookupAsync(request.ServiceId, request.VariantId, request.TreatmentPlanStageId, request.AppointmentId);
+            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId, excludeAppointmentId: excludeId, session: stage);
         }
 
         public async Task<List<AvailableDayResponse>> GetAvailableDaysAsync(AvailableDaysRequest request)
         {
-            var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
-            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId, session: stage);
+            var (lines, stage, excludeId) = await ResolveSlotLookupAsync(request.ServiceId, request.VariantId, request.TreatmentPlanStageId, request.AppointmentId);
+            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId, excludeAppointmentId: excludeId, session: stage);
+        }
+
+        // What free slots are looked up for. Moving an appointment without new services uses the services it holds and
+        // its plan session, like the reschedule: an old booking may hold a service that now needs a variant, which a new
+        // booking would be refused, so its lines are not checked again here.
+        private async Task<(List<BookingLine> Lines, TreatmentPlanStage? Session, long? ExcludeId)> ResolveSlotLookupAsync(
+            List<int> serviceIds, List<int> variantIds, long? stageId, long? appointmentId)
+        {
+            Appointment? appointment = null;
+            if (appointmentId.HasValue)
+            {
+                appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId.Value);
+                ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            }
+
+            var newServices = serviceIds.Count > 0 || variantIds.Count > 0;
+            var lines = appointment != null && !newServices
+                ? appointment.ServiceItems.Select(i => new BookingLine(i.Service, i.Variant)).ToList()
+                : await ResolveBookingLinesAsync(serviceIds, variantIds);
+            var session = stageId.HasValue ? await FindSessionAsync(stageId) : appointment?.TreatmentPlanStage;
+            return (lines, session, appointment?.Id);
         }
 
         public async Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request)
