@@ -317,7 +317,9 @@ jobs:
 
           echo "Creating database backup..."
 
-          if ! /opt/oze/scripts/backup-database.sh; then
+          # This script reaches the VPS on stdin (bash -s): a child that reads stdin
+          # (docker compose run does) would swallow the rest and the deploy would stop silently
+          if ! /opt/oze/scripts/backup-database.sh </dev/null; then
             echo "Database backup failed."
             echo "Deployment aborted."
             exit 1
@@ -325,7 +327,7 @@ jobs:
 
           echo "Applying database migrations..."
 
-          if ! /opt/oze/scripts/migrate-database.sh "$IMAGE_TAG"; then
+          if ! /opt/oze/scripts/migrate-database.sh "$IMAGE_TAG" </dev/null; then
             echo "Database migration failed."
             echo "Deployment aborted. Database inspection may be required."
             exit 1
