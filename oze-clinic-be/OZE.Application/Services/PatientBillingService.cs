@@ -174,7 +174,8 @@ namespace OZE.Application.Services
                         UnitPrice = item.UnitPrice,
                         Quantity = item.Quantity,
                         Amount = item.Amount,
-                        StageName = item.TreatmentPlanStage?.StageName
+                        StageName = item.TreatmentPlanStage?.StageName,
+                        TreatmentPlanStageId = item.TreatmentPlanStageId
                     }).ToList(),
                 Payments = ToPayments(invoice),
                 Refunds = ToRefunds(invoice)
