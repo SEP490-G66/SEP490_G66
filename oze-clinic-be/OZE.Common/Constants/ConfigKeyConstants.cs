@@ -26,5 +26,7 @@ namespace OZE.Common.Constants
         public const string BookingPendingVisitSoonHours = "Booking.PendingVisitSoonHours";
         // Deposit rate in percent (0-100) a plan paid by deposit asks for; copied onto the plan when the option is chosen
         public const string PaymentDepositRate = "Payment.DepositRate";
+        // The fake clinic time the clinic manager set on the admin screen (JSON, test servers only); not listed with the other settings
+        public const string FakeClock = "Clinic.FakeClock";
     }
 }
