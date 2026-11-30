@@ -155,9 +155,11 @@ export const getCashierRefunds = ({ status } = {}, config = {}) => call(() => ap
 export const payoutRefund = (id) => call(() => api.post(`/api/refund-requests/${id}/payout`));
 
 // Free slots of one doctor on a day for the services of the appointment (ASP.NET reads repeated keys as a list)
-export const getAvailableSlots = ({ date, doctorId, serviceIds = [], variantIds = [] }, config = {}) => {
+// appointmentId: moving that appointment, searched with the services and plan session it holds (no serviceIds needed)
+export const getAvailableSlots = ({ date, doctorId, serviceIds = [], variantIds = [], appointmentId = null }, config = {}) => {
     const params = new URLSearchParams({ Date: date });
     if (doctorId) params.append("DoctorId", doctorId);
+    if (appointmentId) params.append("AppointmentId", appointmentId);
     serviceIds.forEach((id) => params.append("ServiceId", id));
     variantIds.forEach((id) => params.append("VariantId", id));
     return call(() => api.get(`/api/appointments/available-slots?${params}`, config));
