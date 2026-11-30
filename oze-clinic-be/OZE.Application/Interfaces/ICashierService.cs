@@ -43,6 +43,11 @@ namespace OZE.Application.Interfaces
         Task OnSessionChangedAsync(long planId, long stageId, int? doctorId, CancellationToken cancellationToken = default);
 
         /// <summary>
+        /// Đồng bộ hóa đơn kế hoạch sau khi bác sĩ tạo phiên bản mới của kế hoạch.
+        /// </summary>
+        Task OnPlanChangedAsync(long planId, CancellationToken cancellationToken = default);
+
+        /// <summary>
         /// Ghi nhận giao dịch ngân hàng từ cổng thanh toán (SePay) và tự xác nhận phiếu chuyển khoản khớp mã và số tiền.
         /// Trả về null khi giao dịch đã được ghi nhận trước đó.
         /// </summary>

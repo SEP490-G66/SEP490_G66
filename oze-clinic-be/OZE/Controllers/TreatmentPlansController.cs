@@ -103,6 +103,35 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Changes an approved or in-progress plan during the doctor's examination: the old plan is superseded and keeps the
+        /// sessions done, the sessions still to come move to the new version (agreed at once) with the plan invoice.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpPost("{id:long}/versions")]
+        public async Task<ActionResult<ApiResponse<TreatmentPlanProgressResponse>>> CreateNewVersionAsync(
+            [FromRoute] long id,
+            [FromBody] UpdateTreatmentPlanRequest request,
+            CancellationToken cancellationToken)
+        {
+            var plan = await _treatmentPlanService.CreateNewVersionAsync(id, request, GetUserId(), cancellationToken);
+            return Ok(ApiResponse<TreatmentPlanProgressResponse>.SuccessResult(plan, "Create treatment plan version success!"));
+        }
+
+        /// <summary>
+        /// Draft/Proposed -> Rejected: the patient did not agree to the plan in this visit. A reason is required.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpPost("{id:long}/reject")]
+        public async Task<ActionResult<ApiResponse<TreatmentPlanProgressResponse>>> RejectAsync(
+            [FromRoute] long id,
+            [FromBody] CancelTreatmentPlanRequest request,
+            CancellationToken cancellationToken)
+        {
+            var plan = await _treatmentPlanService.RejectAsync(id, request, GetUserId(), cancellationToken);
+            return Ok(ApiResponse<TreatmentPlanProgressResponse>.SuccessResult(plan, "Reject treatment plan success!"));
+        }
+
+        /// <summary>
         /// Deletes a draft plan with its stages. Plans the patient has seen are cancelled instead.
         /// </summary>
         [Authorize(Roles = RoleConstants.DoctorRole)]

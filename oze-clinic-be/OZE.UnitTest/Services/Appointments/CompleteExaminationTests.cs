@@ -87,6 +87,29 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.UpdateAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
+        // The patient has neither agreed to nor rejected the plan made in this visit
+        [Fact]
+        public async Task CompleteExaminationAsync_ShouldReject_WhenPlanNotDecided()
+        {
+            var examination = new Examination { Id = 88, AppointmentId = 300, PatientId = 66, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress };
+            var appointment = new Appointment { Id = 300, PatientId = 66, DoctorId = DoctorId, Status = AppointmentConstants.InServiceStatus, AppointmentDate = Today, Examination = examination };
+            _appointmentRepoMock
+                .Setup(r => r.GetByIdWithExaminationAsync(300, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(appointment);
+            _appointmentRepoMock
+                .Setup(r => r.GetExaminationCompletionCountsAsync(88, It.IsAny<CancellationToken>()))
+                .ReturnsAsync((1, 0));
+            _appointmentRepoMock
+                .Setup(r => r.HasUndecidedPlanAsync(88, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            var act = () => _service.CompleteExaminationAsync(300, DoctorUserId);
+
+            await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.ExaminationMessage.PlanNotDecided);
+            examination.ExaminationStatus.Should().Be(ExaminationConstants.InProgress);
+            _appointmentRepoMock.Verify(r => r.UpdateAsync(It.IsAny<Appointment>()), Times.Never);
+        }
+
         [Fact]
         public async Task CompleteExaminationAsync_ShouldReject_WhenAppointmentIsNotInService()
         {
