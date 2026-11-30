@@ -18,7 +18,8 @@ namespace OZE.Persistence.Repositories
         public Task<Appointment?> GetAppointmentAsync(long appointmentId, CancellationToken cancellationToken = default)
         {
             return _context.Appointments
-                .AsNoTracking()
+                // The stage -> plan -> stages include is a cycle, which plain AsNoTracking refuses
+                .AsNoTrackingWithIdentityResolution()
                 .Include(x => x.Patient)
                 .Include(x => x.Doctor)
                 .Include(x => x.ServiceItems).ThenInclude(i => i.Service)

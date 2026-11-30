@@ -129,7 +129,7 @@ namespace OZE.Application.Services
                             FullName = request.FullName.Trim(),
                             PhoneNumber = phone,
                             Email = email,
-                            CreatedAt = DateTimeOffset.UtcNow
+                            CreatedAt = ClinicClock.UtcNow
                         };
                         await _appointmentRepository.AddPatientAsync(patient);
                     }
@@ -240,7 +240,7 @@ namespace OZE.Application.Services
                             Gender = gender,
                             DateOfBirth = request.DateOfBirth,
                             Address = address,
-                            CreatedAt = DateTimeOffset.UtcNow
+                            CreatedAt = ClinicClock.UtcNow
                         };
                         await _appointmentRepository.AddPatientAsync(patient);
                     }
@@ -405,7 +405,7 @@ namespace OZE.Application.Services
                     Notes = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
                     ParentAppointmentId = parentAppointmentId,
                     TreatmentPlanStageId = treatmentPlanStageId,
-                    CreatedAt = DateTimeOffset.UtcNow,
+                    CreatedAt = ClinicClock.UtcNow,
                     CreatedByUserId = createdByUserId,
                     // Saved together with the appointment in the same transaction
                     ServiceItems = lines.Select(l => new AppointmentServiceItem
@@ -414,7 +414,7 @@ namespace OZE.Application.Services
                         VariantId = l.Variant?.Id,
                         DurationMinutes = l.GetMinutes(slotMinutes),
                         PriceAtBooking = l.Price,
-                        CreatedAt = DateTimeOffset.UtcNow
+                        CreatedAt = ClinicClock.UtcNow
                     }).ToList()
                 };
                 await _appointmentRepository.AddAsync(appointment);
@@ -858,15 +858,15 @@ namespace OZE.Application.Services
             var oldStatus = appointment!.Status;
             appointment.Status = AppointmentConstants.CancelledStatus;
             appointment.CancellationReason = request!.Reason.Trim();
-            appointment.CancelledAt = DateTimeOffset.UtcNow;
+            appointment.CancelledAt = ClinicClock.UtcNow;
             appointment.CancelledByUserId = userId;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
 
             // If this appointment was a follow-up appointment, release the active link on the original examination
             if (appointment.ParentAppointment?.Examination != null && appointment.ParentAppointment.Examination.FollowUpAppointmentId == appointment.Id)
             {
                 appointment.ParentAppointment.Examination.FollowUpAppointmentId = null;
-                appointment.ParentAppointment.Examination.UpdatedAt = DateTimeOffset.UtcNow;
+                appointment.ParentAppointment.Examination.UpdatedAt = ClinicClock.UtcNow;
             }
 
             await _appointmentRepository.UpdateAsync(appointment);
@@ -968,18 +968,18 @@ namespace OZE.Application.Services
                         VariantId = l.Variant?.Id,
                         DurationMinutes = l.GetMinutes(slotMinutes),
                         PriceAtBooking = l.Price,
-                        CreatedAt = DateTimeOffset.UtcNow
+                        CreatedAt = ClinicClock.UtcNow
                     }));
                 }
                 // A patient's change still needs the receptionist's call; staff changed it after talking to the patient
                 appointment.Status = isPatient ? AppointmentConstants.PendingStatus : AppointmentConstants.ConfirmedStatus;
-                appointment.UpdatedAt = DateTimeOffset.UtcNow;
+                appointment.UpdatedAt = ClinicClock.UtcNow;
 
                 // Keep parent examination's follow-up date in sync with the rescheduled appointment date
                 if (appointment.ParentAppointment?.Examination != null && appointment.ParentAppointment.Examination.FollowUpAppointmentId == appointment.Id)
                 {
                     appointment.ParentAppointment.Examination.FollowUpDate = date;
-                    appointment.ParentAppointment.Examination.UpdatedAt = DateTimeOffset.UtcNow;
+                    appointment.ParentAppointment.Examination.UpdatedAt = ClinicClock.UtcNow;
                 }
 
                 await _appointmentRepository.UpdateAsync(appointment);
@@ -1055,7 +1055,7 @@ namespace OZE.Application.Services
 
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.ConfirmedStatus;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
 
             await _appointmentRepository.UpdateAsync(appointment);
             await _auditLogService.LogAsync(AuditConstants.AppointmentConfirmed, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
@@ -1114,8 +1114,8 @@ namespace OZE.Application.Services
             appointment.Status = AppointmentConstants.CheckedInStatus;
             appointment.Priority = priority;
             appointment.PriorityReason = PriorityReasonOf(priority, request?.Reason);
-            appointment.CheckInAt = DateTimeOffset.UtcNow;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.CheckInAt = ClinicClock.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
 
             await _appointmentRepository.UpdateAsync(appointment);
 
@@ -1280,7 +1280,7 @@ namespace OZE.Application.Services
 
             var oldDoctorId = appointment.DoctorId;
             appointment.DoctorId = newDoctorId;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
             await _appointmentRepository.UpdateAsync(appointment);
 
             // The same queue entry goes to the new doctor: the number, missed calls and priority stay, so the doctor calls the
@@ -1308,9 +1308,6 @@ namespace OZE.Application.Services
             return response;
         }
 
-        // "Chỉ định chuyển phòng · tiểu phẫu": the doctor hands the visit being examined (with its diagnoses and plan) to a doctor
-        // who has started a shift in the minor surgery room. The patient leaves this doctor's queue for that doctor's,
-        // as a waiting patient with a note of where they come from; that doctor continues the same examination.
         // BR-SCH-10: what an extension of the visit would hold; reading it holds nothing
         public async Task<ExtendAppointmentCheckResponse> CheckExtensionAsync(long id, int extraMinutes, string doctorUserId, CancellationToken cancellationToken = default)
         {
@@ -1335,7 +1332,7 @@ namespace OZE.Application.Services
 
                 var before = visit.TimeSlotEnd!.Value;
                 visit.TimeSlotEnd = check.NewEnd;
-                visit.UpdatedAt = DateTimeOffset.UtcNow;
+                visit.UpdatedAt = ClinicClock.UtcNow;
                 await _appointmentRepository.UpdateAsync(visit);
                 return (before, check.NewEnd!.Value, visit);
             });
@@ -1422,6 +1419,9 @@ namespace OZE.Application.Services
             return result;
         }
 
+        // "Chỉ định chuyển phòng · tiểu phẫu": the doctor sends the visit being examined (with its diagnoses and plan) to the
+        // minor surgery room. The patient leaves this doctor's queue for the room's, as a waiting patient with a note of where
+        // they come from; the doctor on shift in that room today (started or not) continues the same examination.
         public async Task<AppointmentResponse> ReferToMinorSurgeryAsync(long id, ReferMinorSurgeryRequest request, string doctorUserId, CancellationToken cancellationToken = default)
         {
             var doctorId = await _appointmentRepository.GetStaffProfileIdByUserIdAsync(doctorUserId);
@@ -1445,16 +1445,11 @@ namespace OZE.Application.Services
                     ErrorConstants.AppointmentMessage.ReferWhileImaging);
             }
 
-            var surgeonId = request.SurgeryDoctorId!.Value;
-            ConditionGuard.ThrowIf(surgeonId == doctorId, ErrorConstants.AppointmentMessage.ReferSameDoctor);
-            var shift = await FindDoctorShiftAsync(surgeonId, today, null, RoomTypeConstants.MinorSurgery);
+            var shift = await FindSurgeryRoomShiftAsync(today, doctorId.Value);
             ConditionGuard.Ensure(shift != null, ErrorConstants.AppointmentMessage.ReferNoSurgeryShift);
-            if (_queueService != null)
-            {
-                ConditionGuard.ThrowIf(await _queueService.IsDoctorOffDutyAsync(surgeonId, cancellationToken),
-                    ErrorConstants.AppointmentMessage.ReferSurgeonNotOnDuty);
-            }
-            var room = shift!.Room;
+            var surgeonId = shift!.StaffProfileId;
+            ConditionGuard.ThrowIf(surgeonId == doctorId, ErrorConstants.AppointmentMessage.ReferSameDoctor);
+            var room = shift.Room;
 
             // "Chuyển từ Phòng khám · BS. Lê Thu Hà · <ghi chú>" in the surgery doctor's queue
             var fromRoom = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(today, today, doctorId) ?? new List<StaffSchedule>())
@@ -1463,7 +1458,7 @@ namespace OZE.Application.Services
             var queueNote = string.Join(" · ", new[] { $"Chuyển từ {fromRoom ?? "phòng khám"}", appointment.Doctor?.FullName, note }
                 .Where(x => !string.IsNullOrWhiteSpace(x)));
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             var oldDoctorId = appointment.DoctorId;
             appointment.DoctorId = surgeonId;
             // Waiting again, now to be called by the surgery doctor (who resumes the same examination)
@@ -1507,7 +1502,7 @@ namespace OZE.Application.Services
 
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.NoShowStatus;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
             await _appointmentRepository.UpdateAsync(appointment);
 
             if (_queueService != null)
@@ -1592,14 +1587,14 @@ namespace OZE.Application.Services
                         Gender = gender,
                         EmergencyContactName = string.IsNullOrWhiteSpace(request.EmergencyContactName) ? null : request.EmergencyContactName.Trim(),
                         EmergencyContactPhone = emergencyPhone,
-                        CreatedAt = DateTimeOffset.UtcNow,
+                        CreatedAt = ClinicClock.UtcNow,
                         MedicalProfiles = history.Select(h => new PatientMedicalProfile
                         {
                             RecordType = h.RecordType,
                             Title = h.Title,
                             Status = PatientConstants.MedicalProfile.AllowedStatuses[0],
                             CreatedByUserId = createdByUserId,
-                            CreatedAt = DateTimeOffset.UtcNow
+                            CreatedAt = ClinicClock.UtcNow
                         }).ToList()
                     };
                     await _appointmentRepository.AddPatientAsync(patient);
@@ -1620,14 +1615,14 @@ namespace OZE.Application.Services
                     {
                         pending.Status = AppointmentConstants.CancelledStatus;
                         pending.CancellationReason = WalkInCancelReason;
-                        pending.CancelledAt = DateTimeOffset.UtcNow;
+                        pending.CancelledAt = ClinicClock.UtcNow;
                         pending.CancelledByUserId = createdByUserId;
-                        pending.UpdatedAt = DateTimeOffset.UtcNow;
+                        pending.UpdatedAt = ClinicClock.UtcNow;
                         replacedPending.Add(pending.Id);
                     }
                 }
 
-                var now = DateTimeOffset.UtcNow;
+                var now = ClinicClock.UtcNow;
                 var appointment = new Appointment
                 {
                     Patient = patient,
@@ -1734,6 +1729,21 @@ namespace OZE.Application.Services
             return shift;
         }
 
+        // Today's shift in the minor surgery room, whether or not it has started: the one going on now, else the next one,
+        // else the first of the day. Another doctor's shift comes before the referring doctor's own.
+        private async Task<StaffSchedule?> FindSurgeryRoomShiftAsync(DateOnly date, int referringDoctorId)
+        {
+            var shifts = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(date, date, null) ?? new List<StaffSchedule>())
+                .Where(x => x.Room?.RoomType == RoomTypeConstants.MinorSurgery)
+                .OrderBy(x => x.StaffProfileId == referringDoctorId)
+                .ThenBy(x => x.ShiftStart)
+                .ToList();
+            var now = TimeOnly.FromDateTime(ClinicClock.Now);
+            return shifts.FirstOrDefault(x => x.ShiftStart <= now && now < x.ShiftEnd)
+                ?? shifts.FirstOrDefault(x => x.ShiftStart > now)
+                ?? shifts.FirstOrDefault();
+        }
+
         // The patient waits for the doctor in the examination queue, in the room of the shift
         private async Task<QueueEntry?> EnterExaminationQueueAsync(Appointment appointment, Room? room, string? reason, CancellationToken cancellationToken)
         {
@@ -1811,7 +1821,7 @@ namespace OZE.Application.Services
             appointment.Priority = priority;
             // Back to normal clears the reason
             appointment.PriorityReason = PriorityReasonOf(priority, request.Reason);
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
 
             await _appointmentRepository.UpdateAsync(appointment);
 
@@ -1853,7 +1863,7 @@ namespace OZE.Application.Services
             var isExamining = await _appointmentRepository.HasAppointmentInServiceAsync(doctorId!.Value, appointment.AppointmentDate);
             ConditionGuard.ThrowIf(isExamining, ErrorConstants.AppointmentMessage.DoctorAlreadyExamining);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.InServiceStatus;
             appointment.UpdatedAt = now;
@@ -1925,7 +1935,7 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(draftPrescriptions > 0, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);
             await _appointmentRepository.RemoveEmptyDraftPrescriptionsAsync(examination.Id, cancellationToken);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             var oldStatus = appointment.Status;
             examination.ExaminationStatus = "Locked";
             examination.LockedAt = now;
@@ -2206,7 +2216,7 @@ namespace OZE.Application.Services
 
             // Q9: a follow-up booked by the receptionist is confirmed directly; one set by the doctor waits for the receptionist
             appointment.Status = byDoctor ? AppointmentConstants.PendingStatus : AppointmentConstants.ConfirmedStatus;
-            appointment.UpdatedAt = DateTimeOffset.UtcNow;
+            appointment.UpdatedAt = ClinicClock.UtcNow;
 
             originalAppointment.Examination.FollowUpAppointmentId = appointment.Id;
             originalAppointment.Examination.FollowUpDate = appointment.AppointmentDate;
@@ -2214,7 +2224,7 @@ namespace OZE.Application.Services
             {
                 originalAppointment.Examination.FollowUpNotes = request.Notes.Trim();
             }
-            originalAppointment.Examination.UpdatedAt = DateTimeOffset.UtcNow;
+            originalAppointment.Examination.UpdatedAt = ClinicClock.UtcNow;
 
             // The confirmation SMS/email goes out only for a confirmed booking; a pending one is confirmed later by the receptionist
             if (!byDoctor)

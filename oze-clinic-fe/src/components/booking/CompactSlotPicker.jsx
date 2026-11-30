@@ -37,7 +37,8 @@ const datesFrom = (start, end) => {
     return list;
 };
 
-const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest = false, value, onChange, slotError }) => {
+// dayOnly: only a day is picked ({ date }); the strip still shows each day's free slots, the slot grid is not shown
+const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest = false, dayOnly = false, value, onChange, slotError }) => {
     const maxDate = getRange(today).to;
     const startDate = initialDate && initialDate >= minDate && initialDate <= maxDate ? initialDate : minDate;
     const [pickedWeek, setWeekStart] = useState(undefined);
@@ -74,7 +75,7 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
         if (initialDate && days[startDate]?.kind === "free") return startDate;
         return days[startDate] && earliest ? earliest.date : null;
     })();
-    const day = pickedDay === undefined ? autoDay : pickedDay;
+    const day = dayOnly ? (pickedDay ?? value?.date ?? null) : pickedDay === undefined ? autoDay : pickedDay;
     const weekStart = pickedWeek ?? weekStartOf(day ?? startDate);
 
     useEffect(() => {
@@ -129,11 +130,13 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
 
     const selectDay = (date) => {
         setDay(date);
-        if (value?.date !== date) onChange(null);
+        if (dayOnly) onChange({ date });
+        else if (value?.date !== date) onChange(null);
     };
 
     const goWeek = (step) => {
         setWeekStart(addDaysToDate(weekStart, step * DAYS_PER_WEEK));
+        if (dayOnly) return;
         setDay(null);
         onChange(null);
     };
@@ -187,7 +190,7 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
                         ))}
                 </div>
             )}
-            {day && current?.kind !== "error" ? (
+            {dayOnly ? null : day && current?.kind !== "error" ? (
                 <BookingSlotGrid
                     slots={current?.slots ?? []}
                     busy={!current}

@@ -39,6 +39,8 @@ export const examRooms = (doctors, waiting, serving) => {
             ended: ENDED.includes(d.status),
             endAt: d.endedAt ?? d.end,
             off: d.status === "NotStarted",
+            // Working | NotStarted | Ended | OnLeave, shown as the room's shift badge
+            duty: d.status,
             startAt: d.start,
             // Only a doctor working now can take patients; one whose shift has not started is not a move target
             active: d.status === "Working",
@@ -176,5 +178,3 @@ export const matchesQueue = (row, filters) => {
     const keywordOk = !q || norm(row.patientName).includes(norm(q)) || norm(row.patientCode).includes(norm(q)) || phoneOk;
     return keywordOk && (!filters.room || row.roomKey === filters.room) && (!filters.state || (filters.state === "absent" ? row.absent || (row.skips ?? 0) > 0 : row.state === filters.state)) && (!filters.priority || String(row.priority) === filters.priority);
 };
-
-export const isQueueFiltered = (filters) => Object.keys(EMPTY_QUEUE_FILTERS).some((k) => filters[k] !== EMPTY_QUEUE_FILTERS[k]);

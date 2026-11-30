@@ -73,7 +73,7 @@ namespace OZE.Application.Services
 
             var validStages = await ValidateStagesAsync(request.Stages, cancellationToken);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             var plan = new TreatmentPlan
             {
                 ExaminationId = examination.Id,
@@ -138,7 +138,7 @@ namespace OZE.Application.Services
 
             var validStages = await ValidateStagesAsync(request.Stages, cancellationToken);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
 
             // Mark old plan as Superseded
             oldPlan.Status = TreatmentPlanConstants.Superseded;
@@ -185,13 +185,31 @@ namespace OZE.Application.Services
         {
             var plan = await _treatmentPlanRepository.GetTrackedByIdWithStagesAsync(treatmentPlanId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(plan != null, ErrorConstants.TreatmentPlanMessage.PlanNotFound);
-            await EnsureAccessAsync(userId, plan!);
+            var doctor = await EnsureAccessAsync(userId, plan!);
 
-            // Once approved the plan is a commitment with the patient; changes then go through a new version
-            ConditionGuard.Ensure(plan!.Status == TreatmentPlanConstants.Draft || plan.Status == TreatmentPlanConstants.Proposed,
+            ConditionGuard.Ensure(plan!.Status == TreatmentPlanConstants.Draft || plan.Status == TreatmentPlanConstants.Proposed
+                    || plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress,
                 ErrorConstants.TreatmentPlanMessage.PlanNotEditable);
-            var invoiced = await _treatmentPlanRepository.IsInvoicedAsync(plan.Id, cancellationToken);
-            ConditionGuard.ThrowIf(invoiced, ErrorConstants.TreatmentPlanMessage.PlanInvoiced);
+            // A plan the patient agreed to changes only during a visit (something came up while examining or treating),
+            // and the sessions already done, being done, booked or invoiced stay as they are
+            var agreed = plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress;
+            var lockedIds = new HashSet<long>();
+            if (agreed)
+            {
+                var examining = (await _medicalRecordRepository.GetExaminationsAsync(plan.PatientId) ?? new List<Examination>())
+                    .Any(e => e.ExaminationStatus == ExaminationConstants.InProgress && e.DoctorId == doctor.Id);
+                ConditionGuard.Ensure(examining, ErrorConstants.TreatmentPlanMessage.PlanEditOnlyInExamination);
+                var invoicedIds = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(plan.Id, cancellationToken) ?? new List<long>();
+                lockedIds = plan.Stages
+                    .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Scheduled || s.AppointmentId != null || invoicedIds.Contains(s.Id))
+                    .Select(s => s.Id)
+                    .ToHashSet();
+            }
+            else
+            {
+                var invoiced = await _treatmentPlanRepository.IsInvoicedAsync(plan.Id, cancellationToken);
+                ConditionGuard.ThrowIf(invoiced, ErrorConstants.TreatmentPlanMessage.PlanInvoiced);
+            }
 
             var validStages = await ValidateStagesAsync(request.Stages, cancellationToken);
 
@@ -200,17 +218,24 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(keptIds.Count == keptIds.Distinct().Count(), ErrorConstants.TreatmentPlanMessage.DuplicateStage);
             var existingStages = plan.Stages.ToDictionary(s => s.Id);
             ConditionGuard.Ensure<NotFoundException>(keptIds.All(existingStages.ContainsKey), ErrorConstants.TreatmentPlanMessage.StageNotFound);
+            ConditionGuard.Ensure(lockedIds.All(keptIds.Contains), ErrorConstants.TreatmentPlanMessage.LockedStageChanged);
 
             foreach (var removedStage in plan.Stages.Where(s => !keptIds.Contains(s.Id)).ToList())
             {
                 plan.Stages.Remove(removedStage);
             }
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             for (var i = 0; i < validStages.Count; i++)
             {
                 var stageId = request.Stages[i].Id;
                 TreatmentPlanStage stage;
+                if (stageId.HasValue && lockedIds.Contains(stageId.Value))
+                {
+                    // Kept as it is; only its place in the order follows the list
+                    existingStages[stageId.Value].StageNumber = i + 1;
+                    continue;
+                }
                 if (stageId.HasValue)
                 {
                     stage = existingStages[stageId.Value];
@@ -244,7 +269,7 @@ namespace OZE.Application.Services
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
 
             var updated = await _treatmentPlanRepository.GetByIdWithStagesAsync(plan.Id, cancellationToken);
-            return ToProgressResponse(updated!);
+            return await WithInvoicedAsync(ToProgressResponse(updated!), cancellationToken);
         }
 
         public async Task DeleteAsync(
@@ -276,7 +301,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(plan.Stages.Count > 0, ErrorConstants.TreatmentPlanMessage.StagesRequired);
 
             plan.Status = TreatmentPlanConstants.Proposed;
-            plan.UpdatedAt = DateTimeOffset.UtcNow;
+            plan.UpdatedAt = ClinicClock.UtcNow;
 
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
             return ToProgressResponse(plan);
@@ -297,7 +322,7 @@ namespace OZE.Application.Services
         {
             ConditionGuard.Ensure(plan.Status == TreatmentPlanConstants.Proposed, ErrorConstants.TreatmentPlanMessage.OnlyProposedCanBeApproved);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             plan.Status = TreatmentPlanConstants.Approved;
             plan.ApprovedAt = now;
             plan.UpdatedAt = now;
@@ -331,7 +356,7 @@ namespace OZE.Application.Services
             var stageInProgress = plan.Stages.Any(s => s.StageStatus == TreatmentPlanConstants.StageStatus.InProgress);
             ConditionGuard.ThrowIf(stageInProgress, ErrorConstants.TreatmentPlanMessage.StageStillInProgress);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             var cancelledStages = plan.Stages.Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled).ToList();
             foreach (var stage in cancelledStages)
             {
@@ -392,7 +417,15 @@ namespace OZE.Application.Services
                 await EnsureAccessAsync(userId, plan!);
             }
 
-            return ToProgressResponse(plan!);
+            return await WithInvoicedAsync(ToProgressResponse(plan!), cancellationToken);
+        }
+
+        // Marks the sessions already on an invoice, which the doctor cannot change any more
+        private async Task<TreatmentPlanProgressResponse> WithInvoicedAsync(TreatmentPlanProgressResponse response, CancellationToken cancellationToken)
+        {
+            var invoiced = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(response.TreatmentPlanId, cancellationToken) ?? new List<long>();
+            response.Stages.ForEach(stage => stage.Invoiced = invoiced.Contains(stage.Id));
+            return response;
         }
 
         public async Task<List<TreatmentPlanSummaryResponse>> GetByPatientAsync(
@@ -479,7 +512,7 @@ namespace OZE.Application.Services
                 && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
             ConditionGuard.ThrowIf(earlierStageOpen, ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.InProgress;
             stage.UpdatedAt = now;
 
@@ -530,7 +563,7 @@ namespace OZE.Application.Services
                     ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
             }
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
 
             if (request.NextStageScheduledDate.HasValue)
             {
@@ -608,7 +641,7 @@ namespace OZE.Application.Services
                 costDiffers && string.IsNullOrWhiteSpace(notes),
                 ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             stage.Notes = notes;
             stage.ActualCost = actualCost;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.Completed;
@@ -667,7 +700,7 @@ namespace OZE.Application.Services
                 costDiffers && string.IsNullOrWhiteSpace(notes),
                 ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             stage.Notes = notes;
             stage.ActualCost = actualCost;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.Completed;
@@ -868,7 +901,8 @@ namespace OZE.Application.Services
                 AssignedDoctorId = stage.AssignedDoctorId ?? plan.CreatedByDoctorId,
                 AssignedDoctorName = assignedToPlanDoctor ? plan.CreatedByDoctor?.FullName : stage.AssignedDoctor?.FullName,
                 Notes = stage.Notes,
-                CompletedAt = stage.CompletedAt
+                CompletedAt = stage.CompletedAt,
+                AppointmentId = stage.AppointmentId
             };
         }
     }

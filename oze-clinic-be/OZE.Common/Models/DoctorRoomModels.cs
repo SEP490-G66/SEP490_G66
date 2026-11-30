@@ -47,6 +47,8 @@ namespace OZE.Common.Models
     public class DoctorRoomServiceResponse
     {
         public int ServiceId { get; set; }
+        // The type of the service the patient booked ("Trám răng" of "Nha khoa tổng quát"), if any
+        public int? VariantId { get; set; }
         public string Name { get; set; } = string.Empty;
     }
 

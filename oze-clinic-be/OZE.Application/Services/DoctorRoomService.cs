@@ -85,6 +85,7 @@ namespace OZE.Application.Services
                     .Select(x => new DoctorRoomServiceResponse
                     {
                         ServiceId = x.ServiceId,
+                        VariantId = x.VariantId,
                         Name = x.Variant == null ? x.Service.ServiceName : $"{x.Service.ServiceName} - {x.Variant.VariantName}"
                     }).ToList()
             };
