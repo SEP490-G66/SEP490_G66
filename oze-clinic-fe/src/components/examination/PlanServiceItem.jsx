@@ -20,9 +20,10 @@ const MoveButton = ({ icon: Icon, label, disabled, onClick }) => (
     </button>
 );
 
-// One service of the plan, in treatment order. Collapsed: name, status, "2 buổi · 800.000 ₫".
-// Expanded: its sessions (PlanSessionForm) and "+ Thêm buổi điều trị".
-// errors: { service?: message, sessions: { [sessionId]: {...} } } from validatePlan.
+// One service of the plan, in treatment order. Collapsed: name, type, status, "2 buổi · 800.000 ₫".
+// Expanded: "Loại dịch vụ" (chosen once for all the sessions; the type the patient booked, or the type of a session
+// already done or locked, is only shown), its sessions (PlanSessionForm) and "+ Thêm buổi điều trị".
+// errors: { service?: message, type?: message, sessions: { [sessionId]: {...} } } from validatePlan.
 // onRemove: takes the service out of the plan (only given for a service the doctor added).
 const PlanServiceItem = ({
     index,
@@ -36,13 +37,19 @@ const PlanServiceItem = ({
     onMoveUp,
     onMoveDown,
     onRemove,
+    onChangeType,
     onAddSession,
     onChangeSession,
     onRemoveSession,
 }) => {
     const panelId = useId();
+    const typeId = useId();
+    const typeErrorId = useId();
     const ToggleIcon = expanded ? ChevronDown : ChevronRight;
-    const hasErrors = Boolean(errors.service) || Object.keys(errors.sessions ?? {}).length > 0;
+    const hasErrors = Boolean(errors.service) || Boolean(errors.type) || Object.keys(errors.sessions ?? {}).length > 0;
+    const type = typeOptions.find((option) => option.id === service.typeId);
+    // The booked type, or one a done or locked session already has, stays as it is
+    const typeFixed = Boolean(type) && (service.typeLocked || service.sessions.some((session) => session.lockReason || session.status === "done"));
 
     return (
         <li className={cx("overflow-hidden rounded-[10px] border", expanded ? "border-primary" : hasErrors ? "border-danger" : "border-border")}>
@@ -57,6 +64,8 @@ const PlanServiceItem = ({
                 >
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="font-semibold text-ink">{service.name}</span>
+                        {/* A booked service's name already says its type ("Nha khoa tổng quát - Trám răng") */}
+                        {type && !service.name.includes(type.name) && <span className="text-body-sm text-body">· {type.name}</span>}
                         <StatusBadge status={service.status} labels={PLAN_SERVICE_STATUS} />
                     </span>
                     <span className="num block text-caption text-muted">
@@ -81,12 +90,44 @@ const PlanServiceItem = ({
 
             {expanded && (
                 <div id={panelId} className="flex flex-col gap-3 p-4">
+                    {typeOptions.length > 0 &&
+                        (typeFixed ? (
+                            <p className="text-body-sm text-body">
+                                Loại dịch vụ: <b className="text-ink">{type.name}</b> · <span className="num">{formatNumber(type.price)} ₫</span>
+                            </p>
+                        ) : (
+                            <div className="field">
+                                <label htmlFor={typeId} className="label">
+                                    Loại dịch vụ
+                                    <span className="text-danger-solid"> *</span>
+                                </label>
+                                <select
+                                    id={typeId}
+                                    className="input"
+                                    value={service.typeId ?? ""}
+                                    aria-invalid={errors.type ? true : undefined}
+                                    aria-describedby={errors.type ? typeErrorId : undefined}
+                                    onChange={(event) => onChangeType(event.target.value)}
+                                >
+                                    <option value="">Chọn loại dịch vụ</option>
+                                    {typeOptions.map((option) => (
+                                        <option key={option.id} value={option.id}>
+                                            {option.name} · {formatNumber(option.price)} ₫
+                                        </option>
+                                    ))}
+                                </select>
+                                {errors.type && (
+                                    <p id={typeErrorId} className="error-text">
+                                        {errors.type}
+                                    </p>
+                                )}
+                            </div>
+                        ))}
                     {service.sessions.map((session, sessionIndex) => (
                         <PlanSessionForm
                             key={session.id}
                             index={sessionIndex}
                             session={session}
-                            typeOptions={typeOptions}
                             errors={errors.sessions?.[session.id]}
                             onChange={(changes) => onChangeSession(session.id, changes)}
                             onRemove={() => onRemoveSession(session.id)}

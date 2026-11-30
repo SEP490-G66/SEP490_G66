@@ -3,7 +3,7 @@ import { toast } from "react-toastify";
 import ConfirmActionDialog from "@/components/billing/ConfirmActionDialog";
 import useAutosave from "@/hooks/useAutosave";
 import { confirmTreatmentPlan, rejectTreatmentPlan, saveTreatmentPlan } from "@/services/examinationService";
-import { planSummary, validatePlan } from "@/utils/examination";
+import { planSummary, servicePrice, validatePlan } from "@/utils/examination";
 import { formatNumber, getClinicToday } from "@/utils/format";
 import PlanServiceList from "@/components/examination/PlanServiceList";
 import PlanSummaryCard from "@/components/examination/PlanSummaryCard";
@@ -41,6 +41,8 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const rejected = plan.status === REJECTED;
     const locked = plan.status === "Completed" || rejected || (agreed && !editing);
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
+    // record.planPrices: { [serviceId]: price } of the services themselves (used when a service has no types)
+    const priceOf = (service) => servicePrice(service, typeOptionsOf(service), record.planPrices?.[service.serviceId]);
     // Services shown open; each one opens and closes independently of the others. An agreed plan shows them all.
     const [expandedIds, setExpandedIds] = useState(() =>
         locked ? record.plan.services.map((service) => service.id) : record.plan.services[0] ? [record.plan.services[0].id] : [],
@@ -63,7 +65,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
         const result = check(plan.services);
         setErrors(result);
         if (!result.count) return true;
-        const firstWithError = plan.services.find((service) => result.services[service.id] || service.sessions.some((session) => result.sessions[session.id]));
+        const firstWithError = plan.services.find((service) => result.services[service.id] || result.types[service.id] || service.sessions.some((session) => result.sessions[session.id]));
         if (firstWithError) setExpandedIds((current) => (current.includes(firstWithError.id) ? current : [...current, firstWithError.id]));
         toast.error("Kế hoạch còn thông tin chưa nhập hoặc chưa hợp lệ.");
         return false;
@@ -192,6 +194,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                             services={plan.services}
                             catalog={record.planCatalog ?? []}
                             typeOptionsOf={typeOptionsOf}
+                            priceOf={priceOf}
                             expandedIds={expandedIds}
                             errors={errors}
                             onToggle={toggleService}
@@ -219,7 +222,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                     )}
                 </div>
                 <div className="lg:sticky lg:top-4">
-                    <PlanSummaryCard services={plan.services} />
+                    <PlanSummaryCard services={plan.services} typeOptionsOf={typeOptionsOf} />
                 </div>
             </div>
             {confirming && (

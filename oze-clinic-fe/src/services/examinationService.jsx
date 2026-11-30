@@ -2,7 +2,7 @@ import api from "./api";
 import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
-import { icdName, newPlanSession, validatePlan } from "../utils/examination";
+import { costsEdited, icdName, newPlanSession, priceSessions, servicePrice, validatePlan } from "../utils/examination";
 import { formatClock, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
@@ -108,6 +108,7 @@ const state = {
     planSaves: new Map(), // examinationId → the plan save on its way (saves of one plan run one after another)
     types: new Map(), // serviceId → [{ id, name, price }]: the service's variants ("Loại dịch vụ")
     catalog: [], // [{ serviceId, name }]: the services a doctor can add to a plan (all bookable ones but the check-up)
+    prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
     followUpsBooked: new Set(),
 };
 
@@ -153,25 +154,29 @@ const shortDate = (value) => (value ? getClinicDateTimeParts(value).date : "");
 // The general check-up is the visit itself, so it gets no treatment plan line.
 const isCheckup = (service) => /khám tổng quát/i.test(service.name ?? "");
 
-// A first session of a booked service, with the type the patient chose ("Trám răng" of "Nha khoa tổng quát") and its price
-const bookedSession = (id, service) => {
-    const typeId = service.variantId ? String(service.variantId) : "";
-    const type = typeId ? typesOf(service.serviceId).find((option) => option.id === typeId) : null;
-    return { ...newPlanSession(id), typeId, cost: type ? type.price : null };
-};
+// Price list price of a planned service (its type's price, or the service's own price when it has no types)
+const priceOf = (service) => servicePrice(service, typesOf(service.serviceId), state.prices.get(service.serviceId));
 
+// A booked service with one first session. The type the patient chose ("Trám răng" of "Nha khoa tổng quát") is the
+// type of the whole service and is not changed; the session costs the price list price.
 const planFromServices = (item, doctorName) => ({
     code: `KH${String(item.appointmentId).padStart(6, "0")}`,
     doctorName,
     services: item.services
         .filter((service) => !isCheckup(service))
-        .map((service, index) => ({
-            id: `plan-${service.serviceId}-${index}`,
-            serviceId: service.serviceId,
-            name: service.name,
-            status: "notStarted",
-            sessions: [bookedSession(`session-${service.serviceId}-${index}-1`, service)],
-        })),
+        .map((service, index) => {
+            const typeId = service.variantId ? String(service.variantId) : "";
+            const planned = {
+                id: `plan-${service.serviceId}-${index}`,
+                serviceId: service.serviceId,
+                name: service.name,
+                status: "notStarted",
+                typeId,
+                typeLocked: Boolean(typeId),
+                sessions: [{ ...newPlanSession(`session-${service.serviceId}-${index}-1`), typeId }],
+            };
+            return priceSessions(planned, priceOf(planned));
+        }),
 });
 
 const localOf = (item, doctorName = "") => {
@@ -210,6 +215,7 @@ const loadPlanTypes = async () => {
             service.serviceId,
             (service.variants ?? []).map((variant) => ({ id: String(variant.variantId), name: variant.variantName, price: Number(variant.referencePrice) || 0 })),
         );
+        state.prices.set(service.serviceId, Number(service.referencePrice) || 0);
         if (!service.isMandatory && !isCheckup({ name: service.serviceName })) state.catalog.push({ serviceId: service.serviceId, name: service.serviceName });
     }
 };
@@ -240,11 +246,24 @@ const planFromApi = (plan, item, doctorName) => {
     const services = [];
     const stagesOf = new Map();
     for (const stage of [...plan.stages].sort((a, b) => a.stageNumber - b.stageNumber)) {
-        let service = services.find((entry) => entry.serviceId === stage.serviceId);
+        const described = readDescription(stage.serviceId, stage.description);
+        const booked = base.services.find((entry) => entry.serviceId === stage.serviceId);
+        // No type saved yet: the type the patient booked for this service
+        const typeId = described.typeId || booked?.typeId || "";
+        // One planned service per service and type: the same service with another type is another line
+        let service = services.find((entry) => entry.serviceId === stage.serviceId && entry.typeId === typeId);
         if (!service) {
             // added: the doctor put it in the plan, the patient did not book it (it can be taken out again)
-            const added = !base.services.some((entry) => entry.serviceId === stage.serviceId);
-            service = { id: `plan-${stage.serviceId}`, serviceId: stage.serviceId, name: stage.serviceName ?? "", sessions: [], ...(added && { added }) };
+            const isBooked = Boolean(booked) && (!booked.typeLocked || booked.typeId === typeId) && !services.some((entry) => entry.serviceId === stage.serviceId);
+            service = {
+                id: `plan-${stage.serviceId}-${typeId || "none"}`,
+                serviceId: stage.serviceId,
+                name: stage.serviceName ?? "",
+                typeId,
+                typeLocked: isBooked && booked.typeLocked,
+                sessions: [],
+                ...(!isBooked && { added: true }),
+            };
             services.push(service);
             stagesOf.set(service.id, []);
         }
@@ -252,14 +271,11 @@ const planFromApi = (plan, item, doctorName) => {
         state.stageIds.set(sessionId, stage.id);
         state.stageStatus.set(stage.id, stage.stageStatus);
         stagesOf.get(service.id).push(stage);
-        const described = readDescription(stage.serviceId, stage.description);
-        // No type saved yet: the type the patient booked for this service
-        const bookedTypeId = base.services.find((entry) => entry.serviceId === stage.serviceId)?.sessions[0]?.typeId ?? "";
         service.sessions.push({
             id: sessionId,
             title: stage.stageName ?? "",
             ...described,
-            typeId: described.typeId || bookedTypeId,
+            typeId,
             date: stage.scheduledDate ?? "",
             duration: stage.durationMinutes ? String(stage.durationMinutes) : "",
             cost: stage.estimatedCost == null ? null : Number(stage.estimatedCost),
@@ -277,7 +293,11 @@ const planFromApi = (plan, item, doctorName) => {
             doctorId: stage.assignedDoctorId && stage.assignedDoctorId !== plan.createdByDoctorId ? String(stage.assignedDoctorId) : "",
         });
     }
-    for (const service of services) service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
+    for (const service of services) {
+        service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
+        // Costs still the even split of the price list follow it when sessions are added or removed
+        service.costManual = costsEdited(service.sessions, priceOf(service));
+    }
     const missing = base.services.filter((entry) => !services.some((service) => service.serviceId === entry.serviceId));
     return {
         code: `KH${String(plan.treatmentPlanId).padStart(6, "0")}`,
@@ -554,15 +574,14 @@ export const getExamRecord = async (id) => {
     const local = localOf(item);
     // The plan saved in this visit; until there is one, the draft made from the registered services
     if (savedPlan) local.plan = planFromApi(savedPlan, item, local.plan.doctorName);
-    // The draft may have been made before the service types were in: the booked type's price is filled in now
+    // The draft may have been made before the prices were in: the costs not set yet are split from the price list now
     else
-        local.plan.services.forEach((service) => {
-            service.sessions = service.sessions.map((session) =>
-                session.typeId && session.cost == null ? { ...session, cost: typesOf(service.serviceId).find((option) => option.id === session.typeId)?.price ?? null } : session,
-            );
-        });
-    // Every service can be added to the plan, so the types of all of them
+        local.plan.services = local.plan.services.map((service) =>
+            service.sessions.every((session) => session.cost == null) ? priceSessions(service, priceOf(service)) : service,
+        );
+    // Every service can be added to the plan, so the types and prices of all of them
     const planTypes = Object.fromEntries(state.types);
+    const planPrices = Object.fromEntries(state.prices);
     if (past.history) {
         // What the patient's record already has: shown ticked and locked (the backend can add a profile, not remove one)
         local.historySaved = past.history;
@@ -625,6 +644,7 @@ export const getExamRecord = async (id) => {
             exam,
             plan: local.plan,
             planTypes,
+            planPrices,
             planCatalog: state.catalog,
             treatment: local.treatment,
             prescription: local.prescription,
@@ -885,7 +905,7 @@ const writePlan = async (item, plan) => {
         ...(saved && { id: state.stageIds.get(session.id) ?? null }),
         serviceId: service.serviceId,
         stageName: session.title.trim() || null,
-        description: describeSession(service.serviceId, session),
+        description: describeSession(service.serviceId, { ...session, typeId: service.typeId || session.typeId }),
         estimatedCost: Number.isFinite(session.cost) ? session.cost : null,
         scheduledDate: session.date || null,
         durationMinutes: Number(session.duration) > 0 ? Number(session.duration) : null,

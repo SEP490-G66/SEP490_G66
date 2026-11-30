@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { newPlanSession } from "@/utils/examination";
+import { newPlanSession, priceSessions } from "@/utils/examination";
 import ClinicalExamSection from "./ClinicalExamSection";
 import PlanServiceItem from "./PlanServiceItem";
 
@@ -12,22 +12,27 @@ const newPlanService = (entry) => {
         name: entry.name,
         status: "notStarted",
         added: true,
+        typeId: "",
         sessions: [newPlanSession(`session-${entry.serviceId}-${stamp}`)],
     };
 };
 
 // "Kế hoạch điều trị theo dịch vụ": the services to treat, in treatment order, each with its sessions. It starts with the
 // services the patient booked; the doctor adds others from the catalog when the examination finds more to treat.
-// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price }];
-// catalog: [{ serviceId, name }] the services that can be added (the ones already in the plan are left out of the list);
+// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price }]; priceOf(service) -> its price list
+// price (null = unknown). The type is chosen once per service; a service with types can be added again for another type.
+// The session costs are the price split evenly over the sessions, until the doctor types a cost.
+// catalog: [{ serviceId, name }] the services that can be added;
 // expandedIds: the services shown open (each opens and closes on its own; onToggle(serviceId) flips one).
 // errors: result of validatePlan (shown after a submit attempt).
 // onChange receives the whole updated services list (reordered, services or sessions added / edited / removed);
 // onAdd(service) after a service is added, so the page can open it.
-const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedIds = [], errors, onToggle, onChange, onAdd }) => {
+const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, priceOf, expandedIds = [], errors, onToggle, onChange, onAdd }) => {
     const pickerId = useId();
     const [choice, setChoice] = useState("");
-    const available = catalog.filter((entry) => !services.some((service) => service.serviceId === entry.serviceId));
+    const available = catalog.filter(
+        (entry) => !services.some((service) => service.serviceId === entry.serviceId) || typeOptionsOf({ serviceId: entry.serviceId }).length > 0,
+    );
 
     const move = (index, offset) => {
         const next = [...services];
@@ -35,15 +40,32 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
         onChange(next);
     };
 
-    const updateSessions = (serviceId, update) =>
-        onChange(services.map((service) => (service.id === serviceId ? { ...service, sessions: update(service.sessions) } : service)));
+    // A change to one service; its costs follow the price list again unless the doctor typed one
+    const updateService = (serviceId, update) =>
+        onChange(
+            services.map((service) => {
+                if (service.id !== serviceId) return service;
+                const next = update(service);
+                return priceSessions(next, priceOf(next));
+            }),
+        );
+
+    const changeType = (serviceId, typeId) =>
+        updateService(serviceId, (service) => ({
+            ...service,
+            typeId,
+            // Another type has another price: the costs are split from it again
+            costManual: false,
+            sessions: service.sessions.map((session) => (session.lockReason ? session : { ...session, typeId })),
+        }));
 
     const addService = () => {
         const entry = available.find((item) => String(item.serviceId) === choice);
         if (!entry) return;
         const service = newPlanService(entry);
-        onChange([...services, service]);
-        onAdd?.(service);
+        const priced = priceSessions(service, priceOf(service));
+        onChange([...services, priced]);
+        onAdd?.(priced);
         setChoice("");
     };
 
@@ -66,6 +88,7 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
                             expanded={expandedIds.includes(service.id)}
                             errors={{
                                 service: errors?.services?.[service.id],
+                                type: errors?.types?.[service.id],
                                 sessions: Object.fromEntries(service.sessions.filter((session) => errors?.sessions?.[session.id]).map((session) => [session.id, errors.sessions[session.id]])),
                             }}
                             canMoveUp={index > 0}
@@ -79,11 +102,24 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
                                     ? () => onChange(services.filter((item) => item.id !== service.id))
                                     : undefined
                             }
-                            onAddSession={() => updateSessions(service.id, (sessions) => [...sessions, newPlanSession(`session-${Date.now()}`)])}
-                            onChangeSession={(sessionId, changes) =>
-                                updateSessions(service.id, (sessions) => sessions.map((session) => (session.id === sessionId ? { ...session, ...changes } : session)))
+                            onChangeType={(typeId) => changeType(service.id, typeId)}
+                            onAddSession={() =>
+                                updateService(service.id, (current) => ({
+                                    ...current,
+                                    sessions: [...current.sessions, { ...newPlanSession(`session-${Date.now()}`), typeId: current.typeId ?? "" }],
+                                }))
                             }
-                            onRemoveSession={(sessionId) => updateSessions(service.id, (sessions) => sessions.filter((session) => session.id !== sessionId))}
+                            onChangeSession={(sessionId, changes) =>
+                                updateService(service.id, (current) => ({
+                                    ...current,
+                                    // A cost typed by the doctor stays: the costs are no longer split from the price list
+                                    ...("cost" in changes && { costManual: true }),
+                                    sessions: current.sessions.map((session) => (session.id === sessionId ? { ...session, ...changes } : session)),
+                                }))
+                            }
+                            onRemoveSession={(sessionId) =>
+                                updateService(service.id, (current) => ({ ...current, sessions: current.sessions.filter((session) => session.id !== sessionId) }))
+                            }
                         />
                     ))}
                 </ol>

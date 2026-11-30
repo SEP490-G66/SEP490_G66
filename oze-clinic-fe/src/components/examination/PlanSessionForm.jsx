@@ -14,18 +14,13 @@ const FieldError = ({ id, message }) =>
         </p>
     ) : null;
 
-// One treatment session of a planned service ("Buổi 1"): content, service type, planned date, cost, description.
-// session: see utils/examination (newPlanSession). typeOptions: [{ id, name, price }] of the service (its variants);
-// a service without variants has no type field. errors: { title?, typeId?, date?, duration? } from validatePlan.
+// One treatment session of a planned service ("Buổi 1"): content, planned date, cost, duration, description. The service
+// type is chosen once for the whole service (PlanServiceItem); the cost comes split from the price list and can be changed.
+// session: see utils/examination (newPlanSession). errors: { title?, date?, duration? } from validatePlan.
 // duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
-// onChange receives the changed fields; picking a type fills an empty cost.
-const PlanSessionForm = ({ index, session, typeOptions = [], errors = {}, onChange, onRemove }) => {
-    const ids = { title: useId(), type: useId(), date: useId(), cost: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), typeError: useId(), dateError: useId() };
-
-    const changeType = (typeId) => {
-        const type = typeOptions.find((option) => option.id === typeId);
-        onChange({ typeId, ...(session.cost == null && type && { cost: type.price }) });
-    };
+// onChange receives the changed fields.
+const PlanSessionForm = ({ index, session, errors = {}, onChange, onRemove }) => {
+    const ids = { title: useId(), date: useId(), cost: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
 
     return (
         <fieldset disabled={Boolean(session.lockReason) || undefined} className="flex flex-col gap-3 rounded-[10px] border border-border p-4 disabled:bg-surface-tint">
@@ -58,31 +53,6 @@ const PlanSessionForm = ({ index, session, typeOptions = [], errors = {}, onChan
                 />
                 <FieldError id={ids.titleError} message={errors.title} />
             </div>
-
-            {typeOptions.length > 0 && (
-                <div className="field">
-                    <label htmlFor={ids.type} className="label">
-                        Loại dịch vụ
-                        <Required />
-                    </label>
-                    <select
-                        id={ids.type}
-                        className="input"
-                        value={session.typeId}
-                        aria-invalid={errors.typeId ? true : undefined}
-                        aria-describedby={errors.typeId ? ids.typeError : undefined}
-                        onChange={(event) => changeType(event.target.value)}
-                    >
-                        <option value="">Chọn loại dịch vụ</option>
-                        {typeOptions.map((option) => (
-                            <option key={option.id} value={option.id}>
-                                {option.name} · {formatNumber(option.price)} ₫
-                            </option>
-                        ))}
-                    </select>
-                    <FieldError id={ids.typeError} message={errors.typeId} />
-                </div>
-            )}
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="field">
