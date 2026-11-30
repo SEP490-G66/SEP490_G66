@@ -44,7 +44,7 @@ const BookingDayStrip = ({ weekStart, today, days, busy, error, selected, info, 
                     aria-required="true"
                     aria-busy={busy || undefined}
                     aria-label={BOOKING_TEXT.DAYS_GROUP(weekRangeText(weekStart))}
-                    className={cx("mt-3.5 grid grid-cols-7 gap-2 max-sm:flex max-sm:overflow-x-auto max-sm:pb-1", busy && "opacity-60")}
+                    className={cx("mt-3.5 grid grid-cols-7 gap-2 max-sm:flex max-sm:overflow-x-auto max-sm:pb-1 @max-[32rem]:flex @max-[32rem]:overflow-x-auto @max-[32rem]:pb-1", busy && "opacity-60")}
                 >
                     {weekDates(weekStart).map((date) => {
                         const status = getStatus ? getStatus(date) : dayStatus(date, today, days);
@@ -53,7 +53,7 @@ const BookingDayStrip = ({ weekStart, today, days, busy, error, selected, info, 
                         const style = styleOf({ selected: date === selected, isToday, enabled });
                         const aria = [dayLabel(date), formatDayMonth(date), isToday && BOOKING_TEXT.TODAY_ARIA, status.text].filter(Boolean).join(", ");
                         return (
-                            <label key={date} className="relative max-sm:w-21 max-sm:shrink-0">
+                            <label key={date} className="relative max-sm:w-21 max-sm:shrink-0 @max-[32rem]:w-21 @max-[32rem]:shrink-0">
                                 <input
                                     type="radio"
                                     name="booking-day"

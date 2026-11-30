@@ -22,7 +22,10 @@ namespace OZE.Domain.Entities
         public int? AssignedDoctorId { get; set; }
         // The visit in which the doctor did this session, so the cashier does not collect it twice with that visit
         public long? AppointmentId { get; set; }
+        // The doctor's note on the session (what to watch for next time)
         public string? Notes { get; set; }
+        // "Kết quả điều trị": the clinical result of the session and the patient's condition after it
+        public string? Result { get; set; }
         public DateTimeOffset? CompletedAt { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
@@ -32,5 +35,7 @@ namespace OZE.Domain.Entities
         public virtual StaffProfile? PerformedByDoctor { get; set; }
         public virtual StaffProfile? AssignedDoctor { get; set; }
         public virtual Appointment? Appointment { get; set; }
+        // What was done in the session, in the order the doctor listed it
+        public virtual ICollection<TreatmentStageProcedure> Procedures { get; set; } = new List<TreatmentStageProcedure>();
     }
 }

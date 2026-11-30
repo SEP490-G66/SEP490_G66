@@ -363,7 +363,8 @@ namespace OZE.Application.Services
             return ToProgressResponse(plan);
         }
 
-        // Proposed -> Approved: the patient agreed. From here the stages can be started and billed
+        // Proposed -> Approved: the doctor saved the plan as the one to follow (agreed with the patient in the room, outside
+        // the system). From here the stages can be started and billed
         public async Task<TreatmentPlanProgressResponse> ApproveAsync(
             long treatmentPlanId,
             string userId,
@@ -688,7 +689,10 @@ namespace OZE.Application.Services
 
             // A field left out of the request keeps its value; an empty note clears it
             var notes = request.Notes == null ? stage.Notes : (string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim());
-            var actualCost = request.ActualCost ?? stage.ActualCost;
+            var result = ResultOf(request.Result, stage.Result);
+            var procedures = ProceduresOf(request.Procedures);
+            // The procedures make the actual cost: what the doctor did, not what was planned
+            var actualCost = procedures != null ? procedures.Sum(p => p.Amount) : request.ActualCost ?? stage.ActualCost;
 
             if (request.ActualCost.HasValue)
             {
@@ -699,9 +703,11 @@ namespace OZE.Application.Services
 
             if (actualCost.HasValue)
             {
+                // The procedures say why the cost differs from the plan; without them a note has to
                 var costDiffers = actualCost.Value != stage.EstimatedCost;
+                var explained = notes != null || (procedures ?? stage.Procedures.ToList()).Count > 0;
                 ConditionGuard.ThrowIf(
-                    costDiffers && notes == null,
+                    costDiffers && !explained,
                     ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
             }
 
@@ -713,11 +719,55 @@ namespace OZE.Application.Services
             }
 
             stage.Notes = notes;
+            stage.Result = result;
             stage.ActualCost = actualCost;
             stage.UpdatedAt = now;
+            ReplaceProcedures(stage, procedures);
 
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
             return ToProgressResponse(plan);
+        }
+
+        // null = keep what the stage has; empty = clear
+        private static string? ResultOf(string? requested, string? current)
+        {
+            if (requested == null) return current;
+            var result = string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
+            ConditionGuard.Ensure(result == null || result.Length <= TreatmentPlanConstants.StageResultMaxLength, ErrorConstants.TreatmentPlanMessage.StageResultTooLong);
+            return result;
+        }
+
+        // The procedures sent, checked, with their amounts; null when none were sent (the stage keeps its own)
+        private static List<TreatmentStageProcedure>? ProceduresOf(List<TreatmentProcedureRequest>? requests)
+        {
+            if (requests == null) return null;
+            return requests.Select((request, index) =>
+            {
+                var name = request.Name?.Trim() ?? string.Empty;
+                var unit = request.Unit?.Trim() ?? string.Empty;
+                var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
+                    && TreatmentPlanConstants.ProcedureUnits.Contains(unit)
+                    && request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity
+                    && request.UnitPrice >= 0;
+                ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                return new TreatmentStageProcedure
+                {
+                    SortOrder = index + 1,
+                    Name = name,
+                    Unit = unit,
+                    Quantity = request.Quantity,
+                    UnitPrice = request.UnitPrice,
+                    Amount = request.Quantity * request.UnitPrice
+                };
+            }).ToList();
+        }
+
+        // The session's procedures are replaced as a whole (the old rows are deleted with the stage's collection)
+        private static void ReplaceProcedures(TreatmentPlanStage stage, List<TreatmentStageProcedure>? procedures)
+        {
+            if (procedures == null) return;
+            stage.Procedures.Clear();
+            foreach (var procedure in procedures) stage.Procedures.Add(procedure);
         }
 
         private static void ApplyNextStageDate(
@@ -777,14 +827,21 @@ namespace OZE.Application.Services
                     ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
                 actualCost = request.ActualCost;
             }
+            var result = ResultOf(request?.Result, stage.Result);
+            var procedures = ProceduresOf(request?.Procedures);
+            if (procedures != null) actualCost = procedures.Sum(p => p.Amount);
 
+            // The procedures say why the cost differs from the plan; without them a note has to
             var costDiffers = actualCost.HasValue && actualCost.Value != stage.EstimatedCost;
+            var explained = !string.IsNullOrWhiteSpace(notes) || (procedures ?? stage.Procedures.ToList()).Count > 0;
             ConditionGuard.ThrowIf(
-                costDiffers && string.IsNullOrWhiteSpace(notes),
+                costDiffers && !explained,
                 ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
 
             var now = ClinicClock.UtcNow;
             stage.Notes = notes;
+            stage.Result = result;
+            ReplaceProcedures(stage, procedures);
             stage.ActualCost = actualCost;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.Completed;
             stage.ActualDate = DateOnly.FromDateTime(ClinicClock.Now);
@@ -947,7 +1004,8 @@ namespace OZE.Application.Services
         {
             stage.AssignedDoctorId = validStage.Request.AssignedDoctorId ?? defaultDoctorId;
             stage.StageNumber = stageNumber;
-            stage.StageName = Clean(validStage.Request.StageName) ?? validStage.Service.ServiceName;
+            // The treatment content is what the doctor typed; the service name is not used in its place
+            stage.StageName = Clean(validStage.Request.StageName);
             stage.Description = Clean(validStage.Request.Description);
             stage.ServiceId = validStage.Service.Id;
             stage.EstimatedCost = validStage.Cost;
@@ -1043,6 +1101,11 @@ namespace OZE.Application.Services
                 AssignedDoctorId = stage.AssignedDoctorId ?? plan.CreatedByDoctorId,
                 AssignedDoctorName = assignedToPlanDoctor ? plan.CreatedByDoctor?.FullName : stage.AssignedDoctor?.FullName,
                 Notes = stage.Notes,
+                Result = stage.Result,
+                Procedures = stage.Procedures
+                    .OrderBy(p => p.SortOrder)
+                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity, UnitPrice = p.UnitPrice, Amount = p.Amount })
+                    .ToList(),
                 CompletedAt = stage.CompletedAt,
                 AppointmentId = stage.AppointmentId
             };

@@ -16,6 +16,7 @@ namespace OZE.Persistence.Configurations
             builder.HasKey(x => x.Id);
 
             builder.Property(x => x.StageName).HasMaxLength(200);
+            builder.Property(x => x.Result).HasMaxLength(2000);
             builder.Property(x => x.EstimatedCost).HasPrecision(18, 2).HasDefaultValue(0m);
             builder.Property(x => x.ActualCost).HasPrecision(18, 2);
             builder.Property(x => x.StageStatus).HasMaxLength(20).HasDefaultValue("Scheduled");

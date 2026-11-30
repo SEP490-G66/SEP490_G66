@@ -19,6 +19,8 @@ namespace OZE.Common.Models
         public int? AssignedDoctorId { get; set; }
         public string? AssignedDoctorName { get; set; }
         public string? Notes { get; set; }
+        public string? Result { get; set; }
+        public List<TreatmentProcedureResponse> Procedures { get; set; } = new();
         public DateTimeOffset? CompletedAt { get; set; }
 
         // The appointment booked for the session, if any

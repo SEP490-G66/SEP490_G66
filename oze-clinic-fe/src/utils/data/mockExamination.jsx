@@ -227,7 +227,7 @@ export const EMPTY_EXAM_DRAFT = { symptoms: [], note: "", entries: [], films: []
 
 // Step 4 draft: the plan session done today, what was done (items), a note, and the proposed check-up date
 // (followUp, { date, slotStart } or null, only once the whole plan is done).
-export const EMPTY_TREATMENT_DRAFT = { sessionId: "", items: [], note: "", followUp: null };
+export const EMPTY_TREATMENT_DRAFT = { sessionId: "", items: [], result: "", note: "", followUp: null };
 
 // Step 5 draft: the prescribed medicines (PrescriptionItems) and the prescription's note (Prescriptions.Notes).
 // status: "Draft" until the visit is completed, then "Finalized".

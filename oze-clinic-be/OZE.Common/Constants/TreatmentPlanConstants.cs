@@ -21,6 +21,12 @@ namespace OZE.Common.Constants
         // Not yet agreed or rejected by the patient: the visit cannot end while its plan is one of these
         public static readonly string[] UndecidedStatuses = { Draft, Proposed };
 
+        // Units a procedure of a treatment session is counted in
+        public static readonly string[] ProcedureUnits = { "Răng", "Hàm", "Lần", "Buổi", "Gói", "Trụ", "Phim", "Bộ", "Ống", "Cái" };
+        public const int ProcedureNameMaxLength = 300;
+        public const int ProcedureMaxQuantity = 1000;
+        public const int StageResultMaxLength = 2000;
+
         // A plan in one of these is still being worked on; an examination holds at most one
         // A doctor is suggested for a session when they have shifts in the service's kind of room in this window
         public const int DoctorSuggestionPastDays = 90;

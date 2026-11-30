@@ -479,6 +479,12 @@ namespace OZE.Application.Services
             {
                 var today = DateOnly.FromDateTime(ClinicClock.Today);
                 ConditionGuard.Ensure(request.FollowUpDate.Value > today, ErrorConstants.ExaminationMessage.FollowUpDateMustBeFuture);
+                // A new day is checked again: the doctor still has a free slot on it (the front desk books the time later)
+                if (request.FollowUpDate != examination.FollowUpDate)
+                {
+                    var free = await _appointmentService.GetAvailableSlotsAsync(new AvailableSlotRequest { Date = request.FollowUpDate, DoctorId = examination.DoctorId });
+                    ConditionGuard.Ensure(free != null && free.Count > 0, ErrorConstants.ExaminationMessage.FollowUpDateFull);
+                }
             }
             else
             {
