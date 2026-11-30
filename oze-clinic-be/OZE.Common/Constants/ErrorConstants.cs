@@ -350,11 +350,14 @@ namespace OZE.Common.Constants
             public const string OnlyOpenCanBeCancelled = "Only an appointment that is pending or confirmed can be cancelled";
             public const string CancelDeadlinePassed = "It is too close to the appointment time to cancel online. Please call the clinic";
             public const string OnlyOpenCanBeRescheduled = "Only an appointment that is pending or confirmed can be rescheduled";
+            public const string ServicesLockedAfterConfirm = "A confirmed appointment keeps its services. Please contact the clinic to add a service";
             public const string RescheduleDeadlinePassed = "It is too close to the appointment time to reschedule online. Please call the clinic";
             public const string ReasonRequired = "Cancellation reason is required";
             public const string OnlyConfirmedCanBeCheckedIn = "Only a confirmed appointment can be checked in";
             public const string CheckInNeedsConfirmation = "This appointment is not confirmed yet. Please confirm it before check-in";
             public const string CheckInWrongDay = "Check-in is only possible on the day of the appointment";
+            public const string CheckInTooEarly = "It is too early to check in: check-in opens {0} minutes before the appointment time";
+            public const string PatientTimeOverlap = "The patient already has an appointment at this time";
             public const string CheckInDoctorShiftEnded = "The doctor has already ended the shift today";
             public const string DoctorNotOnShiftCannotStart = "You are not on a shift now. Start your shift to see new patients; only patients you have already examined can still be seen";
             public const string NoShowOnlyWaiting = "Only a patient who is checked in and waiting can be marked as not there";
@@ -376,6 +379,7 @@ namespace OZE.Common.Constants
             public const string PriorityReasonRequired = "A reason is required when the priority is above normal";
             public const string PriorityOnlyForWaiting = "The priority can only be changed while the patient is checked in and waiting";
             public const string OnlyPendingCanBeConfirmed = "Only an appointment that is waiting for confirmation can be confirmed";
+            public const string ConfirmTooLate = "An appointment must be confirmed at least 1 hour before its time";
             public const string OnlyCheckedInCanStartExamination = "Only a patient who is checked in can be examined";
             public const string ExaminationWrongDay = "An examination can only be started on the day of the appointment";
             public const string DoctorAlreadyExamining = "You are already examining another patient. Complete that examination first";
@@ -384,6 +388,12 @@ namespace OZE.Common.Constants
             public const string ExaminationAlreadyLocked = "This examination is already completed and locked";
             public const string OnlyCheckedInCanBeStarted = "Only a checked-in appointment can be started";
             public const string NotAssignedDoctor = "You can only examine your own appointments";
+            public const string ExtendOnlyInService = "Only a visit being examined today can be extended";
+            public const string ExtendNeedsBookedTime = "Only a visit with a booked time can be extended";
+            public const string ExtendMinutesInvalid = "Extra minutes must be between 1 and 240";
+            public const string ExtendReasonRequired = "A reason is required to extend the visit";
+            public const string ExtendNotNeeded = "The visit still ends in time; no extension is needed";
+            public const string ExtendNotAvailable = "The visit cannot be extended: the added time is outside the shift or already taken";
             public const string ExaminationAlreadyStarted = "This appointment already has an examination";
             public const string FollowUpAlreadyScheduled = "A follow-up appointment has already been scheduled for this visit";
             public const string ExaminationNotFoundForAppointment = "No examination was found for this appointment";

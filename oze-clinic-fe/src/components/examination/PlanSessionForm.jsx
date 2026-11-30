@@ -16,11 +16,12 @@ const FieldError = ({ id, message }) =>
 
 // One treatment session of a planned service ("Buổi 1"): content, service type, planned date, cost, description.
 // session: see utils/examination (newPlanSession). typeOptions: [{ id, name, price }] of the service (its variants);
-// a service without variants has no type field. errors: { title?, typeId?, date? } from validatePlan.
+// a service without variants has no type field. errors: { title?, typeId?, date?, duration? } from validatePlan.
+// duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
 // doctorOptions: [{ doctorId, doctorName, suggested }] the session can be given to (getPlanDoctorOptions); the front desk
 // books the session with the chosen doctor only. onChange receives the changed fields; picking a type fills an empty cost.
 const PlanSessionForm = ({ index, session, typeOptions = [], doctorOptions = [], errors = {}, onChange, onRemove }) => {
-    const ids = { title: useId(), type: useId(), doctor: useId(), doctorHelp: useId(), date: useId(), cost: useId(), note: useId(), titleError: useId(), typeError: useId(), dateError: useId() };
+    const ids = { title: useId(), type: useId(), doctor: useId(), doctorHelp: useId(), date: useId(), cost: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), typeError: useId(), dateError: useId() };
     const suggested = doctorOptions.filter((doctor) => doctor.suggested);
     const others = doctorOptions.filter((doctor) => !doctor.suggested);
     // A doctor chosen before who is no longer in the list (left the clinic) is still shown, so the value is not lost
@@ -156,6 +157,21 @@ const PlanSessionForm = ({ index, session, typeOptions = [], doctorOptions = [],
                             ₫
                         </span>
                     </div>
+                </div>
+                <div className="field">
+                    <label htmlFor={ids.duration} className="label">
+                        Thời lượng (phút)
+                    </label>
+                    <input
+                        id={ids.duration}
+                        className="input num"
+                        inputMode="numeric"
+                        value={session.duration ?? ""}
+                        aria-invalid={errors.duration ? true : undefined}
+                        aria-describedby={errors.duration ? ids.durationError : undefined}
+                        onChange={(event) => onChange({ duration: event.target.value.replace(/\D/g, "").slice(0, 3) })}
+                    />
+                    <FieldError id={ids.durationError} message={errors.duration} />
                 </div>
             </div>
 

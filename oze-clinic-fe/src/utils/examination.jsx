@@ -79,7 +79,10 @@ export const icdName = icd10Name;
 // A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (VND, null = not set), note, status (PLAN_SESSION_STATUS key),
 // doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
 
-export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, note: "", status: "pending", doctorId: "" });
+export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, duration: "", note: "", status: "pending", doctorId: "" });
+
+// Longest session length the backend accepts (minutes)
+export const PLAN_SESSION_MAX_MINUTES = 600;
 
 // Total planned cost of some sessions (sessions without a cost count as 0).
 export const sessionsCost = (sessions) => sessions.reduce((total, session) => total + (Number.isFinite(session.cost) ? session.cost : 0), 0);
@@ -107,6 +110,8 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
             const sessionErrors = {};
             if (!session.title.trim()) sessionErrors.title = "Nhập nội dung buổi.";
             if (hasTypes && !session.typeId) sessionErrors.typeId = "Chọn loại dịch vụ.";
+            const minutes = Number(session.duration);
+            if (session.duration && (minutes < 1 || minutes > PLAN_SESSION_MAX_MINUTES)) sessionErrors.duration = `Thời lượng từ 1 đến ${PLAN_SESSION_MAX_MINUTES} phút.`;
             if (session.date && session.status !== "done") {
                 if (today && session.date < today) sessionErrors.date = "Ngày dự kiến không được ở quá khứ.";
                 else if (previousDate && session.date < previousDate) sessionErrors.date = "Ngày dự kiến phải sau hoặc bằng ngày của buổi trước.";

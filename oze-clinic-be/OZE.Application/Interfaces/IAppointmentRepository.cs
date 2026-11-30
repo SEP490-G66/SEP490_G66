@@ -48,7 +48,11 @@ namespace OZE.Application.Interfaces
         // True when the patient has an appointment of today or later that is not finished yet
         Task<bool> HasUnfinishedAppointmentAsync(int patientId, long? excludeAppointmentId = null);
         Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date);
-        Task<List<long>> MarkPastPendingAsNoShowAsync(DateOnly today, CancellationToken cancellationToken = default);
+        // Whether the patient has another appointment (not cancelled, no-show or completed) overlapping [start, end) that day
+        Task<bool> HasPatientOverlapAsync(int patientId, DateOnly date, TimeOnly start, TimeOnly end, long? excludeAppointmentId = null);
+
+        // Cancels the PENDING bookings whose time is at or before cutoff (clinic time); returns them for the patient notice
+        Task<List<Appointment>> CancelUnconfirmedAsync(DateTime cutoff, string reason, CancellationToken cancellationToken = default);
         // True when the patient has a treatment plan being carried out (Approved or InProgress)
         Task<bool> HasActiveTreatmentPlanAsync(int patientId);
         // A session of a treatment plan with its plan and the plan's other sessions (read only)

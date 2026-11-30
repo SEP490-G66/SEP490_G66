@@ -7,8 +7,10 @@ namespace OZE.Common.Constants
         public const string AppointmentConfirmed = "APPOINTMENT_CONFIRMED";
         public const string AppointmentCancelled = "APPOINTMENT_CANCELLED";
         public const string AppointmentAutoNoShow = "APPOINTMENT_AUTO_NO_SHOW";
+        public const string AppointmentAutoExpired = "APPOINTMENT_AUTO_EXPIRED";
         public const string AppointmentCheckedIn = "APPOINTMENT_CHECKED_IN";
         public const string AppointmentRescheduled = "APPOINTMENT_RESCHEDULED";
+        public const string AppointmentExtended = "APPOINTMENT_EXTENDED";
         public const string AppointmentPriorityChanged = "APPOINTMENT_PRIORITY_CHANGED";
         public const string AppointmentExaminationStarted = "APPOINTMENT_EXAMINATION_STARTED";
         public const string AppointmentCompleted = "APPOINTMENT_COMPLETED";

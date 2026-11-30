@@ -36,6 +36,10 @@ namespace OZE.Common.Models
 
         public DateOnly? ScheduledDate { get; set; }
 
+        // How long the doctor needs for the session (minutes); left out, the service's estimate is used
+        [Range(1, 600)]
+        public int? DurationMinutes { get; set; }
+
         // The doctor who is to do the session; left out, the doctor making the plan does it
         public int? AssignedDoctorId { get; set; }
     }

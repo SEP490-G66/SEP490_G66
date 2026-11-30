@@ -69,6 +69,7 @@ namespace OZE.Application.Services
                 StartedAt = entry.StartedAt,
                 CheckInAt = appointment?.CheckInAt,
                 TimeSlotStart = appointment?.TimeSlotStart,
+                TimeSlotEnd = appointment?.TimeSlotEnd,
                 Reason = examination?.ChiefComplaint ?? appointment?.Notes,
                 Note = entry.Notes,
                 PatientId = appointment?.PatientId ?? 0,

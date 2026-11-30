@@ -64,7 +64,10 @@ export const getTodayAppointments = async (config = {}) => {
     return { success: true, data: { items } };
 };
 
-export const confirmAppointment = (id) => call(() => api.post(`/api/appointments/${id}/confirm`));
+export const confirmAppointment = async (id) => {
+    const result = await call(() => api.post(`/api/appointments/${id}/confirm`));
+    return result.success ? result : { ...result, message: appointmentErrorText(result) };
+};
 
 export const checkInAppointment = (id, { doctorId } = {}) => call(() => api.post(`/api/appointments/${id}/check-in`, { doctorId: doctorId || null }));
 

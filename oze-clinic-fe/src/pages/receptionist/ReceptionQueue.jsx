@@ -6,6 +6,8 @@ import RowMenu from "@/components/ui/RowMenu";
 import QueueLeaveDialog from "@/components/reception/QueueLeaveDialog";
 import QueueMoveDialog from "@/components/reception/QueueMoveDialog";
 import QueuePriorityDialog from "@/components/reception/QueuePriorityDialog";
+import { OverrunBadge } from "@/components/examination/VisitTime";
+import { minutesLeft, useClinicMinute } from "@/utils/visitTime";
 import { Card, WalkInDialog } from "@/components/reception/shared";
 import { PRIORITY_BADGE, PRIORITY_LABEL, clockOf, report, useDoctorsOnDuty, usePaging } from "@/components/reception/receptionUtils";
 import useAppointmentLink from "@/hooks/useAppointmentLink";
@@ -231,6 +233,16 @@ const ReceptionQueue = () => {
     };
 
     const endedRooms = rooms.filter((r) => r.ended);
+    // BR-SCH-12: a visit past the end of its time held; nothing is ended or moved on its own
+    const now = useClinicMinute();
+    const overrunRooms = rooms
+        .filter((room) => !room.ended)
+        .map((room) => {
+            const serving = tabRows.find((r) => r.roomKey === room.key && r.state === "serving" && r.slotEnd);
+            const left = serving ? minutesLeft(serving.slotEnd, now) : null;
+            return left !== null && left < 0 ? { room, minutes: -left, waiting: tabRows.filter((r) => r.roomKey === room.key && r.state !== "serving") } : null;
+        })
+        .filter(Boolean);
     const menuOf = (r) =>
         r.kind !== "exam" || r.state === "serving"
             ? null
@@ -303,6 +315,7 @@ const ReceptionQueue = () => {
                                     <td data-label={columns[4]}>
                                         <span className="flex flex-wrap gap-1">
                                             {r.state === "serving" && <span className="badge badge-info">{TEXT.SERVING[tab]}</span>}
+                                            {r.state === "serving" && <OverrunBadge slotEnd={r.slotEnd} now={now} />}
                                             {r.state === "called" && <span className="badge badge-warning">{TEXT.CALLED}</span>}
                                             {r.state === "waiting" && <span className="badge badge-neutral">{TEXT.WAITING}</span>}
                                             {decide ? (
@@ -395,6 +408,18 @@ const ReceptionQueue = () => {
             </div>
 
             <div id="queue-panel" role="tabpanel" aria-labelledby={`queue-tab-${tab}`} className="space-y-5">
+                {overrunRooms.map(({ room, minutes, waiting: left }) => (
+                    <div key={`over-${room.key}`} role="alert" className="alert alert-danger flex flex-wrap items-center gap-3">
+                        <span className="min-w-60 flex-1">
+                            <b>{TEXT.OVERRUN_ALERT(room.staff, room.name, minutes)}</b> {left.length > 0 && TEXT.OVERRUN_WAITING(left.length)}
+                        </span>
+                        {left.length > 0 && (
+                            <button type="button" className="btn btn-secondary h-8 px-3" onClick={() => setDialog({ type: "move", rows: left, from: room.key })}>
+                                {TEXT.MOVE_ALL}
+                            </button>
+                        )}
+                    </div>
+                ))}
                 {endedRooms.map((room) => {
                     const left = tabRows.filter((r) => r.roomKey === room.key && r.state !== "serving");
                     const later = bookedLater(room);

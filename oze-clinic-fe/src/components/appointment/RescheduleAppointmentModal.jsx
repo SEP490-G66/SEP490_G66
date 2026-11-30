@@ -13,7 +13,7 @@ import { APPOINTMENT_ACTION_CODE, appointmentServiceParams, rescheduleMyAppointm
 import { getBookingDoctors, getBookingServices } from "@/services/bookingService";
 import { BOOKING_IDS, addDaysToDate, addItem, findService, getPendingSelection, itemLabel, toServiceParams } from "@/utils/booking";
 import { formatDate, formatTime, formatTimeRange, formatWeekday, getClinicToday } from "@/utils/format";
-import { BOOKING_MAX_DAYS_AHEAD, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE, MESSAGES, VALIDATION_MESSAGES } from "@/utils/messages";
+import { APPOINTMENT_STATUS, BOOKING_MAX_DAYS_AHEAD, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE, MESSAGES, VALIDATION_MESSAGES } from "@/utils/messages";
 import { invalidMessage, requiredMessage } from "@/utils/validation";
 
 const DOCTOR_ID = "reschedule-doctor";
@@ -95,13 +95,17 @@ const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNot
 
     // The detail page polls and hands a new appointment object each time; keep the one the popup opened with
     const [target] = useState(appointment);
+    // A confirmed appointment keeps its services: the patient moves only the time, the front desk adds a service
+    const servicesLocked = target.status === APPOINTMENT_STATUS.CONFIRMED;
     const startItems = catalog ? initialItems(target, catalog) : [];
     const items = editedItems ?? startItems;
     const startParams = catalog ? toServiceParams(startItems, catalog) : null;
     const params = catalog ? toServiceParams(items, catalog) : null;
     const servicesChanged = Boolean(catalog) && JSON.stringify(params) !== JSON.stringify(startParams);
     // Without the catalog the services cannot be changed: the week is searched with the appointment's own services
-    const searchParams = catalog ? params : catalogFailed ? appointmentServiceParams(target) : null;
+    const baseParams = catalog ? params : catalogFailed ? appointmentServiceParams(target) : null;
+    // A plan session is searched as one: it keeps its length and, for minor surgery, the minor surgery room
+    const searchParams = baseParams && target.planSession?.stageId ? { ...baseParams, TreatmentPlanStageId: target.planSession.stageId } : baseParams;
 
     const week = useRescheduleWeek(searchParams, { today, preferredDate, doctorId });
     const { day } = week;
@@ -229,7 +233,12 @@ const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNot
 
                 <section className="mt-6">
                     <BookingSectionHeading number={1} title="Dịch vụ" />
-                    {catalog ? (
+                    {servicesLocked ? (
+                        <>
+                            <p className="text-body-sm text-ink">{target.serviceName}</p>
+                            <p className="mt-2 text-body-sm text-muted">{BOOKING_TEXT.SERVICES_LOCKED(CLINIC_HOTLINE.DISPLAY)}</p>
+                        </>
+                    ) : catalog ? (
                         <BookingServicePicker
                             services={catalog}
                             items={items}
