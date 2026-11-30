@@ -713,6 +713,7 @@ namespace OZE.Common.Constants
             public const string RequestNotFound = "Refund request not found.";
             public const string ReasonRequired = "Please enter a reason.";
             public const string AmountInvalid = "Refund amount must be greater than 0.";
+            public const string RequestedAmountTooHigh = "The amount asked for cannot be more than the amount paid.";
             public const string TypeInvalid = "Request type must be one of: Refund, Adjustment.";
             public const string StatusInvalid = "Refund request status must be one of: Pending, Approved, Rejected, Processed.";
             public const string WorkDoneAmountRequired = "Work-done amount is required before approval.";

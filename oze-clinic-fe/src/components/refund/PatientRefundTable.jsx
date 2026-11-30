@@ -5,7 +5,7 @@ import Pagination from "@/components/ui/Pagination";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatCurrency } from "@/utils/format";
 import { REFUND_REQUEST_TEXT } from "@/utils/messages";
-import { REFUND_PAGE_SIZE, REFUND_REQUEST_STATUS_LABELS, clinicDate } from "@/utils/refundRequest";
+import { REFUND_PAGE_SIZE, REFUND_REQUEST_STATUS_LABELS, clinicDate, refundedAmount } from "@/utils/refundRequest";
 
 // Patient refund requests (Figma 1244:4636). view / pickUrl / pickState come from useRefundRequestNavigation,
 // which keeps the page, filters and the open request in the URL.
@@ -13,28 +13,38 @@ const PatientRefundTable = ({ view, labelledBy, pickUrl, pickState, onPageChange
     const { list, rows, page, pages, current } = view;
     const offset = (page - 1) * REFUND_PAGE_SIZE;
 
+    const money = (value) => (value != null ? <span className="num text-ink">{formatCurrency(value)}</span> : <span className="text-muted">—</span>);
+
     const columns = [
-        { key: "stt", label: "STT", hideStack: true, render: (_, index) => offset + index + 1 },
-        { key: "code", label: "Mã yêu cầu", primary: true, render: (request) => <span className="font-semibold text-ink">{request.code}</span> },
-        { key: "createdAt", label: "Ngày tạo", render: (request) => clinicDate(request.createdAt) },
         {
-            key: "accountName",
-            label: "Nội dung",
-            block: true,
+            key: "code",
+            label: "Mã yêu cầu",
+            primary: true,
+            className: "whitespace-nowrap",
             render: (request) => (
                 <>
-                    <span className="text-ink">{request.accountName ?? REFUND_REQUEST_TEXT.NO_VALUE}</span>
-                    {request.reason && <span className="block text-caption text-muted">{request.reason}</span>}
+                    <span className="font-semibold text-ink">{request.code}</span>
+                    <span className="block text-caption text-muted">{clinicDate(request.createdAt)}</span>
                 </>
             ),
         },
+        { key: "invoiceNumber", label: "Hoá đơn", className: "whitespace-nowrap", render: (request) => request.invoiceNumber ?? REFUND_REQUEST_TEXT.NO_VALUE },
         {
-            key: "refundAmount",
-            label: "Số tiền hoàn",
-            align: "right",
-            render: (request) => (request.refundAmount != null ? <span className="num font-semibold text-ink">{formatCurrency(request.refundAmount)}</span> : <span className="text-muted">—</span>),
+            key: "reason",
+            label: "Lý do",
+            block: true,
+            className: "min-w-44",
+            render: (request) => (
+                <>
+                    <span className="text-ink">{request.reasonCategory ?? request.reason}</span>
+                    {request.reasonCategory && request.reason && <span className="block text-caption text-muted line-clamp-1">{request.reason}</span>}
+                </>
+            ),
         },
-        { key: "status", label: "Trạng thái", render: (request) => <StatusBadge status={request.status} labels={REFUND_REQUEST_STATUS_LABELS} /> },
+        { key: "requestedAmount", className: "whitespace-nowrap", label: "Đề nghị hoàn", align: "right", render: (request) => money(request.requestedAmount) },
+        { key: "refundAmount", className: "whitespace-nowrap", label: "Được duyệt", align: "right", render: (request) => money(request.refundAmount) },
+        { key: "refunded", className: "whitespace-nowrap", label: "Đã hoàn", align: "right", render: (request) => money(refundedAmount(request)) },
+        { key: "status", label: "Trạng thái", className: "whitespace-nowrap", render: (request) => <StatusBadge status={request.status} labels={REFUND_REQUEST_STATUS_LABELS} /> },
         {
             key: "actions",
             label: "Thao tác",

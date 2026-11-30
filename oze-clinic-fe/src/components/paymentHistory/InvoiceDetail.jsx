@@ -2,9 +2,11 @@ import { Link } from "react-router-dom";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import DataTable from "@/components/ui/DataTable";
 import KeyValueList from "@/components/ui/KeyValueList";
+import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { formatCurrency, formatDate } from "@/utils/format";
-import { getPaymentHistoryRoute, getTreatmentPlanRoute } from "@/utils/routes";
+import { REFUND_REQUEST_STATUS_LABELS } from "@/utils/refundRequest";
+import { ROUTES, getPaymentHistoryRoute, getTreatmentPlanRoute } from "@/utils/routes";
 
 const SERVICE_COLUMNS = [
     {
@@ -24,6 +26,7 @@ const SERVICE_COLUMNS = [
 ];
 
 const PAYMENT_COLUMNS = [
+    { key: "receiptCode", label: "Mã giao dịch", optional: true },
     { key: "date", label: "Ngày", primary: true },
     { key: "method", label: "Hình thức" },
     { key: "amount", label: "Số tiền", align: "right", render: (payment) => <span className="font-semibold text-success">{formatCurrency(payment.amount)}</span> },
@@ -39,7 +42,8 @@ const Line = ({ label, value, strong, className }) => (
 // Body of an invoice page (Figma 1243:4434 "Chi tiết hoá đơn · trừ tiền cọc"), under the page header with breadcrumb.
 // invoice: { code, createdAt, createdBy, payTypeLabel, plan: { id, name }, lines: [{ id, name, note, quantity, unitPrice, total }],
 //            subtotal, discount, deposit: { amount, invoice: { id, code } }, total, paid, remaining, payments: [{ key, date, method, amount }] }
-const InvoiceDetail = ({ invoice }) => {
+// refunds: [{ code, href, requestedAmount, status }] of this invoice; refundLink = { to, state } when a new request can be sent
+const InvoiceDetail = ({ invoice, refunds = [], refundLink = null }) => {
     const info = [
         { label: "Ngày tạo", value: formatDate(invoice.createdAt), tone: "strong" },
         { label: "Người lập", value: invoice.createdBy, tone: "strong" },
@@ -104,9 +108,38 @@ const InvoiceDetail = ({ invoice }) => {
                         )}
                     </DashboardSection>
                 </div>
-                <DashboardSection id="invoice-info-title" title="Thông tin hoá đơn">
-                    <KeyValueList items={info} />
-                </DashboardSection>
+                <div className="flex flex-col gap-5">
+                    <DashboardSection id="invoice-info-title" title="Thông tin hoá đơn">
+                        <KeyValueList items={info} />
+                    </DashboardSection>
+                    <DashboardSection id="invoice-refunds-title" title="Yêu cầu hoàn tiền">
+                        {refunds.length ? (
+                            <ul className="flex flex-col gap-2">
+                                {refunds.map((refund) => (
+                                    <li key={refund.code} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                                        <Link to={refund.href} className="font-semibold text-primary hover:underline">
+                                            {refund.code}
+                                            {refund.requestedAmount != null && <span className="num font-normal text-muted"> · {formatCurrency(refund.requestedAmount)}</span>}
+                                        </Link>
+                                        <StatusBadge status={refund.status} labels={REFUND_REQUEST_STATUS_LABELS} />
+                                    </li>
+                                ))}
+                            </ul>
+                        ) : (
+                            <p className="text-sm text-muted">Chưa có yêu cầu hoàn tiền cho hoá đơn này.</p>
+                        )}
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                            <Link to={ROUTES.REFUND_REQUESTS} className="text-sm font-semibold text-primary hover:underline">
+                                Xem tất cả yêu cầu
+                            </Link>
+                            {refundLink && (
+                                <Link {...refundLink} className="btn btn-secondary h-9 px-3 text-primary">
+                                    Yêu cầu hoàn tiền
+                                </Link>
+                            )}
+                        </div>
+                    </DashboardSection>
+                </div>
             </div>
         </div>
     );

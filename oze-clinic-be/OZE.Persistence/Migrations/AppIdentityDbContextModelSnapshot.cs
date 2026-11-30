@@ -2634,6 +2634,10 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ReasonCategory")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -2642,6 +2646,10 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("RequestedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("RequestedByUserId")
                         .IsRequired()
@@ -2673,6 +2681,8 @@ namespace OZE.Persistence.Migrations
                     b.ToTable("RefundAdjustmentRequests", null, t =>
                         {
                             t.HasCheckConstraint("CK_RefundAdjustments_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_RefundAdjustments_RequestedAmount", "[RequestedAmount] IS NULL OR [RequestedAmount] > 0");
 
                             t.HasCheckConstraint("CK_RefundAdjustments_Status", "[Status] IN ('Pending', 'Approved', 'Rejected', 'Processed')");
 

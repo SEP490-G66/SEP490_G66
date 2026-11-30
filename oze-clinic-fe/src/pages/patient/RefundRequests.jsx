@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { AlertCircle, Inbox, Search, Send } from "lucide-react";
+import { AlertCircle, ChevronLeft, CircleCheck, Clock, Inbox, Plus, Search, Wallet } from "lucide-react";
+import { Link } from "react-router-dom";
 import UnlinkedProfileCard from "@/components/patientDebt/UnlinkedProfileCard";
 import PatientRefundTable from "@/components/refund/PatientRefundTable";
 import RefundRequestCreateModal from "@/components/refund/RefundRequestCreateModal";
@@ -19,8 +20,10 @@ import {
     REFUND_SORTS,
     REFUND_STATUSES,
     REFUND_TITLE_ID,
+    countByStatus,
     refundLiveText,
 } from "@/utils/refundRequest";
+import { ROUTES } from "@/utils/routes";
 
 const STATUS_OPTIONS = REFUND_STATUSES.map((status) => ({ value: status, label: REFUND_REQUEST_STATUS_LABELS[status].label }));
 
@@ -39,6 +42,31 @@ const StateBox = ({ icon: Icon, title, text, children }) => (
     </section>
 );
 
+const STATS = [
+    { status: "pending", label: "Chờ xét duyệt", icon: Clock, tone: "bg-warning-soft text-warning" },
+    { status: "approved", label: "Đã duyệt, chờ chi trả", icon: Wallet, tone: "bg-primary-soft text-primary" },
+    { status: "refunded", label: "Đã hoàn tiền", icon: CircleCheck, tone: "bg-success-soft text-success" },
+];
+
+const StatCards = ({ requests }) => {
+    const counts = countByStatus(requests);
+    return (
+        <div className="mb-5 grid gap-4 sm:grid-cols-3">
+            {STATS.map(({ status, label, icon: Icon, tone }) => (
+                <div key={status} className="card-app flex items-center gap-4">
+                    <span className={cx("grid size-11 shrink-0 place-items-center rounded-xl", tone)} aria-hidden="true">
+                        <Icon className="size-5" />
+                    </span>
+                    <div className="flex flex-col">
+                        <span className="text-sm text-muted">{label}</span>
+                        <span className="num text-2xl font-bold text-ink">{counts[status] ?? 0}</span>
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+};
+
 const LoadingSkeleton = () => (
     <section className="card-app p-0" aria-busy="true" aria-label={REFUND_REQUEST_TEXT.LOADING}>
         <div className="border-b border-border px-5 py-3">
@@ -56,6 +84,7 @@ const RefundRequests = () => {
     const {
         load,
         requests,
+        createFor,
         view,
         ui,
         setUi,
@@ -121,14 +150,19 @@ const RefundRequests = () => {
                         {REFUND_REQUEST_TEXT.TITLE}
                     </h1>
                     <p className="page-description">{REFUND_REQUEST_TEXT.DESCRIPTION}</p>
+                    <Link to={ROUTES.PAYMENT_HISTORY} className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
+                        <ChevronLeft className="size-4" aria-hidden="true" />
+                        Quay lại lịch sử thanh toán
+                    </Link>
                 </div>
                 {showCreate && (
                     <button id={REFUND_CREATE_ID} type="button" className="btn btn-primary" onClick={openCreate}>
-                        <Send className="size-4" aria-hidden="true" />
+                        <Plus className="size-4" aria-hidden="true" />
                         {REFUND_REQUEST_TEXT.CREATE}
                     </button>
                 )}
             </div>
+            {ready && <StatCards requests={requests} />}
             <p className="sr-only" role="status">
                 {refundLiveText({ view, hasData: ready, live: ui.live })}
             </p>
@@ -178,6 +212,7 @@ const RefundRequests = () => {
             {detailOpen && <RefundRequestDetailModal key={query.request} request={view.selected} code={query.request} closeButtonRef={closeButtonRef} onClose={closeDetail} />}
             {ui.createOpen && (
                 <RefundRequestCreateModal
+                    initialInvoiceId={createFor}
                     navKey={navEventKey}
                     isCurrentNav={isCurrentNav}
                     onInvoicesLoaded={onInvoicesLoaded}

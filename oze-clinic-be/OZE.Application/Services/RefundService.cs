@@ -48,6 +48,12 @@ namespace OZE.Application.Services
 
                 var netPaid = InvoiceMoneyHelper.GetNetPaidAmount(invoice!);
                 ConditionGuard.Ensure(netPaid > 0, ErrorConstants.RefundMessage.NoConfirmedPayments);
+                if (request.RequestedAmount.HasValue)
+                {
+                    ConditionGuard.Ensure(request.RequestedAmount.Value > 0, ErrorConstants.RefundMessage.AmountInvalid);
+                    ConditionGuard.Ensure(request.RequestedAmount.Value <= netPaid, ErrorConstants.RefundMessage.RequestedAmountTooHigh);
+                }
+                var category = string.IsNullOrWhiteSpace(request.ReasonCategory) ? null : request.ReasonCategory.Trim();
 
                 long? paymentId = null;
                 if (request.PaymentId.HasValue)
@@ -68,6 +74,8 @@ namespace OZE.Application.Services
                     // Provisional: full net paid until Manager sets WorkDone and approves
                     Amount = netPaid,
                     Reason = reason,
+                    ReasonCategory = category,
+                    RequestedAmount = request.RequestedAmount,
                     Status = PaymentConstants.RefundRequestStatus.Pending,
                     RequestedByUserId = requestedByUserId,
                     CreatedAt = now
@@ -351,7 +359,7 @@ namespace OZE.Application.Services
             return invoices
                 .Where(invoice => invoice.PaymentStatus != InvoiceConstants.Refunded
                     && InvoiceMoneyHelper.GetNetPaidAmount(invoice) > 0
-                    && !invoice.RefundAdjustmentRequests.Any(r => r.Status == PaymentConstants.RefundRequestStatus.Pending))
+                    && !HasOpenRequest(invoice))
                 .Select(invoice => new MyRefundableInvoiceResponse
                 {
                     InvoiceId = invoice.Id,
@@ -360,7 +368,9 @@ namespace OZE.Application.Services
                     AccountName = AccountName(invoice),
                     InvoiceDate = invoice.CreatedAt,
                     DoctorName = DoctorName(invoice),
-                    PaidAmount = InvoiceMoneyHelper.GetNetPaidAmount(invoice)
+                    PaidAmount = InvoiceMoneyHelper.GetNetPaidAmount(invoice),
+                    FinalAmount = invoice.FinalAmount,
+                    RemainingAmount = InvoiceMoneyHelper.GetRemaining(invoice)
                 })
                 .ToList();
         }
@@ -374,8 +384,10 @@ namespace OZE.Application.Services
             var invoice = await _invoiceRepository.GetByIdWithDetailsAsync(request.InvoiceId, cancellationToken);
             // Another patient's invoice looks the same as a missing one
             ConditionGuard.Ensure<NotFoundException>(invoice != null && invoice.PatientId == patientId, ErrorConstants.RefundMessage.InvoiceNotFound);
+            // A request already approved but not paid out yet still counts as open for the patient
+            ConditionGuard.ThrowIf(HasOpenRequest(invoice!), ErrorConstants.RefundMessage.PendingRequestExists);
 
-            var created = await RequestAsync(request.InvoiceId, userId, new CreateRefundRequest { Reason = request.Reason }, cancellationToken);
+            var created = await RequestAsync(request.InvoiceId, userId, new CreateRefundRequest { Reason = request.Reason, ReasonCategory = request.ReasonCategory, RequestedAmount = request.RequestedAmount }, cancellationToken);
             var mine = await GetMyAsync(userId, cancellationToken);
             return mine.First(r => r.Id == created.Id);
         }
@@ -412,6 +424,8 @@ namespace OZE.Application.Services
                 RefundAmount = decided ? request.Amount : null,
                 WorkDoneAmount = decided ? request.WorkDoneAmount : null,
                 Reason = request.Reason,
+                ReasonCategory = request.ReasonCategory,
+                RequestedAmount = request.RequestedAmount,
                 Status = request.Status,
                 RejectionReason = request.RejectionReason,
                 CreatedAt = request.CreatedAt,
@@ -420,6 +434,10 @@ namespace OZE.Application.Services
                 RefundMethod = RefundMethod(request, invoice)
             };
         }
+
+        private static bool HasOpenRequest(Invoice invoice) =>
+            invoice.RefundAdjustmentRequests.Any(r => r.RequestType == PaymentConstants.RefundRequestType.Refund
+                && (r.Status == PaymentConstants.RefundRequestStatus.Pending || r.Status == PaymentConstants.RefundRequestStatus.Approved));
 
         private static string? AccountName(Invoice invoice) =>
             invoice.TreatmentPlan?.PlanName is { Length: > 0 } planName
@@ -487,6 +505,8 @@ namespace OZE.Application.Services
                 Amount = request.Amount,
                 WorkDoneAmount = request.WorkDoneAmount,
                 Reason = request.Reason,
+                ReasonCategory = request.ReasonCategory,
+                RequestedAmount = request.RequestedAmount,
                 Status = request.Status,
                 RequestedByUserId = request.RequestedByUserId,
                 ApprovedByUserId = request.ApprovedByUserId,
