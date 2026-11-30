@@ -286,7 +286,7 @@ namespace OZE.Common.Constants
             public const string OpenPlanExists = "This examination already has an open treatment plan.";
             public const string StagesRequired = "Please add at least one treatment stage.";
             public const string InvalidEstimatedCost = "Estimated cost is invalid. Please check again.";
-            public const string PlanNotEditable = "Only a draft, proposed, approved or in-progress treatment plan can be edited.";
+            public const string PlanNotEditable = "Only a draft or proposed treatment plan can be edited. A plan the patient agreed to is changed with a new version.";
             public const string PlanEditOnlyInExamination = "A plan the patient agreed to can only be changed while you are examining the patient.";
             public const string LockedStageChanged = "A session already done, in progress, booked or invoiced cannot be removed.";
             public const string OnlyDraftCanBeDeleted = "Only a draft treatment plan can be deleted.";
@@ -298,7 +298,10 @@ namespace OZE.Common.Constants
             public const string StageStillInProgress = "A treatment stage is still in progress. Please complete it before cancelling the plan.";
             public const string CancelReasonRequired = "Please enter the reason for cancelling the treatment plan.";
             public const string ExaminationIdRequired = "Examination id is required to create a treatment plan.";
-            public const string CannotCreateNewVersion = "Only proposed, approved, or in-progress treatment plans can be updated with a new version.";
+            public const string CannotCreateNewVersion = "Only an approved or in-progress treatment plan can be changed with a new version.";
+            public const string StageNotMovable = "A session already done or cancelled stays in the old version and cannot be changed.";
+            public const string PlanNotRejectable = "Only a treatment plan the patient has not agreed to yet can be rejected.";
+            public const string RejectReasonRequired = "Please enter the reason the patient did not agree to the treatment plan.";
             public const string StageAlreadyCompleted = "This treatment stage is already completed.";
             public const string StageNotCancellable = "Only a session not started yet can be cancelled.";
             public const string StageHasDeposit = "This session has a deposit. Refund it before cancelling the session.";
@@ -472,6 +475,7 @@ namespace OZE.Common.Constants
             public const string AddendumOriginalTooLong = "Original content cannot exceed 2000 characters";
             public const string NothingRecorded = "Please record at least a diagnosis or clinical notes before completing the examination";
             public const string PrescriptionNotFinalized = "Please finalize the prescription, or delete it, before completing the examination";
+            public const string PlanNotDecided = "The patient has not agreed to or rejected the treatment plan yet. Please record their decision before completing the examination";
             public const string NotExaminingDoctor = "You can only work on the examinations you are performing";
             public const string AlreadyLocked = "This examination is already completed and locked, it can no longer be edited";
             public const string ChiefComplaintTooLong = "The reason for the visit is too long";

@@ -6,7 +6,7 @@ const CLINIC = { name: "Nha khoa OZE" };
 const GENDER = { Male: "Nam", Female: "Nữ" };
 const NO_VALUE = "—";
 
-const PLAN_STATUS_MAP = { Proposed: "proposed", Approved: "active", InProgress: "active", Completed: "done", Cancelled: "stopped" };
+const PLAN_STATUS_MAP = { Proposed: "proposed", Approved: "active", InProgress: "active", Completed: "done", Cancelled: "stopped", Superseded: "superseded", Rejected: "rejected" };
 const STAGE_COMPLETED = "Completed";
 const STAGE_IN_PROGRESS = "InProgress";
 const STAGE_CANCELLED = "Cancelled";

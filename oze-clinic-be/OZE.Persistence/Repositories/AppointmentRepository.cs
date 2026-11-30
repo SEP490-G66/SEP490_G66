@@ -329,6 +329,12 @@ namespace OZE.Persistence.Repositories
             return (diagnoses, drafts);
         }
 
+        public Task<bool> HasUndecidedPlanAsync(long examinationId, CancellationToken cancellationToken = default)
+        {
+            return _context.TreatmentPlans.AnyAsync(x => x.ExaminationId == examinationId
+                && TreatmentPlanConstants.UndecidedStatuses.Contains(x.Status), cancellationToken);
+        }
+
         public async Task RemoveEmptyDraftPrescriptionsAsync(long examinationId, CancellationToken cancellationToken = default)
         {
             await _context.Prescriptions

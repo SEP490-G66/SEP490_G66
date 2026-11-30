@@ -2,7 +2,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import ConfirmActionDialog from "@/components/billing/ConfirmActionDialog";
 import useAutosave from "@/hooks/useAutosave";
-import { confirmTreatmentPlan, saveTreatmentPlan } from "@/services/examinationService";
+import { confirmTreatmentPlan, rejectTreatmentPlan, saveTreatmentPlan } from "@/services/examinationService";
 import { planSummary, validatePlan } from "@/utils/examination";
 import { formatNumber, getClinicToday } from "@/utils/format";
 import PlanServiceList from "@/components/examination/PlanServiceList";
@@ -14,6 +14,8 @@ const NO_SERVICE_HINT = "Chưa có dịch vụ nào trong kế hoạch. Thêm d�
 
 // The patient agreed: the plan is shown read-only, "Sửa kế hoạch" opens it again during a visit
 const AGREED_STATUSES = ["Approved", "InProgress"];
+// The patient did not agree: the plan stays on the visit, read-only
+const REJECTED = "Rejected";
 
 // Step 3 "Lập kế hoạch điều trị": sessions of each service to treat, in treatment order, with the summary. The plan starts
 // with the booked services; the doctor adds others from record.planCatalog ([{ serviceId, name }]) in every case.
@@ -25,14 +27,19 @@ const AGREED_STATUSES = ["Approved", "InProgress"];
 // draft: the visit header's "Lưu nháp" and status (useExamDraft).
 const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onComplete, onToDiagnosis, draft }) => {
     const [editing, setEditing] = useState(null);
-    // While an agreed plan is being changed nothing is saved until the patient agrees again ("Lưu thay đổi")
+    // An agreed or rejected plan is never autosaved: a change to an agreed plan becomes a new version only when the
+    // patient agrees ("Lưu thay đổi")
     const { value: plan, setValue: setPlan, statusText, saveNow } = useAutosave(
-        (draft) => (editing ? Promise.resolve({ success: true, data: { savedAt: null } }) : saveTreatmentPlan(queueId, draft)),
+        (draft) =>
+            editing || AGREED_STATUSES.includes(draft.status) || draft.status === REJECTED
+                ? Promise.resolve({ success: true, data: { savedAt: null } })
+                : saveTreatmentPlan(queueId, draft),
         record.plan,
         onPlanChange,
     );
     const agreed = AGREED_STATUSES.includes(plan.status);
-    const locked = plan.status === "Completed" || (agreed && !editing);
+    const rejected = plan.status === REJECTED;
+    const locked = plan.status === "Completed" || rejected || (agreed && !editing);
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
     // Services shown open; each one opens and closes independently of the others. An agreed plan shows them all.
     const [expandedIds, setExpandedIds] = useState(() =>
@@ -41,6 +48,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const toggleService = (id) => setExpandedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
     const [errors, setErrors] = useState(null);
     const [confirming, setConfirming] = useState(false);
+    const [rejecting, setRejecting] = useState(false);
     const hasServices = plan.services.length > 0;
 
     const check = (services) => validatePlan(services, typeOptionsOf, getClinicToday());
@@ -101,7 +109,8 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
             }
             setEditing(null);
             setErrors(null);
-            toast.success("Đã lưu kế hoạch điều trị đã sửa.");
+            setPlan(saved.data.plan);
+            toast.success("Đã tạo phiên bản mới của kế hoạch điều trị.");
             return;
         }
         const response = await confirmTreatmentPlan(queueId, plan);
@@ -115,9 +124,25 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
         onComplete?.(response.data);
     };
 
+    // "Bệnh nhân không đồng ý": the plan is kept as rejected with the reason; the visit can then end
+    const reject = async (reason) => {
+        const response = await rejectTreatmentPlan(queueId, plan, reason);
+        setRejecting(false);
+        if (!response.success) {
+            toast.error(response.message);
+            return;
+        }
+        setErrors(null);
+        setPlan(response.data);
+        setExpandedIds(response.data.services.map((service) => service.id));
+        toast.success(response.message);
+    };
+
     const status = !hasServices
         ? NO_SERVICE_HINT
-        : locked
+        : rejected
+          ? `Kế hoạch ${plan.code ?? ""} bệnh nhân không đồng ý · chỉ xem`
+          : locked
           ? `Kế hoạch ${plan.code ?? ""} đã được bệnh nhân đồng ý · chỉ xem`
           : editing
             ? `Đang sửa kế hoạch ${plan.code ?? ""} · chưa lưu`
@@ -141,9 +166,14 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
 
     return (
         <>
+            {rejected && (
+                <p role="status" className="alert alert-warning">
+                    Bệnh nhân không đồng ý kế hoạch này{plan.rejectReason ? ` · Lý do: ${plan.rejectReason}` : ""}.
+                </p>
+            )}
             {agreed && !editing && (
                 <div role="status" className="alert alert-info flex flex-wrap items-center gap-3">
-                    <span className="min-w-0 flex-1">Bệnh nhân đã đồng ý kế hoạch này. Nếu có phát sinh, bấm Sửa kế hoạch; buổi đã làm, đã có lịch hoặc đã thu tiền được giữ nguyên.</span>
+                    <span className="min-w-0 flex-1">Bệnh nhân đã đồng ý kế hoạch này. Nếu có phát sinh, bấm Sửa kế hoạch để tạo phiên bản mới; buổi đã làm giữ ở bản cũ.</span>
                     <button type="button" className="btn btn-secondary h-9" disabled={busy} onClick={startEditing}>
                         Sửa kế hoạch
                     </button>
@@ -151,7 +181,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
             )}
             {editing && (
                 <p role="status" className="alert alert-warning">
-                    Đang sửa kế hoạch đã được đồng ý. Thay đổi chỉ được lưu khi bạn bấm Lưu thay đổi và bệnh nhân đồng ý lại.
+                    Đang sửa kế hoạch đã được đồng ý. Bấm Lưu thay đổi khi bệnh nhân đồng ý để tạo phiên bản mới; bản cũ được giữ lại.
                 </p>
             )}
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
@@ -171,7 +201,12 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                     </fieldset>
                     {/* Saving asks the doctor to confirm the patient agreed, then the plan is followed in "Điều trị" */}
                     {!locked && (
-                        <div className="flex justify-end gap-2">
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {!editing && (
+                                <button type="button" className="btn btn-secondary" disabled={busy || !hasServices} onClick={() => setRejecting(true)}>
+                                    Bệnh nhân không đồng ý
+                                </button>
+                            )}
                             {editing && (
                                 <button type="button" className="btn btn-secondary" disabled={busy} onClick={cancelEditing}>
                                     Huỷ sửa
@@ -196,12 +231,26 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                         `${sessionCount} buổi điều trị`,
                         ", chi phí dự kiến ",
                         `${formatNumber(planSummary(plan.services).total)} ₫`,
-                        editing ? ". Các buổi đã làm, đã có lịch hoặc đã thu tiền giữ nguyên; phần phát sinh thu tiền sau." : ".",
+                        editing ? ". Các buổi đã làm giữ ở bản cũ; các buổi còn lại và tiền đã thu chuyển sang phiên bản mới." : ".",
                     ]}
                     closeLabel="Chưa đồng ý"
                     submitLabel="Bệnh nhân đã đồng ý"
                     onClose={() => setConfirming(false)}
                     onSubmit={agree}
+                />
+            )}
+            {rejecting && (
+                <ConfirmActionDialog
+                    title="Bệnh nhân không đồng ý kế hoạch?"
+                    description={`${record.patient.name} · ${sessionCount} buổi`}
+                    body={["Ghi nhận bệnh nhân ", "không đồng ý", " kế hoạch điều trị này."]}
+                    reasonLabel="Lý do"
+                    reasonPlaceholder="VD: chi phí cao, muốn suy nghĩ thêm"
+                    closeLabel="Quay lại"
+                    submitLabel="Xác nhận"
+                    danger
+                    onClose={() => setRejecting(false)}
+                    onSubmit={reject}
                 />
             )}
         </>

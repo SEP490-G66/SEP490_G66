@@ -541,6 +541,8 @@ export const MEDICAL_RECORD_PLAN_STATUS = {
     paused: { label: "Tạm dừng", badge: "badge-neutral" },
     done: { label: "Hoàn thành", badge: "badge-success" },
     stopped: { label: "Đã dừng", badge: "badge-danger" },
+    superseded: { label: "Đã thay bằng bản mới", badge: "badge-neutral" },
+    rejected: { label: "Bệnh nhân từ chối", badge: "badge-neutral" },
 };
 
 export const MEDICAL_RECORD_STAGE_STATUS = {
@@ -1161,6 +1163,7 @@ export const PATIENT_RECORD_TEXT = {
         Completed: "Hoàn tất",
         Cancelled: "Đã hủy",
         Superseded: "Đã thay bằng kế hoạch mới",
+        Rejected: "Bệnh nhân từ chối",
     },
     PLAN_BY: (doctor) => `Bác sĩ lập: ${doctor}`,
     PLAN_STAGES: (done, total) => `${done} / ${total} giai đoạn`,

@@ -428,6 +428,29 @@ namespace OZE.Application.Services
             }
         }
 
+        public async Task OnPlanChangedAsync(long planId, CancellationToken cancellationToken = default)
+        {
+            try
+            {
+                var plan = await _cashierRepository.GetTrackedPlanAsync(planId, cancellationToken);
+                if (plan?.PaymentOption == null)
+                {
+                    return;
+                }
+
+                var invoice = await _cashierRepository.GetTrackedPlanInvoiceAsync(plan.Id, cancellationToken);
+                if (invoice != null)
+                {
+                    SyncPlanInvoice(invoice, plan, ClinicClock.UtcNow);
+                    await _cashierRepository.SaveChangesAsync(cancellationToken);
+                }
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The new version is already saved; the invoice follows it on the next session change
+            }
+        }
+
         // ---------- Invoices ----------
 
         private async Task<Invoice> GetPlanInvoiceAsync(
@@ -536,12 +559,23 @@ namespace OZE.Application.Services
                 .OrderBy(s => s.StageNumber)
                 .ToList();
             var keep = stages.Select(s => s.Id).ToHashSet();
-            foreach (var stale in invoice.Items.Where(i => !keep.Contains(i.TreatmentPlanStageId!.Value)).ToList())
+            // Sessions done in an earlier version of the plan stay on the invoice the new version took over
+            var carried = invoice.Items
+                .Where(i => i.TreatmentPlanStage != null && i.TreatmentPlanStage.TreatmentPlanId != plan.Id
+                    && i.TreatmentPlanStage.StageStatus == TreatmentPlanConstants.StageStatus.Completed)
+                .OrderBy(i => i.SortOrder)
+                .ToList();
+            foreach (var stale in invoice.Items.Where(i => !keep.Contains(i.TreatmentPlanStageId!.Value) && !carried.Contains(i)).ToList())
             {
                 invoice.Items.Remove(stale);
             }
 
-            foreach (var (stage, index) in stages.Select((s, i) => (s, i)))
+            foreach (var (item, index) in carried.Select((it, i) => (it, i)))
+            {
+                item.SortOrder = index;
+            }
+
+            foreach (var (stage, index) in stages.Select((s, i) => (s, i + carried.Count)))
             {
                 var amount = MoneyHelper.Round(stage.EstimatedCost + CashierCalculator.ExtraOf(stage));
                 var item = invoice.Items.FirstOrDefault(i => i.TreatmentPlanStageId == stage.Id);

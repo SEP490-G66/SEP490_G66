@@ -68,6 +68,8 @@ namespace OZE.Application.Interfaces
         // The appointment is already tracked. The examination insert and the status change are one save.
         // What an examination holds when the doctor completes it
         Task<(int Diagnoses, int DraftPrescriptionsWithItems)> GetExaminationCompletionCountsAsync(long examinationId, CancellationToken cancellationToken = default);
+        // A treatment plan of the examination the patient has neither agreed to nor rejected
+        Task<bool> HasUndecidedPlanAsync(long examinationId, CancellationToken cancellationToken = default);
         // A draft prescription with no medication is only a leftover
         Task RemoveEmptyDraftPrescriptionsAsync(long examinationId, CancellationToken cancellationToken = default);
         Task SaveStartedExaminationAsync(Appointment appointment, Examination examination, CancellationToken cancellationToken = default);
