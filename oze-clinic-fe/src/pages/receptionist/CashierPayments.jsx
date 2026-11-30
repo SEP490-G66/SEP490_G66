@@ -9,7 +9,8 @@ import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { getPaymentPatients } from "@/services/cashierService";
 import { PATIENT_STATUS_ORDER } from "@/utils/cashier";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
-import { ROUTES, getCashierAccountRoute } from "@/utils/routes";
+import { cx } from "@/utils/cx";
+import { ROUTES, getCashierAccountRoute, getCashierOptionRoute } from "@/utils/routes";
 
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.LIST_TITLE }];
 const DAYS = ["all", "today", "custom"];
@@ -223,13 +224,14 @@ const CashierPayments = () => {
                                         <th className="w-full">{C.SERVICES}</th>
                                         <th className="text-right">{C.OWED}</th>
                                         <th>{C.STATUS}</th>
+                                        <th className="text-right">{C.ACTIONS}</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {loading
                                         ? [1, 2, 3, 4].map((n) => (
                                               <tr key={n}>
-                                                  <td colSpan={6}>
+                                                  <td colSpan={7}>
                                                       <span className="skeleton block h-5 w-full" />
                                                   </td>
                                               </tr>
@@ -265,6 +267,27 @@ const CashierPayments = () => {
                                                   </td>
                                                   <td data-label={C.STATUS} className="whitespace-nowrap">
                                                       <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
+                                                  </td>
+                                                  <td data-actions className="text-right whitespace-nowrap">
+                                                      {p.setupPlanId ? (
+                                                          <Link
+                                                              to={getCashierOptionRoute(p.id, p.setupPlanId)}
+                                                              state={accountState}
+                                                              className="btn btn-primary h-8 px-3 text-sm"
+                                                              onClick={(e) => e.stopPropagation()}
+                                                          >
+                                                              {TEXT.ROW_ACTION.SETUP}
+                                                          </Link>
+                                                      ) : (
+                                                          <Link
+                                                              to={getCashierAccountRoute(p.id)}
+                                                              state={accountState}
+                                                              className={cx("btn h-8 px-3 text-sm", p.owedHeld > 0 ? "btn-primary" : "btn-secondary")}
+                                                              onClick={(e) => e.stopPropagation()}
+                                                          >
+                                                              {p.owedHeld > 0 ? TEXT.ROW_ACTION.COLLECT : TEXT.ROW_ACTION.VIEW}
+                                                          </Link>
+                                                      )}
                                                   </td>
                                               </tr>
                                           ))}

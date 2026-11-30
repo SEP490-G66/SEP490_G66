@@ -26,6 +26,15 @@ namespace OZE.Common.Models
         [Range(0, int.MaxValue, ErrorMessage = "DisplayOrder must be greater than or equal to 0")]
         public int DisplayOrder { get; set; }
 
+        // NONE / ALLOWED / REQUIRED; left out = NONE. The percent is needed unless the policy is NONE
+        public string? DepositPolicy { get; set; }
+
+        [Range(0.01, 100, ErrorMessage = "DepositPercent must be between 0 and 100")]
+        public decimal? DepositPercent { get; set; }
+
+        [MaxLength(500, ErrorMessage = "DepositPurpose cannot exceed 500 characters")]
+        public string? DepositPurpose { get; set; }
+
         // Null on update keeps the current status
         public bool? IsActive { get; set; }
     }

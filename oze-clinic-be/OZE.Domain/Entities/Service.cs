@@ -11,6 +11,11 @@ namespace OZE.Domain.Entities
         public string? RequiredRoomType { get; set; }
         // Months until the patient should come back for this service (e.g. scaling every 6 months); null = no recall
         public int? RecallIntervalMonths { get; set; }
+        // Used only while the service has no variants; a service with variants sets it per variant
+        public string DepositPolicy { get; set; } = "NONE";
+        // Percent of the price taken as deposit (1-100); null when the policy is NONE
+        public decimal? DepositPercent { get; set; }
+        public string? DepositPurpose { get; set; }
         public bool IsActive { get; set; } = true;
         // Kept only for past visits and invoices: off the admin list and never bookable
         public bool IsArchived { get; set; }

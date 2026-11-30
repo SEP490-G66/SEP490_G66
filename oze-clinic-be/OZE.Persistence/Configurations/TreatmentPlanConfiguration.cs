@@ -26,6 +26,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.CancelledByUserId).HasMaxLength(450);
             builder.Property(x => x.PaymentOption).HasMaxLength(20);
             builder.Property(x => x.DepositRate).HasPrecision(5, 2);
+            builder.Property(x => x.DepositAmount).HasPrecision(18, 2);
             builder.Property(x => x.PaymentOptionChosenByUserId).HasMaxLength(450);
             builder.Property(x => x.RowVersion).IsRowVersion();
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
