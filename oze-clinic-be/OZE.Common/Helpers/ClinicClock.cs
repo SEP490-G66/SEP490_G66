@@ -54,6 +54,13 @@ namespace OZE.Common.Helpers
             return _configured?.UtcNow;
         }
 
+        // Sets the fake clock from a moment (the admin screen and its saved setting); null turns it off.
+        // running: the clock ticks on from that moment, otherwise it stands still.
+        public static void ConfigureMoment(DateTimeOffset? utcMoment, bool running)
+        {
+            _configured = utcMoment.HasValue ? new FakeClock(utcMoment.Value.ToUniversalTime(), running) : null;
+        }
+
         // Test helper: fakes the clock for the calling async flow until the returned scope is disposed
         public static IDisposable Use(DateTime clinicWallClock, bool running = false)
         {

@@ -24,6 +24,10 @@ namespace OZE.Persistence.Repositories
             return _context.SystemConfigurations.FirstOrDefaultAsync(x => x.ConfigKey == key, cancellationToken);
         }
 
+        public void Add(SystemConfiguration config) => _context.SystemConfigurations.Add(config);
+
+        public void Remove(SystemConfiguration config) => _context.SystemConfigurations.Remove(config);
+
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         {
             return _context.SaveChangesAsync(cancellationToken);
