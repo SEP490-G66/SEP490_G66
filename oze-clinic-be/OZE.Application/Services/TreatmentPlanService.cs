@@ -363,7 +363,8 @@ namespace OZE.Application.Services
             return ToProgressResponse(plan);
         }
 
-        // Proposed -> Approved: the patient agreed. From here the stages can be started and billed
+        // Proposed -> Approved: the doctor saved the plan as the one to follow (agreed with the patient in the room, outside
+        // the system). From here the stages can be started and billed
         public async Task<TreatmentPlanProgressResponse> ApproveAsync(
             long treatmentPlanId,
             string userId,
@@ -947,7 +948,8 @@ namespace OZE.Application.Services
         {
             stage.AssignedDoctorId = validStage.Request.AssignedDoctorId ?? defaultDoctorId;
             stage.StageNumber = stageNumber;
-            stage.StageName = Clean(validStage.Request.StageName) ?? validStage.Service.ServiceName;
+            // The treatment content is what the doctor typed; the service name is not used in its place
+            stage.StageName = Clean(validStage.Request.StageName);
             stage.Description = Clean(validStage.Request.Description);
             stage.ServiceId = validStage.Service.Id;
             stage.EstimatedCost = validStage.Cost;

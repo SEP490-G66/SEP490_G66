@@ -1,6 +1,6 @@
 import { useId } from "react";
+import { ArrowDown, ArrowUp } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
-import { parseMoney } from "@/utils/examination";
 import { formatNumber } from "@/utils/format";
 import { PLAN_SESSION_STATUS } from "@/utils/messages";
 import RowActions from "./RowActions";
@@ -14,38 +14,58 @@ const FieldError = ({ id, message }) =>
         </p>
     ) : null;
 
-// One treatment session of a planned service ("Buổi 1"): content, planned date, cost, duration, description. The service
-// type is chosen once for the whole service (PlanServiceItem); the cost comes split from the price list and can be changed.
+const MoveButton = ({ icon: Icon, label, onClick }) => (
+    <button
+        type="button"
+        className="inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted outline-none hover:bg-primary-soft hover:text-primary focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40"
+        aria-label={label}
+        title={label}
+        disabled={!onClick}
+        onClick={onClick}
+    >
+        <Icon className="size-4" aria-hidden="true" />
+    </button>
+);
+
+// One treatment session of a planned service ("Buổi 1"): treatment content, planned date, planned length, clinical note.
+// The cost is planned for the whole service (PlanServiceItem); the session shows its share, which is what the session
+// is billed by. The planned date is only part of the plan: the front desk books the appointment later.
 // session: see utils/examination (newPlanSession). errors: { title?, date?, duration? } from validatePlan.
 // duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
-// onChange receives the changed fields.
-const PlanSessionForm = ({ index, session, errors = {}, onChange, onRemove }) => {
-    const ids = { title: useId(), date: useId(), cost: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
+// onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
+const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMoveDown, onRemove }) => {
+    const ids = { title: useId(), date: useId(), dateHint: useId(), duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
+    const locked = Boolean(session.lockReason);
 
     return (
-        <fieldset disabled={Boolean(session.lockReason) || undefined} className="flex flex-col gap-3 rounded-[10px] border border-border p-4 disabled:bg-surface-tint">
+        <fieldset disabled={locked || undefined} className="flex flex-col gap-3 rounded-[10px] border border-border p-4 disabled:bg-surface-tint">
             <legend className="sr-only">Buổi {index + 1}</legend>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
                 <span className="num rounded-full bg-primary-soft px-2 py-0.5 text-caption font-semibold text-primary">Buổi {index + 1}</span>
                 {session.lockReason && session.status !== "done" ? (
                     <span className="badge badge-info">{session.lockReason} · không sửa</span>
                 ) : (
                     <StatusBadge status={session.status} labels={PLAN_SESSION_STATUS} />
                 )}
-                {onRemove && !session.lockReason && (
-                    <RowActions className="ml-auto" label={`buổi ${index + 1}`} onRemove={onRemove} />
+                {Number.isFinite(session.cost) && <span className="num text-caption text-muted">Chi phí phân bổ: {formatNumber(session.cost)} ₫</span>}
+                {!locked && (
+                    <span className="ml-auto inline-flex items-center gap-1">
+                        <MoveButton icon={ArrowUp} label={`Đưa buổi ${index + 1} lên trước`} onClick={onMoveUp} />
+                        <MoveButton icon={ArrowDown} label={`Đưa buổi ${index + 1} xuống sau`} onClick={onMoveDown} />
+                        {onRemove && <RowActions label={`buổi ${index + 1}`} onRemove={onRemove} />}
+                    </span>
                 )}
             </div>
 
             <div className="field">
                 <label htmlFor={ids.title} className="label">
-                    Nội dung buổi
+                    Nội dung điều trị
                     <Required />
                 </label>
                 <input
                     id={ids.title}
                     className="input"
-                    placeholder="Ví dụ: Trám composite răng 36"
+                    placeholder="Ví dụ: Mở tủy và làm sạch hệ thống ống tủy răng 36"
                     value={session.title}
                     aria-invalid={errors.title ? true : undefined}
                     aria-describedby={errors.title ? ids.titleError : undefined}
@@ -65,32 +85,20 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onRemove }) =>
                         className="input"
                         value={session.date}
                         aria-invalid={errors.date ? true : undefined}
-                        aria-describedby={errors.date ? ids.dateError : undefined}
+                        aria-describedby={errors.date ? ids.dateError : ids.dateHint}
                         onChange={(event) => onChange({ date: event.target.value })}
                     />
-                    <FieldError id={ids.dateError} message={errors.date} />
-                </div>
-                <div className="field">
-                    <label htmlFor={ids.cost} className="label">
-                        Chi phí dự kiến
-                    </label>
-                    <div className="relative">
-                        <input
-                            id={ids.cost}
-                            className="input num pr-8"
-                            inputMode="numeric"
-                            placeholder="0"
-                            value={session.cost == null ? "" : formatNumber(session.cost)}
-                            onChange={(event) => onChange({ cost: parseMoney(event.target.value) })}
-                        />
-                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
-                            ₫
-                        </span>
-                    </div>
+                    {errors.date ? (
+                        <FieldError id={ids.dateError} message={errors.date} />
+                    ) : (
+                        <p id={ids.dateHint} className="text-caption text-muted">
+                            Chỉ để lập kế hoạch, chưa phải lịch hẹn
+                        </p>
+                    )}
                 </div>
                 <div className="field">
                     <label htmlFor={ids.duration} className="label">
-                        Thời lượng (phút)
+                        Thời lượng dự kiến (phút)
                     </label>
                     <input
                         id={ids.duration}
@@ -107,12 +115,12 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onRemove }) =>
 
             <div className="field">
                 <label htmlFor={ids.note} className="label">
-                    Mô tả
+                    Ghi chú chuyên môn
                 </label>
                 <textarea
                     id={ids.note}
                     className="input"
-                    placeholder="Ví dụ: Trám mặt nhai – xa răng 36"
+                    placeholder="Ví dụ: Đặt thuốc tạm Ca(OH)₂, hẹn kiểm tra triệu chứng buổi sau"
                     value={session.note}
                     onChange={(event) => onChange({ note: event.target.value })}
                 />

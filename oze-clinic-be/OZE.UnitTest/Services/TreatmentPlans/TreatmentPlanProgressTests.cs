@@ -358,7 +358,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             ScheduledDate = date
         };
 
-        // UTCID01 (N): a draft plan with two stages; a cost left out takes the price list
+        // UTCID01 (N): a draft plan with two stages; a cost left out takes the price list, a content left out stays empty
         [Fact]
         public async Task CreateAsync_ShouldCreateDraftPlan()
         {
@@ -368,7 +368,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.PlanName.Should().Be("Dieu tri nha chu");
             result.TotalStages.Should().Be(2);
             result.EstimatedTotalCost.Should().Be(750000);
-            result.Stages[0].StageName.Should().Be("Cao voi");
+            result.Stages[0].StageName.Should().BeNull();
             result.Stages[0].EstimatedCost.Should().Be(300000);
         }
 

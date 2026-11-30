@@ -105,8 +105,8 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     if (!AGREED_STATUSES.includes(record.plan.status)) {
         return (
             <StepBlockedCard
-                title="Bệnh nhân chưa đồng ý kế hoạch điều trị"
-                text="Xác nhận kế hoạch ở bước Lập kế hoạch điều trị trước khi thực hiện buổi điều trị."
+                title="Kế hoạch điều trị chưa được lưu"
+                text="Bấm Lưu kế hoạch điều trị ở bước Lập kế hoạch điều trị trước khi thực hiện buổi điều trị."
                 actionLabel={BACK_TO_PLAN}
                 onAction={onEditPlan}
             />

@@ -77,8 +77,8 @@ export const icdName = icd10Name;
 // ---------- Step 3: treatment plan ----------
 // A planned service: { id, serviceId, name, status (PLAN_SERVICE_STATUS key), typeId (the service type chosen once for all
 // its sessions; "" = not chosen or a service without types), typeLocked (the type the patient booked: shown, not changed),
-// costManual (the doctor typed a session cost: the costs are no longer split from the price list), sessions: [session] }.
-// The same service can be in the plan twice with two different types.
+// costManual (the doctor typed the service's cost: cost is that total, no longer the price list price), cost (that total),
+// sessions: [session] }. The same service, and the same type, can be in the plan more than once (e.g. two teeth).
 // A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (VND, null = not set), note, status (PLAN_SESSION_STATUS key),
 // doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
 
@@ -103,48 +103,54 @@ export const splitCost = (total, count) => {
 export const servicePrice = (service, typeOptions = [], basePrice = null) =>
     typeOptions.length ? (typeOptions.find((option) => option.id === service.typeId)?.price ?? null) : (basePrice ?? null);
 
-// The sessions' costs split evenly from the price list, unless the doctor typed a cost or a session is done or locked
+// A session done, being done or cancelled keeps its cost
+const isFixedSession = (session) => Boolean(session.lockReason) || session.status === "done";
+
+// The cost of a service is planned for the service as a whole: the doctor's figure, else the price list price (null = not
+// known). Each stage still keeps a share of it (the backend bills and pays by stage), so the total less the fixed sessions'
+// costs is split evenly over the other sessions. A session is not a payment instalment.
 export const priceSessions = (service, price) => {
-    if (service.costManual || price == null || service.sessions.some((session) => session.lockReason || session.status === "done")) return service;
-    const costs = splitCost(price, service.sessions.length);
-    return { ...service, sessions: service.sessions.map((session, index) => ({ ...session, cost: costs[index] })) };
+    const total = service.costManual ? service.cost : price;
+    const open = service.sessions.filter((session) => !isFixedSession(session));
+    if (!open.length) return service;
+    const costs = total == null ? [] : splitCost(Math.max(0, total - sessionsCost(service.sessions.filter(isFixedSession))), open.length);
+    let next = 0;
+    return { ...service, sessions: service.sessions.map((session) => (isFixedSession(session) ? session : { ...session, cost: costs[next++] ?? null })) };
 };
 
-// True when the sessions' costs are not the even split of the price (the doctor changed them)
-export const costsEdited = (sessions, price) => {
-    const costs = splitCost(price, sessions.length);
-    return price == null || sessions.some((session, index) => session.cost !== costs[index]);
-};
+// True when the sessions' costs do not add up to the price list price (the doctor changed the service's cost)
+export const costsEdited = (sessions, price) => price == null || sessionsCost(sessions) !== price;
 
-// Cost per service and in total, for "Tóm tắt kế hoạch".
+// Cost per service and in total, and the number of sessions, for "Tóm tắt kế hoạch". Each cost is counted once: the
+// service's cost is the sum of its sessions' shares.
 export const planSummary = (services) => {
-    const perService = services.map((service) => ({ id: service.id, name: service.name, cost: sessionsCost(service.sessions) }));
-    return { perService, total: perService.reduce((total, service) => total + service.cost, 0) };
+    const perService = services.map((service) => ({ id: service.id, name: service.name, cost: sessionsCost(service.sessions), sessions: service.sessions.length }));
+    return {
+        perService,
+        total: perService.reduce((total, service) => total + service.cost, 0),
+        sessions: perService.reduce((total, service) => total + service.sessions, 0),
+    };
 };
 
-// Errors before the plan can be sent: every service needs a session and, when it has types (typeOptionsOf), one type not
-// already used by the same service elsewhere in the plan; every session a content and a planned date that is not past and
+// Errors before the plan can be sent: every service needs a session and, when it has types (typeOptionsOf), a chosen type;
+// every session a content and a planned date that is not past and
 // not before an earlier session's date (the backend's rule, in treatment order across services). today: "yyyy-mm-dd".
 // Returns { services: { [id]: message }, types: { [id]: message }, sessions: { [sessionId]: { title?, date? } }, count }.
 export const validatePlan = (services, typeOptionsOf = () => [], today = "") => {
     const errors = { services: {}, types: {}, sessions: {}, count: 0 };
     let previousDate = "";
-    services.forEach((service, index) => {
+    services.forEach((service) => {
         if (!service.sessions.length) {
             errors.services[service.id] = "Thêm ít nhất một buổi điều trị.";
             errors.count += 1;
         }
-        if (typeOptionsOf(service).length > 0) {
-            const usedBefore = services.slice(0, index).some((other) => other.serviceId === service.serviceId && other.typeId === service.typeId);
-            const typeError = !service.typeId ? "Chọn loại dịch vụ." : usedBefore ? "Loại dịch vụ này đã có trong kế hoạch." : null;
-            if (typeError) {
-                errors.types[service.id] = typeError;
-                errors.count += 1;
-            }
+        if (typeOptionsOf(service).length > 0 && !service.typeId) {
+            errors.types[service.id] = "Chọn loại dịch vụ.";
+            errors.count += 1;
         }
         service.sessions.forEach((session) => {
             const sessionErrors = {};
-            if (!session.title.trim()) sessionErrors.title = "Nhập nội dung buổi.";
+            if (!session.title.trim()) sessionErrors.title = "Nhập nội dung điều trị.";
             const minutes = Number(session.duration);
             if (session.duration && (minutes < 1 || minutes > PLAN_SESSION_MAX_MINUTES)) sessionErrors.duration = `Thời lượng từ 1 đến ${PLAN_SESSION_MAX_MINUTES} phút.`;
             // A session done, being done or cancelled keeps its date, even one already past

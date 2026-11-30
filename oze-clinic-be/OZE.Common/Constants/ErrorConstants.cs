@@ -475,7 +475,7 @@ namespace OZE.Common.Constants
             public const string AddendumOriginalTooLong = "Original content cannot exceed 2000 characters";
             public const string NothingRecorded = "Please record at least a diagnosis or clinical notes before completing the examination";
             public const string PrescriptionNotFinalized = "Please finalize the prescription, or delete it, before completing the examination";
-            public const string PlanNotDecided = "The patient has not agreed to or rejected the treatment plan yet. Please record their decision before completing the examination";
+            public const string PlanNotDecided = "The treatment plan of this examination is still a draft. Save the treatment plan or take every service out of it before completing the examination";
             public const string NotExaminingDoctor = "You can only work on the examinations you are performing";
             public const string AlreadyLocked = "This examination is already completed and locked, it can no longer be edited";
             public const string ChiefComplaintTooLong = "The reason for the visit is too long";

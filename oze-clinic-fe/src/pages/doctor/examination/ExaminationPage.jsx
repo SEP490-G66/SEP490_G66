@@ -209,7 +209,8 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
                                 Hồ sơ bệnh án
                             </Link>
                         )}
-                        {shown !== STEP.HISTORY && (
+                        {/* The plan step has its own "Lưu nháp" next to "Lưu kế hoạch điều trị" */}
+                        {shown !== STEP.HISTORY && shown !== STEP.PLAN && (
                             <button type="button" className="btn btn-secondary" disabled={busy || saving} onClick={saveDraft}>
                                 Lưu nháp
                             </button>
