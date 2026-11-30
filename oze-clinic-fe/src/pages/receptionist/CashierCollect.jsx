@@ -165,12 +165,18 @@ const CashierCollect = () => {
         }
         const total = money(liveLines.reduce((sum, l) => sum + l.amount, 0));
         toast.success(result.data.status === RECEIPT_STATUS.PENDING ? TEXT.COLLECTED_PENDING(total) : TEXT.COLLECTED(total));
-        setSaved({ receipt: result.data, name, describe: describeSaved });
+        setSaved({ receipt: result.data, patientId: forPatient, name, describe: describeSaved });
         setLines([]);
         setReference("");
         setNote("");
         setVersion((v) => v + 1);
     });
+
+    // SePay (or a colleague) settled the transfer shown in the QR: the history and amounts follow
+    const transferSettled = (receiptId, status) => {
+        if (status === RECEIPT_STATUS.CONFIRMED) toast.success(TEXT.TRANSFER_RECEIVED(receiptId));
+        setVersion((v) => v + 1);
+    };
 
     const changeStatus = async (receipt, status) => {
         const result = await setReceiptStatus({ patientId: Number(patientId), receiptId: receipt.id, status });
@@ -271,12 +277,27 @@ const CashierCollect = () => {
                                 <LoadError onRetry={() => setVersion((v) => v + 1)} />
                             </div>
                         ) : (
-                            <ReceiptHistory receipts={current ? current.receipts : null} describe={describe} canWrite={lock.open} onStatus={changeStatus} />
+                            <ReceiptHistory
+                                receipts={current ? current.receipts : null}
+                                describe={describe}
+                                canWrite={lock.open}
+                                onStatus={changeStatus}
+                                onShowQr={(receipt) => setSaved({ receipt, patientId, name: patientView?.name ?? "", describe })}
+                            />
                         )}
                     </Card>
                 )}
             </div>
-            {saved && <ReceiptView receipt={saved.receipt} patientName={saved.name} describe={saved.describe} onClose={() => setSaved(null)} />}
+            {saved && (
+                <ReceiptView
+                    receipt={saved.receipt}
+                    patientId={saved.patientId}
+                    patientName={saved.name}
+                    describe={saved.describe}
+                    onClose={() => setSaved(null)}
+                    onSettled={(status) => transferSettled(saved.receipt.id, status)}
+                />
+            )}
         </div>
     );
 };

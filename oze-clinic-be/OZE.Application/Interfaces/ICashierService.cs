@@ -1,5 +1,6 @@
 using OZE.Common.Models;
 using OZE.Common.Models.Base;
+using OZE.Domain.Entities;
 
 namespace OZE.Application.Interfaces
 {
@@ -40,6 +41,12 @@ namespace OZE.Application.Interfaces
         /// Đồng bộ chi phí và hóa đơn kế hoạch điều trị sau khi hoàn tất một phiên thực hiện dịch vụ.
         /// </summary>
         Task OnSessionChangedAsync(long planId, long stageId, int? doctorId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Ghi nhận giao dịch ngân hàng từ cổng thanh toán (SePay) và tự xác nhận phiếu chuyển khoản khớp mã và số tiền.
+        /// Trả về null khi giao dịch đã được ghi nhận trước đó.
+        /// </summary>
+        Task<TransferMatchResult?> ApplyBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default);
     }
 }
 

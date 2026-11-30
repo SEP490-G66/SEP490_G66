@@ -117,6 +117,7 @@ namespace OZE.Application
             services.AddScoped<ILeaveRequestService, LeaveRequestService>();
             services.AddScoped<ICashSessionService, CashSessionService>();
             services.AddScoped<ICashierService, CashierService>();
+            services.AddScoped<ISePayService, SePayService>();
             services.AddScoped<IFollowUpCareService, FollowUpCareService>();
             services.AddScoped<IDebtService, DebtService>();
             services.AddScoped<IReconciliationService, ReconciliationService>();

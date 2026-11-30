@@ -300,6 +300,94 @@ namespace OZE.Application.Services
             }, cancellationToken);
         }
 
+        // A bank transfer reported by the gateway (SePay webhook): kept once per gateway id. When its content names a
+        // waiting transfer receipt and the amount is exactly the receipt total, the receipt is confirmed as if the
+        // receptionist who made it had confirmed it (so it counts in their cash session); otherwise it stays waiting.
+        public Task<TransferMatchResult?> ApplyBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default)
+        {
+            return _cashierRepository.ExecuteInTransactionAsync<TransferMatchResult?>(async () =>
+            {
+                if (await _cashierRepository.BankTransactionExistsAsync(transaction.Provider, transaction.ProviderTransactionId, cancellationToken))
+                {
+                    return null;
+                }
+
+                var result = await MatchTransferAsync(transaction, cancellationToken);
+                transaction.Status = result.Status;
+                transaction.ReceiptCode = result.ReceiptCode;
+                await _cashierRepository.AddBankTransactionAsync(transaction, cancellationToken);
+                await _cashierRepository.SaveChangesAsync(cancellationToken);
+
+                if (result.Status == SePayConstants.Status.Matched)
+                {
+                    await SafeAuditAsync(AuditConstants.ReceiptConfirmed, AuditConstants.ReceiptEntity, result.ReceiptCode!,
+                        new { patientId = result.PatientId, total = result.ReceiptAmount, provider = transaction.Provider, transaction.ProviderTransactionId });
+                }
+
+                return result;
+            }, cancellationToken);
+        }
+
+        private async Task<TransferMatchResult> MatchTransferAsync(BankTransaction transaction, CancellationToken cancellationToken)
+        {
+            if (transaction.TransferType != SePayConstants.TransferIn)
+            {
+                return new TransferMatchResult { Status = SePayConstants.Status.Ignored };
+            }
+
+            var code = transaction.ReceiptCode;
+            var payments = code == null ? new List<Payment>() : await _cashierRepository.GetTrackedReceiptPaymentsByCodeAsync(code, cancellationToken);
+            if (payments.Count == 0)
+            {
+                return new TransferMatchResult { Status = SePayConstants.Status.Unmatched };
+            }
+
+            var total = MoneyHelper.Round(payments.Sum(p => p.Amount));
+            var result = new TransferMatchResult
+            {
+                ReceiptCode = code,
+                PatientId = payments[0].Invoice.PatientId,
+                ReceivedByUserId = payments[0].CreatedByUserId,
+                ReceiptAmount = total
+            };
+
+            var waiting = payments.All(p => p.PaymentStatus == PaymentConstants.Pending
+                && p.PaymentMethod != PaymentConstants.Cash
+                && p.Purpose != PaymentConstants.PurposeInstallment);
+            if (!waiting)
+            {
+                result.Status = SePayConstants.Status.ReceiptNotPending;
+                return result;
+            }
+
+            // Checked before anything changes: a receipt that would take more than is owed stays for the receptionist
+            var overCeiling = payments.GroupBy(p => p.Invoice).Any(g =>
+                InvoiceMoneyHelper.GetNetPaidAmount(g.Key) + g.Sum(p => p.Amount) > g.Key.FinalAmount);
+            if (MoneyHelper.Round(transaction.Amount) != total || overCeiling)
+            {
+                result.Status = SePayConstants.Status.AmountMismatch;
+                return result;
+            }
+
+            var now = ClinicClock.UtcNow;
+            foreach (var payment in payments)
+            {
+                payment.PaymentStatus = PaymentConstants.Confirmed;
+                payment.PaidAt = now;
+                // The bank's reference stays on the BankTransaction row (TransactionReference is unique and may be typed by hand)
+                payment.ConfirmedByUserId = payment.CreatedByUserId;
+            }
+
+            foreach (var invoice in payments.Select(p => p.Invoice).Distinct())
+            {
+                InvoiceMoneyHelper.Recalculate(invoice);
+                invoice.UpdatedAt = now;
+            }
+
+            result.Status = SePayConstants.Status.Matched;
+            return result;
+        }
+
         public async Task OnSessionChangedAsync(long planId, long stageId, int? doctorId, CancellationToken cancellationToken = default)
         {
             try

@@ -57,6 +57,7 @@ namespace OZE.Persistence.DbContexts
         public DbSet<Invoice> Invoices => Set<Invoice>();
         public DbSet<InvoiceItem> InvoiceItems => Set<InvoiceItem>();
         public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<BankTransaction> BankTransactions => Set<BankTransaction>();
         public DbSet<RefundAdjustmentRequest> RefundAdjustmentRequests => Set<RefundAdjustmentRequest>();
         public DbSet<InstallmentPlan> InstallmentPlans => Set<InstallmentPlan>();
         public DbSet<InstallmentPeriod> InstallmentPeriods => Set<InstallmentPeriod>();

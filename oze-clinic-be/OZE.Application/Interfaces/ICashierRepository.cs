@@ -55,6 +55,15 @@ namespace OZE.Application.Interfaces
         /// <summary>Thêm mới bản ghi thanh toán vào cơ sở dữ liệu.</summary>
         Task AddPaymentAsync(Payment payment, CancellationToken cancellationToken = default);
 
+        /// <summary>Các dòng của phiếu thu theo mã phiếu (mọi bệnh nhân), có tracking, kèm hóa đơn và các khoản của hóa đơn.</summary>
+        Task<List<Payment>> GetTrackedReceiptPaymentsByCodeAsync(string receiptCode, CancellationToken cancellationToken = default);
+
+        /// <summary>Giao dịch ngân hàng của cổng này đã được ghi nhận chưa (webhook có thể gửi lại).</summary>
+        Task<bool> BankTransactionExistsAsync(string provider, long providerTransactionId, CancellationToken cancellationToken = default);
+
+        /// <summary>Thêm giao dịch ngân hàng nhận từ cổng thanh toán.</summary>
+        Task AddBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default);
+
         /// <summary>Thực thi một chuỗi tác vụ trong phạm vi Transaction của cơ sở dữ liệu.</summary>
         Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default);
 
