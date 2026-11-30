@@ -4,10 +4,10 @@ import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
 import { icdName, newPlanSession, validatePlan } from "../utils/examination";
 import { formatClock, getClinicDateTimeParts, getClinicToday } from "../utils/format";
-import { ROOM_TYPES } from "../utils/constants/room";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
 import { QUEUE_STATUS } from "../utils/messages";
+import { serverNow } from "@/services/clinicTimeService";
 
 // Doctor's examination room ("Khám bệnh"). Every call returns the ApiResponse shape ({ success, message, data, errors }).
 // Real API: the room queue (DoctorRoomController), call / skip (QueuesController), start / complete (AppointmentsController),
@@ -67,9 +67,8 @@ const MESSAGES = [
     // "Chỉ định chuyển phòng · tiểu phẫu"
     [/Only the patient you are examining can be referred/i, "Chỉ chuyển phòng được bệnh nhân bạn đang khám."],
     [/waiting for an X-ray\. Refer/i, "Bệnh nhân đang chờ chụp chiếu. Chuyển phòng sau khi có kết quả chụp."],
-    [/Choose another doctor to refer/i, "Chọn bác sĩ khác để chuyển bệnh nhân."],
-    [/no shift in the minor surgery room/i, "Bác sĩ này không có ca ở phòng tiểu phẫu hôm nay."],
-    [/not started the minor surgery shift/i, "Bác sĩ phòng tiểu phẫu chưa bắt đầu ca. Chọn bác sĩ khác hoặc đợi bác sĩ bắt đầu ca."],
+    [/You work in the minor surgery room today/i, "Hôm nay bạn trực phòng tiểu phẫu, không cần chuyển bệnh nhân."],
+    [/No doctor works in the minor surgery room today/i, "Hôm nay phòng tiểu phẫu không có lịch trực."],
     // "Gia hạn"
     [/Only a visit being examined today can be extended/i, "Chỉ gia hạn được lượt đang khám hôm nay."],
     [/Only a visit with a booked time can be extended/i, "Lượt vãng lai không có giờ hẹn nên không gia hạn được."],
@@ -148,6 +147,13 @@ const shortDate = (value) => (value ? getClinicDateTimeParts(value).date : "");
 // The general check-up is the visit itself, so it gets no treatment plan line.
 const isCheckup = (service) => /khám tổng quát/i.test(service.name ?? "");
 
+// A first session of a booked service, with the type the patient chose ("Trám răng" of "Nha khoa tổng quát") and its price
+const bookedSession = (id, service) => {
+    const typeId = service.variantId ? String(service.variantId) : "";
+    const type = typeId ? typesOf(service.serviceId).find((option) => option.id === typeId) : null;
+    return { ...newPlanSession(id), typeId, cost: type ? type.price : null };
+};
+
 const planFromServices = (item, doctorName) => ({
     code: `KH${String(item.appointmentId).padStart(6, "0")}`,
     doctorName,
@@ -158,7 +164,7 @@ const planFromServices = (item, doctorName) => ({
             serviceId: service.serviceId,
             name: service.name,
             status: "notStarted",
-            sessions: [newPlanSession(`session-${service.serviceId}-${index}-1`)],
+            sessions: [bookedSession(`session-${service.serviceId}-${index}-1`, service)],
         })),
 });
 
@@ -180,7 +186,7 @@ const localOf = (item, doctorName = "") => {
 
 const TYPE_LINE = "Loại: ";
 const PLAN_OPEN_STATUSES = ["Draft", "Proposed", "Approved", "InProgress"];
-const PLAN_EDITABLE_STATUSES = ["Draft", "Proposed"];
+const PLAN_EDITABLE_STATUSES = ["Draft", "Proposed", "Approved", "InProgress"];
 
 // The variants of every bookable service (GET api/appointments/bookable-services), loaded once, and the services the
 // doctor can add to a plan: what the examination finds may need a service the patient did not book
@@ -198,23 +204,6 @@ const loadPlanTypes = async () => {
 };
 
 const typesOf = (serviceId) => state.types.get(serviceId) ?? [];
-
-// Doctors a session of this service can be given to: [{ doctorId, doctorName, specialization, suggested }], the ones who
-// work in the kind of room the service needs first. Asked once per service; a failed answer is asked again next time.
-const doctorOptions = new Map();
-export const getPlanDoctorOptions = (serviceId) => {
-    const key = String(serviceId ?? "");
-    if (!doctorOptions.has(key)) {
-        const request = call(() => api.get("/api/treatmentplans/doctor-options", { params: { serviceId: serviceId || undefined }, skipErrorPage: true })).then(
-            (response) => {
-                if (!response.success) doctorOptions.delete(key);
-                return response.success && Array.isArray(response.data) ? response.data : [];
-            },
-        );
-        doctorOptions.set(key, request);
-    }
-    return doctorOptions.get(key);
-};
 
 const describeSession = (serviceId, session) => {
     const type = typesOf(serviceId).find((option) => option.id === session.typeId);
@@ -252,14 +241,29 @@ const planFromApi = (plan, item, doctorName) => {
         state.stageIds.set(sessionId, stage.id);
         state.stageStatus.set(stage.id, stage.stageStatus);
         stagesOf.get(service.id).push(stage);
+        const described = readDescription(stage.serviceId, stage.description);
+        // No type saved yet: the type the patient booked for this service
+        const bookedTypeId = base.services.find((entry) => entry.serviceId === stage.serviceId)?.sessions[0]?.typeId ?? "";
         service.sessions.push({
             id: sessionId,
             title: stage.stageName ?? "",
-            ...readDescription(stage.serviceId, stage.description),
+            ...described,
+            typeId: described.typeId || bookedTypeId,
             date: stage.scheduledDate ?? "",
             duration: stage.durationMinutes ? String(stage.durationMinutes) : "",
             cost: stage.estimatedCost == null ? null : Number(stage.estimatedCost),
             status: stage.stageStatus === "Completed" ? "done" : "pending",
+            // Done, being done, booked or invoiced: kept as it is when the agreed plan is changed
+            lockReason:
+                stage.stageStatus === "Completed"
+                    ? "Đã làm"
+                    : stage.stageStatus === "InProgress"
+                      ? "Đang làm"
+                      : stage.invoiced
+                        ? "Đã thu tiền"
+                        : stage.appointmentId
+                          ? "Đã có lịch hẹn"
+                          : null,
             // "" = the planning doctor; a session given to another doctor keeps that doctor's id
             doctorId: stage.assignedDoctorId && stage.assignedDoctorId !== plan.createdByDoctorId ? String(stage.assignedDoctorId) : "",
         });
@@ -289,7 +293,7 @@ const loadPlan = async (examinationId) => {
 // ---- Workspace (queue panel) ----
 
 const shiftOf = (shifts) => {
-    const now = formatClock(new Date());
+    const now = formatClock(serverNow());
     const shift =
         shifts.find((s) => s.actualStartTime && !s.actualEndTime) ??
         shifts.find((s) => now < String(s.shiftEnd ?? "").slice(0, 5)) ??
@@ -391,35 +395,12 @@ export const startExamination = async (id) => {
     return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Khám tiếp" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
 };
 
-// Doctors with a shift in the minor surgery room today: { doctorId, name, roomName, started, waitingCount }.
-// Only one who has started the shift can take a referred patient.
-export const getSurgeryDoctorsOnDuty = async () => {
-    const response = await call(() => api.get("/api/schedules/doctors-on-duty"));
-    if (!response.success) return translate(response);
-    const doctors = (response.data ?? [])
-        .filter((item) => item.roomType === ROOM_TYPES.MINOR_SURGERY)
-        .map((item) => ({
-            doctorId: item.doctorId,
-            name: item.doctorName,
-            roomName: item.roomName ?? "Phòng tiểu phẫu",
-            started: Boolean(item.actualStartTime) && !item.actualEndTime,
-            waitingCount: item.waitingCount ?? 0,
-        }));
-    // The same doctor may have a morning and an afternoon shift there: one row, started if either is
-    const byDoctor = new Map();
-    doctors.forEach((doctor) => {
-        const seen = byDoctor.get(doctor.doctorId);
-        byDoctor.set(doctor.doctorId, seen ? { ...seen, started: seen.started || doctor.started } : doctor);
-    });
-    return success([...byDoctor.values()]);
-};
-
-// "Chỉ định chuyển phòng · tiểu phẫu": the visit (with its diagnoses and plan) goes to that doctor's queue
-export const referToMinorSurgery = async (id, { surgeryDoctorId, note }) => {
+// "Chỉ định chuyển phòng · tiểu phẫu": the visit (with its diagnoses and plan) goes to the minor surgery room's queue
+export const referToMinorSurgery = async (id, { note }) => {
     const item = itemOf(id);
     if (!item || item.status !== "IN_PROGRESS") return failure("Chỉ chuyển phòng được bệnh nhân đang khám.");
     return thenReload(
-        () => api.post(`/api/appointments/${id}/refer-minor-surgery`, { surgeryDoctorId, note: note?.trim() || null }),
+        () => api.post(`/api/appointments/${id}/refer-minor-surgery`, { note: note?.trim() || null }),
         `Đã chuyển ${item.patientName} sang phòng tiểu phẫu.`,
     );
 };
@@ -537,7 +518,7 @@ export const getExamRecord = async (id) => {
     const item = itemOf(id);
     if (!item) return failure("Không tìm thấy hồ sơ của bệnh nhân này.");
 
-    const [work, films, past, savedPlan, , appointment] = await Promise.all([
+    const [work, films, past, visitPlan, , appointment] = await Promise.all([
         item.examinationId ? call(() => api.get(`/api/examinations/${item.examinationId}`)) : Promise.resolve(null),
         item.examinationId ? loadFilms(item.examinationId) : Promise.resolve([]),
         loadHistoryAndVisits(item),
@@ -547,9 +528,27 @@ export const getExamRecord = async (id) => {
     ]);
     if (work && !work.success) return translate(work);
 
+    // A later visit (a session of a plan made in an earlier visit): the plan being carried out
+    let savedPlan = visitPlan;
+    const sessionPlanId = appointment?.success ? appointment.data?.planSession?.treatmentPlanId : null;
+    if (!savedPlan && sessionPlanId && item.examinationId) {
+        const detail = await call(() => api.get(`/api/treatmentplans/${sessionPlanId}`));
+        if (detail.success && PLAN_OPEN_STATUSES.includes(detail.data.status)) {
+            savedPlan = detail.data;
+            state.plans.set(item.examinationId, { id: detail.data.treatmentPlanId, status: detail.data.status });
+        }
+    }
+
     const local = localOf(item);
     // The plan saved in this visit; until there is one, the draft made from the registered services
     if (savedPlan) local.plan = planFromApi(savedPlan, item, local.plan.doctorName);
+    // The draft may have been made before the service types were in: the booked type's price is filled in now
+    else
+        local.plan.services.forEach((service) => {
+            service.sessions = service.sessions.map((session) =>
+                session.typeId && session.cost == null ? { ...session, cost: typesOf(service.serviceId).find((option) => option.id === session.typeId)?.price ?? null } : session,
+            );
+        });
     // Every service can be added to the plan, so the types of all of them
     const planTypes = Object.fromEntries(state.types);
     if (past.history) {
@@ -567,6 +566,7 @@ export const getExamRecord = async (id) => {
     if (!local.treatmentLoaded && (savedPlan || data)) {
         const running = savedPlan?.stages.find((stage) => stage.stageStatus === "InProgress");
         if (running) local.treatment = { ...local.treatment, ...treatmentFromNotes(running.notes), sessionId: `stage-${running.id}` };
+        if (data?.followUpDate && !local.treatment.followUp) local.treatment = { ...local.treatment, followUp: { date: data.followUpDate } };
         local.treatmentLoaded = true;
     }
     // Step 5: the prescription of the visit as the backend has it (an empty draft until a medicine is added)
@@ -858,7 +858,7 @@ const writePlan = async (item, plan) => {
     if (dateErrors) return failure("Ngày dự kiến chưa hợp lệ: không được ở quá khứ và phải theo thứ tự các buổi.");
 
     const saved = state.plans.get(examinationId);
-    if (saved && !PLAN_EDITABLE_STATUSES.includes(saved.status)) return failure("Kế hoạch đã được bệnh nhân đồng ý, không sửa được nữa.");
+    if (saved && !PLAN_EDITABLE_STATUSES.includes(saved.status)) return failure("Kế hoạch đã kết thúc, không sửa được nữa.");
 
     // A new plan has no stage ids yet; an update sends the id of every stage it keeps
     const stages = sessions.map(({ service, session }) => ({
@@ -1027,12 +1027,9 @@ export const completeTreatmentSession = async (id, treatment) => {
         if (!saved.success) return saved;
         const { plan, stageId } = sessionStage(item, treatment);
 
+        // Only the day: the front desk books the time from "Nhắc tái khám"
         if (treatment.followUp && !state.followUpsBooked.has(item.examinationId)) {
-            const followUp = translate(
-                await call(() =>
-                    api.post(`/api/examinations/${item.examinationId}/follow-up/schedule`, { date: treatment.followUp.date, slotStart: treatment.followUp.slotStart }),
-                ),
-            );
+            const followUp = translate(await call(() => api.put(`/api/examinations/${item.examinationId}/follow-up`, { followUpDate: treatment.followUp.date })));
             if (!followUp.success) return { ...followUp, followUpFailed: true };
             state.followUpsBooked.add(item.examinationId);
         }

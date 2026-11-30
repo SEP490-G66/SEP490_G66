@@ -394,7 +394,7 @@ namespace OZE.Persistence.Repositories
                 return expired;
             }
 
-            var now = DateTimeOffset.UtcNow;
+            var now = ClinicClock.UtcNow;
             foreach (var appointment in expired)
             {
                 appointment.Status = AppointmentConstants.CancelledStatus;

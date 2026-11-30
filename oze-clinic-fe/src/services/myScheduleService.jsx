@@ -28,6 +28,9 @@ export const SHIFT_SESSIONS = [
     { value: "Afternoon", label: "Ca chiều", start: "13:00", end: "17:00" },
 ];
 
+// "Ca sáng" / "Ca chiều" of a shift ({ start: "08:00" })
+export const shiftLabel = (shift) => SHIFT_SESSIONS.find((session) => session.value === slotOfShift(shift.start))?.label ?? `${shift.start} – ${shift.end}`;
+
 export const getMyShifts = ({ fromDate, toDate }, config = {}) => call(() => api.get("/api/schedules/my", { ...config, params: { fromDate, toDate } }));
 
 export const getMyLeaveRequests = ({ page = 1, pageSize = 20 } = {}) =>

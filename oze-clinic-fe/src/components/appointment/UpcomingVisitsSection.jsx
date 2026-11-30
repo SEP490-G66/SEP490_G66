@@ -1,11 +1,12 @@
 import { Fragment, useState } from "react";
-import { ArrowUp, CalendarClock, Clock3, Hourglass } from "lucide-react";
+import { ArrowUp, CalendarClock, CalendarX2, Clock3, Hourglass } from "lucide-react";
 import { Link } from "react-router-dom";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import ListFooter from "@/components/ui/ListFooter";
 import SegmentedControl from "@/components/ui/SegmentedControl";
 import StatusBadge from "@/components/ui/StatusBadge";
 import usePagedList from "@/hooks/usePagedList";
+import { CHANGE_REQUEST_TYPE } from "@/services/appointmentChangeRequestService";
 import { cx } from "@/utils/cx";
 import { formatDate, formatMonthShort, formatTimeRange, formatWeekday, parseDateOnly } from "@/utils/format";
 import { PATIENT_APPOINTMENT_STATUS } from "@/utils/messages";
@@ -117,10 +118,16 @@ const VisitRow = ({ row, request, onRequest, onWithdraw }) => {
                     <StatusBadge status="planned" labels={{ planned: PLANNED_STATUS }} />
                 )}
                 {canAsk && (
-                    <button type="button" className="btn btn-secondary min-h-11 md:min-h-9" onClick={() => onRequest(row)}>
-                        <CalendarClock className="size-4" aria-hidden="true" />
-                        Xin đổi / huỷ
-                    </button>
+                    <div className="flex flex-wrap gap-2 sm:justify-end">
+                        <button type="button" className="btn btn-secondary min-h-11 md:min-h-9" onClick={() => onRequest(row, CHANGE_REQUEST_TYPE.RESCHEDULE)}>
+                            <CalendarClock className="size-4" aria-hidden="true" />
+                            Đổi lịch
+                        </button>
+                        <button type="button" className="btn btn-secondary min-h-11 text-danger md:min-h-9" onClick={() => onRequest(row, CHANGE_REQUEST_TYPE.CANCEL)}>
+                            <CalendarX2 className="size-4" aria-hidden="true" />
+                            Huỷ lịch
+                        </button>
+                    </div>
                 )}
             </div>
         </li>
@@ -129,7 +136,7 @@ const VisitRow = ({ row, request, onRequest, onWithdraw }) => {
 
 // "Tất cả lần đến sắp tới": the appointment and every session still ahead in the plans being carried out, by date
 // and grouped by month. rows: buildUpcomingVisits. requests: the patient's pending change requests keyed
-// "appt-{id}" / "stage-{id}". onRequest(row): "Xin đổi / huỷ" on a visit the clinic arranged; onWithdraw(request).
+// "appt-{id}" / "stage-{id}". onRequest(row, type): "Đổi lịch" / "Huỷ lịch" on a visit the clinic arranged; onWithdraw(request).
 const UpcomingVisitsSection = ({ rows, requests = {}, onRequest, onWithdraw }) => {
     const [filter, setFilter] = useState(FILTER.ALL);
     const own = rows.filter(isOwnVisit).length;
@@ -174,7 +181,7 @@ const UpcomingVisitsSection = ({ rows, requests = {}, onRequest, onWithdraw }) =
                 </div>
             )}
             <p className="rounded-lg bg-surface-tint px-4 py-3 text-body-sm text-body">
-                Buổi điều trị và tái khám do <strong className="text-ink">bác sĩ và lễ tân sắp xếp</strong>. Nếu bận, bấm <strong className="text-ink">Xin đổi / huỷ</strong> ở
+                Buổi điều trị và tái khám do <strong className="text-ink">bác sĩ và lễ tân sắp xếp</strong>. Nếu bận, bấm <strong className="text-ink">Đổi lịch</strong> hoặc <strong className="text-ink">Huỷ lịch</strong> ở
                 dòng đó, lễ tân sẽ gọi lại.{" "}
                 <Link to={ROUTES.TREATMENT_PLANS} className="font-semibold text-primary hover:underline">
                     Xem kế hoạch điều trị

@@ -329,7 +329,10 @@ namespace OZE.Application.Services
                     EstimatedCost = s.EstimatedCost,
                     ScheduledDate = s.ScheduledDate,
                     ActualDate = s.ActualDate,
-                    Notes = s.Notes
+                    Notes = s.Notes,
+                    ServiceId = s.ServiceId,
+                    // The doctor given the session, else the one who made the plan
+                    DoctorId = s.AssignedDoctorId ?? plan.CreatedByDoctorId
                 })
                 .ToList()
         };
