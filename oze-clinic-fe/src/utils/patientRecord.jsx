@@ -212,6 +212,7 @@ export const PLAN_STATUS = {
     Completed: [TEXT.PLAN_STATUS.Completed, "badge-success"],
     Cancelled: [TEXT.PLAN_STATUS.Cancelled, "badge-neutral"],
     Superseded: [TEXT.PLAN_STATUS.Superseded, "badge-neutral"],
+    Rejected: [TEXT.PLAN_STATUS.Rejected, "badge-neutral"],
 };
 
 export const invoiceLabels = (pages) => {

@@ -112,7 +112,8 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
             if (hasTypes && !session.typeId) sessionErrors.typeId = "Chọn loại dịch vụ.";
             const minutes = Number(session.duration);
             if (session.duration && (minutes < 1 || minutes > PLAN_SESSION_MAX_MINUTES)) sessionErrors.duration = `Thời lượng từ 1 đến ${PLAN_SESSION_MAX_MINUTES} phút.`;
-            if (session.date && session.status !== "done") {
+            // A session done, being done or cancelled keeps its date, even one already past
+            if (session.date && session.status !== "done" && !session.lockReason) {
                 if (today && session.date < today) sessionErrors.date = "Ngày dự kiến không được ở quá khứ.";
                 else if (previousDate && session.date < previousDate) sessionErrors.date = "Ngày dự kiến phải sau hoặc bằng ngày của buổi trước.";
             }

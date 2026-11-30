@@ -18,6 +18,8 @@ namespace OZE.Application.Interfaces
         Task<TreatmentPlan?> GetByStageIdWithStagesAsync(long stageId, CancellationToken cancellationToken = default);
         Task<bool> IsInvoicedAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
         Task<List<long>> GetInvoicedStageIdsAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
+        // Tracked: a new version of the plan takes them over
+        Task<List<Invoice>> GetTrackedPlanInvoicesAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
         // Appointments booked for these sessions and not held yet (PENDING / CONFIRMED), tracked so they can be cancelled
         Task<List<Appointment>> GetOpenSessionAppointmentsAsync(IReadOnlyCollection<long> stageIds, CancellationToken cancellationToken = default);
         // The ids among these that belong to active staff with the Doctor role

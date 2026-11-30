@@ -1967,6 +1967,9 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(diagnoses == 0 && string.IsNullOrWhiteSpace(examination.ClinicalNotes),
                 ErrorConstants.ExaminationMessage.NothingRecorded);
             ConditionGuard.ThrowIf(draftPrescriptions > 0, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);
+            // The patient agrees to the plan (and is treated or booked) or rejects it before the visit ends
+            ConditionGuard.ThrowIf(await _appointmentRepository.HasUndecidedPlanAsync(examination.Id, cancellationToken),
+                ErrorConstants.ExaminationMessage.PlanNotDecided);
             await _appointmentRepository.RemoveEmptyDraftPrescriptionsAsync(examination.Id, cancellationToken);
 
             var now = ClinicClock.UtcNow;

@@ -319,6 +319,7 @@ namespace OZE.Persistence.Repositories
         private IQueryable<Invoice> InvoicesWithMoney() =>
             _context.Invoices
                 .Include(i => i.Items)
+                    .ThenInclude(it => it.TreatmentPlanStage)
                 .Include(i => i.Payments)
                 .Include(i => i.RefundAdjustmentRequests)
                 .AsSplitQuery();
