@@ -92,6 +92,8 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Appointments
                 .AsNoTracking()
+                // The patient name tells the doctor whose booking is in the way of an extension
+                .Include(x => x.Patient)
                 .Where(x => x.AppointmentDate >= from && x.AppointmentDate <= to
                     && x.DoctorId != null && doctorIds.Contains(x.DoctorId.Value)
                     && x.Status != AppointmentConstants.CancelledStatus
@@ -364,25 +366,44 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync();
         }
 
-        public async Task<List<long>> MarkPastPendingAsNoShowAsync(DateOnly today, CancellationToken cancellationToken = default)
+        public Task<bool> HasPatientOverlapAsync(int patientId, DateOnly date, TimeOnly start, TimeOnly end, long? excludeAppointmentId = null)
         {
-            // A booking nobody confirmed before its day: the patient did not come
-            var ids = await _context.Appointments
-                .Where(x => x.AppointmentDate < today && x.Status == AppointmentConstants.PendingStatus)
-                .Select(x => x.Id)
+            // Half-open intervals: two appointments touching at a boundary do not overlap
+            return _context.Appointments.AnyAsync(x => x.PatientId == patientId
+                && x.AppointmentDate == date
+                && x.Id != excludeAppointmentId
+                && x.Status != AppointmentConstants.CancelledStatus
+                && x.Status != AppointmentConstants.NoShowStatus
+                && x.Status != AppointmentConstants.CompletedStatus
+                && x.TimeSlotStart != null && x.TimeSlotEnd != null
+                && x.TimeSlotStart < end && start < x.TimeSlotEnd);
+        }
+
+        public async Task<List<Appointment>> CancelUnconfirmedAsync(DateTime cutoff, string reason, CancellationToken cancellationToken = default)
+        {
+            // A booking the desk did not confirm in time: its time is at or before the cutoff
+            var day = DateOnly.FromDateTime(cutoff);
+            var time = TimeOnly.FromDateTime(cutoff);
+            var expired = await _context.Appointments
+                .Where(x => x.Status == AppointmentConstants.PendingStatus
+                    && (x.AppointmentDate < day
+                        || (x.AppointmentDate == day && (x.TimeSlotStart == null || x.TimeSlotStart <= time))))
                 .ToListAsync(cancellationToken);
-            if (ids.Count == 0)
+            if (expired.Count == 0)
             {
-                return ids;
+                return expired;
             }
 
             var now = ClinicClock.UtcNow;
-            await _context.Appointments
-                .Where(x => ids.Contains(x.Id) && x.Status == AppointmentConstants.PendingStatus)
-                .ExecuteUpdateAsync(s => s
-                    .SetProperty(x => x.Status, AppointmentConstants.NoShowStatus)
-                    .SetProperty(x => x.UpdatedAt, now), cancellationToken);
-            return ids;
+            foreach (var appointment in expired)
+            {
+                appointment.Status = AppointmentConstants.CancelledStatus;
+                appointment.CancellationReason = reason;
+                appointment.CancelledAt = now;
+                appointment.UpdatedAt = now;
+            }
+            await _context.SaveChangesAsync(cancellationToken);
+            return expired;
         }
 
         public async Task<TreatmentPlanStage?> GetTreatmentStageAsync(long stageId)

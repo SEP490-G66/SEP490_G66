@@ -188,7 +188,7 @@ const ReceptionQueue = () => {
                     highlightId={highlightId}
                     canMove={canMove}
                     onMove={(row) => setDialog({ rows: [row], from: room.key })}
-                    onMoveAll={(rows) => setDialog({ rows, from: room.key, reason: TEXT.MOVE_REASON_ENDED(room.staff) })}
+                    onMoveAll={(rows, reason = TEXT.MOVE_REASON_ENDED(room.staff)) => setDialog({ rows, from: room.key, reason })}
                     bookedLater={bookedLater(room)}
                     footer={data.at && <p className="border-t border-border px-5.5 py-2.5 text-caption text-muted">{TEXT.UPDATED_AT(clockOf(data.at), REFRESH_MS / 1000)}</p>}
                 />

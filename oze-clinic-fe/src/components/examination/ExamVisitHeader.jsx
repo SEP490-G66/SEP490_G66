@@ -1,6 +1,7 @@
 // Patient card at the top of every exam step (Figma): name + "Đang khám", the registered services, the step's buttons
 // on the right, and the autosave status under them. services: [{ id, name }].
-const ExamVisitHeader = ({ name, services = [], status, actions }) => (
+// timing: the time line of the visit (VisitTime), under the services.
+const ExamVisitHeader = ({ name, services = [], status, actions, timing }) => (
     <section aria-label={`Bệnh nhân ${name}`} className="card-app flex flex-wrap items-start justify-between gap-4 px-5 py-4">
         <div className="flex min-w-0 flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -19,6 +20,7 @@ const ExamVisitHeader = ({ name, services = [], status, actions }) => (
                     </ul>
                 </div>
             )}
+            {timing}
         </div>
         <div className="flex flex-col items-end gap-1.5 max-sm:w-full max-sm:items-stretch">
             <div className="flex flex-wrap justify-end gap-2">{actions}</div>

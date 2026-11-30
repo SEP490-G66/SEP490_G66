@@ -3187,6 +3187,9 @@ namespace OZE.Persistence.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DurationMinutes")
+                        .HasColumnType("int");
+
                     b.Property<decimal>("EstimatedCost")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)

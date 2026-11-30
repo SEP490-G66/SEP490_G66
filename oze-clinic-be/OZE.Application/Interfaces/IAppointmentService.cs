@@ -52,6 +52,8 @@ namespace OZE.Application.Interfaces
         // and gets a new number at the end of that doctor's queue
         Task<AppointmentResponse> ReassignDoctorAsync(long id, ReassignDoctorRequest request, CancellationToken cancellationToken = default);
         // The doctor hands the visit being examined to a doctor on shift in the minor surgery room
+        Task<ExtendAppointmentCheckResponse> CheckExtensionAsync(long id, int extraMinutes, string doctorUserId, CancellationToken cancellationToken = default);
+        Task<AppointmentResponse> ExtendAppointmentAsync(long id, ExtendAppointmentRequest request, string doctorUserId, CancellationToken cancellationToken = default);
         Task<AppointmentResponse> ReferToMinorSurgeryAsync(long id, ReferMinorSurgeryRequest request, string doctorUserId, CancellationToken cancellationToken = default);
 
         // A checked-in patient who left without being seen: NO_SHOW, out of the queue (any day, so an old one can be closed too)

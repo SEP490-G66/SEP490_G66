@@ -4,6 +4,7 @@ namespace OZE.Common.Models
     {
         public long Id { get; set; }
         public int StageNumber { get; set; }
+        public int? DurationMinutes { get; set; }
         public string? StageName { get; set; }
         public string? Description { get; set; }
         public int? ServiceId { get; set; }

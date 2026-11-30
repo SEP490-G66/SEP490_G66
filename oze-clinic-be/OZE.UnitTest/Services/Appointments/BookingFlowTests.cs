@@ -110,16 +110,16 @@ namespace OZE.UnitTest.Services.Appointments
             result.Should().OnlyContain(x => x.SlotEnd == x.SlotStart.AddMinutes(30));
         }
 
-        // UTCID07 (N): a 45-minute service holds 60 minutes; the last start that fits the 08:00-10:00 shift is 09:00
+        // UTCID07 (N): BR-SCH-02 / TC02 - an exam visit holds one 30-minute slot, whatever its services' estimate (150 minutes here)
         [Fact]
-        public async Task GetAvailableSlotsAsync_ShouldHoldTwoSlots_WhenServiceIsFortyFiveMinutes()
+        public async Task GetAvailableSlotsAsync_ShouldHoldOneSlot_WhenExamServicesAreLonger()
         {
-            _generalExamService.EstimatedMinutes = 45;
+            _generalExamService.EstimatedMinutes = 150;
 
             var result = await _service.GetAvailableSlotsAsync(Query(Tomorrow));
 
-            result.Select(x => x.SlotStart).Should().Equal(new TimeOnly(8, 0), new TimeOnly(8, 30), new TimeOnly(9, 0));
-            result.Should().OnlyContain(x => x.SlotEnd == x.SlotStart.AddMinutes(60));
+            result.Select(x => x.SlotStart).Should().Equal(new TimeOnly(8, 0), new TimeOnly(8, 30), new TimeOnly(9, 0), new TimeOnly(9, 30));
+            result.Should().OnlyContain(x => x.SlotEnd == x.SlotStart.AddMinutes(30));
         }
     }
 

@@ -289,6 +289,34 @@ namespace OZE.Controllers
         /// "Chỉ định chuyển phòng · tiểu phẫu": the doctor hands the patient being examined (and the examination) to a doctor
         /// who has started a shift in the minor surgery room; the patient moves to that doctor's queue.
         /// </summary>
+        /// <summary>
+        /// "Gia hạn": what holding the doctor longer for the visit being examined would take. Holds nothing.
+        /// </summary>
+        [HttpGet("{id:long}/extension")]
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        public async Task<ActionResult<ApiResponse<ExtendAppointmentCheckResponse>>> CheckExtensionAsync(
+            [FromRoute] long id,
+            [FromQuery] int extraMinutes,
+            CancellationToken cancellationToken)
+        {
+            var result = await _appointmentService.CheckExtensionAsync(id, extraMinutes, CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<ExtendAppointmentCheckResponse>.SuccessResult(result));
+        }
+
+        /// <summary>
+        /// "Gia hạn": the doctor of the visit holds the doctor longer when the added time is free and in the shift.
+        /// </summary>
+        [HttpPost("{id:long}/extend")]
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> ExtendAppointmentAsync(
+            [FromRoute] long id,
+            [FromBody] ExtendAppointmentRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _appointmentService.ExtendAppointmentAsync(id, request, CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, "Appointment extended"));
+        }
+
         [HttpPost("{id:long}/refer-minor-surgery")]
         [Authorize(Roles = RoleConstants.DoctorRole)]
         public async Task<ActionResult<ApiResponse<AppointmentResponse>>> ReferToMinorSurgeryAsync(

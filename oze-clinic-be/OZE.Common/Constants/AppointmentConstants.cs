@@ -18,6 +18,10 @@ namespace OZE.Common.Constants
         // Longest range GET api/appointments/available-days computes in one request (two months)
         public const int AvailableDaysMaxRange = 62;
 
+        // An online booking must be confirmed by the desk at least this long before its time; after that it is cancelled
+        public const int ConfirmCutoffHours = 1;
+        public const string ExpiredReason = "Quá hạn xác nhận";
+
         // Groups of the list of patients the front desk has to deal with after a doctor ended the shift
         public const string AttentionWaiting = "WAITING";
         public const string AttentionUpcoming = "UPCOMING";

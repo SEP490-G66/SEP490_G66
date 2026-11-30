@@ -188,6 +188,33 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
+        // UTCID08 (A): a patient cannot change the services of a confirmed appointment; only its time
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientChangesServicesOfConfirmed()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
+            var request = To(new TimeOnly(9, 0));
+            request.ServiceId = new List<int>();
+
+            var act = () => _service.RescheduleAppointmentAsync(Id, request, _patient.UserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServicesLockedAfterConfirm);
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+        }
+
+        // UTCID09 (N): a patient changes the services of a booking still waiting for confirmation
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldChangeServices_WhenPatientReschedulesPending()
+        {
+            Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
+            var request = To(new TimeOnly(9, 0));
+            request.ServiceId = new List<int>();
+
+            await _service.RescheduleAppointmentAsync(Id, request, _patient.UserId);
+
+            _appointmentRepoMock.Verify(r => r.ReplaceServiceItems(It.IsAny<Appointment>(), It.IsAny<IEnumerable<AppointmentServiceItem>>()), Times.Once);
+        }
+
         // UTCID04 (N): a patient can move a confirmed appointment online before the cutoff; it goes back to PENDING
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveToPending_WhenPatientReschedulesConfirmed()
@@ -261,16 +288,33 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-14")]
     public class CheckInAppointmentTests : AppointmentActionTestBase
     {
+        // 00:00 has always passed today, so the patient is never too early (a late arrival is checked in any time that day)
+        private static readonly TimeOnly Passed = TimeOnly.MinValue;
+
         public CheckInAppointmentTests()
         {
             SetupDoctorShift(Today, TimeOnly.MinValue, TimeOnly.MaxValue);
+            _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInEarlyMinutes)).ReturnsAsync("30");
+        }
+
+        // UTCID10 (A): TC20 - more than CheckIn.EarlyMinutes before the time (23:59 with no early window) is too early
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldThrow_WhenTooEarly()
+        {
+            _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInEarlyMinutes)).ReturnsAsync("0");
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, new TimeOnly(23, 59));
+
+            var act = () => _service.CheckInAppointmentAsync(Id, null);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(string.Format(ErrorConstants.AppointmentMessage.CheckInTooEarly, 0));
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
         // UTCID01 (N): a confirmed patient of today is checked in and sent to the doctor's room
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldCheckIn_WhenConfirmedToday()
         {
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today);
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
 
             var result = await _service.CheckInAppointmentAsync(Id, null);
 
@@ -284,7 +328,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldSetPriority_WhenUrgentWithReason()
         {
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today);
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
 
             await _service.CheckInAppointmentAsync(Id, new CheckInRequest { Priority = PriorityConstants.Urgent, Reason = "Dau nhieu" });
 
@@ -317,7 +361,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldThrow_WhenHighPriorityWithoutReason()
         {
-            Existing(AppointmentConstants.ConfirmedStatus, Today);
+            Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
 
             var act = () => _service.CheckInAppointmentAsync(Id, new CheckInRequest { Priority = PriorityConstants.High });
 

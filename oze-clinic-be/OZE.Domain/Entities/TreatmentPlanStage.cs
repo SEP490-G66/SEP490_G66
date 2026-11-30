@@ -12,6 +12,9 @@ namespace OZE.Domain.Entities
         public decimal? ActualCost { get; set; }
         public string StageStatus { get; set; } = "Scheduled";
         public DateOnly? ScheduledDate { get; set; }
+        // How long the doctor needs for this session (minutes); the booking holds it rounded up to whole slots.
+        // Null: the service's EstimatedMinutes is used as a hint, or one slot.
+        public int? DurationMinutes { get; set; }
         public DateOnly? ActualDate { get; set; }
         public int? PerformedByDoctorId { get; set; }
         // The doctor who is to do this session (chosen when the plan is made: the planning doctor by default, or a doctor
