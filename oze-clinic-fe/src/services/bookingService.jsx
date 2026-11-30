@@ -74,7 +74,7 @@ const toService = (service) => ({
     variants: (service.variants ?? []).map((variant) => ({ id: variant.variantId, name: variant.variantName })),
 });
 
-const toDoctor = (doctor) => ({ doctorId: doctor.id, doctorName: doctor.fullName });
+const toDoctor = (doctor) => ({ doctorId: doctor.doctorId, doctorName: doctor.doctorName });
 
 // The services a patient can pick (the same list as the booking form); null when they could not be loaded
 export const getBookingServices = async () => {
@@ -82,7 +82,8 @@ export const getBookingServices = async () => {
     return catalog ? catalog.filter(isBookable).map(toService) : null;
 };
 
-const loadDoctors = (signal) => call(() => api.get("/api/home/doctors", { ...READ, signal, params: { PageSize: PAGE_SIZE } }));
+// Only doctors with a shift in the bookable window: a doctor with no shift would only lead to "no free slot"
+const loadDoctors = (signal) => call(() => api.get("/api/appointments/bookable-doctors", { ...READ, signal }));
 
 export const getBookingDoctors = async ({ signal } = {}) => {
     const result = await loadDoctors(signal);
@@ -121,6 +122,12 @@ const loadSlots = (date, doctorId, services, signal) =>
 export const getBookingSlots = async ({ date, doctorId, services, signal } = {}) => {
     const result = await loadSlots(date, doctorId, services, signal);
     return result.success ? success(uniqueSlots(listOf(result.data))) : failure();
+};
+
+// The doctors with a free slot on the day for the chosen services, so the doctor list can follow the chosen day
+export const getBookingDayDoctorIds = async ({ date, services, signal } = {}) => {
+    const result = await loadSlots(date, null, services, signal);
+    return result.success ? success([...new Set(listOf(result.data).map((slot) => slot.doctorId))]) : failure();
 };
 
 // The chosen services cannot be booked together (every day answers the same 400): say why instead of showing "no free slot"
@@ -238,6 +245,7 @@ export const GUEST_BOOKING_API = {
     getContext: getGuestBookingContext,
     getDays: getBookingDays,
     getSlots: getBookingSlots,
+    getDayDoctorIds: getBookingDayDoctorIds,
     create: createGuestBooking,
 };
 
@@ -245,6 +253,7 @@ export const PATIENT_BOOKING_API = {
     getContext: getPatientBookingContext,
     getDays: getBookingDays,
     getSlots: getBookingSlots,
+    getDayDoctorIds: getBookingDayDoctorIds,
     create: createPatientBooking,
 };
 
@@ -289,5 +298,6 @@ export const RECEPTION_BOOKING_API = {
     getContext: getReceptionBookingContext,
     getDays: getBookingDays,
     getSlots: getBookingSlots,
+    getDayDoctorIds: getBookingDayDoctorIds,
     create: createReceptionBooking,
 };

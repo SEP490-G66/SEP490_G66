@@ -14,6 +14,7 @@ namespace OZE.Application.Interfaces
     {
         /// <summary>Lấy danh sách các dịch vụ khám có thể đặt lịch trước.</summary>
         Task<List<BookableServiceResponse>> GetBookableServicesAsync();
+        Task<List<BookableDoctorResponse>> GetBookableDoctorsAsync();
 
         /// <summary>Truy vấn các khung giờ còn trống (Available Slots) của bác sĩ.</summary>
         Task<List<AvailableSlotResponse>> GetAvailableSlotsAsync(AvailableSlotRequest request);

@@ -4,7 +4,7 @@ import BookingSchedule from "@/components/booking/BookingSchedule";
 import { GuestPatientFields } from "@/components/booking/GuestPatientForm";
 import PlanSessionPicker from "@/components/reception/PlanSessionPicker";
 import useBookingForm from "@/hooks/useBookingForm";
-import { RECEPTION_BOOKING_API, getBookingDays, getBookingSlots } from "@/services/bookingService";
+import { RECEPTION_BOOKING_API, getBookingDayDoctorIds, getBookingDays, getBookingSlots } from "@/services/bookingService";
 import { findPatientsByPhone, getBookablePlanSessions } from "@/services/receptionService";
 import { BOOKING_IDS, avatarLetter } from "@/utils/booking";
 import { formatDate, getClinicToday } from "@/utils/format";
@@ -124,6 +124,7 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
         ...RECEPTION_BOOKING_API,
         getDays: (args) => getBookingDays(withPlanSession(args)),
         getSlots: (args) => getBookingSlots(withPlanSession(args)),
+        getDayDoctorIds: (args) => getBookingDayDoctorIds(withPlanSession(args)),
     }));
 
     const form = useBookingForm({
