@@ -24,6 +24,7 @@ import { allergiesOf, appointmentMenu, matchesKeyword, serviceNames, slotOf } fr
 import { CONFIRM_STATES, confirmDefaults, confirmStateOf, isConfirmFiltered, isConfirmListed, matchesConfirmState, shortDate, sortByVisit } from "@/utils/confirmAppointments";
 import { CONFIRM_TEXT as TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
+import { formatDate } from "@/utils/format";
 
 const READ = { skipErrorPage: true };
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.TITLE }];
@@ -182,7 +183,11 @@ const ReceptionConfirm = () => {
                                     </td>
                                     <td data-primary>
                                         <span className="cell-primary block">{row.patientName}</span>
-                                        {row.patientCode && <small className="block text-caption text-muted">{row.patientCode}</small>}
+                                        {(row.patientCode || row.patientDateOfBirth) && (
+                                            <small className="num block text-caption text-muted">
+                                                {[row.patientCode, row.patientDateOfBirth && `NS ${formatDate(row.patientDateOfBirth)}`].filter(Boolean).join(" · ")}
+                                            </small>
+                                        )}
                                         {allergies.length > 0 && <span className="badge badge-danger mt-1 flex w-fit whitespace-normal">{TEXT.ALLERGY(allergies.join(", "))}</span>}
                                     </td>
                                     <td data-label={TEXT.COLUMNS[2]} className="num whitespace-nowrap [overflow-wrap:normal]">
@@ -191,6 +196,11 @@ const ReceptionConfirm = () => {
                                     <td data-label={TEXT.COLUMNS[3]}>{row.doctorName ?? TEXT.NO_DOCTOR}</td>
                                     <td data-label={TEXT.COLUMNS[4]}>
                                         <ServiceCell names={serviceNames(row)} />
+                                        {row.notes?.trim() && (
+                                            <small className="mt-0.5 block truncate text-caption text-muted" title={row.notes}>
+                                                Ghi chú: {row.notes}
+                                            </small>
+                                        )}
                                     </td>
                                     <td data-label={TEXT.COLUMNS[5]}>
                                         <span className={cx("badge", badge, state === "cancelled" && "line-through")}>{label}</span>
