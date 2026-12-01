@@ -139,6 +139,10 @@ namespace OZE.Application.Services
             var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
             ConditionGuard.ThrowIf(email != null && (email.Length > 256 || !new EmailAddressAttribute().IsValid(email)),
                 ErrorConstants.AuthMessage.EmailInvalid);
+            ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
+            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
+                ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
@@ -163,9 +167,20 @@ namespace OZE.Application.Services
                             FullName = request.FullName.Trim(),
                             PhoneNumber = phone,
                             Email = email,
+                            Gender = gender,
+                            DateOfBirth = request.DateOfBirth,
+                            Address = address,
                             CreatedAt = ClinicClock.UtcNow
                         };
                         await _appointmentRepository.AddPatientAsync(patient);
+                    }
+                    else
+                    {
+                        // A walk-in record of this phone: what it is missing is filled in, what it has is kept
+                        patient.Email ??= email;
+                        patient.Gender ??= gender;
+                        patient.DateOfBirth ??= request.DateOfBirth;
+                        patient.Address ??= address;
                     }
 
                     return patient;
@@ -2313,6 +2328,10 @@ namespace OZE.Application.Services
                 PatientCode = appointment.Patient?.PatientCode ?? string.Empty,
                 PatientName = appointment.Patient?.FullName ?? string.Empty,
                 PatientPhoneNumber = appointment.Patient?.PhoneNumber ?? string.Empty,
+                PatientGender = appointment.Patient?.Gender,
+                PatientDateOfBirth = appointment.Patient?.DateOfBirth,
+                PatientAddress = appointment.Patient?.Address,
+                PatientEmail = appointment.Patient?.Email,
                 DoctorId = appointment.DoctorId,
                 DoctorName = appointment.Doctor?.FullName,
                 ServiceId = firstItem?.ServiceId ?? 0,
