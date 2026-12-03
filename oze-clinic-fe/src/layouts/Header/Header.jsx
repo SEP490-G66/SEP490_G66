@@ -901,8 +901,6 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
         { key: "about-us", label: TEXT.ABOUT_US, items: ABOUT_ITEMS },
         { key: "contact", label: TEXT.CONTACT, to: ROUTES.CONTACT },
     ];
-    const navEntries = [homeEntry, servicesEntry, ...tailEntries];
-    const tabEntries = [homeEntry, { ...servicesEntry, narrow: serviceTabs.length > 0 }, ...serviceTabs, ...tailEntries];
 
     const setMenuOpen = (menuId) => (nextOpen) =>
         setOpenMenu((current) => {

@@ -26,8 +26,6 @@ import { ROUTES } from "@/utils/routes";
 
 const STATUS_OPTIONS = REFUND_STATUSES.map((status) => ({ value: status, label: REFUND_REQUEST_STATUS_LABELS[status].label }));
 
-const STATUS_OPTIONS = REFUND_STATUSES.map((status) => ({ value: status, label: REFUND_REQUEST_STATUS_LABELS[status].label }));
-
 const TITLE_CLASS = "page-title outline-none focus-visible:shadow-none";
 
 const focusById = (id) => document.getElementById(id)?.focus({ preventScroll: true });
