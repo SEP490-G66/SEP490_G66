@@ -105,6 +105,21 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                     />
                     <FieldError id={ids.durationError} message={errors.duration} />
                 </div>
+                <div className="field">
+                    <label htmlFor={ids.duration} className="label">
+                        Thời lượng (phút)
+                    </label>
+                    <input
+                        id={ids.duration}
+                        className="input num"
+                        inputMode="numeric"
+                        value={session.duration ?? ""}
+                        aria-invalid={errors.duration ? true : undefined}
+                        aria-describedby={errors.duration ? ids.durationError : undefined}
+                        onChange={(event) => onChange({ duration: event.target.value.replace(/\D/g, "").slice(0, 3) })}
+                    />
+                    <FieldError id={ids.durationError} message={errors.duration} />
+                </div>
             </div>
 
             <div className="field">

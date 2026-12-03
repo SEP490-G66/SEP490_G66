@@ -20,10 +20,11 @@ import {
     REFUND_SORTS,
     REFUND_STATUSES,
     REFUND_TITLE_ID,
-    countByStatus,
     refundLiveText,
 } from "@/utils/refundRequest";
 import { ROUTES } from "@/utils/routes";
+
+const STATUS_OPTIONS = REFUND_STATUSES.map((status) => ({ value: status, label: REFUND_REQUEST_STATUS_LABELS[status].label }));
 
 const STATUS_OPTIONS = REFUND_STATUSES.map((status) => ({ value: status, label: REFUND_REQUEST_STATUS_LABELS[status].label }));
 

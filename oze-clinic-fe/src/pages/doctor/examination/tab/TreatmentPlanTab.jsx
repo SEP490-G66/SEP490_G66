@@ -152,6 +152,19 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
         );
     }
 
+    useExamDraft(draft, saveNow, status);
+
+    if (!plan.planId && !record.exam.diagnoses.length) {
+        return (
+            <StepBlockedCard
+                title="Chưa có chẩn đoán"
+                text="Ghi nhận ít nhất 1 chẩn đoán trước khi lập kế hoạch điều trị."
+                actionLabel="Về Khám & chẩn đoán"
+                onAction={onToDiagnosis}
+            />
+        );
+    }
+
     return (
         <>
             {rejected && (
