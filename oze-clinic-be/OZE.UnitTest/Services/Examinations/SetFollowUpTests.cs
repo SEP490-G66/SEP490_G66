@@ -49,6 +49,26 @@ namespace OZE.UnitTest.Services.Examinations
                 It.IsAny<string?>()), Times.Once);
         }
 
+        // The doctor has no free slot left on the day picked: the date is refused and nothing is saved
+        [Fact]
+        public async Task SetFollowUpAsync_ShouldThrowBadRequest_WhenDayIsFull()
+        {
+            var exam = CreateTestExamination();
+            _examinationRepoMock
+                .Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(exam);
+            _appointmentServiceMock
+                .Setup(s => s.GetAvailableSlotsAsync(It.IsAny<AvailableSlotRequest>()))
+                .ReturnsAsync(new List<AvailableSlotResponse>());
+
+            var request = new SaveFollowUpRequest { FollowUpDate = DateOnly.FromDateTime(ClinicClock.Today.AddDays(7)) };
+            var act = () => _service.SetFollowUpAsync(DoctorUserId, ExaminationId, request);
+
+            await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.ExaminationMessage.FollowUpDateFull);
+            exam.FollowUpDate.Should().BeNull();
+            _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
         [Fact]
         public async Task SetFollowUpAsync_ShouldThrowBadRequest_WhenDateIsInPast()
         {

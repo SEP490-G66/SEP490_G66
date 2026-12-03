@@ -122,8 +122,8 @@ namespace OZE.Common.Constants
             public const string PatientReferredMessage = "{0} được {1} chuyển sang hàng chờ của bạn để tiểu phẫu.";
             public const string ImagingCompletedTitle = "Đã có kết quả chụp phim";
             public const string ImagingCompletedMessage = "Phim {0} của {1} đã chụp xong.";
-            public const string TreatmentPlanApprovedTitle = "Bệnh nhân đã đồng ý kế hoạch điều trị";
-            public const string TreatmentPlanApprovedMessage = "{0} đã đồng ý kế hoạch \"{1}\". Có thể bắt đầu các giai đoạn điều trị.";
+            public const string TreatmentPlanApprovedTitle = "Đã lập kế hoạch điều trị";
+            public const string TreatmentPlanApprovedMessage = "Kế hoạch \"{1}\" của {0} đã được lưu. Có thể bắt đầu các buổi điều trị.";
             public const string DocumentSubmittedTitle = "Bệnh nhân đã nộp tài liệu";
             public const string DocumentSubmittedMessage = "{0} đã nộp {1} file cho yêu cầu \"{2}\".";
 
@@ -137,6 +137,9 @@ namespace OZE.Common.Constants
             public const string NewLeaveRequestTitle = "Có đơn nghỉ phép chờ duyệt";
             public const string NewLeaveRequestMessage = "{0} xin nghỉ {1} ngày {2}. Lý do: {3}";
             public const string NewRefundRequestTitle = "Có yêu cầu hoàn tiền chờ duyệt";
+            public const string ReceiptReportedTitle = "Lễ tân báo phiếu thu ghi sai";
+            // {0} receipt code, {1} amount, {2} patient, {3} what the receptionist wrote
+            public const string ReceiptReportedMessage = "Phiếu {0} ({1}) của {2}: {3}";
             public const string NewRefundRequestMessage = "Yêu cầu hoàn {0} cho hóa đơn {1}. Lý do: {2}";
             public const string CashDifferenceTitle = "Bàn giao ca có chênh lệch tiền mặt";
             public const string CashDifferenceMessage = "Ca của {0} lệch {1} so với sổ sách. Ghi chú: {2}";

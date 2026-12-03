@@ -69,7 +69,10 @@ namespace OZE.Persistence.Seed
                 await CashierDemoSeeder.SeedAsync(serviceProvider);
             }
 
-            // 4. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)
+            // 4. Default deposit policy of the service catalog (any environment; only while nothing is set yet)
+            await ServiceDepositPolicySeeder.SeedAsync(serviceProvider);
+
+            // 5. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)
             await PatientAccountDemoSeeder.SeedAsync(serviceProvider);
         }
     }

@@ -32,15 +32,29 @@ namespace OZE.Application.Interfaces
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);
 
         /// <summary>Xác nhận phiếu thu tiền đã hoàn tất giao dịch.</summary>
-        Task<CashierReceiptData> ConfirmReceiptAsync(int patientId, string receiptId, string userId, CancellationToken cancellationToken = default);
+        Task<CashierReceiptData> ConfirmReceiptAsync(int patientId, string receiptId, string userId, string? transactionReference, CancellationToken cancellationToken = default);
 
         /// <summary>Hủy hoặc từ chối phiếu thu tiền với lý do cụ thể.</summary>
-        Task<CashierReceiptData> RejectReceiptAsync(int patientId, string receiptId, string userId, CancellationToken cancellationToken = default);
+        Task<CashierReceiptData> RejectReceiptAsync(int patientId, string receiptId, string userId, string? reason, CancellationToken cancellationToken = default);
+
+        /// <summary>Quản lý phiếu thu: phiếu thu lập trong một ngày, kèm nội dung từng dòng và ca thu còn mở hay không.</summary>
+        Task<List<CashierReceiptListItem>> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default);
+
+        /// <summary>Huỷ phiếu đã thu ghi sai (lễ tân: khi ca thu còn mở; quản lý: bất cứ lúc nào).</summary>
+        Task<CashierReceiptData> VoidReceiptAsync(int patientId, string receiptId, string userId, bool byManager, string? reason, CancellationToken cancellationToken = default);
+
+        /// <summary>Báo quản lý một phiếu ghi sai khi ca thu đã đóng.</summary>
+        Task<CashierReceiptData> ReportReceiptAsync(int patientId, string receiptId, string userId, string? note, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Đồng bộ chi phí và hóa đơn kế hoạch điều trị sau khi hoàn tất một phiên thực hiện dịch vụ.
         /// </summary>
         Task OnSessionChangedAsync(long planId, long stageId, int? doctorId, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Đồng bộ hóa đơn kế hoạch sau khi bác sĩ tạo phiên bản mới của kế hoạch.
+        /// </summary>
+        Task OnPlanChangedAsync(long planId, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Ghi nhận giao dịch ngân hàng từ cổng thanh toán (SePay) và tự xác nhận phiếu chuyển khoản khớp mã và số tiền.

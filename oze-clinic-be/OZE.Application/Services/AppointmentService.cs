@@ -100,16 +100,35 @@ namespace OZE.Application.Services
 
         public async Task<List<AvailableSlotResponse>> GetAvailableSlotsAsync(AvailableSlotRequest request)
         {
-            var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
-            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId, session: stage);
+            var (lines, stage, excludeId) = await ResolveSlotLookupAsync(request.ServiceId, request.VariantId, request.TreatmentPlanStageId, request.AppointmentId);
+            return await FindSlotsAsync(lines, request.Date!.Value, request.DoctorId, excludeAppointmentId: excludeId, session: stage);
         }
 
         public async Task<List<AvailableDayResponse>> GetAvailableDaysAsync(AvailableDaysRequest request)
         {
-            var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
-            var stage = await FindSessionAsync(request.TreatmentPlanStageId);
-            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId, session: stage);
+            var (lines, stage, excludeId) = await ResolveSlotLookupAsync(request.ServiceId, request.VariantId, request.TreatmentPlanStageId, request.AppointmentId);
+            return await FindDaysAsync(lines, request.From!.Value, request.To!.Value, request.DoctorId, excludeAppointmentId: excludeId, session: stage);
+        }
+
+        // What free slots are looked up for. Moving an appointment without new services uses the services it holds and
+        // its plan session, like the reschedule: an old booking may hold a service that now needs a variant, which a new
+        // booking would be refused, so its lines are not checked again here.
+        private async Task<(List<BookingLine> Lines, TreatmentPlanStage? Session, long? ExcludeId)> ResolveSlotLookupAsync(
+            List<int> serviceIds, List<int> variantIds, long? stageId, long? appointmentId)
+        {
+            Appointment? appointment = null;
+            if (appointmentId.HasValue)
+            {
+                appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId.Value);
+                ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            }
+
+            var newServices = serviceIds.Count > 0 || variantIds.Count > 0;
+            var lines = appointment != null && !newServices
+                ? appointment.ServiceItems.Select(i => new BookingLine(i.Service, i.Variant)).ToList()
+                : await ResolveBookingLinesAsync(serviceIds, variantIds);
+            var session = stageId.HasValue ? await FindSessionAsync(stageId) : appointment?.TreatmentPlanStage;
+            return (lines, session, appointment?.Id);
         }
 
         public async Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request)
@@ -120,6 +139,10 @@ namespace OZE.Application.Services
             var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
             ConditionGuard.ThrowIf(email != null && (email.Length > 256 || !new EmailAddressAttribute().IsValid(email)),
                 ErrorConstants.AuthMessage.EmailInvalid);
+            ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
+            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
+                ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
@@ -144,9 +167,20 @@ namespace OZE.Application.Services
                             FullName = request.FullName.Trim(),
                             PhoneNumber = phone,
                             Email = email,
+                            Gender = gender,
+                            DateOfBirth = request.DateOfBirth,
+                            Address = address,
                             CreatedAt = ClinicClock.UtcNow
                         };
                         await _appointmentRepository.AddPatientAsync(patient);
+                    }
+                    else
+                    {
+                        // A walk-in record of this phone: what it is missing is filled in, what it has is kept
+                        patient.Email ??= email;
+                        patient.Gender ??= gender;
+                        patient.DateOfBirth ??= request.DateOfBirth;
+                        patient.Address ??= address;
                     }
 
                     return patient;
@@ -1948,6 +1982,9 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(diagnoses == 0 && string.IsNullOrWhiteSpace(examination.ClinicalNotes),
                 ErrorConstants.ExaminationMessage.NothingRecorded);
             ConditionGuard.ThrowIf(draftPrescriptions > 0, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);
+            // The patient agrees to the plan (and is treated or booked) or rejects it before the visit ends
+            ConditionGuard.ThrowIf(await _appointmentRepository.HasUndecidedPlanAsync(examination.Id, cancellationToken),
+                ErrorConstants.ExaminationMessage.PlanNotDecided);
             await _appointmentRepository.RemoveEmptyDraftPrescriptionsAsync(examination.Id, cancellationToken);
 
             var now = ClinicClock.UtcNow;
@@ -2291,6 +2328,10 @@ namespace OZE.Application.Services
                 PatientCode = appointment.Patient?.PatientCode ?? string.Empty,
                 PatientName = appointment.Patient?.FullName ?? string.Empty,
                 PatientPhoneNumber = appointment.Patient?.PhoneNumber ?? string.Empty,
+                PatientGender = appointment.Patient?.Gender,
+                PatientDateOfBirth = appointment.Patient?.DateOfBirth,
+                PatientAddress = appointment.Patient?.Address,
+                PatientEmail = appointment.Patient?.Email,
                 DoctorId = appointment.DoctorId,
                 DoctorName = appointment.Doctor?.FullName,
                 ServiceId = firstItem?.ServiceId ?? 0,

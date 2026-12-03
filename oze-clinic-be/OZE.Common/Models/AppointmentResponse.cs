@@ -11,6 +11,11 @@ namespace OZE.Common.Models
         public string PatientCode { get; set; } = string.Empty;
         public string PatientName { get; set; } = string.Empty;
         public string PatientPhoneNumber { get; set; } = string.Empty;
+        // The patient's details, for the front desk (confirming a booking by phone)
+        public string? PatientGender { get; set; }
+        public DateOnly? PatientDateOfBirth { get; set; }
+        public string? PatientAddress { get; set; }
+        public string? PatientEmail { get; set; }
         public int? DoctorId { get; set; }
         public string? DoctorName { get; set; }
         // The kind of room the services need (RoomTypeConstants); only a doctor with a shift in such a room can take the patient

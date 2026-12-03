@@ -209,6 +209,8 @@ namespace OZE.Common.Constants
             public const string InvalidRoomType = "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay";
             public const string InvalidPrice = "Reference price must be greater than or equal to 0";
             public const string InvalidEstimatedMinutes = "Estimated minutes must be greater than 0";
+            public const string InvalidDepositPolicy = "Deposit policy must be one of: NONE, ALLOWED, REQUIRED";
+            public const string DepositPercentRequired = "Deposit percent must be between 0 and 100 when a deposit is allowed or required";
         }
 
         // System configuration (clinic manager)
@@ -226,6 +228,15 @@ namespace OZE.Common.Constants
             public const string InvalidTime = "Value must be a time in HH:mm format.";
             public const string WorkTimeOrder = "Opening time must be earlier than closing time.";
             public const string ServiceCodeNotFound = "No active service has this code.";
+        }
+
+        // Fake clinic time (clinic manager, test servers only)
+        public static class ClinicClockMessage
+        {
+            public const string NotAllowed = "The clinic time can only be changed on a test server.";
+            public const string TimeRequired = "Please choose a date and time.";
+            public const string InvalidTime = "The date and time are not valid; use yyyy-MM-dd HH:mm.";
+            public const string InvalidMode = "The mode must be Frozen or Running.";
         }
 
         // Audit log, read only (clinic manager)
@@ -271,13 +282,15 @@ namespace OZE.Common.Constants
             public const string NotesRequiredWhenCostDiffers = "Please enter a note when the actual cost differs from the estimated cost.";
             // MSG66
             public const string InvalidActualCost = "Actual cost is invalid. Please check again.";
+            public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, a quantity from 1 to 1000 and a price that is not negative.";
+            public const string StageResultTooLong = "The treatment result is at most 2000 characters.";
             public const string ScheduledDateInvalid = "Scheduled date is invalid. Please check again.";
             // MSG67
             public const string NextStageNotFound = "Next treatment stage not found.";
             public const string OpenPlanExists = "This examination already has an open treatment plan.";
             public const string StagesRequired = "Please add at least one treatment stage.";
             public const string InvalidEstimatedCost = "Estimated cost is invalid. Please check again.";
-            public const string PlanNotEditable = "Only a draft, proposed, approved or in-progress treatment plan can be edited.";
+            public const string PlanNotEditable = "Only a draft or proposed treatment plan can be edited. A plan the patient agreed to is changed with a new version.";
             public const string PlanEditOnlyInExamination = "A plan the patient agreed to can only be changed while you are examining the patient.";
             public const string LockedStageChanged = "A session already done, in progress, booked or invoiced cannot be removed.";
             public const string OnlyDraftCanBeDeleted = "Only a draft treatment plan can be deleted.";
@@ -289,7 +302,10 @@ namespace OZE.Common.Constants
             public const string StageStillInProgress = "A treatment stage is still in progress. Please complete it before cancelling the plan.";
             public const string CancelReasonRequired = "Please enter the reason for cancelling the treatment plan.";
             public const string ExaminationIdRequired = "Examination id is required to create a treatment plan.";
-            public const string CannotCreateNewVersion = "Only proposed, approved, or in-progress treatment plans can be updated with a new version.";
+            public const string CannotCreateNewVersion = "Only an approved or in-progress treatment plan can be changed with a new version.";
+            public const string StageNotMovable = "A session already done or cancelled stays in the old version and cannot be changed.";
+            public const string PlanNotRejectable = "Only a treatment plan the patient has not agreed to yet can be rejected.";
+            public const string RejectReasonRequired = "Please enter the reason the patient did not agree to the treatment plan.";
             public const string StageAlreadyCompleted = "This treatment stage is already completed.";
             public const string StageNotCancellable = "Only a session not started yet can be cancelled.";
             public const string StageHasDeposit = "This session has a deposit. Refund it before cancelling the session.";
@@ -463,6 +479,7 @@ namespace OZE.Common.Constants
             public const string AddendumOriginalTooLong = "Original content cannot exceed 2000 characters";
             public const string NothingRecorded = "Please record at least a diagnosis or clinical notes before completing the examination";
             public const string PrescriptionNotFinalized = "Please finalize the prescription, or delete it, before completing the examination";
+            public const string PlanNotDecided = "The treatment plan of this examination is still a draft. Save the treatment plan or take every service out of it before completing the examination";
             public const string NotExaminingDoctor = "You can only work on the examinations you are performing";
             public const string AlreadyLocked = "This examination is already completed and locked, it can no longer be edited";
             public const string ChiefComplaintTooLong = "The reason for the visit is too long";
@@ -500,6 +517,7 @@ namespace OZE.Common.Constants
             public const string PrescriptionFinalized = "The prescription is finalized. Reopen it to change it";
             public const string PrescriptionNothingToFinalize = "Add at least one medication before finalizing the prescription";
             public const string FollowUpDateMustBeFuture = "Follow-up date must be in the future";
+            public const string FollowUpDateFull = "The doctor has no free time left on the follow-up date. Please pick another day";
             public const string FollowUpNotesTooLong = "Follow-up notes are too long";
             public const string FollowUpAppointmentAlreadyScheduled = "A follow-up appointment has already been scheduled for this examination";
             public const string FollowUpNotSet = "No follow-up date has been set for this examination";
@@ -704,6 +722,7 @@ namespace OZE.Common.Constants
             public const string RequestNotFound = "Refund request not found.";
             public const string ReasonRequired = "Please enter a reason.";
             public const string AmountInvalid = "Refund amount must be greater than 0.";
+            public const string RequestedAmountTooHigh = "The amount asked for cannot be more than the amount paid.";
             public const string TypeInvalid = "Request type must be one of: Refund, Adjustment.";
             public const string StatusInvalid = "Refund request status must be one of: Pending, Approved, Rejected, Processed.";
             public const string WorkDoneAmountRequired = "Work-done amount is required before approval.";
@@ -850,6 +869,8 @@ namespace OZE.Common.Constants
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
             public const string OptionInvalid = "Payment option must be FULL, PERIODS or DEPOSIT.";
             public const string OptionLocked = "The payment option of this plan has already been chosen and cannot be changed.";
+            public const string DepositRequiredByService = "A service of this plan requires a deposit, so the plan must be paid with a deposit.";
+            public const string DepositNotAllowed = "No service of this plan takes a deposit.";
             public const string OptionNotChosen = "Choose the payment option of the plan first.";
             public const string NoLines = "Add at least one item to the receipt.";
             public const string AmountInvalid = "Amount must be a whole number greater than 0.";
@@ -868,6 +889,16 @@ namespace OZE.Common.Constants
             public const string ReceiptSaved = "Receipt has been recorded.";
             public const string ReceiptConfirmed = "Receipt has been confirmed.";
             public const string ReceiptRejected = "Receipt has been rejected.";
+            public const string ReasonRequired = "Please enter a reason.";
+            public const string ReferenceRequired = "Enter the bank transaction code after checking the bank statement.";
+            public const string ReferenceUsed = "This bank transaction code has already been recorded on another receipt.";
+            public const string ReceiptNotVoidable = "Only a receipt already taken can be voided.";
+            public const string ShiftClosed = "The shift that took this receipt is closed. Report it to the manager.";
+            public const string ShiftStillOpen = "The shift that took this receipt is still open. Void it instead.";
+            public const string AlreadyReported = "This receipt has already been reported to the manager.";
+            public const string ReceiptVoided = "Receipt has been voided.";
+            public const string ReceiptReported = "The mistake has been reported to the manager.";
+            public const string StatusInvalid = "Receipt status must be CONFIRMED, PENDING, REJECTED or VOIDED.";
             public const string DebtAgeInvalid = "Debt age must be lt7, 7to30 or gt30.";
             public const string DebtDateRangeInvalid = "From date must be on or before to date.";
         }

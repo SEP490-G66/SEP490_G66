@@ -146,6 +146,57 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Once);
         }
 
+        // UTCID09 (N): the guest's gender, birth date, address and note are kept for the front desk
+        [Fact]
+        public async Task BookAsGuestAsync_ShouldKeepGuestDetailsAndNote()
+        {
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 501; saved = a; }).Returns(Task.CompletedTask);
+            var request = Guest();
+            request.Gender = "female";
+            request.DateOfBirth = new DateOnly(1995, 4, 12);
+            request.Address = " 12 Le Loi, Hue ";
+            request.Note = "Dau rang ham duoi";
+
+            await _service.BookAsGuestAsync(request);
+
+            saved!.Patient.Gender.Should().Be(PatientConstants.Gender.Female);
+            saved.Patient.DateOfBirth.Should().Be(new DateOnly(1995, 4, 12));
+            saved.Patient.Address.Should().Be("12 Le Loi, Hue");
+            saved.Notes.Should().Be("Dau rang ham duoi");
+        }
+
+        // UTCID10 (N): a walk-in record of the phone keeps what it has and gets what it was missing
+        [Fact]
+        public async Task BookAsGuestAsync_ShouldFillMissingDetails_OfWalkInRecord()
+        {
+            var walkIn = new Patient { Id = 77, FullName = "Nguyen Van A", PhoneNumber = Phone, Address = "Da Nang" };
+            _registrationRepoMock.Setup(r => r.FindUnlinkedPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { walkIn });
+            var request = Guest();
+            request.Gender = "Male";
+            request.DateOfBirth = new DateOnly(1990, 1, 1);
+            request.Address = "Hue";
+
+            await _service.BookAsGuestAsync(request);
+
+            walkIn.Gender.Should().Be(PatientConstants.Gender.Male);
+            walkIn.DateOfBirth.Should().Be(new DateOnly(1990, 1, 1));
+            walkIn.Address.Should().Be("Da Nang");
+            _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
+        }
+
+        // UTCID11 (B): a birth date after today is refused
+        [Fact]
+        public async Task BookAsGuestAsync_ShouldThrow_WhenBirthDateInFuture()
+        {
+            var request = Guest();
+            request.DateOfBirth = DateOnly.FromDateTime(ClinicClock.Today).AddDays(1);
+
+            var act = () => _service.BookAsGuestAsync(request);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PatientMessage.InvalidDateOfBirth);
+        }
+
         // UTCID02 (A): the phone number is not valid
         [Fact]
         public async Task BookAsGuestAsync_ShouldThrow_WhenPhoneInvalid()

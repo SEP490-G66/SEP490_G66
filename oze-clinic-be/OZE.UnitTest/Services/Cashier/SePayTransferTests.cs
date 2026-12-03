@@ -29,7 +29,7 @@ namespace OZE.UnitTest.Services.Cashier
             var cashier = new CashierService(_repo.Object, new Mock<ICashSessionRepository>().Object, new Mock<IAuditLogService>().Object);
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
-                [SePayConstants.BankCodeKey] = "MBBank",
+                [SePayConstants.BankCodeKey] = "TPBank",
                 [SePayConstants.AccountNumberKey] = "0123456789",
                 [SePayConstants.AccountNameKey] = "NHA KHOA OZE",
                 [SePayConstants.WebhookApiKeyKey] = "secret-key"
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.Cashier
         private static SePayWebhookRequest Transfer(decimal amount, string content = "CK PT261130123456 thanh toan", string type = "in") => new()
         {
             Id = 9001,
-            Gateway = "MBBank",
+            Gateway = "TPBank",
             TransferType = type,
             TransferAmount = amount,
             Content = content,
@@ -173,7 +173,7 @@ namespace OZE.UnitTest.Services.Cashier
             var account = _sePay.GetTransferAccount();
 
             account.Enabled.Should().BeTrue();
-            account.BankCode.Should().Be("MBBank");
+            account.BankCode.Should().Be("TPBank");
             account.AccountNumber.Should().Be("0123456789");
         }
     }

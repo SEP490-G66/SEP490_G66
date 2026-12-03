@@ -10,7 +10,7 @@ namespace OZE.Persistence.Configurations
         {
             builder.ToTable("TreatmentPlans", t =>
             {
-                t.HasCheckConstraint("CK_TreatmentPlans_Status", "[Status] IN ('Draft', 'Proposed', 'Approved', 'InProgress', 'Completed', 'Cancelled', 'Superseded')");
+                t.HasCheckConstraint("CK_TreatmentPlans_Status", "[Status] IN ('Draft', 'Proposed', 'Approved', 'InProgress', 'Completed', 'Cancelled', 'Superseded', 'Rejected')");
                 t.HasCheckConstraint("CK_TreatmentPlans_EstimatedTotalCost", "[EstimatedTotalCost] >= 0");
                 t.HasCheckConstraint("CK_TreatmentPlans_PaymentOption", "[PaymentOption] IS NULL OR [PaymentOption] IN ('FULL', 'PERIODS', 'DEPOSIT')");
                 t.HasCheckConstraint("CK_TreatmentPlans_DepositRate", "[DepositRate] IS NULL OR ([DepositRate] >= 0 AND [DepositRate] <= 100)");
@@ -26,6 +26,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.CancelledByUserId).HasMaxLength(450);
             builder.Property(x => x.PaymentOption).HasMaxLength(20);
             builder.Property(x => x.DepositRate).HasPrecision(5, 2);
+            builder.Property(x => x.DepositAmount).HasPrecision(18, 2);
             builder.Property(x => x.PaymentOptionChosenByUserId).HasMaxLength(450);
             builder.Property(x => x.RowVersion).IsRowVersion();
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");

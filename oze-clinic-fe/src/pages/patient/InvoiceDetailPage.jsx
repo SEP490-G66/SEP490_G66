@@ -5,8 +5,10 @@ import PageLoadState from "@/components/ui/PageLoadState";
 import StatusBadge from "@/components/ui/StatusBadge";
 import useAsync from "@/hooks/useAsync";
 import { getMyPaymentReceipts } from "@/services/patientBillingService";
+import { getMyRefundRequests } from "@/services/refundRequestService";
 import { parseRecordId } from "@/utils/medicalRecord";
 import { BOOKING_ERROR_CODE, PAYMENT_HISTORY_STATUS } from "@/utils/messages";
+import { REFUND_NAV_FLAG, buildRefundSearch, isOpenRefund } from "@/utils/refundRequest";
 import { ROUTES } from "@/utils/routes";
 
 const BACK = { to: ROUTES.PAYMENT_HISTORY, label: "Lịch sử thanh toán" };
@@ -15,6 +17,7 @@ const BACK = { to: ROUTES.PAYMENT_HISTORY, label: "Lịch sử thanh toán" };
 const InvoiceDetailPage = () => {
     const { invoiceId } = useParams();
     const { loading, error, value } = useAsync(() => getMyPaymentReceipts(), []);
+    const refundsState = useAsync(() => getMyRefundRequests().catch(() => null), []);
     let status = "ready";
     if (loading) status = "loading";
     else if (!error && value?.code === BOOKING_ERROR_CODE.PROFILE_NOT_FOUND) status = "unlinked";
@@ -33,6 +36,14 @@ const InvoiceDetailPage = () => {
     }
 
     const description = [receipt.date && `Tạo ngày ${receipt.date}`, receipt.title].filter(Boolean).join(" · ");
+    const requests = (refundsState.value?.success ? refundsState.value.data.items : []).filter((request) => request.invoiceId === receipt.id);
+    const refunds = requests.map((request) => ({
+        code: request.code,
+        href: ROUTES.REFUND_REQUESTS + buildRefundSearch({ request: request.code, q: "", status: [], sort: "new", page: null }),
+        requestedAmount: request.requestedAmount,
+        status: request.status,
+    }));
+    const canRefund = refundsState.value?.success && receipt.paid > 0 && !requests.some(isOpenRefund);
 
     return (
         <>
@@ -56,6 +67,8 @@ const InvoiceDetailPage = () => {
                     remaining: receipt.left,
                     payments: receipt.pays,
                 }}
+                refunds={refunds}
+                refundLink={canRefund ? { to: ROUTES.REFUND_REQUESTS, state: { [REFUND_NAV_FLAG]: true, createFor: receipt.id } } : null}
             />
         </>
     );

@@ -1,54 +1,66 @@
-import { Eye, Undo2 } from "lucide-react";
+import { Link } from "react-router-dom";
 import DataTable from "@/components/ui/DataTable";
-import IconLinkButton from "@/components/ui/IconLinkButton";
 import { cx } from "@/utils/cx";
 import { formatCurrency, formatDate } from "@/utils/format";
 
-const Dash = () => (
-    <>
-        <span aria-hidden="true" className="text-muted">
-            —
-        </span>
-        <span className="sr-only">Không còn</span>
-    </>
-);
+const Money = ({ value, tone }) => <span className={cx("num", tone ?? "text-ink")}>{formatCurrency(value)}</span>;
 
-// "Lịch sử thanh toán · Hoá đơn" tab (Figma 1243:4177). Rows still owing money are tinted.
-// invoices: [{ id, code, createdAt, content, amount, depositDeducted, remaining, status: { label, badge }, refundable }]
-// invoiceHref(invoice) links the eye button to the invoice detail; refundHref(invoice) to the refund request page.
-const InvoiceTable = ({ invoices = [], offset = 0, loading = false, labelledBy, empty = "Chưa có hoá đơn nào.", footer, invoiceHref, refundHref }) => {
+// "Lịch sử thanh toán · Hoá đơn": what was billed, paid and is still owed. Refund requests are followed on their own page.
+// invoices: [{ id, code, createdAt, services, plan, amount, paid, remaining, status: { label, badge }, canRefund }]
+// invoiceHref(invoice) opens the invoice; refundLink(invoice) = { to, state } to ask for one.
+const InvoiceTable = ({ invoices = [], labelledBy, empty = "Chưa có hoá đơn nào.", footer, invoiceHref, refundLink }) => {
     const columns = [
-        { key: "stt", label: "STT", hideStack: true, render: (_, index) => offset + index + 1 },
-        { key: "code", label: "Mã hoá đơn", primary: true, render: (invoice) => <span className="font-semibold text-ink">{invoice.code}</span> },
-        { key: "createdAt", label: "Ngày tạo", render: (invoice) => formatDate(invoice.createdAt) },
-        { key: "content", label: "Nội dung", block: true },
         {
-            key: "amount",
-            label: "Phải thanh toán",
-            align: "right",
+            key: "code",
+            label: "Hoá đơn",
+            primary: true,
+            className: "whitespace-nowrap",
             render: (invoice) => (
-                <div className="flex flex-col items-end">
-                    <span className="num font-semibold text-ink">{formatCurrency(invoice.amount)}</span>
-                    {invoice.depositDeducted > 0 && <span className="num text-caption text-muted">Đã trừ cọc {formatCurrency(invoice.depositDeducted)}</span>}
-                </div>
+                <>
+                    <span className="font-semibold text-ink">{invoice.code}</span>
+                    <span className="block text-caption text-muted">{formatDate(invoice.createdAt)}</span>
+                </>
             ),
         },
+        {
+            key: "content",
+            label: "Nội dung",
+            block: true,
+            className: "min-w-44",
+            render: (invoice) => (
+                <>
+                    <span className="font-semibold text-ink">{invoice.services[0] ?? invoice.plan}</span>
+                    {invoice.services.length > 1 && <span className="block text-caption text-muted">+{invoice.services.length - 1} dịch vụ khác</span>}
+                    {invoice.plan && <span className="block text-caption text-muted">{invoice.plan}</span>}
+                </>
+            ),
+        },
+        { key: "amount", label: "Phải thanh toán", align: "right", className: "whitespace-nowrap", render: (invoice) => <Money value={invoice.amount} /> },
+        { key: "paid", label: "Đã trả", align: "right", className: "whitespace-nowrap", render: (invoice) => <Money value={invoice.paid} /> },
         {
             key: "remaining",
             label: "Còn phải trả",
             align: "right",
-            render: (invoice) => (invoice.remaining > 0 ? <span className="num font-semibold text-danger">{formatCurrency(invoice.remaining)}</span> : <Dash />),
+            className: "whitespace-nowrap",
+            render: (invoice) => (invoice.remaining > 0 ? <span className="num font-semibold text-warning">{formatCurrency(invoice.remaining)}</span> : <span className="text-muted">—</span>),
         },
-        { key: "status", label: "Trạng thái", render: (invoice) => invoice.status && <span className={cx("badge", invoice.status.badge)}>{invoice.status.label}</span> },
+        { key: "status", label: "Trạng thái", className: "whitespace-nowrap", render: (invoice) => invoice.status && <span className={cx("badge", invoice.status.badge)}>{invoice.status.label}</span> },
         {
             key: "actions",
             label: "Thao tác",
             align: "right",
             actions: true,
+            className: "whitespace-nowrap",
             render: (invoice) => (
                 <div className="flex justify-end gap-2">
-                    <IconLinkButton icon={Eye} label={`Xem hoá đơn ${invoice.code}`} to={invoiceHref(invoice)} />
-                    {invoice.refundable && refundHref && <IconLinkButton icon={Undo2} label={`Yêu cầu hoàn tiền hoá đơn ${invoice.code}`} to={refundHref(invoice)} />}
+                    <Link to={invoiceHref(invoice)} className="btn btn-secondary h-8 px-3 text-sm">
+                        Chi tiết
+                    </Link>
+                    {invoice.canRefund && (
+                        <Link {...refundLink(invoice)} className="btn btn-secondary h-8 px-3 text-sm text-primary">
+                            Yêu cầu hoàn
+                        </Link>
+                    )}
                 </div>
             ),
         },
@@ -59,7 +71,6 @@ const InvoiceTable = ({ invoices = [], offset = 0, loading = false, labelledBy, 
             columns={columns}
             rows={invoices}
             labelledBy={labelledBy}
-            loading={loading}
             empty={empty}
             footer={footer}
             rowClassName={(invoice) => (invoice.remaining > 0 ? "bg-warning-soft/40" : undefined)}

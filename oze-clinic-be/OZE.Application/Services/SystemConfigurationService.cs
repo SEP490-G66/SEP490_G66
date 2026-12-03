@@ -39,7 +39,9 @@ namespace OZE.Application.Services
         public async Task<List<SystemConfigurationResponse>> GetAllAsync(CancellationToken cancellationToken = default)
         {
             var configs = await _repository.GetAllAsync(cancellationToken);
-            return configs.Select(ToResponse).ToList();
+            // The fake clinic time has its own block on the admin screen (ClinicClockService)
+            // The deposit rate is now set per service and variant; the old clinic-wide rate only serves plans chosen before
+            return configs.Where(x => x.ConfigKey != ConfigKeyConstants.FakeClock && x.ConfigKey != ConfigKeyConstants.PaymentDepositRate).Select(ToResponse).ToList();
         }
 
         public async Task<SystemConfigurationResponse> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
@@ -52,7 +54,7 @@ namespace OZE.Application.Services
         public async Task<SystemConfigurationResponse> UpdateAsync(string key, string? value, string userId, CancellationToken cancellationToken = default)
         {
             var config = await _repository.GetByKeyAsync(key?.Trim() ?? string.Empty, cancellationToken);
-            ConditionGuard.Ensure<NotFoundException>(config != null, ErrorConstants.SystemConfigMessage.NotFound);
+            ConditionGuard.Ensure<NotFoundException>(config != null && config.ConfigKey != ConfigKeyConstants.FakeClock, ErrorConstants.SystemConfigMessage.NotFound);
 
             var newValue = await ValidateAsync(config!, value, cancellationToken);
             if (newValue == config!.ConfigValue)

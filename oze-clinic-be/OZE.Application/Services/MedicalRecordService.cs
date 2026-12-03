@@ -248,18 +248,22 @@ namespace OZE.Application.Services
         private static PatientBookExaminationResponse ToBookExamination(OZE.Domain.Entities.Examination exam, List<OZE.Domain.Entities.TreatmentPlan> plans)
         {
             var date = exam.Appointment.AppointmentDate;
+            // The exam queue turn of this visit: its number and when the doctor actually started and finished
+            var turn = exam.Appointment.QueueEntries
+                .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled)
+                .OrderByDescending(q => q.CreatedAt)
+                .FirstOrDefault();
             return new PatientBookExaminationResponse
             {
                 Id = exam.Id,
                 AppointmentId = exam.AppointmentId,
-                QueueNumber = exam.Appointment.QueueEntries
-                    .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled)
-                    .OrderByDescending(q => q.CreatedAt)
-                    .Select(q => (int?)q.QueueNumber)
-                    .FirstOrDefault(),
+                QueueNumber = turn?.QueueNumber,
                 Date = date,
                 TimeSlotStart = exam.Appointment.TimeSlotStart,
                 TimeSlotEnd = exam.Appointment.TimeSlotEnd,
+                CheckInAt = exam.Appointment.CheckInAt,
+                StartedAt = turn?.StartedAt,
+                CompletedAt = turn?.CompletedAt,
                 DoctorName = exam.Doctor?.FullName,
                 Services = exam.Appointment.ServiceItems
                     .Select(i => i.Variant == null ? i.Service.ServiceName : $"{i.Service.ServiceName} · {i.Variant.VariantName}")
@@ -329,13 +333,28 @@ namespace OZE.Application.Services
                     EstimatedCost = s.EstimatedCost,
                     ScheduledDate = s.ScheduledDate,
                     ActualDate = s.ActualDate,
-                    Notes = s.Notes,
+                    Notes = SessionRecord(s),
                     ServiceId = s.ServiceId,
                     // The doctor given the session, else the one who made the plan
                     DoctorId = s.AssignedDoctorId ?? plan.CreatedByDoctorId
                 })
                 .ToList()
         };
+
+        // 1500000 -> "1.500.000"
+        private static string Money(decimal amount) => amount.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", ".");
+
+        // What the book shows of a session done: one line per procedure, the result, then the doctor's note
+        private static string? SessionRecord(OZE.Domain.Entities.TreatmentPlanStage stage)
+        {
+            var lines = stage.Procedures
+                .OrderBy(p => p.SortOrder)
+                .Select(p => $"• {p.Name} — {p.Quantity} {p.Unit.ToLowerInvariant()} × {Money(p.UnitPrice)} ₫ = {Money(p.Amount)} ₫")
+                .ToList();
+            if (!string.IsNullOrWhiteSpace(stage.Result)) lines.Add($"Kết quả: {stage.Result}");
+            if (!string.IsNullOrWhiteSpace(stage.Notes)) lines.Add(stage.Notes);
+            return lines.Count > 0 ? string.Join("\n", lines) : null;
+        }
 
         // AC5
         private async Task EnsureAccessAsync(string userId, int patientId)

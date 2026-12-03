@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using OZE.Common.Constants;
 using OZE.Common.Models.Base;
 
 namespace OZE.Common.Models
@@ -93,6 +94,12 @@ namespace OZE.Common.Models
         public string? Option { get; set; }
         // Fraction (0.3 = 30 %), only for DEPOSIT plans
         public decimal? DepositRate { get; set; }
+        // Deposit fixed when DEPOSIT was chosen; null on plans chosen before the deposit policy (DepositRate is used)
+        public decimal? DepositAmount { get; set; }
+        // From the deposit policy of the plan's services: NONE / ALLOWED / REQUIRED, the deposit it gives and why
+        public string DepositPolicy { get; set; } = DepositPolicyConstants.None;
+        public decimal SuggestedDeposit { get; set; }
+        public string? DepositPurpose { get; set; }
         // Clinic date the option was chosen; null until chosen
         public DateOnly? OptionChosenAt { get; set; }
         public long? InvoiceId { get; set; }
@@ -148,7 +155,50 @@ namespace OZE.Common.Models
         public string? ReceivedBy { get; set; }
         public string? ConfirmedBy { get; set; }
         public DateTimeOffset? ConfirmedAt { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public string? ConfirmedByUserId { get; set; }
         public List<CashierReceiptLineData> Lines { get; set; } = new();
+        // Why it was rejected or voided, who voided it and when
+        public string? Reason { get; set; }
+        public string? VoidedBy { get; set; }
+        public DateTimeOffset? VoidedAt { get; set; }
+        // Reported to the manager (shift already closed)
+        public string? Report { get; set; }
+        public DateTimeOffset? ReportedAt { get; set; }
+    }
+
+    // One row of "Quản lý phiếu thu": the receipt with its patient, what each line pays, and what the user may do now
+    public class CashierReceiptListItem : CashierReceiptData
+    {
+        public string PatientCode { get; set; } = string.Empty;
+        public string PatientName { get; set; } = string.Empty;
+        public decimal Total { get; set; }
+        public List<string> Items { get; set; } = new();
+        // The shift of whoever took the money is still open: the receptionist may void it; otherwise only report it
+        public bool ShiftOpen { get; set; }
+    }
+
+    public class CashierReceiptQuery
+    {
+        public DateOnly? Date { get; set; }
+        public string? Status { get; set; }
+        public string? Search { get; set; }
+    }
+
+    // Body of reject / void / report
+    public class CashierReceiptReasonRequest
+    {
+        [Required]
+        [MaxLength(500)]
+        public string Reason { get; set; } = string.Empty;
+    }
+
+    // Body of a confirmation by hand: the bank transaction code read on the statement
+    public class CashierConfirmReceiptRequest
+    {
+        [Required]
+        [MaxLength(100)]
+        public string TransactionReference { get; set; } = string.Empty;
     }
 
     public class CashierReceiptLineData
@@ -191,6 +241,8 @@ namespace OZE.Common.Models
         public string Status { get; set; } = string.Empty;
         // What is still running or owed: plan names, then dates of visits with money left
         public List<CashierOpenItem> Open { get; set; } = new();
+        // The first plan still waiting for its payment option (button "Thiết lập" on the list)
+        public long? SetupPlanId { get; set; }
     }
 
     // One row of Công nợ: the Thanh toán row plus since when the patient owes

@@ -102,14 +102,21 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
     const startParams = useMemo(() => (catalog ? toServiceParams(itemsFromAppointment(a, catalog), catalog) : null), [a, catalog]);
     const nextParams = useMemo(() => (catalog ? toServiceParams(items, catalog) : null), [catalog, items]);
     const servicesChanged = Boolean(startParams && nextParams && paramsKey(startParams) !== paramsKey(nextParams));
-    const slotQuery = useMemo(() => {
-        if (nextParams) return { serviceIds: nextParams.ServiceId, variantIds: nextParams.VariantId };
-        return {
-            serviceIds: (a.services ?? []).map((s) => s.serviceId),
-            variantIds: (a.services ?? []).flatMap((s) => (s.variantId ? [s.variantId] : [])),
-        };
-    }, [a.services, nextParams]);
+    // Unchanged services are not sent: the server reads them from the appointment (appointmentId below)
+    const slotQuery = useMemo(
+        () => (servicesChanged ? { serviceIds: nextParams.ServiceId, variantIds: nextParams.VariantId } : { serviceIds: [], variantIds: [] }),
+        [servicesChanged, nextParams],
+    );
     const slotQueryKey = `${slotQuery.serviceIds.join(",")}|${slotQuery.variantIds.join(",")}`;
+    // Another day, doctor or set of services: the picked time is cleared and the free times are loaded again. Reset while
+    // rendering (not in the effect) so the old times are never shown for the new choice.
+    const slotsKey = `${date}|${doctor}|${slotQueryKey}|${a.id}`;
+    const [slotsFor, setSlotsFor] = useState(slotsKey);
+    if (slotsFor !== slotsKey) {
+        setSlotsFor(slotsKey);
+        setSlotStart("");
+        setSlots({ loading: true, ok: true, items: [] });
+    }
 
     useEffect(() => {
         const controller = new AbortController();
@@ -139,21 +146,23 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
 
     useEffect(() => {
         let active = true;
-        setSlotStart("");
-        setSlots({ loading: true, ok: true, items: [] });
+        // The ids come from the key, so the lookup runs again only when they really change
+        const [serviceIds, variantIds] = slotQueryKey.split("|").map((ids) => (ids ? ids.split(",").map(Number) : []));
         getAvailableSlots(
             {
                 date,
                 doctorId: anyDoctor ? null : Number(doctor),
-                serviceIds: slotQuery.serviceIds,
-                variantIds: slotQuery.variantIds,
+                serviceIds,
+                variantIds,
+                // The appointment being moved: its own time is free and, with no new services, the server reads its services
+                appointmentId: a.id,
             },
             { skipErrorPage: true },
         ).then((result) => active && setSlots({ loading: false, ok: result.success, items: result.success && Array.isArray(result.data) ? result.data : [] }));
         return () => {
             active = false;
         };
-    }, [date, doctor, anyDoctor, slotQueryKey]);
+    }, [date, doctor, anyDoctor, slotQueryKey, a.id]);
 
     const doctorOptions = [...doctorList];
     if (a.doctorId && !doctorOptions.some((d) => d.id === String(a.doctorId))) doctorOptions.unshift({ id: String(a.doctorId), name: a.doctorName ?? "" });

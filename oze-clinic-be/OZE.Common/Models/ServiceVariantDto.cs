@@ -11,6 +11,9 @@ namespace OZE.Common.Models
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         public int DisplayOrder { get; set; }
+        public string DepositPolicy { get; set; } = "NONE";
+        public decimal? DepositPercent { get; set; }
+        public string? DepositPurpose { get; set; }
         public bool IsActive { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

@@ -38,6 +38,10 @@ namespace OZE.UnitTest.Services.Examinations
             _staffRepoMock
                 .Setup(r => r.GetByUserIdAsync(DoctorUserId))
                 .ReturnsAsync(new StaffProfile { Id = DoctorId, UserId = DoctorUserId });
+            // The doctor has free time on any follow-up day unless a test says otherwise
+            _appointmentServiceMock
+                .Setup(s => s.GetAvailableSlotsAsync(It.IsAny<AvailableSlotRequest>()))
+                .ReturnsAsync(new List<AvailableSlotResponse> { new() { DoctorId = DoctorId } });
         }
 
         protected Examination CreateTestExamination(int doctorId = DoctorId, string status = ExaminationConstants.InProgress)

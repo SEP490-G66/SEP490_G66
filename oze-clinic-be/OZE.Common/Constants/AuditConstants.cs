@@ -47,6 +47,8 @@ namespace OZE.Common.Constants
         public const string ReceiptRecorded = "RECEIPT_RECORDED";
         public const string ReceiptConfirmed = "RECEIPT_CONFIRMED";
         public const string ReceiptRejected = "RECEIPT_REJECTED";
+        public const string ReceiptVoided = "RECEIPT_VOIDED";
+        public const string ReceiptReported = "RECEIPT_REPORTED";
 
         public const string RefundRequested = "REFUND_REQUESTED";
         public const string RefundWorkDoneSet = "REFUND_WORK_DONE_SET";
@@ -81,6 +83,7 @@ namespace OZE.Common.Constants
         public const string ConsultationHandled = "CONSULTATION_HANDLED";
         public const string ConsultationEntity = "ConsultationRequest";
         public const string SystemConfigUpdated = "SYSTEM_CONFIG_UPDATED";
+        public const string ClinicClockChanged = "CLINIC_CLOCK_CHANGED";
         public const string SystemConfigEntity = "SystemConfiguration";
     }
 }

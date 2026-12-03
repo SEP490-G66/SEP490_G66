@@ -501,7 +501,6 @@ const toBulkBody = ({ staffId, from, to, group, skippedItems }) => ({
 const mapBulkPreviewItem = (item, rooms) => {
     const date = dateOnlyOf(item.scheduleDate);
     const start = hhmmOnly(item.shiftStart);
-    const end = hhmmOnly(item.shiftEnd);
     const slot = slotOfTime(`${start}:00`);
     const slotOption = slotOf(slot);
     const room =

@@ -110,5 +110,27 @@ namespace OZE.UnitTest.Services.Invoices
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.PaymentInvalid);
         }
+
+        // UTCID08 (N): the reason chosen and the amount asked for are kept; the provisional amount is still all that was paid
+        [Fact]
+        public async Task RequestAsync_ShouldKeepTheAmountAskedFor()
+        {
+            var result = await _service.RequestAsync(9, "patient-user",
+                new CreateRefundRequest { Reason = "Tra trung", ReasonCategory = " Thanh toán thừa ", RequestedAmount = 150000 });
+
+            result.Amount.Should().Be(400000);
+            result.RequestedAmount.Should().Be(150000);
+            result.ReasonCategory.Should().Be("Thanh toán thừa");
+        }
+
+        // UTCID09 (A): asking for more than was paid
+        [Fact]
+        public async Task RequestAsync_ShouldThrow_WhenAmountAskedIsMoreThanPaid()
+        {
+            var act = () => _service.RequestAsync(9, "patient-user",
+                new CreateRefundRequest { Reason = "Tra trung", RequestedAmount = 400001 });
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.RequestedAmountTooHigh);
+        }
     }
 }

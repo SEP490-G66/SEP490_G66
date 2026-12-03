@@ -2328,12 +2328,34 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("ReportNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTimeOffset?>("ReportedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReportedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("TransactionReference")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<long?>("TreatmentPlanStageId")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset?>("VoidedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("VoidedByUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 
@@ -2368,7 +2390,7 @@ namespace OZE.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_Payments_Purpose", "[Purpose] IN ('Deposit', 'Regular', 'Installment')");
 
-                            t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED')");
+                            t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED', 'VOIDED')");
                         });
                 });
 
@@ -2634,6 +2656,10 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ReasonCategory")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -2642,6 +2668,10 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal?>("RequestedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("RequestedByUserId")
                         .IsRequired()
@@ -2673,6 +2703,8 @@ namespace OZE.Persistence.Migrations
                     b.ToTable("RefundAdjustmentRequests", null, t =>
                         {
                             t.HasCheckConstraint("CK_RefundAdjustments_Amount", "[Amount] > 0");
+
+                            t.HasCheckConstraint("CK_RefundAdjustments_RequestedAmount", "[RequestedAmount] IS NULL OR [RequestedAmount] > 0");
 
                             t.HasCheckConstraint("CK_RefundAdjustments_Status", "[Status] IN ('Pending', 'Approved', 'Rejected', 'Processed')");
 
@@ -2750,6 +2782,21 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("datetimeoffset")
                         .HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
+                    b.Property<decimal?>("DepositPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("DepositPolicy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("NONE");
+
+                    b.Property<string>("DepositPurpose")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Description")
                         .HasColumnType("nvarchar(max)");
 
@@ -2805,6 +2852,10 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("Services", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Services_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
+
+                            t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED')");
+
                             t.HasCheckConstraint("CK_Services_ReferencePrice", "[ReferencePrice] >= 0");
 
                             t.HasCheckConstraint("CK_Services_RequiredRoomType", "[RequiredRoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
@@ -2823,6 +2874,21 @@ namespace OZE.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetimeoffset")
                         .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<decimal?>("DepositPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
+                    b.Property<string>("DepositPolicy")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("NONE");
+
+                    b.Property<string>("DepositPurpose")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<string>("Description")
                         .HasMaxLength(500)
@@ -2874,6 +2940,10 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("ServiceVariants", null, t =>
                         {
+                            t.HasCheckConstraint("CK_ServiceVariants_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
+
+                            t.HasCheckConstraint("CK_ServiceVariants_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED')");
+
                             t.HasCheckConstraint("CK_ServiceVariants_ReferencePrice", "[ReferencePrice] >= 0");
                         });
                 });
@@ -3168,6 +3238,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int>("CreatedByDoctorId")
                         .HasColumnType("int");
 
+                    b.Property<decimal?>("DepositAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<decimal?>("DepositRate")
                         .HasPrecision(5, 2)
                         .HasColumnType("decimal(5,2)");
@@ -3245,7 +3319,7 @@ namespace OZE.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_TreatmentPlans_PaymentOption", "[PaymentOption] IS NULL OR [PaymentOption] IN ('FULL', 'PERIODS', 'DEPOSIT')");
 
-                            t.HasCheckConstraint("CK_TreatmentPlans_Status", "[Status] IN ('Draft', 'Proposed', 'Approved', 'InProgress', 'Completed', 'Cancelled', 'Superseded')");
+                            t.HasCheckConstraint("CK_TreatmentPlans_Status", "[Status] IN ('Draft', 'Proposed', 'Approved', 'InProgress', 'Completed', 'Cancelled', 'Superseded', 'Rejected')");
                         });
                 });
 
@@ -3296,6 +3370,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("PerformedByDoctorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Result")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<DateOnly?>("ScheduledDate")
                         .HasColumnType("date");
 
@@ -3340,6 +3418,54 @@ namespace OZE.Persistence.Migrations
                             t.HasCheckConstraint("CK_TreatmentPlanStages_EstimatedCost", "[EstimatedCost] >= 0");
 
                             t.HasCheckConstraint("CK_TreatmentPlanStages_Status", "[StageStatus] IN ('Scheduled', 'InProgress', 'Completed', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentStageProcedure", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<long>("TreatmentPlanStageId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TreatmentPlanStageId", "SortOrder")
+                        .HasDatabaseName("IX_TreatmentStageProcedures_StageId");
+
+                    b.ToTable("TreatmentStageProcedures", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_TreatmentStageProcedures_Quantity", "[Quantity] >= 1");
+
+                            t.HasCheckConstraint("CK_TreatmentStageProcedures_UnitPrice", "[UnitPrice] >= 0");
                         });
                 });
 
@@ -4350,6 +4476,18 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("TreatmentPlan");
                 });
 
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentStageProcedure", b =>
+                {
+                    b.HasOne("OZE.Domain.Entities.TreatmentPlanStage", "TreatmentPlanStage")
+                        .WithMany("Procedures")
+                        .HasForeignKey("TreatmentPlanStageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_TreatmentStageProcedures_Stages");
+
+                    b.Navigation("TreatmentPlanStage");
+                });
+
             modelBuilder.Entity("OZE.Domain.Entities.UserRefreshToken", b =>
                 {
                     b.HasOne("OZE.Domain.Entities.ApplicationUser", "User")
@@ -4455,6 +4593,11 @@ namespace OZE.Persistence.Migrations
             modelBuilder.Entity("OZE.Domain.Entities.TreatmentPlan", b =>
                 {
                     b.Navigation("Stages");
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.TreatmentPlanStage", b =>
+                {
+                    b.Navigation("Procedures");
                 });
 #pragma warning restore 612, 618
         }

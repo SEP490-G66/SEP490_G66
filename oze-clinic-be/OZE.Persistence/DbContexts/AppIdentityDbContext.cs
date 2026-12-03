@@ -47,6 +47,7 @@ namespace OZE.Persistence.DbContexts
         public DbSet<ImagingCapture> ImagingCaptures => Set<ImagingCapture>();
         public DbSet<TreatmentPlan> TreatmentPlans => Set<TreatmentPlan>();
         public DbSet<TreatmentPlanStage> TreatmentPlanStages => Set<TreatmentPlanStage>();
+        public DbSet<TreatmentStageProcedure> TreatmentStageProcedures => Set<TreatmentStageProcedure>();
         public DbSet<ClinicalRecordAddendum> ClinicalRecordAddenda => Set<ClinicalRecordAddendum>();
 
         // Prescriptions

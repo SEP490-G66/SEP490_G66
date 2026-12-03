@@ -44,6 +44,8 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(s => s.Service)
                 .Include(x => x.Stages)
                     .ThenInclude(s => s.AssignedDoctor)
+                .Include(x => x.Stages)
+                    .ThenInclude(s => s.Procedures)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
@@ -179,6 +181,8 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(s => s.Service)
                 .Include(x => x.Stages)
                     .ThenInclude(s => s.AssignedDoctor)
+                .Include(x => x.Stages)
+                    .ThenInclude(s => s.Procedures)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
@@ -351,6 +355,11 @@ namespace OZE.Persistence.Repositories
                 .Select(x => x.TreatmentPlanStageId!.Value)
                 .Distinct()
                 .ToListAsync(cancellationToken);
+        }
+
+        public Task<List<Invoice>> GetTrackedPlanInvoicesAsync(long treatmentPlanId, CancellationToken cancellationToken = default)
+        {
+            return _context.Invoices.Where(x => x.TreatmentPlanId == treatmentPlanId).ToListAsync(cancellationToken);
         }
 
         // Stages go with the plan (cascade)

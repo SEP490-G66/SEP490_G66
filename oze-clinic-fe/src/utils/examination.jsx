@@ -75,7 +75,10 @@ export const CHART_TYPE = { ADULT: "adult", CHILD: "child" };
 export const icdName = icd10Name;
 
 // ---------- Step 3: treatment plan ----------
-// A planned service: { id, serviceId, name, status (PLAN_SERVICE_STATUS key), sessions: [session] }.
+// A planned service: { id, serviceId, name, status (PLAN_SERVICE_STATUS key), typeId (the service type chosen once for all
+// its sessions; "" = not chosen or a service without types), typeLocked (the type the patient booked: shown, not changed),
+// costManual (the doctor typed the service's cost: cost is that total, no longer the price list price), cost (that total),
+// sessions: [session] }. The same service, and the same type, can be in the plan more than once (e.g. two teeth).
 // A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (VND, null = not set), note, status (PLAN_SESSION_STATUS key),
 // doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
 
@@ -87,32 +90,71 @@ export const PLAN_SESSION_MAX_MINUTES = 600;
 // Total planned cost of some sessions (sessions without a cost count as 0).
 export const sessionsCost = (sessions) => sessions.reduce((total, session) => total + (Number.isFinite(session.cost) ? session.cost : 0), 0);
 
-// Cost per service and in total, for "Tóm tắt kế hoạch".
-export const planSummary = (services) => {
-    const perService = services.map((service) => ({ id: service.id, name: service.name, cost: sessionsCost(service.sessions) }));
-    return { perService, total: perService.reduce((total, service) => total + service.cost, 0) };
+// 3.000.000 over 3 sessions -> [1.000.000, 1.000.000, 1.000.000]; each share is rounded down to a thousand and what is
+// left goes to the last session, so the shares always add up to the total.
+export const splitCost = (total, count) => {
+    if (!Number.isFinite(total) || count < 1) return [];
+    const share = Math.floor(total / count / 1000) * 1000;
+    return Array.from({ length: count }, (_, index) => (index === count - 1 ? total - share * (count - 1) : share));
 };
 
-// Errors before the plan can be sent: every service needs a session; every session a content, a service type when the
-// service has types (typeOptionsOf), and a planned date that is not past and not before an earlier session's date
-// (the backend's rule, in treatment order across services). today: "yyyy-mm-dd" (clinic day).
-// Returns { services: { [serviceId]: message }, sessions: { [sessionId]: { title?, typeId?, date? } }, count }.
+// Price list price of a planned service: the price of its type when the service has types, else the service's own
+// price (null when unknown or no type chosen yet). typeOptions: the service's types; basePrice: the service's price.
+export const servicePrice = (service, typeOptions = [], basePrice = null) =>
+    typeOptions.length ? (typeOptions.find((option) => option.id === service.typeId)?.price ?? null) : (basePrice ?? null);
+
+// A session done, being done or cancelled keeps its cost
+const isFixedSession = (session) => Boolean(session.lockReason) || session.status === "done";
+
+// The cost of a service is planned for the service as a whole: the doctor's figure, else the price list price (null = not
+// known). Each stage still keeps a share of it (the backend bills and pays by stage), so the total less the fixed sessions'
+// costs is split evenly over the other sessions. A session is not a payment instalment.
+export const priceSessions = (service, price) => {
+    const total = service.costManual ? service.cost : price;
+    const open = service.sessions.filter((session) => !isFixedSession(session));
+    if (!open.length) return service;
+    const costs = total == null ? [] : splitCost(Math.max(0, total - sessionsCost(service.sessions.filter(isFixedSession))), open.length);
+    let next = 0;
+    return { ...service, sessions: service.sessions.map((session) => (isFixedSession(session) ? session : { ...session, cost: costs[next++] ?? null })) };
+};
+
+// True when the sessions' costs do not add up to the price list price (the doctor changed the service's cost)
+export const costsEdited = (sessions, price) => price == null || sessionsCost(sessions) !== price;
+
+// Cost per service and in total, and the number of sessions, for "Tóm tắt kế hoạch". Each cost is counted once: the
+// service's cost is the sum of its sessions' shares.
+export const planSummary = (services) => {
+    const perService = services.map((service) => ({ id: service.id, name: service.name, cost: sessionsCost(service.sessions), sessions: service.sessions.length }));
+    return {
+        perService,
+        total: perService.reduce((total, service) => total + service.cost, 0),
+        sessions: perService.reduce((total, service) => total + service.sessions, 0),
+    };
+};
+
+// Errors before the plan can be sent: every service needs a session and, when it has types (typeOptionsOf), a chosen type;
+// every session a content and a planned date that is not past and
+// not before an earlier session's date (the backend's rule, in treatment order across services). today: "yyyy-mm-dd".
+// Returns { services: { [id]: message }, types: { [id]: message }, sessions: { [sessionId]: { title?, date? } }, count }.
 export const validatePlan = (services, typeOptionsOf = () => [], today = "") => {
-    const errors = { services: {}, sessions: {}, count: 0 };
+    const errors = { services: {}, types: {}, sessions: {}, count: 0 };
     let previousDate = "";
     services.forEach((service) => {
         if (!service.sessions.length) {
             errors.services[service.id] = "Thêm ít nhất một buổi điều trị.";
             errors.count += 1;
         }
-        const hasTypes = typeOptionsOf(service).length > 0;
+        if (typeOptionsOf(service).length > 0 && !service.typeId) {
+            errors.types[service.id] = "Chọn loại dịch vụ.";
+            errors.count += 1;
+        }
         service.sessions.forEach((session) => {
             const sessionErrors = {};
-            if (!session.title.trim()) sessionErrors.title = "Nhập nội dung buổi.";
-            if (hasTypes && !session.typeId) sessionErrors.typeId = "Chọn loại dịch vụ.";
+            if (!session.title.trim()) sessionErrors.title = "Nhập nội dung điều trị.";
             const minutes = Number(session.duration);
             if (session.duration && (minutes < 1 || minutes > PLAN_SESSION_MAX_MINUTES)) sessionErrors.duration = `Thời lượng từ 1 đến ${PLAN_SESSION_MAX_MINUTES} phút.`;
-            if (session.date && session.status !== "done") {
+            // A session done, being done or cancelled keeps its date, even one already past
+            if (session.date && session.status !== "done" && !session.lockReason) {
                 if (today && session.date < today) sessionErrors.date = "Ngày dự kiến không được ở quá khứ.";
                 else if (previousDate && session.date < previousDate) sessionErrors.date = "Ngày dự kiến phải sau hoặc bằng ngày của buổi trước.";
             }
@@ -133,12 +175,30 @@ export const parseMoney = (text) => {
 };
 
 // ---------- Step 4: treatment ----------
-// A treatment item done today: { id, content, price (VND), createdAt (ISO) }.
+// A procedure done today (TreatmentStageProcedures): { id, name, unit (PROCEDURE_UNITS), quantity, unitPrice (VND), createdAt (ISO) }.
+// The doctor types it; it is not picked from the service catalog. Its amount is quantity × unitPrice.
 
-// Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number (1-based in its service) }.
+// Units a procedure is counted in (the backend accepts only these: TreatmentPlanConstants.ProcedureUnits)
+export const PROCEDURE_UNITS = ["Răng", "Hàm", "Lần", "Buổi", "Gói", "Trụ", "Phim", "Bộ", "Ống", "Cái"];
+export const PROCEDURE_LIMITS = { name: 300, quantity: 1000, result: 2000 };
+
+export const procedureAmount = (item) => (Number.isFinite(item.quantity) && Number.isFinite(item.unitPrice) ? item.quantity * item.unitPrice : 0);
+
+// "Chi phí thực tế" of the session: the sum of its procedures' amounts
+export const proceduresTotal = (items) => items.reduce((total, item) => total + procedureAmount(item), 0);
+
+// Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number
+// (1-based in its service), sessionCount (of its service), service }.
 export const planSessionList = (services) =>
     services.flatMap((service, serviceIndex) =>
-        service.sessions.map((session, sessionIndex) => ({ ...session, serviceName: service.name, serviceIndex: serviceIndex + 1, number: sessionIndex + 1 }))
+        service.sessions.map((session, sessionIndex) => ({
+            ...session,
+            serviceName: service.name,
+            serviceIndex: serviceIndex + 1,
+            number: sessionIndex + 1,
+            sessionCount: service.sessions.length,
+            service,
+        }))
     );
 
 // Sessions done out of all planned sessions (today's counts once it is finished, not while in progress).
@@ -158,11 +218,6 @@ export const currentTreatmentSessionId = (plan, draft) => {
     return sessions.find((session) => session.status !== "done")?.id ?? "";
 };
 
-// Starting list of a new draft: today's session as one item, with its planned cost.
-export const initialTreatmentItems = (session) =>
-    session ? [{ id: `item-${session.id}`, content: session.title, price: session.cost ?? 0, createdAt: new Date().toISOString() }] : [];
-
-export const treatmentItemsTotal = (items) => items.reduce((total, item) => total + (Number.isFinite(item.price) ? item.price : 0), 0);
 
 // ---------- Step 5: prescription ----------
 // A prescribed medicine, as PrescriptionItems (F-EXM-06): { id, medicationName, dosage ("625mg"), frequency ("Ngày 2 lần"),

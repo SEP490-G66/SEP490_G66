@@ -44,6 +44,8 @@ export const toPayment = (payment, receiptId) => ({
     date: clinicDate(payment.paidAt),
     amount: toNumber(payment.amount),
     method: methodLabel(payment.paymentMethod),
+    receiptCode: payment.receiptCode ?? null,
+    refunded: payment.paymentStatus === "REFUNDED",
 });
 
 export const toRefund = (refund, receiptDate) => ({

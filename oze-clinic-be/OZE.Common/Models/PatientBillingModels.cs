@@ -95,6 +95,9 @@ namespace OZE.Common.Models
 
         /// <summary>Thời điểm giao dịch được thực hiện thành công.</summary>
         public DateTimeOffset? PaidAt { get; set; }
+
+        /// <summary>Mã phiếu thu lễ tân in cho giao dịch (nếu có).</summary>
+        public string? ReceiptCode { get; set; }
     }
 
     /// <summary>
@@ -215,6 +218,9 @@ namespace OZE.Common.Models
 
         /// <summary>Tên giai đoạn kế hoạch tương ứng (nếu thuộc kế hoạch điều trị).</summary>
         public string? StageName { get; set; }
+
+        /// <summary>Buổi điều trị của dòng này (nếu thuộc kế hoạch), để ghép hoá đơn với từng buổi.</summary>
+        public long? TreatmentPlanStageId { get; set; }
     }
 }
 

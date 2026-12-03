@@ -54,6 +54,8 @@ const useRefundRequestNavigation = () => {
     const [load, setLoad] = useState({ id: 1, status: "loading", data: null, source: "nav" });
     const [ui, setUi] = useReducer(mergeUi, { searchInput: rawQuery.q, popover: null, drawerOpen: false, createOpen: false, sending: false, uncertain: false, live: null });
     const [createdCode, setCreatedCode] = useState(null);
+    // The invoice picked on the payment history ("Yêu cầu hoàn"); the form opens with it once the page is ready
+    const [createFor, setCreateFor] = useState(() => (Number.isSafeInteger(location.state?.createFor) ? location.state.createFor : null));
     const [navEvent, setNavEvent] = useState(() => ({
         key: location.key,
         kind: "enter",
@@ -161,6 +163,11 @@ const useRefundRequestNavigation = () => {
         };
     }, [load.id, load.status]);
 
+    useEffect(() => {
+        if (load.status !== "ready" || !createFor || ui.createOpen) return;
+        setUi({ createOpen: true, popover: null, drawerOpen: false });
+    }, [load.status, createFor, ui.createOpen]);
+
     useLayoutEffect(() => {
         const restoration = window.history.scrollRestoration;
         window.history.scrollRestoration = "manual";
@@ -266,6 +273,7 @@ const useRefundRequestNavigation = () => {
     const openCreate = () => setUi({ createOpen: true, popover: null, drawerOpen: false });
 
     const closeCreate = () => {
+        setCreateFor(null);
         const uncertain = ui.uncertain;
         setUi({ createOpen: false, sending: false, uncertain: false });
         if (uncertain) {
@@ -283,6 +291,7 @@ const useRefundRequestNavigation = () => {
     const onInvoicesLoaded = (list) => setLoad((current) => (current.status === "ready" ? { ...current, data: { ...current.data, invoices: list } } : current));
 
     const onCreated = (result) => {
+        setCreateFor(null);
         const record = result?.data;
         const valid = Boolean(record) && CODE_PATTERN.test(String(record.code ?? ""));
         setUi({ createOpen: false, sending: false, uncertain: false, live: valid ? REFUND_REQUEST_TEXT.CREATED_STATUS(record.code) : null });
@@ -304,6 +313,7 @@ const useRefundRequestNavigation = () => {
         load,
         requests,
         invoices,
+        createFor,
         view,
         ui,
         setUi,

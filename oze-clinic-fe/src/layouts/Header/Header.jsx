@@ -49,7 +49,8 @@ const isMouse = (event) => event.pointerType === "mouse";
 
 const isCurrentPath = (to, pathname) => matchPath({ path: to, end: true }, pathname) !== null;
 
-const getMenuItems = (list) => Array.from(list?.querySelectorAll('[role="menuitem"]') ?? []);
+// Items of this menu only, not those of a submenu inside it
+const getMenuItems = (list) => Array.from(list?.querySelectorAll(':scope > li > [role="menuitem"]') ?? []);
 
 const focusItem = (list, target) => {
     const menuItems = getMenuItems(list);
@@ -57,13 +58,20 @@ const focusItem = (list, target) => {
     item?.focus();
 };
 
-const toServiceItems = (services) => [
-    ...services.map((service) => ({
-        key: `service-${service.slug}`,
-        label: service.name,
-        to: getServiceDetailRoute(service.slug),
-    })),
-];
+// Each service with its types ("loại dịch vụ"); a service without types has no submenu
+const toServiceItems = (services) =>
+    services.map((service) => {
+        const to = getServiceDetailRoute(service.slug);
+        return {
+            key: `service-${service.slug}`,
+            label: service.name,
+            to,
+            children: (service.types ?? []).map((type) => ({ key: `variant-${type.id}`, label: type.name, to: `${to}#variant-${type.id}` })),
+        };
+    });
+
+const MENU_ITEM_CLASS = "flex min-h-control items-center gap-2 rounded-lg px-3 py-2 text-label transition-colors duration-150 hover:bg-primary-soft hover:text-primary";
+const MENU_PANEL_CLASS = "z-40 min-w-60 rounded-xl border border-border bg-canvas p-2 shadow-lg";
 
 const startOfDay = (time) => new Date(time).setHours(0, 0, 0, 0);
 
@@ -153,7 +161,37 @@ const NavMenu = ({ id, label, to, items, open, onOpenChange, alignEnd = false })
     const focusTargetRef = useRef(null);
     const closeTimerRef = useRef(null);
     const hoveringRef = useRef(false);
+    // The item whose submenu (types of a service) is open, shown to the right of the menu
+    const [subKey, setSubKey] = useState(null);
+    const subRef = useRef(null);
+    const shownSubKey = open ? subKey : null;
     const active = (to && isCurrentPath(to, pathname)) || items.some((item) => isCurrentPath(item.to, pathname));
+
+    const openSub = (item, focusFirst = false) => {
+        setSubKey(item.children?.length ? item.key : null);
+        if (focusFirst && item.children?.length) requestAnimationFrame(() => focusItem(subRef.current, "first"));
+    };
+
+    const closeSubToParent = () => {
+        const key = subKey;
+        setSubKey(null);
+        listRef.current?.querySelector(`:scope > li[data-key="${key}"] > [role="menuitem"]`)?.focus();
+    };
+
+    const handleSubKeyDown = (event) => {
+        const subItems = getMenuItems(subRef.current);
+        const index = subItems.indexOf(document.activeElement);
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            event.stopPropagation();
+            const step = event.key === "ArrowDown" ? 1 : -1;
+            subItems[(index + step + subItems.length) % subItems.length]?.focus();
+        } else if (event.key === "ArrowLeft" || event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            closeSubToParent();
+        }
+    };
 
     const clearCloseTimer = () => {
         clearTimeout(closeTimerRef.current);
@@ -198,7 +236,10 @@ const NavMenu = ({ id, label, to, items, open, onOpenChange, alignEnd = false })
         if (!isMouse(event)) return;
         hoveringRef.current = false;
         clearCloseTimer();
-        closeTimerRef.current = setTimeout(() => onOpenChange(false), HOVER_CLOSE_DELAY_MS);
+        closeTimerRef.current = setTimeout(() => {
+            onOpenChange(false);
+            setSubKey(null);
+        }, HOVER_CLOSE_DELAY_MS);
     };
 
     const handleButtonClick = () => {
@@ -238,6 +279,14 @@ const NavMenu = ({ id, label, to, items, open, onOpenChange, alignEnd = false })
         const index = menuItems.indexOf(document.activeElement);
 
         switch (event.key) {
+            case "ArrowRight": {
+                const item = items.find((entry) => entry.key === document.activeElement?.closest("li")?.dataset.key);
+                if (item?.children?.length) {
+                    event.preventDefault();
+                    openSub(item, true);
+                }
+                break;
+            }
             case "ArrowDown":
                 event.preventDefault();
                 menuItems[(index + 1) % menuItems.length]?.focus();
@@ -295,25 +344,58 @@ const NavMenu = ({ id, label, to, items, open, onOpenChange, alignEnd = false })
                 onKeyDown={handleMenuKeyDown}
                 className={cx(
                     alignEnd ? "right-0" : "left-0",
-                    "absolute top-full z-40 -mt-1 min-w-60 rounded-xl border border-border bg-canvas p-2 shadow-lg transition-[opacity,translate,visibility] duration-200 ease-out",
-                    items.length > 6 && "grid w-max grid-cols-2 gap-x-2 lg:grid-cols-3",
+                    MENU_PANEL_CLASS,
+                    "absolute top-full -mt-1 transition-[opacity,translate,visibility] duration-200 ease-out",
                     open ? "visible translate-y-0 opacity-100" : "pointer-events-none invisible -translate-y-1 opacity-0",
                 )}
             >
-                {items.map((item) => (
-                    <li key={item.key} role="none">
-                        <NavLink
-                            to={item.to}
-                            end
-                            role="menuitem"
-                            tabIndex={-1}
-                            onClick={() => onOpenChange(false)}
-                            className={({ isActive }) => cx("flex min-h-control items-center rounded-lg px-3 py-2 text-label transition-colors duration-150 hover:bg-primary-soft hover:text-primary", isActive ? "font-medium text-primary" : "text-ink")}
-                        >
-                            {item.label}
-                        </NavLink>
-                    </li>
-                ))}
+                {items.map((item) => {
+                    const hasSub = Boolean(item.children?.length);
+                    const subOpen = hasSub && shownSubKey === item.key;
+                    return (
+                        // Not positioned: the submenu is placed against the whole menu, so both start at the same height
+                        <li key={item.key} role="none" data-key={item.key} onPointerEnter={(event) => isMouse(event) && openSub(item)}>
+                            <NavLink
+                                to={item.to}
+                                end
+                                role="menuitem"
+                                tabIndex={-1}
+                                aria-haspopup={hasSub || undefined}
+                                aria-expanded={hasSub ? subOpen : undefined}
+                                onClick={() => onOpenChange(false)}
+                                className={({ isActive }) =>
+                                    cx(MENU_ITEM_CLASS, hasSub && "justify-between", subOpen && "bg-primary-soft text-primary", isActive ? "font-medium text-primary" : "text-ink")
+                                }
+                            >
+                                {item.label}
+                                {hasSub && <ChevronRight className="size-4 shrink-0 opacity-60" aria-hidden="true" />}
+                            </NavLink>
+                            {subOpen && (
+                                <ul
+                                    ref={subRef}
+                                    role="menu"
+                                    aria-label={item.label}
+                                    onKeyDown={handleSubKeyDown}
+                                    className={cx(MENU_PANEL_CLASS, "absolute -top-px", alignEnd ? "right-full" : "left-full")}
+                                >
+                                    {item.children.map((child) => (
+                                        <li key={child.key} role="none">
+                                            <Link
+                                                to={child.to}
+                                                role="menuitem"
+                                                tabIndex={-1}
+                                                onClick={() => onOpenChange(false)}
+                                                className={cx(MENU_ITEM_CLASS, "text-ink")}
+                                            >
+                                                {child.label}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );
@@ -811,20 +893,11 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
     const openMenuId = openMenu?.key === location.key ? openMenu.id : null;
     const drawerOpen = drawerKey === location.key;
 
-    // The drawer and screens under xl group the services under "Dịch vụ"; wider screens show each service as its own tab
-    const servicesEntry = { key: "services", label: TEXT.SERVICES, to: ROUTES.SERVICES, items: serviceItems };
-    const serviceTabs = menuServices.map((service) => {
-        const to = getServiceDetailRoute(service.slug);
-        return {
-            key: `service-${service.slug}`,
-            label: service.name,
-            to,
-            items: service.types.length ? service.types.map((type) => ({ key: `variant-${type.id}`, label: type.name, to: `${to}#variant-${type.id}` })) : null,
-            wide: true,
-        };
-    });
-    const homeEntry = { key: "home", label: TEXT.HOME, to: ROUTES.HOME, end: true };
-    const tailEntries = [
+    // "Dịch vụ" lists the services; hovering one with types shows them in a second menu on its right
+    const navEntries = [
+        { key: "home", label: TEXT.HOME, to: ROUTES.HOME, end: true },
+        { key: "services", label: TEXT.SERVICES, to: ROUTES.SERVICES, items: serviceItems },
+        { key: "book", label: TEXT.BOOK_APPOINTMENT, to: ROUTES.BOOK_APPOINTMENT },
         { key: "about-us", label: TEXT.ABOUT_US, items: ABOUT_ITEMS },
         { key: "contact", label: TEXT.CONTACT, to: ROUTES.CONTACT },
     ];
@@ -910,10 +983,10 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
                             )}
                         </div>
                     ) : null}
-                    <ul className={cx("hidden h-full min-w-0 flex-1 items-center justify-center gap-1 md:flex", signedIn ? "2xl:gap-1.5" : "xl:gap-1.5 2xl:gap-3")}>
-                        {tabEntries.map((entry, index) =>
+                    <ul className="hidden h-full min-w-0 flex-1 items-center justify-center gap-1 md:flex xl:gap-3">
+                        {navEntries.map((entry, index) =>
                             entry.items ? (
-                                <li key={entry.key} className={cx("relative flex h-full items-center", entry.narrow && narrowClass, entry.wide && wideClass)}>
+                                <li key={entry.key} className="relative flex h-full items-center">
                                     <NavMenu
                                         id={`${entry.key}-menu`}
                                         label={entry.label}
@@ -921,11 +994,11 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
                                         items={entry.items}
                                         open={openMenuId === entry.key}
                                         onOpenChange={setMenuOpen(entry.key)}
-                                        alignEnd={index >= tabEntries.length - 4}
+                                        alignEnd={index >= navEntries.length - 2}
                                     />
                                 </li>
                             ) : (
-                                <li key={entry.key} className={cx("flex h-full items-center", entry.wide && wideClass)}>
+                                <li key={entry.key} className="flex h-full items-center">
                                     <NavLink to={entry.to} end={entry.end} className={NAV_LINK_CLASS}>
                                         {entry.label}
                                     </NavLink>

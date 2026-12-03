@@ -11,7 +11,7 @@ export const OPTION = { FULL: "FULL", PERIODS: "PERIODS", DEPOSIT: "DEPOSIT" };
 export const METHOD = { CASH: "CASH", BANK_TRANSFER: "BANK_TRANSFER", QR_TRANSFER: "QR_TRANSFER" };
 export const METHODS = Object.values(METHOD);
 export const PAY_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
-export const RECEIPT_STATUS = { CONFIRMED: "CONFIRMED", PENDING: "PENDING", REJECTED: "REJECTED" };
+export const RECEIPT_STATUS = { CONFIRMED: "CONFIRMED", PENDING: "PENDING", REJECTED: "REJECTED", VOIDED: "VOIDED" };
 export const LINE = { DEPOSIT: "DEPOSIT", FULL: "FULL", PERIOD: "PERIOD", VISIT_SERVICE: "VISIT_SERVICE" };
 export const PERIOD_STATUS = {
     NOT_YET: "NOT_YET",
@@ -22,7 +22,7 @@ export const PERIOD_STATUS = {
     DUE: "DUE",
 };
 // In the order the status column picks the first one that applies
-export const PATIENT_STATUS = { OWED: "OWED", PENDING: "PENDING", REFUND: "REFUND", UPCOMING: "UPCOMING", SETTLED: "SETTLED" };
+export const PATIENT_STATUS = { SETUP: "SETUP", OWED: "OWED", PENDING: "PENDING", REFUND: "REFUND", UPCOMING: "UPCOMING", SETTLED: "SETTLED" };
 export const PATIENT_STATUS_ORDER = Object.values(PATIENT_STATUS);
 // Loại on the Ghi nhận thu tiền picker
 export const COLLECT_KIND = { VISIT: "VISIT", PLAN: "PLAN" };
@@ -40,7 +40,12 @@ export const parseMoney = (text) => {
     return digits ? Number(digits) : 0;
 };
 
-export const depositRequiredOf = (plan) => (plan.option === OPTION.DEPOSIT && plan.depositRate > 0 ? Math.round(plan.planPrice * plan.depositRate) : 0);
+// Mirrors CashierCalculator.DepositRequired: the amount fixed when DEPOSIT was chosen, else (older plans) the rate of the price
+export const depositRequiredOf = (plan) => {
+    if (plan.option !== OPTION.DEPOSIT) return 0;
+    if (plan.depositAmount > 0) return plan.depositAmount;
+    return plan.depositRate > 0 ? Math.round(plan.planPrice * plan.depositRate) : 0;
+};
 
 // Lines of the receipts in the given statuses, flattened with the receipt they belong to
 const linesOf = (receipts, statuses) =>
@@ -250,6 +255,7 @@ export const computePatient = (patient, { plans, visits, receipts }, today) => {
     const lastVisit = visitDates.length ? visitDates.sort().at(-1) : null;
 
     const statuses = [];
+    if (planViews.some((p) => p.option === null)) statuses.push(PATIENT_STATUS.SETUP);
     if (owedHeld > 0) statuses.push(PATIENT_STATUS.OWED);
     if (pending > 0) statuses.push(PATIENT_STATUS.PENDING);
     if (refundable > 0) statuses.push(PATIENT_STATUS.REFUND);

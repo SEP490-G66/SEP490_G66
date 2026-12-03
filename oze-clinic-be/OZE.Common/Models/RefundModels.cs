@@ -10,6 +10,11 @@ namespace OZE.Common.Models
         public string Reason { get; set; } = string.Empty;
 
         public long? PaymentId { get; set; }
+
+        [MaxLength(100)]
+        public string? ReasonCategory { get; set; }
+
+        public decimal? RequestedAmount { get; set; }
     }
 
     /// <summary>Thiết lập chi phí công việc đã hoàn thành để tính tiền hoàn.</summary>
@@ -45,6 +50,8 @@ namespace OZE.Common.Models
         public decimal Amount { get; set; }
         public decimal? WorkDoneAmount { get; set; }
         public string Reason { get; set; } = string.Empty;
+        public string? ReasonCategory { get; set; }
+        public decimal? RequestedAmount { get; set; }
         public string Status { get; set; } = string.Empty;
         public string RequestedByUserId { get; set; } = string.Empty;
         public string? ApprovedByUserId { get; set; }
@@ -68,6 +75,13 @@ namespace OZE.Common.Models
         public long InvoiceId { get; set; }
 
         [Required]
+        [MaxLength(100)]
+        public string ReasonCategory { get; set; } = string.Empty;
+
+        [Range(1, double.MaxValue)]
+        public decimal RequestedAmount { get; set; }
+
+        [Required]
         [MaxLength(1000)]
         public string Reason { get; set; } = string.Empty;
     }
@@ -87,6 +101,8 @@ namespace OZE.Common.Models
         public decimal? RefundAmount { get; set; }
         public decimal? WorkDoneAmount { get; set; }
         public string Reason { get; set; } = string.Empty;
+        public string? ReasonCategory { get; set; }
+        public decimal? RequestedAmount { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? RejectionReason { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
@@ -105,5 +121,7 @@ namespace OZE.Common.Models
         public DateTimeOffset InvoiceDate { get; set; }
         public string? DoctorName { get; set; }
         public decimal PaidAmount { get; set; }
+        public decimal FinalAmount { get; set; }
+        public decimal RemainingAmount { get; set; }
     }
 }

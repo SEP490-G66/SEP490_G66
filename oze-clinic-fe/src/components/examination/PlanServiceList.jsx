@@ -1,9 +1,11 @@
-import { useId, useState } from "react";
-import { newPlanSession } from "@/utils/examination";
+import { useState } from "react";
+import ConfirmActionDialog from "@/components/billing/ConfirmActionDialog";
+import { newPlanSession, priceSessions } from "@/utils/examination";
 import ClinicalExamSection from "./ClinicalExamSection";
 import PlanServiceItem from "./PlanServiceItem";
+import PlanServicePicker from "./PlanServicePicker";
 
-// A catalog service put in the plan by the doctor, with one empty session to fill in
+// A catalog service (and type) put in the plan by the doctor, with one empty session to fill in
 const newPlanService = (entry) => {
     const stamp = Date.now();
     return {
@@ -12,22 +14,29 @@ const newPlanService = (entry) => {
         name: entry.name,
         status: "notStarted",
         added: true,
+        typeId: entry.typeId ?? "",
+        costManual: false,
+        cost: null,
         sessions: [newPlanSession(`session-${entry.serviceId}-${stamp}`)],
     };
 };
 
-// "Kế hoạch điều trị theo dịch vụ": the services to treat, in treatment order, each with its sessions. It starts with the
-// services the patient booked; the doctor adds others from the catalog when the examination finds more to treat.
-// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price }];
-// catalog: [{ serviceId, name }] the services that can be added (the ones already in the plan are left out of the list);
+const isFixed = (session) => session.status === "done" || Boolean(session.lockReason);
+// Something typed in a session that taking the service out would lose
+const hasContent = (service) => service.sessions.some((session) => session.title.trim() || session.note.trim() || session.date);
+
+// "Kế hoạch điều trị theo dịch vụ": the services the doctor decides to treat after the examination, in treatment order,
+// each with its sessions. A new plan starts with the services the patient booked as a suggestion: the doctor keeps, changes
+// or takes them out, and adds others from the catalog (PlanServicePicker).
+// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price }]; priceOf(service) -> its price list
+// price (null = unknown); groupNameOf(service) -> the service's own name. The cost is planned per service (see
+// priceSessions): the price list price, or the figure the doctor types.
+// catalog / catalogFailed: the services that can be added, or the catalog could not be loaded.
 // expandedIds: the services shown open (each opens and closes on its own; onToggle(serviceId) flips one).
 // errors: result of validatePlan (shown after a submit attempt).
-// onChange receives the whole updated services list (reordered, services or sessions added / edited / removed);
-// onAdd(service) after a service is added, so the page can open it.
-const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedIds = [], errors, onToggle, onChange, onAdd }) => {
-    const pickerId = useId();
-    const [choice, setChoice] = useState("");
-    const available = catalog.filter((entry) => !services.some((service) => service.serviceId === entry.serviceId));
+// onChange receives the whole updated services list; onAdd(service) after a service is added, so the page can open it.
+const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, typeOptionsOf, priceOf, groupNameOf, expandedIds = [], errors, onToggle, onChange, onAdd }) => {
+    const [removing, setRemoving] = useState(null);
 
     const move = (index, offset) => {
         const next = [...services];
@@ -35,8 +44,44 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
         onChange(next);
     };
 
-    const updateSessions = (serviceId, update) =>
-        onChange(services.map((service) => (service.id === serviceId ? { ...service, sessions: update(service.sessions) } : service)));
+    // A change to one service; its sessions' shares of the cost are worked out again
+    const updateService = (serviceId, update) =>
+        onChange(
+            services.map((service) => {
+                if (service.id !== serviceId) return service;
+                const next = update(service);
+                return priceSessions(next, priceOf(next));
+            }),
+        );
+
+    const changeType = (serviceId, typeId) =>
+        updateService(serviceId, (service) => ({
+            ...service,
+            typeId,
+            // Another type has another price: the cost follows the price list again
+            costManual: false,
+            cost: null,
+            sessions: service.sessions.map((session) => (session.lockReason ? session : { ...session, typeId })),
+        }));
+
+    // An empty field goes back to the price list price
+    const changeCost = (serviceId, cost) => updateService(serviceId, (service) => ({ ...service, costManual: cost != null, cost }));
+
+    const moveSession = (serviceId, index, offset) =>
+        updateService(serviceId, (service) => {
+            const sessions = [...service.sessions];
+            [sessions[index], sessions[index + offset]] = [sessions[index + offset], sessions[index]];
+            return { ...service, sessions };
+        });
+
+    const addService = (entry) => {
+        const service = newPlanService(entry);
+        const priced = priceSessions(service, priceOf(service));
+        onChange([...services, priced]);
+        onAdd?.(priced);
+    };
+
+    const removeService = (service) => onChange(services.filter((item) => item.id !== service.id));
 
     const addService = () => {
         const entry = available.find((item) => String(item.serviceId) === choice);
@@ -54,7 +99,7 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
             bodyClassName="flex flex-col gap-3"
         >
             {services.length === 0 ? (
-                <p className="py-2 text-center text-muted">Chưa có dịch vụ nào. Chọn dịch vụ cần điều trị từ danh mục bên dưới.</p>
+                <p className="py-2 text-center text-muted">Chưa có dịch vụ nào. Thêm dịch vụ cần điều trị từ danh mục bên dưới.</p>
             ) : (
                 <ol className="flex flex-col gap-3">
                     {services.map((service, index) => (
@@ -63,9 +108,12 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
                             index={index}
                             service={service}
                             typeOptions={typeOptionsOf(service)}
+                            price={priceOf(service)}
+                            groupName={groupNameOf(service)}
                             expanded={expandedIds.includes(service.id)}
                             errors={{
                                 service: errors?.services?.[service.id],
+                                type: errors?.types?.[service.id],
                                 sessions: Object.fromEntries(service.sessions.filter((session) => errors?.sessions?.[session.id]).map((session) => [session.id, errors.sessions[session.id]])),
                             }}
                             canMoveUp={index > 0}
@@ -73,42 +121,48 @@ const PlanServiceList = ({ services = [], catalog = [], typeOptionsOf, expandedI
                             onToggle={() => onToggle(service.id)}
                             onMoveUp={() => move(index, -1)}
                             onMoveDown={() => move(index, 1)}
-                            // Only a service the doctor added, before any of its sessions is done; a booked one stays
+                            // Booked or added, a service is taken out only before any of its sessions is done or started
                             onRemove={
-                                service.added && !service.sessions.some((session) => session.status === "done" || session.lockReason)
-                                    ? () => onChange(services.filter((item) => item.id !== service.id))
-                                    : undefined
+                                service.sessions.some(isFixed) ? undefined : () => (hasContent(service) ? setRemoving(service) : removeService(service))
                             }
-                            onAddSession={() => updateSessions(service.id, (sessions) => [...sessions, newPlanSession(`session-${Date.now()}`)])}
+                            onChangeType={(typeId) => changeType(service.id, typeId)}
+                            onChangeCost={(cost) => changeCost(service.id, cost)}
+                            onAddSession={() =>
+                                updateService(service.id, (current) => ({
+                                    ...current,
+                                    sessions: [...current.sessions, { ...newPlanSession(`session-${Date.now()}`), typeId: current.typeId ?? "" }],
+                                }))
+                            }
                             onChangeSession={(sessionId, changes) =>
-                                updateSessions(service.id, (sessions) => sessions.map((session) => (session.id === sessionId ? { ...session, ...changes } : session)))
+                                updateService(service.id, (current) => ({
+                                    ...current,
+                                    sessions: current.sessions.map((session) => (session.id === sessionId ? { ...session, ...changes } : session)),
+                                }))
                             }
-                            onRemoveSession={(sessionId) => updateSessions(service.id, (sessions) => sessions.filter((session) => session.id !== sessionId))}
+                            onMoveSession={(sessionIndex, offset) => moveSession(service.id, sessionIndex, offset)}
+                            onRemoveSession={(sessionId) =>
+                                updateService(service.id, (current) => ({ ...current, sessions: current.sessions.filter((session) => session.id !== sessionId) }))
+                            }
                         />
                     ))}
                 </ol>
             )}
-            {available.length > 0 && (
-                <div className="flex flex-wrap items-end gap-2">
-                    <div className="field min-w-0 flex-1">
-                        <label htmlFor={pickerId} className="label">
-                            Thêm dịch vụ điều trị
-                        </label>
-                        <select id={pickerId} className="input" value={choice} onChange={(event) => setChoice(event.target.value)}>
-                            <option value="">Chọn dịch vụ…</option>
-                            {available.map((entry) => (
-                                <option key={entry.serviceId} value={entry.serviceId}>
-                                    {entry.name}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
-                    <button type="button" className="btn btn-secondary" disabled={!choice} onClick={addService}>
-                        + Thêm dịch vụ
-                    </button>
-                </div>
+            <PlanServicePicker catalog={catalog} typeOptionsOf={typeOptionsOf} priceOf={priceOf} failed={catalogFailed} onPick={addService} />
+            {removing && (
+                <ConfirmActionDialog
+                    title="Bỏ dịch vụ khỏi kế hoạch?"
+                    description={groupNameOf(removing)}
+                    body={["Các buổi điều trị đã lập của dịch vụ này (", `${removing.sessions.length} buổi`, ") sẽ bị bỏ cùng dịch vụ."]}
+                    closeLabel="Giữ lại"
+                    submitLabel="Bỏ dịch vụ"
+                    danger
+                    onClose={() => setRemoving(null)}
+                    onSubmit={() => {
+                        removeService(removing);
+                        setRemoving(null);
+                    }}
+                />
             )}
-            <p className="text-caption text-muted">Dịch vụ bệnh nhân đăng ký có sẵn trong kế hoạch; thêm dịch vụ khác khi khám phát hiện thêm bệnh cần điều trị.</p>
         </ClinicalExamSection>
     );
 };

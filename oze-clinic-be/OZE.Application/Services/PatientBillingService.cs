@@ -174,7 +174,8 @@ namespace OZE.Application.Services
                         UnitPrice = item.UnitPrice,
                         Quantity = item.Quantity,
                         Amount = item.Amount,
-                        StageName = item.TreatmentPlanStage?.StageName
+                        StageName = item.TreatmentPlanStage?.StageName,
+                        TreatmentPlanStageId = item.TreatmentPlanStageId
                     }).ToList(),
                 Payments = ToPayments(invoice),
                 Refunds = ToRefunds(invoice)
@@ -215,7 +216,8 @@ namespace OZE.Application.Services
                     Amount = payment.Amount,
                     PaymentMethod = payment.PaymentMethod,
                     PaymentStatus = payment.PaymentStatus,
-                    PaidAt = payment.PaidAt ?? payment.CreatedAt
+                    PaidAt = payment.PaidAt ?? payment.CreatedAt,
+                    ReceiptCode = payment.ReceiptCode
                 }).ToList();
 
         private static List<PatientRefundRequestResponse> ToRefunds(Invoice invoice) =>

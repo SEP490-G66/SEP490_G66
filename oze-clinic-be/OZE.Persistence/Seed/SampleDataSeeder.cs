@@ -37,6 +37,12 @@ namespace OZE.Persistence.Seed
             logger.LogInformation("Service catalog synced: {Services} services, {Variants} variants.",
                 ServiceRows.Length, VariantRows.Length);
 
+            var addedReceptionShifts = await EnsureReceptionWeekAsync(db);
+            logger.LogInformation("Reception week checked: {Count} shifts added.", addedReceptionShifts);
+
+            var addedDoctorShifts = await EnsureFullDayDoctorsAsync(db);
+            logger.LogInformation("Full-day doctors checked: {Count} shifts added.", addedDoctorShifts);
+
             if (await userManager.FindByEmailAsync(MarkerEmail) != null)
             {
                 logger.LogInformation("Sample data already seeded, skipped.");
@@ -142,6 +148,137 @@ namespace OZE.Persistence.Seed
             new(Ha, -3, 0, null, "Hội thảo chuyên môn", LeaveRequestConstants.Approved, Huy, null, 10, "14:30"),
             new(Hang, -4, 2, A, "Việc cá nhân", LeaveRequestConstants.Approved, Ngoc, null, 5, "11:00"),
         };
+
+        // Receptionists who work both shifts every weekday of the current week (test environment)
+        private static readonly string[] FullDayReceptionists = { "mai.lt@oze.vn", "hang.vt@oze.vn" };
+
+        // Runs on every start: from today to Friday of this week, each of them gets the morning and the afternoon shift
+        // at the front desk where it is missing. Nothing is changed or removed, so running it again adds nothing.
+        private static async Task<int> EnsureReceptionWeekAsync(AppIdentityDbContext db)
+        {
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
+            var friday = today.AddDays(DayOfWeek.Friday - today.DayOfWeek);
+            if (friday < today)
+            {
+                return 0;
+            }
+
+            var staff = await db.StaffProfiles
+                .Where(s => s.IsActive && FullDayReceptionists.Contains(s.User.Email!))
+                .Select(s => s.Id)
+                .ToListAsync();
+            if (staff.Count == 0)
+            {
+                return 0;
+            }
+
+            var existing = await db.StaffSchedules
+                .Where(s => staff.Contains(s.StaffProfileId) && s.ScheduleDate >= today && s.ScheduleDate <= friday)
+                .Select(s => new { s.StaffProfileId, s.ScheduleDate, s.ShiftStart, s.ShiftEnd })
+                .ToListAsync();
+            // A shift already there that overlaps the one to add (any start, e.g. a whole-day shift) counts as taken
+            bool Taken(int staffId, DateOnly date, TimeOnly start, TimeOnly end) =>
+                existing.Any(s => s.StaffProfileId == staffId && s.ScheduleDate == date && s.ShiftStart < end && start < s.ShiftEnd);
+            var shifts = new[] { (Start: new TimeOnly(8, 0), End: new TimeOnly(12, 0)), (Start: new TimeOnly(13, 0), End: new TimeOnly(17, 0)) };
+            var now = ClinicClock.UtcNow;
+            var added = 0;
+
+            for (var date = today; date <= friday; date = date.AddDays(1))
+            {
+                foreach (var staffId in staff)
+                {
+                    foreach (var shift in shifts.Where(s => !Taken(staffId, date, s.Start, s.End)))
+                    {
+                        db.StaffSchedules.Add(new StaffSchedule
+                        {
+                            StaffProfileId = staffId,
+                            RoomId = null,
+                            ScheduleDate = date,
+                            ShiftStart = shift.Start,
+                            ShiftEnd = shift.End,
+                            Assignment = "Phòng tiếp tân",
+                            CreatedAt = now
+                        });
+                        added++;
+                    }
+                }
+            }
+
+            await db.SaveChangesAsync();
+            return added;
+        }
+
+        // Demo day where every doctor already working gets both shifts, so booking shows slots from morning to afternoon
+        private static readonly DateOnly FullDayDoctorsDate = new(2026, 12, 1);
+
+        // Runs on every start: on FullDayDoctorsDate, a doctor who works only the morning or only the afternoon in a
+        // treatment room gets the other shift, in the same room when it is free, else in another free treatment room.
+        // Doctors on approved leave that day are left alone; nothing is changed or removed, so a second run adds nothing.
+        private static async Task<int> EnsureFullDayDoctorsAsync(AppIdentityDbContext db)
+        {
+            var date = FullDayDoctorsDate;
+            if (date < DateOnly.FromDateTime(ClinicClock.Today))
+            {
+                return 0;
+            }
+
+            var treatmentRooms = await db.Rooms
+                .Where(r => r.Status == "Active" && (r.RoomType == RoomTypeConstants.GeneralTreatment || r.RoomType == RoomTypeConstants.MinorSurgery))
+                .OrderBy(r => r.Id)
+                .Select(r => r.Id)
+                .ToListAsync();
+            var dayShifts = await db.StaffSchedules
+                .Where(s => s.ScheduleDate == date)
+                .Select(s => new { s.StaffProfileId, s.RoomId, s.ShiftStart, s.ShiftEnd })
+                .ToListAsync();
+            var onLeave = await db.LeaveRequests
+                .Where(l => l.LeaveDate == date && l.Status == LeaveRequestConstants.Approved)
+                .Select(l => l.StaffProfileId)
+                .ToListAsync();
+
+            var shifts = new[] { (Start: new TimeOnly(8, 0), End: new TimeOnly(12, 0)), (Start: new TimeOnly(13, 0), End: new TimeOnly(17, 0)) };
+            var taken = dayShifts.Select(s => (Staff: s.StaffProfileId, Room: s.RoomId, Start: s.ShiftStart, End: s.ShiftEnd)).ToList();
+            bool StaffBusy(int staffId, TimeOnly start, TimeOnly end) => taken.Any(s => s.Staff == staffId && s.Start < end && start < s.End);
+            bool RoomBusy(int roomId, TimeOnly start, TimeOnly end) => taken.Any(s => s.Room == roomId && s.Start < end && start < s.End);
+
+            var doctors = dayShifts
+                .Where(s => s.RoomId.HasValue && treatmentRooms.Contains(s.RoomId.Value) && !onLeave.Contains(s.StaffProfileId))
+                .GroupBy(s => s.StaffProfileId)
+                .Select(g => (StaffId: g.Key, RoomId: g.First().RoomId!.Value))
+                .OrderBy(d => d.StaffId)
+                .ToList();
+            var now = ClinicClock.UtcNow;
+            var added = 0;
+
+            foreach (var doctor in doctors)
+            {
+                foreach (var shift in shifts.Where(x => !StaffBusy(doctor.StaffId, x.Start, x.End)))
+                {
+                    int? roomId = !RoomBusy(doctor.RoomId, shift.Start, shift.End)
+                        ? doctor.RoomId
+                        : treatmentRooms.Where(r => !RoomBusy(r, shift.Start, shift.End)).Select(r => (int?)r).FirstOrDefault();
+                    if (roomId == null)
+                    {
+                        continue;
+                    }
+
+                    db.StaffSchedules.Add(new StaffSchedule
+                    {
+                        StaffProfileId = doctor.StaffId,
+                        RoomId = roomId,
+                        ScheduleDate = date,
+                        ShiftStart = shift.Start,
+                        ShiftEnd = shift.End,
+                        CreatedAt = now
+                    });
+                    taken.Add((doctor.StaffId, roomId, shift.Start, shift.End));
+                    added++;
+                }
+            }
+
+            await db.SaveChangesAsync();
+            return added;
+        }
 
         // Catalog laid out like the clinic website menu: each menu heading is a service and the items under it are its
         // variants. DV001 keeps RequiredRoomType null so the auto-added exam does not occupy a room or block the main

@@ -2,7 +2,7 @@ import api from "./api";
 import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
-import { icdName, newPlanSession, validatePlan } from "../utils/examination";
+import { costsEdited, icdName, newPlanSession, priceSessions, servicePrice, sessionsCost, validatePlan } from "../utils/examination";
 import { formatClock, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
@@ -27,6 +27,10 @@ const MESSAGES = [
     [/Patient is not in the waiting queue|not WAITING|is not waiting/i, "Bệnh nhân không còn trong hàng chờ."],
     [/already has an appointment in service|another .*in service/i, "Đang có bệnh nhân trong phòng. Kết thúc lượt khám trước khi gọi người tiếp theo."],
     [/off duty|not on shift|start your shift/i, "Bạn chưa bắt đầu ca làm. Bấm “Bắt đầu ca” trước khi khám."],
+    [/treatment plan of this examination is still a draft/i, "Kế hoạch điều trị còn là bản nháp. Bấm Lưu kế hoạch điều trị, hoặc bỏ hết dịch vụ khỏi kế hoạch, trước khi kết thúc lượt khám."],
+    [/can only be changed while you are examining/i, "Chỉ sửa được kế hoạch đã lưu khi đang khám bệnh nhân."],
+    [/Only an approved or in-progress treatment plan can be changed with a new version/i, "Kế hoạch đã kết thúc hoặc đã được thay bằng bản mới. Tải lại trang để xem."],
+    [/stays in the old version and cannot be changed|already done, in progress, booked or invoiced cannot be removed/i, "Buổi đã làm hoặc đang làm không thay đổi được. Tải lại trang rồi thử lại."],
     [/at least one diagnosis|clinical notes/i, "Cần ít nhất một chẩn đoán hoặc ghi chú lâm sàng trước khi kết thúc lượt khám."],
     [/draft prescription|finalize the prescription, or delete it/i, "Đơn thuốc nháp còn thuốc: chốt hoặc xoá đơn trước khi kết thúc."],
     [/prescription is finalized/i, "Đơn thuốc đã được chốt. Mở lại đơn để sửa."],
@@ -48,13 +52,16 @@ const MESSAGES = [
     [/Scheduled date is invalid/i, "Ngày dự kiến không hợp lệ: không được ở quá khứ và phải theo thứ tự các buổi."],
     [/at least one treatment stage/i, "Thêm ít nhất một buổi điều trị."],
     [/Estimated cost is invalid/i, "Chi phí dự kiến không hợp lệ."],
-    [/Only a draft or proposed treatment plan can be edited/i, "Kế hoạch đã được bệnh nhân đồng ý, không sửa được nữa."],
+    [/Only a draft or proposed treatment plan can be edited/i, "Kế hoạch đã được lưu, bấm Sửa kế hoạch để tạo phiên bản mới."],
     [/already has an invoice/i, "Kế hoạch đã có hoá đơn, không sửa được nữa."],
     [/already has an open treatment plan/i, "Lượt khám này đã có kế hoạch điều trị. Tải lại trang để xem."],
     [/not available for booking|Service not found/i, "Có dịch vụ trong kế hoạch không còn hoạt động."],
     [/treatment stage is listed more than once/i, "Một buổi điều trị bị lặp. Tải lại trang rồi thử lại."],
     [/Only a draft treatment plan can be proposed|Only a proposed treatment plan can be approved/i, "Trạng thái kế hoạch vừa thay đổi. Tải lại trang rồi thử lại."],
-    [/plan is not approved/i, "Bệnh nhân chưa đồng ý kế hoạch điều trị. Quay lại bước Lập kế hoạch để xác nhận."],
+    [/Each procedure needs a name/i, "Thủ thuật chưa hợp lệ: cần tên (tối đa 300 ký tự), đơn vị tính trong danh sách, số lượng từ 1 đến 1.000 và đơn giá không âm."],
+    [/treatment result is at most/i, "Kết quả điều trị tối đa 2.000 ký tự."],
+    [/no free time left on the follow-up date/i, "Ngày tái khám vừa hết chỗ trống. Chọn ngày khác."],
+    [/plan is not approved/i, "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch và bấm Lưu kế hoạch điều trị."],
     [/earlier stage is not completed/i, "Còn buổi điều trị trước chưa hoàn thành."],
     [/stage because it is not scheduled|stage because it is not in progress|plan is not in progress/i, "Buổi điều trị này đã kết thúc hoặc chưa bắt đầu. Tải lại trang để xem."],
     [/note when the actual cost differs/i, "Chi phí khác dự kiến: cần có ghi chú cho buổi điều trị."],
@@ -102,6 +109,9 @@ const state = {
     planSaves: new Map(), // examinationId → the plan save on its way (saves of one plan run one after another)
     types: new Map(), // serviceId → [{ id, name, price }]: the service's variants ("Loại dịch vụ")
     catalog: [], // [{ serviceId, name }]: the services a doctor can add to a plan (all bookable ones but the check-up)
+    catalogFailed: false, // the service list could not be loaded (the picker says so; a reload tries again)
+    names: new Map(), // serviceId → the service's own name ("Nha khoa tổng quát"), shown under the type's name
+    prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
     followUpsBooked: new Set(),
 };
 
@@ -147,25 +157,29 @@ const shortDate = (value) => (value ? getClinicDateTimeParts(value).date : "");
 // The general check-up is the visit itself, so it gets no treatment plan line.
 const isCheckup = (service) => /khám tổng quát/i.test(service.name ?? "");
 
-// A first session of a booked service, with the type the patient chose ("Trám răng" of "Nha khoa tổng quát") and its price
-const bookedSession = (id, service) => {
-    const typeId = service.variantId ? String(service.variantId) : "";
-    const type = typeId ? typesOf(service.serviceId).find((option) => option.id === typeId) : null;
-    return { ...newPlanSession(id), typeId, cost: type ? type.price : null };
-};
+// Price list price of a planned service (its type's price, or the service's own price when it has no types)
+const priceOf = (service) => servicePrice(service, typesOf(service.serviceId), state.prices.get(service.serviceId));
 
+// A booked service with one first session. The type the patient chose ("Trám răng" of "Nha khoa tổng quát") is the
+// type of the whole service and is not changed; the session costs the price list price.
 const planFromServices = (item, doctorName) => ({
     code: `KH${String(item.appointmentId).padStart(6, "0")}`,
     doctorName,
     services: item.services
         .filter((service) => !isCheckup(service))
-        .map((service, index) => ({
-            id: `plan-${service.serviceId}-${index}`,
-            serviceId: service.serviceId,
-            name: service.name,
-            status: "notStarted",
-            sessions: [bookedSession(`session-${service.serviceId}-${index}-1`, service)],
-        })),
+        .map((service, index) => {
+            const typeId = service.variantId ? String(service.variantId) : "";
+            const planned = {
+                id: `plan-${service.serviceId}-${index}`,
+                serviceId: service.serviceId,
+                name: service.name,
+                status: "notStarted",
+                typeId,
+                typeLocked: Boolean(typeId),
+                sessions: [{ ...newPlanSession(`session-${service.serviceId}-${index}-1`), typeId }],
+            };
+            return priceSessions(planned, priceOf(planned));
+        }),
 });
 
 const localOf = (item, doctorName = "") => {
@@ -186,19 +200,29 @@ const localOf = (item, doctorName = "") => {
 
 const TYPE_LINE = "Loại: ";
 const PLAN_OPEN_STATUSES = ["Draft", "Proposed", "Approved", "InProgress"];
-const PLAN_EDITABLE_STATUSES = ["Draft", "Proposed", "Approved", "InProgress"];
+const PLAN_EDITABLE_STATUSES = ["Draft", "Proposed"];
+// An agreed plan is changed with a new version (POST treatmentplans/{id}/versions)
+const PLAN_AGREED_STATUSES = ["Approved", "InProgress"];
+// The patient did not agree to the plan made in this visit; it stays on the visit, read-only
+const PLAN_REJECTED = "Rejected";
+// Every session done: shown read-only, no new plan is suggested in its place
+const PLAN_COMPLETED = "Completed";
+const STAGE_OPEN_STATUSES = ["Scheduled", "InProgress"];
 
 // The variants of every bookable service (GET api/appointments/bookable-services), loaded once, and the services the
 // doctor can add to a plan: what the examination finds may need a service the patient did not book
 const loadPlanTypes = async () => {
     if (state.types.size) return;
     const response = await call(() => api.get("/api/appointments/bookable-services"));
+    state.catalogFailed = !response.success;
     if (!response.success) return;
     for (const service of response.data ?? []) {
+        state.names.set(service.serviceId, service.serviceName);
         state.types.set(
             service.serviceId,
             (service.variants ?? []).map((variant) => ({ id: String(variant.variantId), name: variant.variantName, price: Number(variant.referencePrice) || 0 })),
         );
+        state.prices.set(service.serviceId, Number(service.referencePrice) || 0);
         if (!service.isMandatory && !isCheckup({ name: service.serviceName })) state.catalog.push({ serviceId: service.serviceId, name: service.serviceName });
     }
 };
@@ -222,18 +246,33 @@ const serviceStatusOf = (sessions, stages) => {
     return sessions.some((session) => session.status === "done") || stages.some((stage) => stage.stageStatus === "InProgress") ? "inProgress" : "notStarted";
 };
 
-// The backend's plan as the screen shows it: services in the order of their first stage, then the registered services
-// the plan does not have yet (one empty session each, as a new plan).
+// The backend's plan as the screen shows it: one planned service per run of stages of the same service and type, in stage
+// order (the same service and type planned twice in a row reads as one line: a stage has no other field to tell them
+// apart). The services the patient booked but the doctor left out of the saved plan are not added back.
 const planFromApi = (plan, item, doctorName) => {
     const base = planFromServices(item, doctorName);
     const services = [];
     const stagesOf = new Map();
     for (const stage of [...plan.stages].sort((a, b) => a.stageNumber - b.stageNumber)) {
-        let service = services.find((entry) => entry.serviceId === stage.serviceId);
+        const described = readDescription(stage.serviceId, stage.description);
+        const booked = base.services.find((entry) => entry.serviceId === stage.serviceId);
+        // No type saved yet: the type the patient booked for this service
+        const typeId = described.typeId || booked?.typeId || "";
+        // A new line when the service or the type changes from the stage before
+        const last = services[services.length - 1];
+        let service = last && last.serviceId === stage.serviceId && last.typeId === typeId ? last : null;
         if (!service) {
             // added: the doctor put it in the plan, the patient did not book it (it can be taken out again)
-            const added = !base.services.some((entry) => entry.serviceId === stage.serviceId);
-            service = { id: `plan-${stage.serviceId}`, serviceId: stage.serviceId, name: stage.serviceName ?? "", sessions: [], ...(added && { added }) };
+            const isBooked = Boolean(booked) && (!booked.typeLocked || booked.typeId === typeId) && !services.some((entry) => entry.serviceId === stage.serviceId);
+            service = {
+                id: `plan-stage-${stage.id}`,
+                serviceId: stage.serviceId,
+                name: stage.serviceName ?? "",
+                typeId,
+                typeLocked: isBooked && booked.typeLocked,
+                sessions: [],
+                ...(!isBooked && { added: true }),
+            };
             services.push(service);
             stagesOf.set(service.id, []);
         }
@@ -248,41 +287,49 @@ const planFromApi = (plan, item, doctorName) => {
             id: sessionId,
             title: stage.stageName ?? "",
             ...described,
-            typeId: described.typeId || bookedTypeId,
+            typeId,
             date: stage.scheduledDate ?? "",
             duration: stage.durationMinutes ? String(stage.durationMinutes) : "",
             cost: stage.estimatedCost == null ? null : Number(stage.estimatedCost),
             status: stage.stageStatus === "Completed" ? "done" : "pending",
-            // Done, being done, booked or invoiced: kept as it is when the agreed plan is changed
+            // Done or cancelled (stays in the old version) or being done (moves as it is): not changed in a new version
             lockReason:
                 stage.stageStatus === "Completed"
                     ? "Đã làm"
                     : stage.stageStatus === "InProgress"
                       ? "Đang làm"
-                      : stage.invoiced
-                        ? "Đã thu tiền"
-                        : stage.appointmentId
-                          ? "Đã có lịch hẹn"
-                          : null,
+                      : stage.stageStatus === "Cancelled"
+                        ? "Đã huỷ"
+                        : null,
             // "" = the planning doctor; a session given to another doctor keeps that doctor's id
             doctorId: stage.assignedDoctorId && stage.assignedDoctorId !== plan.createdByDoctorId ? String(stage.assignedDoctorId) : "",
         });
     }
-    for (const service of services) service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
-    const missing = base.services.filter((entry) => !services.some((service) => service.serviceId === entry.serviceId));
+    for (const service of services) {
+        service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
+        // A cost other than the price list price is the doctor's: it stays when sessions are added or removed
+        service.costManual = costsEdited(service.sessions, priceOf(service));
+        service.cost = service.costManual ? sessionsCost(service.sessions) : null;
+    }
     return {
         code: `KH${String(plan.treatmentPlanId).padStart(6, "0")}`,
         doctorName: plan.createdByDoctorName ?? doctorName,
         planId: plan.treatmentPlanId,
         status: plan.status,
-        services: [...services, ...missing],
+        ...(plan.status === PLAN_REJECTED && { rejectReason: plan.cancellationReason ?? "" }),
+        services,
     };
 };
 
 // The plan made in this visit (ExaminationDetailResponse lists the plans of the examination), or null
 const loadPlan = async (examinationId) => {
     const visit = await call(() => api.get(`/api/medical-records/examinations/${examinationId}`));
-    const summary = (visit.success ? (visit.data?.treatmentPlans ?? []) : []).find((plan) => PLAN_OPEN_STATUSES.includes(plan.status));
+    const plans = visit.success ? (visit.data?.treatmentPlans ?? []) : [];
+    // The plan being worked on, else the one finished in this visit (its last session done here), else a rejected one
+    const summary =
+        plans.find((plan) => PLAN_OPEN_STATUSES.includes(plan.status)) ??
+        plans.find((plan) => plan.status === PLAN_COMPLETED) ??
+        plans.find((plan) => plan.status === PLAN_REJECTED);
     if (!summary) return null;
     const detail = await call(() => api.get(`/api/treatmentplans/${summary.id}`));
     if (!detail.success) return null;
@@ -542,15 +589,14 @@ export const getExamRecord = async (id) => {
     const local = localOf(item);
     // The plan saved in this visit; until there is one, the draft made from the registered services
     if (savedPlan) local.plan = planFromApi(savedPlan, item, local.plan.doctorName);
-    // The draft may have been made before the service types were in: the booked type's price is filled in now
+    // The draft may have been made before the prices were in: the costs not set yet are split from the price list now
     else
-        local.plan.services.forEach((service) => {
-            service.sessions = service.sessions.map((session) =>
-                session.typeId && session.cost == null ? { ...session, cost: typesOf(service.serviceId).find((option) => option.id === session.typeId)?.price ?? null } : session,
-            );
-        });
-    // Every service can be added to the plan, so the types of all of them
+        local.plan.services = local.plan.services.map((service) =>
+            service.sessions.every((session) => session.cost == null) ? priceSessions(service, priceOf(service)) : service,
+        );
+    // Every service can be added to the plan, so the types and prices of all of them
     const planTypes = Object.fromEntries(state.types);
+    const planPrices = Object.fromEntries(state.prices);
     if (past.history) {
         // What the patient's record already has: shown ticked and locked (the backend can add a profile, not remove one)
         local.historySaved = past.history;
@@ -565,7 +611,7 @@ export const getExamRecord = async (id) => {
     // follow-up date from the examination. Once per visit, so a draft being edited is not replaced.
     if (!local.treatmentLoaded && (savedPlan || data)) {
         const running = savedPlan?.stages.find((stage) => stage.stageStatus === "InProgress");
-        if (running) local.treatment = { ...local.treatment, ...treatmentFromNotes(running.notes), sessionId: `stage-${running.id}` };
+        if (running) local.treatment = { ...local.treatment, ...treatmentFromStage(running), sessionId: `stage-${running.id}` };
         if (data?.followUpDate && !local.treatment.followUp) local.treatment = { ...local.treatment, followUp: { date: data.followUpDate } };
         local.treatmentLoaded = true;
     }
@@ -613,7 +659,10 @@ export const getExamRecord = async (id) => {
             exam,
             plan: local.plan,
             planTypes,
+            planPrices,
             planCatalog: state.catalog,
+            planCatalogFailed: state.catalogFailed,
+            planNames: Object.fromEntries(state.names),
             treatment: local.treatment,
             prescription: local.prescription,
             doctor: appointment?.success ? { id: appointment.data?.doctorId ?? null, name: appointment.data?.doctorName ?? "" } : { id: null, name: "" },
@@ -848,24 +897,42 @@ export const saveMedicalHistory = async (id, history) => {
 // Step 3 draft save. plan: { services: [...] } (see utils/examination). The plan of the visit is created on the first
 // save that has a session (POST examinations/{id}/treatment-plans), then replaced as a whole (PUT treatmentplans/{id}):
 // the stages are the sessions in treatment order, a session that is no longer there is removed by the backend.
-// A plan the patient agreed to (Approved and later) is not changed any more.
+// A plan the patient agreed to (Approved, InProgress) is changed with a new version (POST treatmentplans/{id}/versions):
+// the sessions done or cancelled stay in the old version, the others move to the new one.
 const writePlan = async (item, plan) => {
     const examinationId = item.examinationId;
-    const sessions = plan.services.flatMap((service) => service.sessions.map((session) => ({ service, session })));
-    if (!sessions.length) return success({ savedAt: Date.now() });
+    const saved = state.plans.get(examinationId);
+    const version = Boolean(saved && PLAN_AGREED_STATUSES.includes(saved.status));
+    const stillOpen = (session) => {
+        const stageId = state.stageIds.get(session.id);
+        return !stageId || STAGE_OPEN_STATUSES.includes(state.stageStatus.get(stageId));
+    };
+    const sessions = plan.services
+        .flatMap((service) => service.sessions.map((session) => ({ service, session })))
+        .filter(({ session }) => !version || stillOpen(session));
+    if (!sessions.length) {
+        if (version) return failure("Kế hoạch mới cần ít nhất 1 buổi chưa làm.");
+        // Every service taken out: the draft saved before is thrown away, so the visit is no longer held by it
+        if (saved && saved.status === "Draft") {
+            const removed = translate(await call(() => api.delete(`/api/treatmentplans/${saved.id}`)));
+            if (!removed.success) return removed;
+            state.plans.delete(examinationId);
+            localOf(item).plan = { ...structuredClone(plan), planId: undefined, status: undefined };
+        }
+        return success({ savedAt: Date.now(), plan: structuredClone(localOf(item).plan) });
+    }
 
     const dateErrors = Object.values(validatePlan(plan.services, (service) => typesOf(service.serviceId), getClinicToday()).sessions).some((errors) => errors.date);
     if (dateErrors) return failure("Ngày dự kiến chưa hợp lệ: không được ở quá khứ và phải theo thứ tự các buổi.");
 
-    const saved = state.plans.get(examinationId);
-    if (saved && !PLAN_EDITABLE_STATUSES.includes(saved.status)) return failure("Kế hoạch đã kết thúc, không sửa được nữa.");
+    if (saved && !version && !PLAN_EDITABLE_STATUSES.includes(saved.status)) return failure("Kế hoạch đã kết thúc, không sửa được nữa.");
 
     // A new plan has no stage ids yet; an update sends the id of every stage it keeps
     const stages = sessions.map(({ service, session }) => ({
         ...(saved && { id: state.stageIds.get(session.id) ?? null }),
         serviceId: service.serviceId,
         stageName: session.title.trim() || null,
-        description: describeSession(service.serviceId, session),
+        description: describeSession(service.serviceId, { ...session, typeId: service.typeId || session.typeId }),
         estimatedCost: Number.isFinite(session.cost) ? session.cost : null,
         scheduledDate: session.date || null,
         durationMinutes: Number(session.duration) > 0 ? Number(session.duration) : null,
@@ -877,9 +944,11 @@ const writePlan = async (item, plan) => {
 
     const response = translate(
         await call(() =>
-            saved
-                ? api.put(`/api/treatmentplans/${saved.id}`, body)
-                : api.post(`/api/examinations/${examinationId}/treatment-plans`, body),
+            version
+                ? api.post(`/api/treatmentplans/${saved.id}/versions`, body)
+                : saved
+                  ? api.put(`/api/treatmentplans/${saved.id}`, body)
+                  : api.post(`/api/examinations/${examinationId}/treatment-plans`, body),
         ),
     );
     if (!response.success) return response;
@@ -895,7 +964,9 @@ const writePlan = async (item, plan) => {
     state.plans.set(examinationId, { id: result.treatmentPlanId, status: result.status });
     const local = localOf(item);
     local.plan = { ...structuredClone(plan), planId: result.treatmentPlanId, status: result.status, code: `KH${String(result.treatmentPlanId).padStart(6, "0")}` };
-    return success({ savedAt: Date.now() });
+    // A new version keeps only the sessions still to come: the screen shows the plan as now saved
+    if (version) local.plan = planFromApi(result, item, local.plan.doctorName);
+    return success({ savedAt: Date.now(), plan: structuredClone(local.plan) });
 };
 
 export const saveTreatmentPlan = async (id, plan) => {
@@ -908,8 +979,9 @@ export const saveTreatmentPlan = async (id, plan) => {
     return next;
 };
 
-// "Hoàn thành": the doctor has agreed the plan with the patient in the room. Saves it, proposes it and records the
-// patient's agreement (Draft → Proposed → Approved) so the treatment step can start its first session.
+// "Lưu kế hoạch điều trị": the plan is talked over with the patient in the room, outside the system; the doctor saves it as
+// the plan to follow. Saves it and moves it Draft → Proposed → Approved so the treatment step can start its first session.
+// Nothing records the patient's agreement.
 export const confirmTreatmentPlan = async (id, plan) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
@@ -930,42 +1002,54 @@ export const confirmTreatmentPlan = async (id, plan) => {
     }
     const local = localOf(item);
     local.plan = { ...local.plan, status: current.status };
-    return success(structuredClone(local.plan), "Bệnh nhân đã đồng ý kế hoạch điều trị.");
+    return success(structuredClone(local.plan), "Đã lưu kế hoạch điều trị.");
 };
 
 // ---- Step 4 "Thực hiện điều trị": today's session is one stage of the approved plan ----
-// The stage keeps one actual cost and one note, so: ActualCost = the total of the items, Notes = one line per item
-// ("• Trám composite răng 36 — 400.000 ₫") then a blank line and the doctor's note. Read back the same way after a reload.
+// The stage keeps its procedures (TreatmentStageProcedures: name, unit, quantity, unit price), its result and the doctor's
+// note. The backend works out the actual cost from the procedures; the planned cost (EstimatedCost) is left as it is.
 
+// A session saved before procedures had their own table kept them as lines of its note ("• Trám răng 36 — 400.000 ₫")
 const ITEM_LINE = /^• (.+) — ([\d.,]+) ₫$/;
 
-const treatmentNotes = (treatment) => {
-    const lines = treatment.items.map((item) => `• ${item.content.trim()} — ${formatMoney(item.price)} ₫`);
-    return [lines.join("\n"), treatment.note?.trim()].filter(Boolean).join("\n\n") || null;
-};
-
-const formatMoney = (value) => (Number.isFinite(value) ? value : 0).toLocaleString("vi-VN");
-
-function treatmentFromNotes(notes) {
-    const lines = String(notes ?? "").split("\n");
+function treatmentFromStage(stage) {
+    const createdAt = new Date().toISOString();
+    const result = stage.result ?? "";
+    if (stage.procedures?.length) {
+        const items = stage.procedures.map((procedure) => ({
+            id: `item-${procedure.id}`,
+            name: procedure.name,
+            unit: procedure.unit,
+            quantity: procedure.quantity,
+            unitPrice: Number(procedure.unitPrice),
+            createdAt,
+        }));
+        return { items, result, note: stage.notes ?? "" };
+    }
+    const lines = String(stage.notes ?? "").split("\n");
     const items = [];
     let index = 0;
     for (; index < lines.length; index += 1) {
         const match = lines[index].match(ITEM_LINE);
         if (!match) break;
-        items.push({ id: `item-${index}`, content: match[1], price: Number(match[2].replace(/\D/g, "")) || 0, createdAt: new Date().toISOString() });
+        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, unitPrice: Number(match[2].replace(/\D/g, "")) || 0, createdAt });
     }
-    return { items, note: lines.slice(index).join("\n").trim() };
+    return { items, result, note: lines.slice(index).join("\n").trim() };
 }
 
-const itemsTotal = (treatment) => treatment.items.reduce((total, item) => total + (Number.isFinite(item.price) ? item.price : 0), 0);
+// What the stage is saved with (PATCH stages/{id} and its complete)
+const stageBody = (treatment) => ({
+    notes: treatment.note?.trim() ?? "",
+    result: treatment.result?.trim() ?? "",
+    procedures: treatment.items.map((item) => ({ name: item.name.trim(), unit: item.unit, quantity: item.quantity, unitPrice: item.unitPrice })),
+});
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend
 const sessionStage = (item, treatment) => {
     const plan = state.plans.get(item.examinationId);
     const stageId = state.stageIds.get(treatment.sessionId);
     if (!plan || !stageId) return { error: "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch." };
-    if (!["Approved", "InProgress"].includes(plan.status)) return { error: "Bệnh nhân chưa đồng ý kế hoạch điều trị. Quay lại bước Lập kế hoạch để xác nhận." };
+    if (!["Approved", "InProgress"].includes(plan.status)) return { error: "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch và bấm Lưu kế hoạch điều trị." };
     return { plan, stageId };
 };
 
@@ -985,7 +1069,7 @@ const writeTreatment = async (item, treatment) => {
     const local = localOf(item);
     local.treatment = structuredClone(treatment);
     // Nothing done yet: the session is not started
-    if (!treatment.items.length && !treatment.note?.trim()) return success({ savedAt: Date.now() });
+    if (!treatment.items.length && !treatment.note?.trim() && !treatment.result?.trim()) return success({ savedAt: Date.now() });
 
     const { plan, stageId, error } = sessionStage(item, treatment);
     if (error) return failure(error);
@@ -994,7 +1078,7 @@ const writeTreatment = async (item, treatment) => {
 
     const response = translate(
         await call(() =>
-            api.patch(`/api/treatmentplans/${plan.id}/stages/${stageId}`, { notes: treatmentNotes(treatment) ?? "", actualCost: itemsTotal(treatment) }),
+            api.patch(`/api/treatmentplans/${plan.id}/stages/${stageId}`, stageBody(treatment)),
         ),
     );
     return response.success ? success({ savedAt: Date.now() }) : response;
@@ -1008,7 +1092,7 @@ const queueTreatment = (item, work) => {
     return next;
 };
 
-// Draft save of step 4. treatment: { sessionId, items: [{ id, content, price, createdAt }], note, followUpDate }.
+// Draft save of step 4. treatment: { sessionId, items: [procedure], result, note, followUp }.
 export const saveTreatmentDraft = async (id, treatment) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
@@ -1020,7 +1104,7 @@ export const saveTreatmentDraft = async (id, treatment) => {
 export const completeTreatmentSession = async (id, treatment) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
-    if (!treatment.items.length) return failure("Thêm ít nhất một nội dung điều trị.");
+    if (!treatment.items.length) return failure("Thêm ít nhất một thủ thuật đã thực hiện.");
 
     return queueTreatment(item, async () => {
         const saved = await writeTreatment(item, treatment);
@@ -1036,7 +1120,7 @@ export const completeTreatmentSession = async (id, treatment) => {
 
         const completed = translate(
             await call(() =>
-                api.post(`/api/treatmentplans/${plan.id}/stages/${stageId}/complete`, { notes: treatmentNotes(treatment), actualCost: itemsTotal(treatment) }),
+                api.post(`/api/treatmentplans/${plan.id}/stages/${stageId}/complete`, stageBody(treatment)),
             ),
         );
         if (!completed.success) return completed;
