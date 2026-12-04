@@ -280,9 +280,6 @@ const planFromApi = (plan, item, doctorName) => {
         state.stageIds.set(sessionId, stage.id);
         state.stageStatus.set(stage.id, stage.stageStatus);
         stagesOf.get(service.id).push(stage);
-        const described = readDescription(stage.serviceId, stage.description);
-        // No type saved yet: the type the patient booked for this service
-        const bookedTypeId = base.services.find((entry) => entry.serviceId === stage.serviceId)?.sessions[0]?.typeId ?? "";
         service.sessions.push({
             id: sessionId,
             title: stage.stageName ?? "",
