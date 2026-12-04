@@ -83,15 +83,6 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
 
     const removeService = (service) => onChange(services.filter((item) => item.id !== service.id));
 
-    const addService = () => {
-        const entry = available.find((item) => String(item.serviceId) === choice);
-        if (!entry) return;
-        const service = newPlanService(entry);
-        onChange([...services, service]);
-        onAdd?.(service);
-        setChoice("");
-    };
-
     return (
         <ClinicalExamSection
             title="Kế hoạch điều trị theo dịch vụ"

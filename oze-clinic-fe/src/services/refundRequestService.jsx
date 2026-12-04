@@ -151,11 +151,6 @@ export const refundCreateErrorCode = (result) => {
     return CREATE_ERRORS[result?.message] ?? (fieldError ? "REASON_REQUIRED" : null);
 };
 
-export const refundCreateErrorCode = (result) => {
-    const fieldError = Object.keys(result?.fieldErrors ?? {}).some((key) => key.toLowerCase() === "reason");
-    return CREATE_ERRORS[result?.message] ?? (fieldError ? "REASON_REQUIRED" : null);
-};
-
 export const getMyRefundRequests = async ({ signal } = {}) => {
     const result = await call(() => api.get("/api/refund-requests/my", { ...READ, signal }));
     if (signal?.aborted) throw abortError();

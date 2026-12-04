@@ -901,8 +901,6 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
         { key: "about-us", label: TEXT.ABOUT_US, items: ABOUT_ITEMS },
         { key: "contact", label: TEXT.CONTACT, to: ROUTES.CONTACT },
     ];
-    const navEntries = [homeEntry, servicesEntry, ...tailEntries];
-    const tabEntries = [homeEntry, { ...servicesEntry, narrow: serviceTabs.length > 0 }, ...serviceTabs, ...tailEntries];
 
     const setMenuOpen = (menuId) => (nextOpen) =>
         setOpenMenu((current) => {
@@ -923,10 +921,6 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
 
     // Guests and signed-in patients share the public header; patients get session actions instead of sign-in links.
     const signedIn = Boolean(token);
-    // A signed-in patient also has the sidebar toggle and the account menu on the tab row, so the services become
-    // separate tabs only on wider screens
-    const narrowClass = signedIn ? "2xl:hidden" : "xl:hidden";
-    const wideClass = signedIn ? "hidden 2xl:flex" : "hidden xl:flex";
 
     return (
         <>
