@@ -91,7 +91,7 @@ namespace OZE.Common.Constants
             public const string RoomNotFound = "Room not found.";
             public const string RoomNameExist = "A room with this name already exists.";
             public const string InvalidRoomType = "Room type must be GeneralTreatment, MinorSurgery or XRay.";
-            public const string InvalidStatus = "Room status must be Active, Maintenance or Inactive.";
+            public const string InvalidStatus = "Room status must be Active or Inactive.";
             public const string RoomInUse = "This room has schedule or queue history and cannot be deleted. Set its status to Inactive instead.";
             public const string RoomCreated = "Room created successfully.";
             public const string RoomUpdated = "Room updated successfully.";
@@ -105,9 +105,9 @@ namespace OZE.Common.Constants
             public const string UnitNotFound = "Room unit not found.";
             public const string CodeExist = "A room unit with this code already exists.";
             public const string InvalidUnitKind = "Unit kind must be Chair or Machine.";
-            public const string InvalidStatus = "Unit status must be Active, Maintenance or Inactive.";
+            public const string InvalidStatus = "Unit status must be Active or Inactive.";
             public const string WrongKindForRoom = "XRay rooms only allow Machine units; other room types only allow Chair units.";
-            public const string UnitInUse = "This unit is currently in use and cannot change to Maintenance or Inactive.";
+            public const string UnitInUse = "This unit is currently in use and cannot be set to Inactive.";
             public const string UnitHasHistory = "This unit has queue history and cannot be deleted. Set its status to Inactive instead.";
             public const string UnitNotActive = "The selected room unit is not active.";
             public const string UnitNotInRoom = "The selected room unit does not belong to this room.";
