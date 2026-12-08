@@ -73,7 +73,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.StaffUserId.Should().Be(ValidStaffUserId);
 
             _roomRepositoryMock.Verify(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-            _workShiftRepositoryMock.Verify(r => r.HasRoomOverlapAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>()), Times.Never);
+            _workShiftRepositoryMock.Verify(r => r.CountRoomOverlapsAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>()), Times.Never);
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.Is<StaffSchedule>(s => s.RoomId == null)), Times.Once);
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
@@ -296,8 +296,8 @@ namespace OZE.UnitTest.Services.WorkShifts
             var request = CreateValidRequest();
 
             _workShiftRepositoryMock
-                .Setup(r => r.HasRoomOverlapAsync(ValidRoomId, request.ScheduleDate!.Value, request.ShiftStart!.Value, request.ShiftEnd!.Value, null))
-                .ReturnsAsync(true);
+                .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, request.ScheduleDate!.Value, request.ShiftStart!.Value, request.ShiftEnd!.Value, null))
+                .ReturnsAsync(1);
 
             // Act
             var act = () => _service.CreateWorkShipAsync(request);

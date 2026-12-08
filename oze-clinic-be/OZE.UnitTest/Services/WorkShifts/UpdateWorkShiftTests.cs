@@ -230,8 +230,8 @@ namespace OZE.UnitTest.Services.WorkShifts
         {
             SetupExistingShift();
             _workShiftRepositoryMock
-                .Setup(r => r.HasRoomOverlapAsync(ValidRoomId, TomorrowDate, new TimeOnly(13, 0), new TimeOnly(17, 0), ShiftId))
-                .ReturnsAsync(true);
+                .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, TomorrowDate, new TimeOnly(13, 0), new TimeOnly(17, 0), ShiftId))
+                .ReturnsAsync(1);
 
             var act = () => _service.UpdateWorkShiftAsync(ShiftId, Request(TomorrowDate, 13, 17));
 

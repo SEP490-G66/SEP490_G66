@@ -12,6 +12,7 @@ namespace OZE.UnitTest.Services.Rooms
     public abstract class RoomTestBase
     {
         protected readonly Mock<IRoomRepository> _roomRepositoryMock;
+        protected readonly Mock<IRoomUnitRepository> _roomUnitRepositoryMock;
         protected readonly IMapper _mapper;
         protected readonly RoomService _service;
 
@@ -21,6 +22,7 @@ namespace OZE.UnitTest.Services.Rooms
         protected RoomTestBase()
         {
             _roomRepositoryMock = new Mock<IRoomRepository>();
+            _roomUnitRepositoryMock = new Mock<IRoomUnitRepository>();
 
             var config = new MapperConfiguration(cfg =>
             {
@@ -28,7 +30,26 @@ namespace OZE.UnitTest.Services.Rooms
             });
             _mapper = config.CreateMapper();
 
-            _service = new RoomService(_roomRepositoryMock.Object, _mapper);
+            _roomUnitRepositoryMock
+                .Setup(r => r.CountActiveByRoomIdsAsync(It.IsAny<IEnumerable<int>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Dictionary<int, int>());
+            _roomUnitRepositoryMock
+                .Setup(r => r.CountOccupiedByRoomIdsAsync(It.IsAny<IEnumerable<int>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Dictionary<int, int>());
+            _roomUnitRepositoryMock
+                .Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(0);
+            _roomUnitRepositoryMock
+                .Setup(r => r.HasUnitsOfKindAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(false);
+            _roomUnitRepositoryMock
+                .Setup(r => r.AddRangeAsync(It.IsAny<IEnumerable<RoomUnit>>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+            _roomUnitRepositoryMock
+                .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
+            _service = new RoomService(_roomRepositoryMock.Object, _roomUnitRepositoryMock.Object, _mapper);
         }
 
         protected Room CreateSampleRoom(

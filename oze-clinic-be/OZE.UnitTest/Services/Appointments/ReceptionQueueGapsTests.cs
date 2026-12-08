@@ -129,7 +129,9 @@ namespace OZE.UnitTest.Services.Appointments
 
         public QueuePriorityReasonTests()
         {
-            _service = new QueueService(_queueRepo.Object, new Mock<ILogger<QueueService>>().Object);
+            var roomUnitRepo = new Mock<IRoomUnitRepository>();
+            roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _service = new QueueService(_queueRepo.Object, roomUnitRepo.Object, new Mock<ILogger<QueueService>>().Object);
             _queueRepo.Setup(r => r.GetActiveEntriesAsync(It.IsAny<string?>(), It.IsAny<int?>(), null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<QueueEntry>
                 {
