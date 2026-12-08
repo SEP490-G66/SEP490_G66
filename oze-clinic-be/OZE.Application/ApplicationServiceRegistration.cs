@@ -74,6 +74,9 @@ namespace OZE.Application
             services.AddScoped<IAppointmentChangeRequestService, AppointmentChangeRequestService>();
             services.AddScoped<IProvidedDocumentService, ProvidedDocumentService>();
             services.AddScoped<IImagingCaptureService, ImagingCaptureService>();
+            services.AddScoped<IImagingDicomService, ImagingDicomService>();
+            services.AddSingleton<IImagingConsoleService, ImagingConsoleService>();
+            services.AddSingleton<IDicomReader, DicomReader>();
             services.AddScoped<IImagingHistoryService, ImagingHistoryService>();
             services.AddScoped<IImagingReviewService, ImagingReviewService>();
             services.AddScoped<IDoctorRoomService, DoctorRoomService>();

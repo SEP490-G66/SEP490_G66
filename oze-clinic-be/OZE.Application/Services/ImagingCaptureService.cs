@@ -46,6 +46,23 @@ namespace OZE.Application.Services
             _logger = logger;
         }
 
+        private static SimulatorPatient? ToSimulatorPatient(Patient? patient) =>
+            patient == null
+                ? null
+                : new SimulatorPatient
+                {
+                    PatientId = patient.PatientCode,
+                    PatientName = patient.FullName,
+                    BirthDate = patient.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    Sex = patient.Gender switch
+                    {
+                        PatientConstants.Gender.Male => "M",
+                        PatientConstants.Gender.Female => "F",
+                        PatientConstants.Gender.Other => "O",
+                        _ => null
+                    }
+                };
+
         public async Task<ImagingCaptureResponse> StartAsync(
             string technicianUserId,
             long imagingRequestId,
@@ -83,7 +100,8 @@ namespace OZE.Application.Services
                 BodyRegion = imagingRequest.TargetArea,
                 ServiceCode = imagingRequest.Service?.ServiceCode,
                 ImageCount = request.ImageCount,
-                Exposure = new SimulatorExposure { KV = request.Kv, MA = request.Ma, Seconds = request.ExposureSeconds }
+                Exposure = new SimulatorExposure { KV = request.Kv, MA = request.Ma, Seconds = request.ExposureSeconds },
+                Patient = ToSimulatorPatient(imagingRequest.Examination?.Patient)
             }, cancellationToken);
             EnsureSimulatorAnswered(started);
 

@@ -825,7 +825,7 @@ export const getImagingServices = async () => {
 };
 
 // Sends an X-ray order to the imaging technician: one request per ordered service, each with its own area and request.
-// request: { items: [{ code (service code), area, note }], needPrint }. Returns the new films.
+// request: { items: [{ code (service code), area, note, imageCount }], needPrint }. Returns the new films.
 // The patient then leaves the room for the imaging queue and comes back to the top of this queue once the film is done.
 export const requestXray = async (id, request) => {
     const item = itemOf(id);
@@ -841,6 +841,7 @@ export const requestXray = async (id, request) => {
                     imagingType: order.code,
                     targetArea: order.area.trim(),
                     clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
+                    imageCount: order.imageCount ?? 1,
                 }),
             ),
         );

@@ -19,6 +19,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.RequestStatus).HasMaxLength(20).HasDefaultValue("Pending");
             builder.Property(x => x.ClinicalIndication).HasMaxLength(500);
             builder.Property(x => x.CancelReason).HasMaxLength(500);
+            builder.Property(x => x.RequiredImageCount).HasDefaultValue(1);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
             builder.HasOne(x => x.Examination)
@@ -35,6 +36,12 @@ namespace OZE.Persistence.Configurations
                    .WithMany()
                    .HasForeignKey(x => x.ServiceId)
                    .HasConstraintName("FK_ImagingRequests_Services")
+                   .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasOne(x => x.ReceivedByTechnician)
+                   .WithMany()
+                   .HasForeignKey(x => x.ReceivedByTechnicianId)
+                   .HasConstraintName("FK_ImagingRequests_ReceivedBy")
                    .OnDelete(DeleteBehavior.NoAction);
 
             builder.HasIndex(x => x.ExaminationId).HasDatabaseName("IX_ImagingRequests_ExaminationId");

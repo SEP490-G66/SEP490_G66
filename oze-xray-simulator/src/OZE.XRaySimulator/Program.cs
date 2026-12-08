@@ -66,6 +66,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<CaptureOrchestrato
 
 builder.Services.AddScoped<IAcquisitionService, AcquisitionService>();
 builder.Services.AddScoped<ICaptureService, CaptureService>();
+builder.Services.AddSingleton<IDicomExporter, DicomExporter>();
 
 builder.Services.AddHostedService<StartupInitializer>();
 

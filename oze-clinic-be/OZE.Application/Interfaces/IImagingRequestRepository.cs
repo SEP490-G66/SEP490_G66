@@ -10,6 +10,8 @@ namespace OZE.Application.Interfaces
         Task<List<ImagingRequest>> GetByExaminationIdAsync(long examinationId, CancellationToken cancellationToken = default);
         Task<ImagingRequest?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
         Task<ImagingRequest?> GetTrackedByIdAsync(long id, CancellationToken cancellationToken = default);
+        // Requests with their patient, service and pictures, tracked for changes
+        Task<List<ImagingRequest>> GetTrackedByIdsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default);
         Task<List<ImagingRequest>> GetQueueAsync(CancellationToken cancellationToken = default);
         // Done or cancelled requests for the history page, newest first. toExclusive is the start of the day after the last day.
         Task<PagedResult<ImagingRequest>> GetHistoryAsync(ImagingHistoryQuery query, long? requestId, DateTimeOffset? from, DateTimeOffset? toExclusive, CancellationToken cancellationToken = default);

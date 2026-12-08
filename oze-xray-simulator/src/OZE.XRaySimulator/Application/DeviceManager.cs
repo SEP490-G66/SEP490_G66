@@ -37,17 +37,17 @@ public sealed class DeviceManager : IDeviceManager
             // Default virtual devices if not specified in appsettings
             deviceConfigs.Add(new DeviceConfig
             {
-                Id = "XR-PANO-01",
-                Name = "Virtual Panoramic X-Ray Unit 1",
-                SerialNumber = "VXR-PANO-9081",
-                Modalities = new List<string> { "PANORAMIC" }
+                Id = "XR-2D-01",
+                Name = "Máy 2D",
+                SerialNumber = "VXR-2D-9081",
+                Modalities = new List<string> { "PANORAMIC", "CEPHALOMETRIC", "PERIAPICAL", "BITEWING" }
             });
             deviceConfigs.Add(new DeviceConfig
             {
-                Id = "XR-IO-01",
-                Name = "Virtual Intraoral Digital Sensor 1",
-                SerialNumber = "VXR-IO-4122",
-                Modalities = new List<string> { "PERIAPICAL", "BITEWING" }
+                Id = "XR-3D-01",
+                Name = "Máy 3D",
+                SerialNumber = "VXR-3D-7301",
+                Modalities = new List<string> { "CBCT" }
             });
         }
 

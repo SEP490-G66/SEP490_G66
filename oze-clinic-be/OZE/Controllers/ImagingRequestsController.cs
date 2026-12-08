@@ -124,6 +124,19 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// The technician takes the patient in: every given request (all of one patient) is received at once.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
+        [HttpPost("imaging-requests/receive")]
+        public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> ReceiveAsync(
+            [FromBody] ReceiveImagingRequests request,
+            CancellationToken cancellationToken)
+        {
+            var received = await _imagingRequestService.ReceiveAsync(CurrentUserId ?? string.Empty, request, cancellationToken);
+            return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(received, ErrorConstants.ImagingCaptureMessage.RequestsReceived));
+        }
+
+        /// <summary>
         /// Marks an imaging request as Completed by the technician and returns the patient to the Priority Return Queue (UC-55).
         /// </summary>
         [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]

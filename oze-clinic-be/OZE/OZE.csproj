@@ -26,4 +26,8 @@
     <Using Include="OZE.Common.Helpers" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Assets\ImagingSamples\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

@@ -1,172 +1,300 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
 <meta charset="utf-8">
-<title>OZE X-Ray Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OZE Imaging Console</title>
 <style>
-  body { margin: 0; background: #0b1220; color: #e5e7eb; font-family: Segoe UI, Arial, sans-serif; }
-  .wrap { max-width: 680px; margin: 24px auto; background: #111a2b; border-radius: 12px; padding: 16px; }
-  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #23304a; padding-bottom: 12px; }
-  .head h1 { font-size: 18px; margin: 0; }
-  .head h1 .icon { color: #60a5fa; }
-  .tag { font-size: 12px; background: #1e3a5f; color: #93c5fd; padding: 2px 8px; border-radius: 6px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-  .card { background: #1a2438; border-radius: 8px; padding: 12px; }
-  .card h2 { font-size: 14px; margin: 0 0 8px; }
-  .label { font-size: 12px; color: #9ca3af; margin-top: 6px; }
-  .value { font-weight: 600; margin-top: 2px; }
-  .row { display: flex; justify-content: space-between; margin-top: 6px; }
-  .status { margin-top: 10px; padding-top: 10px; border-top: 1px solid #23304a; color: #4ade80; }
-  .status.failed { color: #f87171; }
-  .shot { margin-top: 12px; min-height: 200px; border: 1px solid #23304a; border-radius: 8px;
-          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; color: #9ca3af; }
-  .shot img { max-width: 100%; max-height: 360px; }
-  .waiting { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-  .waiting .icon { width: 28px; height: 28px; margin: 0; }
-  .foot { font-size: 12px; margin-top: 10px; color: #9ca3af; }
-  .key { margin-top: 12px; display: flex; gap: 8px; }
-  .key input { flex: 1; padding: 6px; background: #0b1220; color: #e5e7eb; border: 1px solid #23304a; border-radius: 6px; }
-  .key button { padding: 6px 12px; }
-  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
-          stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; margin-right: 8px; }
+  :root { --bg: #f1f5f9; --d-bg: #0b1220; --d-card: #111a2e; --d-line: #24324d; --d-input: #334155; --ink: #e2e8f0; --muted: #94a3b8; --dev: #0f766e; --dev-ink: #5eead4; --ok: #86efac; --bad: #fca5a5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", Arial, sans-serif; }
+  .wrap { max-width: 1160px; margin: 24px auto; padding: 0 16px; }
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; padding: 0; margin: 0 0 16px; }
+  .steps li { display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px; border: 1px solid var(--d-line); background: var(--d-card); color: var(--muted); font-size: 14px; }
+  .steps .k { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #1e293b; font-weight: 700; font-size: 12px; }
+  .steps li.on { border-color: var(--dev); color: var(--dev-ink); font-weight: 600; }
+  .steps li.on .k { background: var(--dev); color: #fff; }
+  .steps li.done { color: var(--ok); }
+  .steps li.done .k { background: #14532d; color: var(--ok); }
+  .dev { background: var(--d-bg); border: 1px solid var(--d-line); border-radius: 12px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 24px; border-bottom: 1px solid var(--d-line); }
+  .head h1 { font-size: 16px; margin: 0; }
+  .head .r { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .fault { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .fault input { width: 16px; height: 16px; accent-color: var(--dev); }
+  .head select { width: auto; min-width: 260px; font-weight: 700; }
+  .step { display: none; }
+  .step.on { display: block; }
+  .sh { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 24px 0; }
+  .sh h2 { font-size: 18px; margin: 0; }
+  .sb { padding: 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+  label.l { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  input, select { width: 100%; height: 44px; padding: 0 14px; background: var(--d-card); color: var(--ink); border: 1px solid var(--d-input); border-radius: 8px; font: inherit; }
+  input::placeholder { color: #64748b; }
+  button { height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--dev); background: var(--dev); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  button.sec { background: transparent; color: var(--ink); border-color: var(--d-input); }
+  button:disabled { background: var(--d-input); border-color: var(--d-input); color: var(--muted); cursor: not-allowed; }
+  button.sec:disabled { background: transparent; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { height: 36px; padding: 0 14px; font-weight: 500; color: var(--muted); }
+  .seg button[aria-pressed="true"] { background: #0f2a2a; border-color: var(--dev); color: var(--dev-ink); font-weight: 600; }
+  .box { padding: 14px; border: 1px solid var(--d-input); border-radius: 8px; display: flex; flex-direction: column; gap: 12px; }
+  ul.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  ul.list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--d-input); border-radius: 8px; }
+  ul.list li button { height: 32px; }
+  .muted { color: var(--muted); }
+  .foot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 14px 24px; border-top: 1px solid var(--d-line); }
+  .foot .r { display: flex; gap: 10px; margin-left: auto; }
+  .xray { min-height: 330px; border-radius: 8px; display: grid; place-items: center; background: #000; overflow: hidden; }
+  .xray img { max-width: 100%; max-height: 460px; display: block; }
+  .check { display: flex; align-items: center; gap: 10px; border: 1px solid var(--d-input); border-radius: 8px; padding: 12px 14px; }
+  .check input { width: 16px; height: 16px; accent-color: var(--dev); }
+  .err { color: var(--bad); font-weight: 700; margin: 0; }
+  .file { display: flex; gap: 10px; flex-wrap: wrap; background: var(--d-card); border: 1px solid var(--dev); border-radius: 8px; padding: 12px 14px; color: var(--dev-ink); font-weight: 600; }
 </style>
 </head>
 <body>
 <div class="wrap">
+  <ol class="steps" id="steps"><li><span class="k">1</span>Bệnh nhân</li><li><span class="k">2</span>Chụp</li><li><span class="k">3</span>Xuất DICOM</li></ol>
+  <div class="dev">
   <div class="head">
-    <h1><svg class="icon" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>OZE X-Ray Simulator</h1>
-    <span class="tag">Simulation</span>
-  </div>
-
-  <div class="key" id="keyBox">
-    <input id="keyInput" type="password" placeholder="X-Api-Key">
-    <button id="keyButton">Connect</button>
-  </div>
-
-  <div class="grid">
-    <div class="card">
-      <h2>Patient Information</h2>
-      <div class="label">Patient ID</div><div class="value" id="patientId">-</div>
-      <div class="label">Patient Name</div><div class="value" id="patientName">-</div>
-      <div class="label">Date of Birth</div><div class="value" id="birthDate">-</div>
-    </div>
-    <div class="card">
-      <h2>Imaging Order</h2>
-      <div class="label">Order Reference</div><div class="value" id="orderRef">-</div>
-      <div class="label">Modality</div><div class="value" id="modality">-</div>
-      <div class="label">Target Area</div><div class="value" id="bodyRegion">-</div>
+    <h1>OZE Imaging Console</h1>
+    <div class="r">
+      <label class="fault"><input type="checkbox" id="fault"> Giả lập máy lỗi</label>
+      <select id="dDev" aria-label="Máy chụp"></select>
     </div>
   </div>
 
-  <div class="card" style="margin-top:12px">
-    <h2>Device Information</h2>
-    <div class="row"><span class="label">Device ID</span><span class="value" id="deviceId">-</span></div>
-    <div class="row"><span class="label">Simulation ID</span><span class="value" id="simId">-</span></div>
-    <div class="row"><span class="label">Image Count</span><span class="value" id="imageCount">-</span></div>
-    <div class="status"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span id="status">Waiting for imaging request</span></div>
-  </div>
+    <div class="step" data-d="1">
+      <div class="sh"><h2>Bệnh nhân</h2>
+        <div class="seg"><button class="sec" aria-pressed="true" data-p="new">Nhập</button> <button class="sec" aria-pressed="false" data-p="old">Chọn BN đã chụp</button></div></div>
+      <div class="sb">
+      <ul class="list" id="pOld" hidden></ul>
+      <div class="grid">
+        <div><label class="l" for="fPid">Patient ID (mã BN)</label><input id="fPid"></div>
+        <div><label class="l" for="fName">Patient Name</label><input id="fName"></div>
+        <div><label class="l" for="fDob">Birth Date</label><input id="fDob" placeholder="yyyy-mm-dd"></div>
+        <div><label class="l" for="fSex">Sex</label><select id="fSex"><option value="">–</option><option>F</option><option>M</option><option>O</option></select></div>
+      </div>
+      <div class="box"><b>Mục chụp</b>
+        <div class="grid">
+          <div><label class="l" for="fAcc">Accession No. (mã mục chụp)</label><input id="fAcc"></div>
+          <div><label class="l" for="fKind">Kiểu chụp</label><select id="fKind"></select></div>
+          <div><label class="l" for="fArea">Body Part / vùng chụp</label><input id="fArea"></div>
+        </div>
+        <div><button class="sec" id="addMuc" disabled>Thêm mục</button></div>
+        <ul class="list" id="mucList" hidden></ul>
+      </div>
+      </div>
+      <div class="foot"><div class="r"><button id="toShoot" disabled>Tiếp: Chụp</button></div></div>
+    </div>
 
-  <div class="shot" id="shot"></div>
-  <div class="foot">SIMULATION ONLY — NOT FOR DIAGNOSTIC USE</div>
+    <div class="step" data-d="2">
+      <div class="sh"><h2>Chụp</h2><span class="muted" id="cur"></span></div>
+      <div class="sb">
+      <div><label class="l" for="sKind">Mục chụp</label><select id="sKind"></select></div>
+      <div class="grid">
+        <div><label class="l" for="kv">kV</label><input id="kv" value="70"></div>
+        <div><label class="l" for="ma">mA</label><input id="ma" value="10"></div>
+        <div><label class="l" for="sec">Thời gian (s)</label><input id="sec" value="14"></div>
+      </div>
+      <div class="xray"><em class="muted" id="noImg">Chưa có ảnh</em><img id="imgPic" alt="" hidden></div>
+      <label class="check" id="qWrap" hidden><input type="checkbox" id="qOk"> Ảnh đạt chất lượng kỹ thuật.</label>
+      <p class="err" id="shotErr" hidden></p>
+      </div>
+      <div class="foot"><button class="sec" data-go="1">Quay lại</button>
+        <div class="r"><button class="sec" id="shoot">Chụp</button><button id="toExport" disabled>Tiếp: Xuất DICOM</button></div></div>
+    </div>
+
+    <div class="step" data-d="3">
+      <div class="sh"><h2>Xuất DICOM</h2></div>
+      <div class="sb">
+      <div id="out"></div>
+      <p class="err" id="outErr" hidden></p>
+      </div>
+      <div class="foot"><button class="sec" data-go="2">Quay lại</button>
+        <div class="r"><button class="sec" id="again" hidden>Chụp ảnh tiếp</button><button class="sec" id="newCase" hidden>Ca mới</button><button id="export">Xuất file .dcm</button></div></div>
+    </div>
+  </div>
 </div>
 
 <script>
-  const keyName = "oze-sim-key";
-  let shownImagesOf = null;
+// The imaging services OZE orders (same codes as OZE's imaging service list) and the device modality each needs
+const KINDS = [
+  ["PANORAMIC", "Panorama", "PANORAMIC"], ["CEPHALOMETRIC", "Cephalometric", "CEPHALOMETRIC"],
+  ["ENDODONTIC", "Chụp ống tủy", "PERIAPICAL"], ["SKULL_AP", "Mặt thẳng (AP)", "CEPHALOMETRIC"],
+  ["TMJ", "Khớp thái dương hàm", "PANORAMIC"], ["ORTHODONTIC_3D", "Chỉnh nha 3D", "CBCT"],
+  ["IMPLANT_PLANNING", "Khảo sát Implant", "CBCT"], ["CBCT_MAXILLA", "CBCT hàm trên", "CBCT"],
+  ["CBCT_MANDIBLE", "CBCT hàm dưới", "CBCT"], ["CBCT_BOTH_JAWS", "CBCT hai hàm", "CBCT"], ["SINUS_CT", "CT xoang hàm mặt", "CBCT"],
+].map(([code, name, modality]) => ({ code, name, modality }));
+const kindOf = (code) => KINDS.find((k) => k.code === code);
 
-  const keyBox = document.getElementById("keyBox");
-  keyBox.style.display = sessionStorage.getItem(keyName) ? "none" : "flex";
-  document.getElementById("keyButton").onclick = () => {
-    sessionStorage.setItem(keyName, document.getElementById("keyInput").value.trim());
-    keyBox.style.display = "none";
-    shownImagesOf = null;
-  };
+const $ = (q) => document.querySelector(q);
+const $$ = (q) => [...document.querySelectorAll(q)];
+const el = (tag, props = {}, kids = []) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const PF = ["#fPid", "#fName", "#fDob", "#fSex"];
+const HISTORY_KEY = "oze-console-patients";
 
-  const text = (id, value) => { document.getElementById(id).textContent = value ?? "-"; };
+let devices = [];
+// items: [{ acc, kind, area, shots }]; mi: the item on the Chụp screen; shot: the picture just taken
+const state = { items: [], mi: 0, shot: null };
 
-  const showWaiting = () => {
-    document.getElementById("shot").innerHTML =
-      '<div class="waiting"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>Waiting for simulated capture</div>';
-  };
+const call = (path, options = {}) => fetch(path, { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } });
+const deviceOf = (kind) => devices.find((d) => d.supportedModalities.includes(kindOf(kind)?.modality));
+const itemText = (m) => [m.acc, kindOf(m.kind)?.name, m.area].filter(Boolean).join(" · ");
+const patient = () => ({ pid: $("#fPid").value.trim(), name: $("#fName").value.trim(), dob: $("#fDob").value.trim(), sex: $("#fSex").value });
 
-  // yyyy-MM-dd → dd/MM/yyyy
-  const formatDate = (value) => {
-    if (!value) return "-";
-    const [y, m, d] = value.split("-");
-    return d && m && y ? `${d}/${m}/${y}` : value;
-  };
+function go(n) {
+  $$("[data-d]").forEach((s) => s.classList.toggle("on", s.dataset.d === String(n)));
+  $$("#steps li").forEach((li, i) => { li.classList.toggle("on", i + 1 === n); li.classList.toggle("done", i + 1 < n); });
+}
 
-  const statusText = (c) => {
-    switch (c.status) {
-      case "ACCEPTED": return "Imaging request received";
-      case "CAPTURING": return `Capturing… ${c.progress}%`;
-      case "PROCESSING": return `Processing image… ${c.progress}%`;
-      case "COMPLETED": return "Capture completed";
-      case "FAILED": return `Capture failed: ${c.failureMessage ?? c.failureCode ?? ""}`;
-      case "CANCELLED": return "Capture cancelled";
-      default: return c.status;
-    }
-  };
+async function connect() {
+  const response = await call("/api/v1/devices");
+  if (!response.ok) return;
+  devices = await response.json();
+  $("#dDev").replaceChildren(...devices.map((d) => el("option", { value: d.id, textContent: `${d.id} · ${d.name}` })));
+  $("#fKind").replaceChildren(...devices.map((d) => {
+    const group = el("optgroup", { label: d.name });
+    KINDS.filter((k) => d.supportedModalities.includes(k.modality)).forEach((k) => group.append(el("option", { value: k.code, textContent: k.name })));
+    return group;
+  }));
+  check();
+}
 
-  async function call(path) {
-    const key = sessionStorage.getItem(keyName);
-    if (!key) return null;
-    const response = await fetch(path, { headers: { "X-Api-Key": key } });
-    if (response.status === 401) {
-      sessionStorage.removeItem(keyName);   // wrong key: ask again
-      keyBox.style.display = "flex";
-      return null;
-    }
-    return response.ok ? response : null;
-  }
+function check() {
+  $("#addMuc").disabled = !$("#fAcc").value.trim();
+  $("#toShoot").disabled = PF.some((f) => !$(f).value.trim()) || !(state.items.length || $("#fAcc").value.trim());
+}
 
-  // An <img> cannot send the X-Api-Key header, so each picture is fetched and shown from memory
-  async function showImages(c) {
-    const shot = document.getElementById("shot");
-    shot.textContent = "";
-    for (const image of c.images) {
-      const response = await call(`/api/v1/captures/${c.simulationId}/images/${image.imageId}`);
-      if (!response) continue;
-      const img = document.createElement("img");
-      img.src = URL.createObjectURL(await response.blob());
-      img.alt = image.fileName;
-      shot.appendChild(img);
-    }
-  }
+function renderItems() {
+  $("#mucList").replaceChildren(...state.items.map((m, i) => el("li", {}, [
+    el("span", { textContent: itemText(m) }),
+    el("span", { className: "muted", textContent: deviceOf(m.kind)?.name ?? "" }),
+    el("button", { className: "sec", textContent: "Xoá", onclick: () => { state.items.splice(i, 1); renderItems(); check(); } }),
+  ])));
+  $("#mucList").hidden = !state.items.length;
+}
 
-  async function refresh() {
-    const response = await call("/api/v1/captures");
-    if (!response) return;
-    const list = await response.json();
-    const c = list[0];
-    if (!c) return;
+// A second item with the same Accession No. replaces the first
+function addItem() {
+  const acc = $("#fAcc").value.trim();
+  if (!acc) return;
+  const item = { acc, kind: $("#fKind").value, area: $("#fArea").value.trim(), shots: 0 };
+  const at = state.items.findIndex((m) => m.acc === acc);
+  if (at >= 0) state.items[at] = { ...item, shots: state.items[at].shots }; else state.items.push(item);
+  $("#fAcc").value = ""; $("#fArea").value = "";
+  renderItems(); check();
+}
 
-    text("patientId", c.patient?.patientId);
-    text("patientName", c.patient?.patientName);
-    text("birthDate", formatDate(c.patient?.birthDate));
-    text("orderRef", c.orderReference);
-    text("modality", c.modality);
-    text("bodyRegion", c.bodyRegion);
-    text("deviceId", c.deviceId);
-    text("simId", c.simulationId);
-    text("imageCount", c.imageCount);
+function current() { return state.items[state.mi]; }
 
-    document.getElementById("status").textContent = statusText(c);
-    document.getElementById("status").parentElement.className =
-      "status" + (c.status === "FAILED" || c.status === "CANCELLED" ? " failed" : "");
+function resetShot() {
+  if (state.shot) URL.revokeObjectURL(state.shot.url);
+  state.shot = null;
+  $("#imgPic").hidden = true; $("#noImg").hidden = false; $("#qWrap").hidden = true; $("#qOk").checked = false;
+  $("#toExport").disabled = true; $("#shotErr").hidden = true;
+}
 
-    if (c.status === "COMPLETED" && shownImagesOf !== c.simulationId) {
-      shownImagesOf = c.simulationId;
-      await showImages(c);
-    } else if (c.status !== "COMPLETED" && shownImagesOf !== null) {
-      shownImagesOf = null;
-      showWaiting();
-    }
-  }
+// Picking an item switches the device and drops a picture taken for another item
+function applyItem() {
+  state.mi = Number($("#sKind").value);
+  const device = deviceOf(current().kind);
+  if (device) $("#dDev").value = device.id;
+  resetShot();
+}
 
-  showWaiting();
-  setInterval(refresh, 1000);
-  refresh();
+function toShoot() {
+  if ($("#fAcc").value.trim()) addItem();
+  const p = patient();
+  $("#cur").textContent = `${p.pid} · ${p.name} · ${p.dob} · ${p.sex}`;
+  $("#sKind").replaceChildren(...state.items.map((m, i) => el("option", { value: i, textContent: itemText(m) })));
+  $("#sKind").value = Math.min(state.mi, state.items.length - 1);
+  applyItem();
+  saveHistory(p);
+  go(2);
+}
+
+const body = (m) => {
+  const p = patient();
+  return JSON.stringify({ patientId: p.pid, patientName: p.name, birthDate: p.dob || null, sex: p.sex || null, accessionNumber: m.acc, serviceCode: m.kind,
+    modality: kindOf(m.kind).modality, area: m.area || null, deviceId: $("#dDev").value, sequenceNumber: m.shots + 1 });
+};
+
+async function shoot() {
+  const m = current();
+  resetShot();
+  $("#shoot").disabled = true;
+  const response = await call("/api/v1/console/shots", { method: "POST", body: body(m) });
+  $("#shoot").disabled = false;
+  if (!response.ok) { $("#shotErr").textContent = (await response.json().catch(() => ({}))).error || "Máy chụp báo lỗi."; $("#shotErr").hidden = false; return; }
+  state.shot = { url: URL.createObjectURL(await response.blob()) };
+  $("#imgPic").src = state.shot.url; $("#imgPic").hidden = false; $("#noImg").hidden = true; $("#qWrap").hidden = false;
+}
+
+async function exportFile() {
+  const m = current();
+  $("#outErr").hidden = true;
+  // "Giả lập máy lỗi": the machine gives no file, as when the technician has to upload the pictures by hand in OZE
+  if ($("#fault").checked) { $("#outErr").textContent = `Lỗi thiết bị ${$("#dDev").value}: không xuất được file DICOM.`; $("#outErr").hidden = false; return; }
+  $("#export").disabled = true;
+  const response = await call("/api/v1/console/dicom", { method: "POST", body: body(m) });
+  $("#export").disabled = false;
+  if (!response.ok) { $("#outErr").textContent = (await response.json().catch(() => ({}))).error || "Không xuất được file."; $("#outErr").hidden = false; return; }
+  const blob = await response.blob();
+  const name = /filename="?([^";]+)/.exec(response.headers.get("Content-Disposition") || "")?.[1] || `${m.acc}.dcm`;
+  const link = el("a", { href: URL.createObjectURL(blob), download: name });
+  link.click();
+  URL.revokeObjectURL(link.href);
+  m.shots += 1;
+  $("#out").prepend(el("div", { className: "file", textContent: `${name} · ${itemText(m)}` }));
+  $("#export").hidden = true; $("#again").hidden = false; $("#newCase").hidden = false;
+}
+
+function saveHistory(p) {
+  const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]").filter((x) => x.pid !== p.pid);
+  localStorage.setItem(HISTORY_KEY, JSON.stringify([p, ...list].slice(0, 20)));
+}
+
+function renderHistory() {
+  const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+  $("#pOld").replaceChildren(...(list.length ? list : [null]).map((p) => p
+    ? el("li", {}, [el("span", { textContent: `${p.pid} · ${p.name} · ${p.dob}` }),
+        el("button", { className: "sec", textContent: "Chọn", onclick: () => { $("#fPid").value = p.pid; $("#fName").value = p.name; $("#fDob").value = p.dob; $("#fSex").value = p.sex; state.items = []; renderItems(); setMode("new"); check(); } })])
+    : el("li", { className: "muted", textContent: "Chưa có bệnh nhân nào." })));
+}
+
+function setMode(mode) {
+  $$("[data-p]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.p === mode)));
+  $("#pOld").hidden = mode !== "old";
+  if (mode === "old") renderHistory();
+}
+
+function newCase() {
+  PF.forEach((f) => ($(f).value = ""));
+  state.items = []; state.mi = 0; resetShot(); renderItems();
+  $("#out").replaceChildren(); $("#export").hidden = false; $("#again").hidden = true; $("#newCase").hidden = true;
+  check(); go(1);
+}
+
+[...PF, "#fAcc", "#fArea"].forEach((f) => ($(f).oninput = check));
+$("#fSex").onchange = check;
+$("#addMuc").onclick = addItem;
+$("#toShoot").onclick = toShoot;
+$("#sKind").onchange = applyItem;
+$("#shoot").onclick = shoot;
+$("#qOk").onchange = () => ($("#toExport").disabled = !$("#qOk").checked);
+$("#toExport").onclick = () => { $("#export").hidden = false; $("#again").hidden = true; $("#newCase").hidden = true; $("#outErr").hidden = true; go(3); };
+$("#export").onclick = exportFile;
+$("#again").onclick = () => { resetShot(); go(2); };
+$("#newCase").onclick = newCase;
+$$("[data-go]").forEach((b) => (b.onclick = () => go(Number(b.dataset.go))));
+$$("[data-p]").forEach((b) => (b.onclick = () => setMode(b.dataset.p)));
+
+go(1);
+connect();
 </script>
 </body>
 </html>

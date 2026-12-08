@@ -147,3 +147,60 @@ export const splitAreaOptions = (text) =>
         .split(AREA_OPTION_SEPARATOR)
         .map((option) => option.trim())
         .filter(Boolean);
+
+// ---- Receive and DICOM upload on "Chụp chiếu" ----
+
+// What the capture software takes as Sex
+export const DICOM_SEX = { Male: "M", Female: "F", Other: "O" };
+export const DICOM_SEX_LABELS = { M: "Nam", F: "Nữ", O: "Khác" };
+
+// Rows compared between the request and an uploaded DICOM file (DicomFieldCheck.field)
+export const DICOM_FIELD_LABELS = {
+    accession: "Mã mục chụp",
+    patientCode: "Mã BN",
+    patientName: "Họ tên",
+    birthDate: "Ngày sinh",
+    sex: "Giới tính",
+    service: "Kiểu chụp",
+    area: "Vùng chụp",
+};
+
+// Why a file cannot go to the store (ImagingDicomConstants.Error*)
+export const DICOM_ERRORS = {
+    NOT_DICOM: "NOT_DICOM",
+    NO_ACCESSION: "NO_ACCESSION",
+    REQUEST_NOT_FOUND: "REQUEST_NOT_FOUND",
+    OTHER_PATIENT: "OTHER_PATIENT",
+    NOT_RECEIVED: "NOT_RECEIVED",
+    CLOSED: "CLOSED",
+    DUPLICATE: "DUPLICATE",
+    FULL: "FULL",
+    MISMATCH: "MISMATCH",
+};
+
+export const dicomErrorText = ({ fileName, accession, error }) => {
+    const name = `"${fileName}"`;
+    switch (error) {
+        case DICOM_ERRORS.NOT_DICOM:
+            return `${name} không phải file DICOM hợp lệ.`;
+        case DICOM_ERRORS.NO_ACCESSION:
+            return `${name} không có mã mục chụp (Accession), không biết thuộc chỉ định nào.`;
+        case DICOM_ERRORS.REQUEST_NOT_FOUND:
+        case DICOM_ERRORS.OTHER_PATIENT:
+            return `${name} có mã mục chụp ${accession}, không thuộc chỉ định nào của bệnh nhân này.`;
+        case DICOM_ERRORS.NOT_RECEIVED:
+            return `${name} thuộc ${accession} nhưng mục này chưa tiếp nhận.`;
+        case DICOM_ERRORS.CLOSED:
+            return `${name} thuộc ${accession}, mục này đã gửi bác sĩ.`;
+        case DICOM_ERRORS.DUPLICATE:
+            return `${name} đã được liên kết (trùng SOP Instance UID), không nhận lại.`;
+        case DICOM_ERRORS.FULL:
+            return `${name} thuộc ${accession}, mục này đã đủ ảnh.`;
+        default:
+            return `${name} không nhận được.`;
+    }
+};
+
+// ---- "Tải ảnh thủ công" on "Chụp chiếu": when there is no DICOM file OZE can read ----
+
+export const MANUAL_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".dcm"];

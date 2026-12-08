@@ -1,140 +1,125 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
-import ConfirmActionDialog from "@/components/billing/ConfirmActionDialog";
-import StepActionBar from "@/components/examination/StepActionBar";
-import ImagingResultCard from "@/components/imagingReview/ImagingResultCard";
-import CancelledOrderAlert from "@/components/imagingTechnician/CancelledOrderAlert";
-import CapturePanel from "@/components/imagingTechnician/CapturePanel";
-import ImagingOrderCard from "@/components/imagingTechnician/ImagingOrderCard";
+import AppointmentTabs from "@/components/appointment/AppointmentTabs";
+import CaptureSoftwarePanel from "@/components/imagingTechnician/CaptureSoftwarePanel";
+import DicomReviewStep from "@/components/imagingTechnician/DicomReviewStep";
+import ImageStoreStep from "@/components/imagingTechnician/ImageStoreStep";
 import ImagingPatientCard from "@/components/imagingTechnician/ImagingPatientCard";
 import ImagingQueuePanel from "@/components/imagingTechnician/ImagingQueuePanel";
-import ManualUploadDialog from "@/components/imagingTechnician/ManualUploadDialog";
-import Modal from "@/components/ui/Modal";
+import ImagingRequestCard from "@/components/imagingTechnician/ImagingRequestCard";
+import ImagingSteps from "@/components/imagingTechnician/ImagingSteps";
+import ManualReviewStep from "@/components/imagingTechnician/ManualReviewStep";
+import ManualUploadStep from "@/components/imagingTechnician/ManualUploadStep";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
+import { loadPicture, releasePictures } from "@/services/imagingPictures";
 import {
-    cancelCapture,
+    acceptDicomFile,
     completeImagingRequest,
-    getCapture,
-    getImagingDevices,
+    getConsoleDevices,
     getImagingQueue,
-    startCapture,
+    getImagingServiceList,
+    inspectDicomFiles,
+    receiveImagingRequests,
     uploadManualImages,
 } from "@/services/imagingTechnicianService";
-import { CAPTURE_STATES, IMAGING_REQUEST_STATUSES, devicesForImagingType, imagingTypeLabel, suggestedExposure } from "@/utils/imagingRequest";
+import { formatClock } from "@/utils/format";
+import { DICOM_ERRORS, DICOM_SEX, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
 
 const REFRESH_MS = 20_000;
-const POLL_MS = 1_000;
-const CANCELLED_MESSAGE = "Bác sĩ đã huỷ chỉ định này.";
+const TABS = [
+    { key: "oze", label: "OZE Clinic" },
+    { key: "device", label: "Phần mềm máy chụp" },
+];
+const STEP = {
+    RECEIVE: 1,
+    ENTER: 2,
+    UPLOAD: 3,
+    REVIEW: 4,
+    STORE: 5,
+    MANUAL: "manual",
+    MANUAL_REVIEW: "manual-review",
+};
+// Where the manual screens sit on the stepper
+const SHOWN_STEP = {
+    [STEP.MANUAL]: STEP.UPLOAD,
+    [STEP.MANUAL_REVIEW]: STEP.REVIEW,
+};
 
-// The queue API returns one row per order: group them by patient, the patient being imaged first, then by order time.
-// Only one patient is being imaged (activeId): the one called in, or after a reload the first one the backend has
-// InProgress, unless the technician sent that patient back to the queue (released).
-const groupQueue = (rows, calledId, released) => {
+// The queue API returns one row per request: group them by patient, oldest first. A patient with a received request
+// is being imaged.
+const groupQueue = (rows) => {
     const groups = new Map();
     for (const row of rows) {
         const key = String(row.patientId || `order-${row.id}`);
         if (!groups.has(key)) {
-            groups.set(key, { id: key, patientId: row.patientId, patientName: row.patientName, doctorName: row.doctorName, createdAt: row.createdAt, orders: [] });
+            groups.set(key, {
+                id: key,
+                patientId: row.patientId,
+                patientName: row.patientName,
+                patientCode: row.patientCode,
+                dateOfBirth: row.dateOfBirth,
+                gender: row.gender,
+                doctorName: row.doctorName,
+                createdAt: row.createdAt,
+                orders: [],
+            });
         }
-        groups.get(key).orders.push({
-            id: row.id,
-            imagingType: row.imagingType,
-            modality: row.modality,
-            targetArea: row.targetArea,
-            clinicalIndication: row.clinicalIndication,
-            doctorName: row.doctorName,
-            createdAt: row.createdAt,
-            requestStatus: row.requestStatus,
-        });
+        groups.get(key).orders.push({ ...row, images: row.images ?? [] });
     }
-    const byTime = [...groups.values()].sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
-    for (const group of byTime) group.orders.sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id - b.id);
-    const activeId =
-        calledId ??
-        byTime.find((group) => !released.has(group.id) && group.orders.some((order) => order.requestStatus === IMAGING_REQUEST_STATUSES.IN_PROGRESS))?.id ??
-        null;
-    const items = byTime
-        .map((group) => ({ ...group, status: group.id === activeId ? IMAGING_REQUEST_STATUSES.IN_PROGRESS : IMAGING_REQUEST_STATUSES.PENDING }))
-        .sort((a, b) => Number(b.id === activeId) - Number(a.id === activeId));
-    return { items, activeId };
+    return [...groups.values()]
+        .map((group) => ({
+            ...group,
+            orders: group.orders.sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id - b.id),
+            status: group.orders.some((order) => order.receivedAt) ? IMAGING_REQUEST_STATUSES.IN_PROGRESS : IMAGING_REQUEST_STATUSES.PENDING,
+        }))
+        .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
 };
 
-// Capture block of one order. The device is picked when the page renders (setup.deviceId empty = the first ready device
-// that takes the order type), because the device list comes from the backend and keeps changing state.
-// Exposure starts from the suggested values of the order type (EXPOSURE_PRESETS); the technician can change them.
-const initialCapture = (order) => ({
-    state: CAPTURE_STATES.READY,
-    setup: { deviceId: "", imageCount: 1, ...suggestedExposure(order.imagingType, order.modality) },
-    session: {},
-    images: [],
-    message: null,
-});
+const remaining = (order) => Math.max(0, order.requiredImageCount - order.images.length);
 
 const ImagingCapturePage = () => {
     usePageTitle("Chụp chiếu – OZE");
     const [rows, setRows] = useState([]);
     const [loading, setLoading] = useState(true);
     const [loadError, setLoadError] = useState(null);
-    const [selectedPatientId, setSelectedPatientId] = useState(null);
-    // The patient the technician called into the room (the backend has no "start imaging" step yet).
-    const [calledId, setCalledId] = useState(null);
-    // Patients sent back to the queue ("Trả về hàng chờ"): their InProgress orders no longer make them the one being imaged.
-    const [released, setReleased] = useState(() => new Set());
-    // Capture block per order id: { state, setup, session, images, message }.
-    const [captures, setCaptures] = useState({});
-    // Orders the doctor cancelled while open here (found when "Hoàn thành" is refused).
-    const [cancelled, setCancelled] = useState({});
-    // { type: "complete" | "upload" | "viewer", orderId }
-    const [dialog, setDialog] = useState(null);
-    // Order whose device call is on its way
-    const [busyOrderId, setBusyOrderId] = useState(null);
-    // X-ray devices with their state (null until the first answer); devicesError when the device service cannot be reached.
-    const [devices, setDevices] = useState(null);
-    const [devicesError, setDevicesError] = useState(null);
-
-    // Bumped to reload the queue at once (after "Hoàn thành"); otherwise it refreshes every REFRESH_MS.
+    const [devices, setDevices] = useState([]);
+    const [services, setServices] = useState([]);
+    const [tab, setTab] = useState("oze");
+    // DICOM files exported on "Phần mềm máy chụp": [{ file, patientCode }]
+    const [exports, setExports] = useState([]);
+    const [selectedId, setSelectedId] = useState(null);
+    // Step chosen by the technician, per patient; without one the page picks it from the requests
+    const [steps, setSteps] = useState({});
+    const [verified, setVerified] = useState(false);
+    // Step 3: files chosen and read by the backend ({ file, info }), and the files refused
+    const [picked, setPicked] = useState([]);
+    const [pickErrors, setPickErrors] = useState([]);
+    const [reading, setReading] = useState(false);
+    // Step 4: { items: [{ file, info, state }], index }
+    const [review, setReview] = useState(null);
+    // Manual upload being checked: { orderId, files }
+    const [manual, setManual] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [sentMessage, setSentMessage] = useState(null);
+    // Pictures of the store, by result id
+    const [urls, setUrls] = useState({});
+    const loadedIds = useRef(new Set());
     const [version, setVersion] = useState(0);
-    // Orders with a capture running or done, read by the queue refresh
-    const heldIds = useRef(new Set());
-    useEffect(() => {
-        heldIds.current = new Set(
-            Object.entries(captures)
-                .filter(([, item]) => item.state === CAPTURE_STATES.CAPTURING || item.state === CAPTURE_STATES.COMPLETED)
-                .map(([id]) => Number(id)),
-        );
-    }, [captures]);
+    const reload = () => setVersion((value) => value + 1);
 
     useEffect(() => {
         let active = true;
-        const loadDevices = () =>
-            getImagingDevices().then((response) => {
-                if (!active) return;
-                if (response.success) {
-                    setDevices(response.data);
-                    setDevicesError(null);
-                } else {
-                    setDevices([]);
-                    setDevicesError(response.message || "Không lấy được danh sách máy chụp.");
-                }
-            });
-        const load = () => {
-            loadDevices();
-            return getImagingQueue().then((response) => {
+        const load = () =>
+            getImagingQueue().then((response) => {
                 if (!active) return;
                 setLoading(false);
                 if (response.success) {
-                    // An order whose capture is running or done stays on screen until "Hoàn thành", even though
-                    // the backend completes it (and drops it from the queue) as soon as the device returns the pictures.
-                    setRows((current) => {
-                        const held = current.filter((row) => heldIds.current.has(row.id) && !response.data.some((item) => item.id === row.id));
-                        return [...response.data, ...held];
-                    });
+                    setRows(response.data);
                     setLoadError(null);
                 } else {
                     setLoadError(response.message || "Không tải được hàng chờ chụp.");
                 }
             });
-        };
         load();
         const timer = setInterval(load, REFRESH_MS);
         return () => {
@@ -143,239 +128,440 @@ const ImagingCapturePage = () => {
         };
     }, [version]);
 
-    const { items, activeId } = useMemo(() => groupQueue(rows, calledId, released), [rows, calledId, released]);
-    const patient = items.find((item) => item.id === selectedPatientId) ?? items[0] ?? null;
-    const called = Boolean(patient && patient.id === activeId);
-    // Another patient is being imaged: this one can be looked at but not called in.
-    const lockedBy = patient && activeId && !called ? items.find((item) => item.id === activeId) : null;
-    const patientCapturing = Boolean(patient?.orders.some((item) => captures[item.id]?.state === CAPTURE_STATES.CAPTURING));
-
-    // Everything the card of one order shows: its capture block, the devices (all of them, the ones that take the order
-    // type first), the device used (the technician's choice, else the first one that takes the type) and the state.
-    const viewOf = (order) => {
-        const capture = captures[order.id] ?? initialCapture(order);
-        const orderDevices = devicesForImagingType(devices, order.imagingType, order.modality);
-        const chosen = orderDevices.find((device) => device.supported && device.id === capture.setup.deviceId) ?? orderDevices.find((device) => device.supported);
-        const setup = { ...capture.setup, deviceId: chosen?.id ?? "" };
-        // Before a shot, the device list decides: no device service → unavailable, no device of this type → manual upload only
-        const state =
-            capture.state !== CAPTURE_STATES.READY || devices === null
-                ? capture.state
-                : devicesError
-                  ? CAPTURE_STATES.UNAVAILABLE
-                  : chosen
-                    ? CAPTURE_STATES.READY
-                    : CAPTURE_STATES.UNSUPPORTED;
-        const message = state === CAPTURE_STATES.UNAVAILABLE && capture.state === CAPTURE_STATES.READY ? devicesError : capture.message;
-        return { capture, devices: orderDevices, setup, state, message, imageCount: capture.images.length };
-    };
-
-    const updateCapture = useCallback((target, changes) => {
-        setCaptures((current) => {
-            const base = current[target.id] ?? initialCapture(target);
-            return { ...current, [target.id]: { ...base, ...changes } };
-        });
+    useEffect(() => {
+        getConsoleDevices().then((response) => response.success && setDevices(response.data));
+        getImagingServiceList().then((response) => response.success && setServices(response.data));
     }, []);
 
-    // While the device works, ask for the session every second (the page has no push from the backend yet).
-    const capturing = Object.entries(captures).filter(([, item]) => item.state === CAPTURE_STATES.CAPTURING);
-    const capturingKey = capturing.map(([id, item]) => `${id}:${item.session.id}`).join(",");
+    const items = useMemo(() => groupQueue(rows), [rows]);
+    const patient = items.find((item) => item.id === selectedId) ?? items[0] ?? null;
+    const orders = patient?.orders ?? [];
+    const waiting = orders.filter((order) => !order.receivedAt);
+    const received = orders.filter((order) => order.receivedAt);
+    const orderOf = (id) => orders.find((order) => order.id === id);
+
+    // Load the store pictures of the patient on screen
     useEffect(() => {
-        if (!capturingKey) return undefined;
-        const timer = setInterval(async () => {
-            for (const [id, item] of capturing) {
-                const response = await getCapture(Number(id), item.session.id);
-                setCaptures((current) => {
-                    const now = current[id];
-                    if (!now || now.state !== CAPTURE_STATES.CAPTURING || now.session.id !== item.session.id) return current;
-                    if (!response.success) return { ...current, [id]: { ...now, state: CAPTURE_STATES.FAILED, message: response.message } };
-                    const data = response.data;
-                    if (data.state === "completed")
-                        return { ...current, [id]: { ...now, state: CAPTURE_STATES.COMPLETED, images: data.images, session: { ...now.session, finishedAt: data.finishedAt } } };
-                    if (data.state === "cancelled") return { ...current, [id]: { ...now, state: CAPTURE_STATES.READY, session: {} } };
-                    return current;
-                });
-            }
-        }, POLL_MS);
-        return () => clearInterval(timer);
-        // capturing is rebuilt each render; capturingKey names what it holds.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [capturingKey]);
+        const images = received.flatMap((order) => order.images).filter((image) => !loadedIds.current.has(image.resultId));
+        if (!images.length) return;
+        images.forEach((image) => loadedIds.current.add(image.resultId));
+        Promise.all(images.map(loadPicture)).then((loaded) =>
+            setUrls((current) => ({
+                ...current,
+                ...Object.fromEntries(loaded.filter((image) => image.url).map((image) => [image.resultId, image.url])),
+            })),
+        );
+    }, [received]);
 
-    const withoutReleased = (id) =>
-        setReleased((current) => {
-            if (!current.has(id)) return current;
-            const next = new Set(current);
-            next.delete(id);
-            return next;
-        });
+    useEffect(() => () => releasePictures(Object.values(urls).map((url) => ({ url }))), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const callIn = () => {
-        if (lockedBy) return;
-        withoutReleased(patient.id);
-        setCalledId(patient.id);
-        setSelectedPatientId(patient.id);
+    let step = patient ? (steps[patient.id] ?? (received.length ? STEP.ENTER : STEP.RECEIVE)) : STEP.RECEIVE;
+    if (!received.length || (step === STEP.RECEIVE && !waiting.length)) step = received.length ? STEP.ENTER : STEP.RECEIVE;
+    if (step === STEP.REVIEW && !review) step = STEP.UPLOAD;
+    if (step === STEP.MANUAL_REVIEW && !manual) step = STEP.MANUAL;
+    const goStep = (next) => patient && setSteps((current) => ({ ...current, [patient.id]: next }));
+
+    // Switching patient drops what was chosen for the previous one
+    const selectPatient = (id) => {
+        setSelectedId(id);
+        setVerified(false);
+        setPicked([]);
+        setPickErrors([]);
+        setReview(null);
+        setManual(null);
+        setSentMessage(null);
     };
 
-    // The patient leaves the room for now (called by mistake, not ready, device down…); pictures taken so far stay here.
-    const sendBack = () => {
-        if (patientCapturing) return;
-        setReleased((current) => new Set(current).add(patient.id));
-        setCalledId(null);
-    };
-
-    const start = async (order, setup) => {
-        setBusyOrderId(order.id);
-        const response = await startCapture(order.id, setup);
-        setBusyOrderId(null);
+    // ---- Step 1: receive every waiting request of the patient at once
+    const receive = async () => {
+        setBusy(true);
+        const response = await receiveImagingRequests(waiting.map((order) => order.id));
+        setBusy(false);
         if (!response.success) {
-            // Refused (device busy or off, simulator down): the form stays, with the device states read again
-            toast.error(response.message || "Máy chụp không nhận lệnh.");
-            updateCapture(order, { state: CAPTURE_STATES.READY, session: {} });
-            setVersion((v) => v + 1);
+            toast.error(response.message || "Không tiếp nhận được.");
+            reload();
             return;
         }
-        updateCapture(order, { state: CAPTURE_STATES.CAPTURING, session: response.data, images: [], message: null });
+        setVerified(false);
+        setRows((current) => current.map((row) => response.data.find((item) => item.id === row.id) ?? row));
+        goStep(STEP.ENTER);
     };
 
-    const stop = async (order, capture) => {
-        setBusyOrderId(order.id);
-        const response = await cancelCapture(order.id, capture.session.id);
-        setBusyOrderId(null);
-        if (response.success) updateCapture(order, { state: CAPTURE_STATES.READY, session: {} });
-        else toast.error(response.message);
-    };
-
-    // Drops the order from the list: the next refresh would anyway, once it is completed or cancelled.
-    // The last order of the patient also frees the room for the next patient.
-    const leaveOrder = (target, owner) => {
-        setRows((current) => current.filter((row) => row.id !== target.id));
-        setCaptures((current) => Object.fromEntries(Object.entries(current).filter(([id]) => id !== String(target.id))));
-        if (owner.orders.every((item) => item.id === target.id)) {
-            if (calledId === owner.id) setCalledId(null);
-            withoutReleased(owner.id);
-            setSelectedPatientId(null);
-        }
-    };
-
-    const dialogOrder = dialog && patient?.orders.find((item) => item.id === dialog.orderId);
-    const dialogView = dialogOrder ? viewOf(dialogOrder) : null;
-
-    const complete = async () => {
-        const target = dialogOrder;
-        const owner = patient;
-        const response = await completeImagingRequest(target.id);
-        setDialog(null);
-        if (response.success) {
-            toast.success(`Đã gửi kết quả IR-${target.id} cho ${target.doctorName || "bác sĩ"}.`);
-            leaveOrder(target, owner);
-            setVersion((v) => v + 1);
-            return;
-        }
-        if (response.message === CANCELLED_MESSAGE) {
-            setCancelled((current) => ({ ...current, [target.id]: { id: target.id, doctorName: target.doctorName } }));
-            return;
-        }
-        toast.error(response.message || "Không hoàn thành được chỉ định.");
-    };
-
-    const upload = async (payload) => {
-        const target = dialogOrder;
-        const { capture } = dialogView;
-        const response = await uploadManualImages(target.id, payload);
+    // ---- Step 3: choose .dcm files; the backend reads them and names the request of each one
+    const choose = async (event) => {
+        const files = [...event.target.files];
+        event.target.value = "";
+        if (!files.length) return;
+        setReading(true);
+        const response = await inspectDicomFiles(patient.patientId, files);
+        setReading(false);
         if (!response.success) {
-            toast.error(response.message);
+            setPickErrors([response.message || "Không đọc được file."]);
             return;
         }
-        updateCapture(target, {
-            state: CAPTURE_STATES.COMPLETED,
-            images: [...capture.images, ...response.data],
-            session: { ...capture.session, deviceId: null, finishedAt: new Date().toISOString() },
-            message: null,
-        });
-        toast.success(response.message);
-        setDialog(null);
+        addInspected(files, response.data);
     };
 
-    // Short line under one order: what to do next
-    const orderStatus = (view) => {
-        if (view.capture.state === CAPTURE_STATES.CAPTURING) return "Đang chờ máy trả ảnh…";
-        // Pictures from the device: the backend already completed the order and told the doctor when they arrived.
-        // Pictures uploaded by hand (deviceId null) only reach the doctor once "Hoàn thành" is pressed.
-        if (view.capture.state === CAPTURE_STATES.COMPLETED && view.capture.session.deviceId) return "Ảnh đã gửi cho bác sĩ. Kiểm tra ảnh rồi bấm Hoàn thành để đóng chỉ định.";
-        return view.imageCount ? `Đã có ${view.imageCount} ảnh.` : "Chưa có ảnh. Chụp hoặc tải ảnh thủ công để hoàn thành.";
+    // Files exported on "Phần mềm máy chụp" for this patient and not picked yet
+    const lastExports = exports.filter((entry) => entry.patientCode === patient?.patientCode && !picked.some((item) => item.file === entry.file));
+    const useLastExports = async () => {
+        const files = lastExports.map((entry) => entry.file);
+        // Each exported file is offered once: after this it is in the picked list or already in the image store
+        setExports((current) => current.filter((entry) => !files.includes(entry.file)));
+        setReading(true);
+        const response = await inspectDicomFiles(patient.patientId, files);
+        setReading(false);
+        if (!response.success) {
+            setPickErrors([response.message || "Không đọc được file."]);
+            return;
+        }
+        addInspected(files, response.data);
     };
 
-    const patientStatus = lockedBy
-        ? `Đang chụp cho ${lockedBy.patientName}. Hoàn thành hoặc trả về hàng chờ trước.`
-        : called
-          ? `${patient.orders.length} chỉ định của bác sĩ. Chụp lần lượt từng chỉ định rồi bấm Hoàn thành.`
-          : "Bấm Gọi vào chụp khi bệnh nhân sẵn sàng.";
-
-    const renderOrder = (order, index) => {
-        const view = viewOf(order);
-        const cancelledOrder = cancelled[order.id];
-        const busy = busyOrderId === order.id;
-        const open = (type) => setDialog({ type, orderId: order.id });
-
-        if (cancelledOrder) {
-            return (
-                <ImagingOrderCard key={order.id} order={order} index={index} total={patient.orders.length}>
-                    <div className="border-t border-border px-5 py-4">
-                        <CancelledOrderAlert order={cancelledOrder} onNext={() => leaveOrder(order, patient)} />
-                    </div>
-                </ImagingOrderCard>
+    // .dcm files picked on the manual screen: the ones OZE can read go to "Tải file DICOM", the others stay manual
+    const splitDicom = async (files) => {
+        const response = await inspectDicomFiles(patient.patientId, files);
+        if (!response.success)
+            return {
+                readable: [],
+                messages: [response.message || "Không đọc được file."],
+            };
+        const readable = files.filter((_, position) => response.data[position].error !== DICOM_ERRORS.NOT_DICOM);
+        if (readable.length) {
+            addInspected(
+                readable,
+                response.data.filter((info) => info.error !== DICOM_ERRORS.NOT_DICOM),
             );
         }
+        return { readable, messages: [] };
+    };
 
+    const addInspected = (files, answers) => {
+        const errors = [];
+        const next = [...picked];
+        answers.forEach((info, position) => {
+            const file = files[position];
+            if (info.error && info.error !== DICOM_ERRORS.MISMATCH) {
+                errors.push(dicomErrorText(info));
+            } else if (next.some((entry) => entry.info.sopInstanceUid && entry.info.sopInstanceUid === info.sopInstanceUid)) {
+                errors.push(`"${info.fileName}" đã có trong danh sách.`);
+            } else {
+                next.push({ file, info });
+            }
+        });
+        setPicked(next);
+        setPickErrors(errors);
+    };
+
+    const pickedFor = (order) => picked.filter((entry) => entry.info.requestId === order.id && entry.info.error !== DICOM_ERRORS.MISMATCH).length;
+    const over = received.filter((order) => pickedFor(order) > remaining(order));
+
+    const startReview = () => {
+        setReview({
+            items: picked.map((entry) => ({ ...entry, state: "" })),
+            index: 0,
+        });
+        setPicked([]);
+        setPickErrors([]);
+        goStep(STEP.REVIEW);
+    };
+
+    // ---- Step 4: one file at a time
+    const advance = (list, from) => {
+        const next = list.findIndex((entry, position) => !entry.state && position !== from);
+        if (next !== -1) {
+            const after = list.findIndex((entry, position) => !entry.state && position > from);
+            setReview({ items: list, index: after !== -1 ? after : next });
+            return;
+        }
+        setReview(null);
+        goStep(list.some((entry) => entry.state === "ok") ? STEP.STORE : STEP.UPLOAD);
+    };
+
+    const mark = (state) => {
+        const list = review.items.map((entry, position) => (position === review.index ? { ...entry, state } : entry));
+        advance(list, review.index);
+    };
+
+    const accept = async () => {
+        const item = review.items[review.index];
+        setBusy(true);
+        const response = await acceptDicomFile(item.info.requestId, item.file);
+        setBusy(false);
+        if (!response.success) {
+            toast.error(response.message || "Không nhận được file vào kho.");
+            return;
+        }
+        setRows((current) => current.map((row) => (row.id === item.info.requestId ? { ...row, images: [...(row.images ?? []), response.data] } : row)));
+        mark("ok");
+    };
+
+    // ---- Manual upload: the technician types what the source record says; OZE keeps the pictures when they match
+    const linkManual = async (details) => {
+        setBusy(true);
+        const response = await uploadManualImages(manual.orderId, manual.files, details);
+        setBusy(false);
+        if (!response.success) {
+            toast.error(response.message || "Không liên kết được ảnh.");
+            return;
+        }
+        setRows((current) => current.map((row) => (row.id === manual.orderId ? { ...row, images: [...(row.images ?? []), ...response.data] } : row)));
+        setManual(null);
+        goStep(STEP.STORE);
+    };
+
+    // ---- Step 5: send every request that has all its pictures
+    const send = async () => {
+        const ready = received.filter((order) => remaining(order) === 0);
+        setBusy(true);
+        const sent = [];
+        for (const order of ready) {
+            const response = await completeImagingRequest(order.id);
+            if (response.success) sent.push(order);
+            else toast.error(`IR-${order.id}: ${response.message || "Không gửi được."}`);
+        }
+        setBusy(false);
+        if (!sent.length) return;
+        const left = received.filter((order) => !sent.includes(order));
+        if (left.length) {
+            setSentMessage(
+                `Đã gửi ${sent.map((order) => `IR-${order.id}`).join(", ")}. Còn ${left
+                    .map((order) => `IR-${order.id} (${order.images.length}/${order.requiredImageCount} ảnh)`)
+                    .join(", ")} chưa đủ ảnh.`,
+            );
+            setRows((current) => current.filter((row) => !sent.some((order) => order.id === row.id)));
+        } else {
+            toast.success(`Đã gửi kết quả ${sent.map((order) => `IR-${order.id}`).join(", ")} cho bác sĩ chỉ định.`);
+            selectPatient(null);
+        }
+        reload();
+    };
+
+    const deviceName = (order) => devices.find((device) => device.supportedModalities?.includes(order.modality))?.name;
+
+    const renderReceive = () => {
+        const single = waiting.length === 1 ? waiting[0] : null;
         return (
-            <ImagingOrderCard key={order.id} order={order} index={index} total={patient.orders.length}>
-                {called && (
-                    <>
-                        <CapturePanel
-                            embedded
-                            state={view.state}
-                            imagingType={order.imagingType}
-                            modality={order.modality}
-                            devices={view.devices}
-                            setup={view.setup}
-                            onSetupChange={(changes) => updateCapture(order, { setup: { ...view.setup, ...changes } })}
-                            session={view.capture.session}
-                            images={view.capture.images}
-                            message={view.message}
-                            busy={busy}
-                            onStart={() => start(order, view.setup)}
-                            onCancel={() => stop(order, view.capture)}
-                            onRetry={() => start(order, view.setup)}
-                            onOpenImage={() => open("viewer")}
-                        />
-                        <div className="flex flex-wrap items-center gap-3 border-t border-border px-5 py-3.5">
-                            <p className="min-w-24 flex-1 text-caption text-muted" aria-live="polite">
-                                {orderStatus(view)}
-                            </p>
-                            <div className="ml-auto flex flex-wrap justify-end gap-3">
-                                <button type="button" className="btn btn-secondary" disabled={view.capture.state === CAPTURE_STATES.CAPTURING} onClick={() => open("upload")}>
-                                    Tải ảnh thủ công
-                                </button>
-                                {/* TODO(api): only checked here; POST imaging-requests/{id}/complete still accepts an order without pictures */}
-                                <button
-                                    type="button"
-                                    className="btn btn-primary"
-                                    disabled={view.capture.state === CAPTURE_STATES.CAPTURING || view.imageCount === 0}
-                                    onClick={() => open("complete")}
-                                >
-                                    Hoàn thành
-                                </button>
-                            </div>
+            <div className="flex flex-col gap-4">
+                <h3 className="font-heading text-title text-ink">
+                    {single
+                        ? `Tiếp nhận IR-${single.id} · ${imagingTypeLabel(single.imagingType)}`
+                        : `Tiếp nhận ${waiting.length} chỉ định của ${patient.patientName}`}
+                </h3>
+                <dl className="flex flex-col gap-2 text-body-sm">
+                    {waiting.map((order) => (
+                        <div key={order.id} className="flex flex-wrap gap-x-3">
+                            <dt className="font-semibold text-ink">IR-{order.id}</dt>
+                            <dd className="text-ink">
+                                {[
+                                    imagingTypeLabel(order.imagingType),
+                                    order.targetArea,
+                                    `${order.requiredImageCount} ảnh`,
+                                    order.doctorName,
+                                    order.clinicalIndication,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                            </dd>
                         </div>
-                    </>
-                )}
-            </ImagingOrderCard>
+                    ))}
+                </dl>
+                <label className="flex cursor-pointer items-center gap-2.5 text-body-sm text-ink">
+                    <input type="checkbox" className="size-4" checked={verified} disabled={busy} onChange={(event) => setVerified(event.target.checked)} />
+                    Đã tiếp nhận và xác minh danh tính bệnh nhân.
+                </label>
+                <div className="flex justify-end border-t border-border pt-4">
+                    <button type="button" className="btn btn-primary" disabled={busy || !verified} onClick={receive}>
+                        {busy && <span className="btn-spinner" aria-hidden="true" />}
+                        Tiếp nhận
+                    </button>
+                </div>
+            </div>
         );
     };
 
-    const subtitle = dialogOrder ? `IR-${dialogOrder.id} · ${patient.patientName}` : "";
-    const remainingOrders = patient ? patient.orders.length - 1 : 0;
+    const renderEnter = () => {
+        const fields = [
+            ["Patient ID", patient.patientCode],
+            ["Patient Name", patient.patientName],
+            ["Birth Date", patient.dateOfBirth ?? ""],
+            ["Sex", DICOM_SEX[patient.gender] ?? ""],
+            ...received.map((order) => [
+                "Accession No.",
+                [`IR-${order.id}`, imagingTypeLabel(order.imagingType), order.targetArea, deviceName(order)].filter(Boolean).join(" · "),
+            ]),
+        ];
+        return (
+            <div className="flex flex-col gap-4">
+                <div>
+                    <h3 className="font-heading text-title text-ink">Nhập thông tin này vào phần mềm máy chụp</h3>
+                    <p className="num text-caption text-muted">
+                        {received
+                            .map((order) => `IR-${order.id}: ${[order.receivedByName, formatClock(order.receivedAt)].filter(Boolean).join(" · ")}`)
+                            .join(" · ")}
+                    </p>
+                </div>
+                <dl className="grid gap-3 sm:grid-cols-2">
+                    {fields.map(([label, value], position) => (
+                        <div key={`${label}-${position}`} className="rounded-lg border border-primary px-4 py-2.5">
+                            <dt className="text-caption font-bold text-ink">{label}</dt>
+                            <dd className="text-body-md text-ink">{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+                <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
+                    <button type="button" className="btn btn-primary" onClick={() => goStep(STEP.UPLOAD)}>
+                        Đã chụp xong, tải kết quả
+                    </button>
+                </div>
+            </div>
+        );
+    };
+
+    const renderUpload = () => {
+        const errors = [
+            ...pickErrors,
+            ...over.map((order) => `IR-${order.id} chỉ còn thiếu ${remaining(order)} ảnh, đang chọn ${pickedFor(order)} file. Bỏ bớt file.`),
+        ];
+        return (
+            <div className="flex flex-col gap-4">
+                <div>
+                    <h3 className="font-heading text-title text-ink">Tải file DICOM cho {patient.patientName}</h3>
+                    <p className="num text-caption text-muted">
+                        {received
+                            .map(
+                                (order) =>
+                                    `IR-${order.id} · ${imagingTypeLabel(order.imagingType)}: chọn ${pickedFor(order)}, còn thiếu ${remaining(order)} ảnh`,
+                            )
+                            .join("   |   ")}
+                    </p>
+                </div>
+                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-primary px-4 py-6 text-center">
+                    <b className="text-ink">{picked.length ? `Đã chọn ${picked.length} file` : "Chưa chọn file"}</b>
+                    <span className="text-caption text-muted">Chỉ nhận file DICOM (.dcm), chọn được nhiều file một lần</span>
+                    {lastExports.length > 0 && (
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={reading} onClick={useLastExports}>
+                            Dùng file vừa xuất
+                        </button>
+                    )}
+                    <label className="btn btn-secondary cursor-pointer">
+                        {reading && <span className="btn-spinner" aria-hidden="true" />}
+                        Chọn file .dcm
+                        <input type="file" accept=".dcm,application/dicom" multiple hidden disabled={reading} onChange={choose} />
+                    </label>
+                </div>
+                {picked.length > 0 && (
+                    <ul className="flex flex-col gap-2">
+                        {picked.map((entry, position) => {
+                            const order = orderOf(entry.info.requestId);
+                            return (
+                                <li
+                                    key={`${entry.file.name}-${position}`}
+                                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2.5 text-body-sm"
+                                >
+                                    <span className="min-w-0 flex-1 truncate text-ink">{entry.file.name}</span>
+                                    <span className="text-muted">
+                                        → IR-{entry.info.requestId} · {imagingTypeLabel(order?.imagingType)}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className="btn btn-link h-auto text-caption"
+                                        onClick={() => {
+                                            setPicked(picked.filter((_, index) => index !== position));
+                                            setPickErrors([]);
+                                        }}
+                                    >
+                                        Bỏ
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+                {errors.length > 0 && (
+                    <div role="alert" className="alert alert-danger flex flex-col gap-1">
+                        {errors.map((error) => (
+                            <span key={error}>{error}</span>
+                        ))}
+                    </div>
+                )}
+                <div className="flex flex-wrap justify-between gap-3 border-t border-border pt-4">
+                    <div className="flex flex-wrap gap-3">
+                        <button type="button" className="btn btn-secondary" onClick={() => goStep(STEP.ENTER)}>
+                            Quay lại
+                        </button>
+                        {received.some((order) => remaining(order) > 0) && (
+                            <button type="button" className="btn btn-secondary" onClick={() => goStep(STEP.MANUAL)}>
+                                Tải ảnh thủ công
+                            </button>
+                        )}
+                    </div>
+                    <button type="button" className="btn btn-primary" disabled={!picked.length || over.length > 0 || reading} onClick={startReview}>
+                        Tải lên
+                    </button>
+                </div>
+            </div>
+        );
+    };
+
+    const renderStep = () => {
+        if (step === STEP.MANUAL)
+            return (
+                <ManualUploadStep
+                    orders={received}
+                    initialOrderId={manual?.orderId}
+                    splitDicom={splitDicom}
+                    onDicomOnly={(count) => {
+                        setPickErrors((current) => [...current, `${count} file DICOM đọc được, đã chuyển sang Tải file DICOM để đối chiếu tự động.`]);
+                        goStep(STEP.UPLOAD);
+                    }}
+                    onBack={() => goStep(STEP.UPLOAD)}
+                    onUpload={(next) => {
+                        setManual(next);
+                        goStep(STEP.MANUAL_REVIEW);
+                    }}
+                />
+            );
+        if (step === STEP.MANUAL_REVIEW)
+            return (
+                <ManualReviewStep
+                    patient={patient}
+                    order={orderOf(manual.orderId)}
+                    files={manual.files}
+                    busy={busy}
+                    onCancel={() => goStep(STEP.MANUAL)}
+                    onLink={linkManual}
+                />
+            );
+        if (step === STEP.RECEIVE) return renderReceive();
+        if (step === STEP.ENTER) return renderEnter();
+        if (step === STEP.UPLOAD) return renderUpload();
+        if (step === STEP.REVIEW)
+            return (
+                <DicomReviewStep
+                    items={review.items}
+                    index={review.index}
+                    orderOf={orderOf}
+                    busy={busy}
+                    onSelect={(index) => setReview({ ...review, index })}
+                    onAccept={accept}
+                    onDrop={() => mark("drop")}
+                />
+            );
+        return (
+            <ImageStoreStep
+                orders={received}
+                urls={urls}
+                busy={busy}
+                message={sentMessage}
+                onMore={() => {
+                    setSentMessage(null);
+                    goStep(STEP.UPLOAD);
+                }}
+                onSend={send}
+            />
+        );
+    };
 
     return (
         <div className="flex flex-col gap-5">
@@ -386,67 +572,51 @@ const ImagingCapturePage = () => {
                 </p>
             )}
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-                <ImagingQueuePanel items={items} orderCount={rows.length} selectedId={patient?.id} onSelect={setSelectedPatientId} loading={loading} />
+                <ImagingQueuePanel items={items} orderCount={rows.length} selectedId={patient?.id} onSelect={selectPatient} loading={loading} />
 
-                {patient ? (
-                    <div className="flex min-w-0 flex-1 flex-col gap-4">
-                        <ImagingPatientCard patient={{ name: patient.patientName }} />
-                        {patient.orders.map(renderOrder)}
-                        <StepActionBar status={patientStatus}>
-                            {called ? (
-                                <button type="button" className="btn btn-secondary" disabled={patientCapturing} onClick={sendBack}>
-                                    Trả về hàng chờ
-                                </button>
-                            ) : (
-                                <button type="button" className="btn btn-primary" disabled={Boolean(lockedBy)} onClick={callIn}>
-                                    Gọi vào chụp
-                                </button>
-                            )}
-                        </StepActionBar>
-                    </div>
-                ) : (
-                    !loading && (
-                        <div className="card-app flex min-w-0 flex-1 flex-col items-center py-16 text-center">
-                            <p className="text-title text-ink">Chưa có chỉ định chụp</p>
-                            <p className="mt-1 text-body-sm text-muted">Khi bác sĩ gửi chỉ định, bệnh nhân sẽ hiện ở hàng chờ bên trái.</p>
+                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                    <AppointmentTabs tabs={TABS} selected={tab} onSelect={setTab} idPrefix="imaging" labelledBy={undefined} />
+                    <div id="imaging-panel" role="tabpanel" aria-labelledby={`imaging-tab-${tab}`} className="flex flex-col gap-4">
+                        <div hidden={tab !== "device"}>
+                            <CaptureSoftwarePanel
+                                devices={devices}
+                                services={services}
+                                fillFrom={patient && received.length ? { ...patient, orders: received } : null}
+                                onExported={(file, patientCode) => setExports((current) => [...current, { file, patientCode }])}
+                                onBackToOze={() => {
+                                    setTab("oze");
+                                    if (patient && received.length && (step === STEP.ENTER || step === STEP.RECEIVE)) goStep(STEP.UPLOAD);
+                                }}
+                            />
                         </div>
-                    )
-                )}
-            </div>
-
-            {dialog?.type === "complete" && dialogOrder && (
-                <ConfirmActionDialog
-                    title="Xác nhận hoàn thành chụp"
-                    description={subtitle}
-                    body={[
-                        "Gửi ",
-                        `${dialogView.imageCount} ảnh`,
-                        " cho ",
-                        dialogOrder.doctorName || "bác sĩ chỉ định",
-                        remainingOrders > 0 ? ". Bệnh nhân còn " : ". Bệnh nhân sẽ được đưa lên đầu hàng chờ khám.",
-                        ...(remainingOrders > 0 ? [`${remainingOrders} chỉ định chụp`, "."] : []),
-                    ]}
-                    closeLabel="Huỷ"
-                    submitLabel="Xác nhận hoàn thành"
-                    onClose={() => setDialog(null)}
-                    onSubmit={complete}
-                />
-            )}
-            {dialog?.type === "upload" && dialogOrder && (
-                <ManualUploadDialog subtitle={`${subtitle} · ${imagingTypeLabel(dialogOrder.imagingType)}`} onClose={() => setDialog(null)} onSubmit={upload} />
-            )}
-            {dialog?.type === "viewer" && dialogOrder && (
-                <Modal title="Xem ảnh" description={subtitle} size="lg" onClose={() => setDialog(null)}>
-                    <div className="mt-5">
-                        <ImagingResultCard
-                            title={`${imagingTypeLabel(dialogOrder.imagingType)} · IR-${dialogOrder.id}`}
-                            subtitle={`${dialogView.imageCount} ảnh · KTV chỉ xem, không chẩn đoán`}
-                            typeLabel={imagingTypeLabel(dialogOrder.imagingType)}
-                            images={dialogView.capture.images}
-                        />
+                        {tab === "oze" &&
+                            (patient ? (
+                                <div className="flex min-w-0 flex-1 flex-col gap-4">
+                                    <ImagingPatientCard
+                                        patient={{
+                                            name: patient.patientName,
+                                            code: patient.patientCode,
+                                            gender: patient.gender,
+                                            birthDate: patient.dateOfBirth,
+                                        }}
+                                    />
+                                    <ImagingRequestCard orders={orders} onReceive={received.length ? () => goStep(STEP.RECEIVE) : undefined} />
+                                    <section aria-label="Các bước chụp" className="card-app flex flex-col gap-5 px-5 py-4">
+                                        <ImagingSteps current={SHOWN_STEP[step] ?? step} />
+                                        {renderStep()}
+                                    </section>
+                                </div>
+                            ) : (
+                                !loading && (
+                                    <div className="card-app flex min-w-0 flex-1 flex-col items-center py-16 text-center">
+                                        <p className="text-title text-ink">Chưa có chỉ định chụp</p>
+                                        <p className="mt-1 text-body-sm text-muted">Khi bác sĩ gửi chỉ định, bệnh nhân sẽ hiện ở hàng chờ bên trái.</p>
+                                    </div>
+                                )
+                            ))}
                     </div>
-                </Modal>
-            )}
+                </div>
+            </div>
         </div>
     );
 };

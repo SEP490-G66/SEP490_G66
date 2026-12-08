@@ -6,5 +6,7 @@ namespace OZE.Common.Models
         public string? ImagingType { get; set; }
         public string? TargetArea { get; set; }
         public string? ClinicalIndication { get; set; }
+        // Number of pictures to take (1–10); 1 when not given
+        public int? ImageCount { get; set; }
     }
 }

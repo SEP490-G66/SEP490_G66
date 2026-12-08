@@ -38,6 +38,7 @@ const emptyDetail = (service, defaultTooth) => ({
     teeth: service.areaMode === IMAGING_AREA_MODES.TEETH && defaultTooth && toothShown(service, defaultTooth) ? [defaultTooth] : [],
     regions: [],
     note: "",
+    imageCount: 1,
 });
 
 // TEETH services list the jaws shown (UPPER / LOWER); none = both
@@ -106,6 +107,7 @@ const TeethChart = ({ service, teeth, disabled, onToggle, onClear, onDone }) => 
 // One ordered service: its area (by the service's area mode) and the doctor's request.
 const OrderItem = ({ index, service, detail, open, busy, error, onOpen, onChange, onRemove }) => {
     const noteId = useId();
+    const countId = useId();
     const errorId = useId();
     const toggle = (key, value) =>
         onChange({ [key]: detail[key].includes(value) ? detail[key].filter((item) => item !== value) : [...detail[key], value] });
@@ -199,6 +201,21 @@ const OrderItem = ({ index, service, detail, open, busy, error, onOpen, onChange
                         </p>
                     )}
                 </div>
+                <div className="field max-w-40">
+                    <label htmlFor={countId} className="label">
+                        Số ảnh <span className="text-danger-solid">*</span>
+                    </label>
+                    <input
+                        id={countId}
+                        type="number"
+                        min={1}
+                        max={10}
+                        className="input border-primary"
+                        value={detail.imageCount}
+                        disabled={busy}
+                        onChange={(event) => onChange({ imageCount: Math.min(10, Math.max(1, Number(event.target.value) || 1)) })}
+                    />
+                </div>
                 <div className="field">
                     <label htmlFor={noteId} className="label">
                         Yêu cầu chụp
@@ -222,7 +239,7 @@ const OrderItem = ({ index, service, detail, open, busy, error, onOpen, onChange
 // each with its own area and request, and the total of their prices.
 // patient: { code, name, gender, birthdate, age }; doctorName: the ordering doctor; defaultTooth: the tooth selected on
 // the exam chart, put on a dental-chart service when it is added.
-// onSubmit receives { items: [{ code, area, note }], needPrint }.
+// onSubmit receives { items: [{ code, area, note, imageCount }], needPrint }.
 const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy = false, onSubmit, onClose }) => {
     const { value: servicesResult } = useAsync(getImagingServices, []);
     const services = servicesResult?.success ? servicesResult.data : [];
@@ -272,6 +289,7 @@ const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy
                 code: service.serviceCode,
                 area: targetOf(service, detailOf(service)),
                 note: detailOf(service).note.trim(),
+                imageCount: detailOf(service).imageCount,
             })),
             needPrint,
         });

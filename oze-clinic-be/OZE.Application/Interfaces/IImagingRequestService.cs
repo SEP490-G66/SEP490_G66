@@ -37,6 +37,12 @@ namespace OZE.Application.Interfaces
             string? notes = null,
             CancellationToken cancellationToken = default);
 
+        // The technician takes the patient in: every given request (all of one patient) becomes InProgress
+        Task<List<ImagingRequestQueueResponse>> ReceiveAsync(
+            string technicianUserId,
+            ReceiveImagingRequests request,
+            CancellationToken cancellationToken = default);
+
         Task<bool> ProcessSimulatorWebhookAsync(
             ImagingSimulatorWebhookPayload payload,
             CancellationToken cancellationToken = default);

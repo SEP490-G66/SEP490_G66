@@ -46,9 +46,19 @@ namespace OZE.Persistence.Repositories
         public Task<ImagingRequest?> GetTrackedByIdAsync(long id, CancellationToken cancellationToken = default)
         {
             return _context.ImagingRequests
-                .Include(x => x.Examination)
+                .Include(x => x.Examination).ThenInclude(e => e.Patient)
                 .Include(x => x.Service)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
+        }
+
+        public Task<List<ImagingRequest>> GetTrackedByIdsAsync(IReadOnlyCollection<long> ids, CancellationToken cancellationToken = default)
+        {
+            return _context.ImagingRequests
+                .Include(x => x.Examination).ThenInclude(e => e.Patient)
+                .Include(x => x.Service)
+                .Include(x => x.Results)
+                .Where(x => ids.Contains(x.Id))
+                .ToListAsync(cancellationToken);
         }
 
         public Task<List<ImagingRequest>> GetQueueAsync(CancellationToken cancellationToken = default)
@@ -58,7 +68,9 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Examination)
                     .ThenInclude(x => x.Patient)
                 .Include(x => x.RequestedByDoctor)
+                .Include(x => x.ReceivedByTechnician)
                 .Include(x => x.Service)
+                .Include(x => x.Results)
                 .Where(x => x.RequestStatus == ImagingRequestConstants.Pending
                     || x.RequestStatus == ImagingRequestConstants.InProgress)
                 .OrderBy(x => x.CreatedAt)

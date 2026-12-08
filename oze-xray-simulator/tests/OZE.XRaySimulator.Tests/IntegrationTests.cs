@@ -47,7 +47,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var devices = await response.Content.ReadFromJsonAsync<List<DeviceResponse>>();
         devices.Should().NotBeNull();
         devices!.Should().NotBeEmpty();
-        devices.Should().Contain(d => d.Id == "XR-PANO-01");
+        devices.Should().Contain(d => d.Id == "XR-2D-01");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         {
             CaptureRequestId = requestId,
             OrderReference = "ORD-TEST-001",
-            DeviceId = "XR-PANO-01",
+            DeviceId = "XR-2D-01",
             Modality = "PANORAMIC",
             BodyRegion = "FULL_JAW",
             ImageCount = 1,
