@@ -24,19 +24,34 @@ namespace OZE.Common.Constants
         // The simulator gets "IR-{imaging request id}" so a webhook can be matched to its request
         public const string OrderReferencePrefix = "IR-";
 
-        // Simulator modalities for the imaging types the X-ray devices can take; other types are uploaded by hand
+        // Modality of orders made before imaging services were kept in the database (they have no ServiceId);
+        // a newer order takes the modality of its service
         public const string ModalityPanoramic = "PANORAMIC";
         public const string ModalityPeriapical = "PERIAPICAL";
+        public const string ModalityCephalometric = "CEPHALOMETRIC";
+        public const string ModalityCbct = "CBCT";
 
         public static readonly IReadOnlyDictionary<string, string> ModalityByImagingType =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
+<<<<<<< HEAD
                 // Keyed by the name of the imaging service ordered (ImagingRequest.ImagingType); old names kept for past requests
                 ["Panorama"] = ModalityPanoramic,
                 ["Panoramic"] = ModalityPanoramic,
                 ["Chụp X-quang quanh chóp"] = ModalityPeriapical,
                 ["Periapical X-ray"] = ModalityPeriapical
+=======
+                [ImagingRequestConstants.Panoramic] = ModalityPanoramic,
+                [ImagingRequestConstants.PeriapicalXRay] = ModalityPeriapical,
+                [ImagingRequestConstants.Cephalometric] = ModalityCephalometric,
+                [ImagingRequestConstants.Cbct] = ModalityCbct
+>>>>>>> main
             };
+
+        // Device modality of an order: its service's, or the old type's for orders made before services were kept
+        public static string? ModalityOf(string? serviceModality, string imagingType) =>
+            !string.IsNullOrWhiteSpace(serviceModality) ? serviceModality
+            : ModalityByImagingType.TryGetValue(imagingType, out var modality) ? modality : null;
 
         public const int MinImageCount = 1;
         public const int MaxImageCount = 10;

@@ -5,15 +5,22 @@ import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopu
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import DepositPolicyFields from "@/components/popup/service/DepositPolicyFields";
+import ImagingServiceFields from "@/components/popup/service/ImagingServiceFields";
 import { createService, getNextServiceCode, updateService } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
-import { ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
+import { ROOM_TYPES, ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
+import { AREA_OPTION_SEPARATOR, IMAGING_AREA_MODES, JAWS, splitAreaOptions } from "@/utils/imagingRequest";
 import { EMPTY_DEPOSIT, toDepositForm, toDepositRequest, validateDeposit } from "@/utils/depositPolicy";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 // Same limits as CreateServiceRequest in the backend; the price cap keeps typing sane (999.999.999 ₫).
 const SERVICE_LIMITS = { CODE_MAX: 20, NAME_MAX: 200, DESCRIPTION_MAX: 500, PRICE_DIGITS_MAX: 9, DURATION_DIGITS_MAX: 3, RECALL_MIN: 1, RECALL_MAX: 60 };
-const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_DEPOSIT };
+const ALL_JAWS = [JAWS.UPPER, JAWS.LOWER];
+const EMPTY_IMAGING = { imagingModality: "", imagingAreaMode: "", imagingDefaultArea: "", imagingAreaOptions: "", imagingJaws: ALL_JAWS };
+const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_DEPOSIT, ...EMPTY_IMAGING };
+
+// Imaging settings count only for an X-ray room service with a device
+const isImagingService = (form) => form.roomType === ROOM_TYPES.XRAY && Boolean(form.imagingModality);
 
 // Letters, digits and "-" / "_"; the backend stores the code in upper case.
 const CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -35,6 +42,12 @@ const validateService = (form, hasTypes) => {
     if (isRequiredEmpty(form.code)) errors.code = requiredMessage("mã dịch vụ");
     else if (!CODE_PATTERN.test(form.code.trim())) errors.code = "Mã chỉ gồm chữ, số, dấu - hoặc _.";
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên dịch vụ");
+    if (isImagingService(form)) {
+        if (!form.imagingAreaMode) errors.imagingAreaMode = "Chọn cách chọn vùng.";
+        else if (form.imagingAreaMode === IMAGING_AREA_MODES.FIXED && isRequiredEmpty(form.imagingDefaultArea)) errors.imagingDefaultArea = requiredMessage("vùng mặc định");
+        else if (form.imagingAreaMode === IMAGING_AREA_MODES.SIDES && !splitAreaOptions(form.imagingAreaOptions).length) errors.imagingAreaOptions = "Nhập ít nhất một vùng.";
+        else if (form.imagingAreaMode === IMAGING_AREA_MODES.TEETH && !form.imagingJaws.length) errors.imagingAreaMode = "Chọn ít nhất một hàm.";
+    }
     if (!hasTypes && form.price === "") errors.price = requiredMessage("giá tham khảo");
     if (form.durationMinutes !== "" && Number(form.durationMinutes) === 0) errors.durationMinutes = "Thời gian phải lớn hơn 0.";
     const recall = Number(form.recallIntervalMonths);
@@ -46,6 +59,19 @@ const validateService = (form, hasTypes) => {
 
 const normalize = (value) => value.trim().toLowerCase();
 
+// Imaging settings as they are sent: empty unless an X-ray room service with a device.
+// TEETH keeps its jaws as the options (both jaws = none, the default); SIDES its choices.
+const toImagingRequest = (form) => {
+    if (!isImagingService(form)) return { imagingModality: "", imagingAreaMode: "", imagingDefaultArea: "", imagingAreaOptions: "" };
+    const options =
+        form.imagingAreaMode === IMAGING_AREA_MODES.SIDES
+            ? splitAreaOptions(form.imagingAreaOptions).join(AREA_OPTION_SEPARATOR)
+            : form.imagingAreaMode === IMAGING_AREA_MODES.TEETH && form.imagingJaws.length === 1
+              ? form.imagingJaws[0]
+              : "";
+    return { imagingModality: form.imagingModality, imagingAreaMode: form.imagingAreaMode, imagingDefaultArea: form.imagingDefaultArea.trim(), imagingAreaOptions: options };
+};
+
 // Form values as they are sent and compared: trimmed, numbers as numbers.
 const toServiceRequest = (form, hasTypes) => ({
     code: form.code.trim().toUpperCase(),
@@ -56,6 +82,7 @@ const toServiceRequest = (form, hasTypes) => ({
     roomType: form.roomType,
     description: form.description.trim(),
     ...toDepositRequest(form),
+    ...toImagingRequest(form),
 });
 
 // basePrice: the service's own price (shown only when it has no types).
@@ -68,6 +95,11 @@ const toServiceForm = (service) => ({
     roomType: service.roomType ?? "",
     description: service.description ?? "",
     ...toDepositForm(service),
+    imagingModality: service.imagingModality ?? "",
+    imagingAreaMode: service.imagingAreaMode ?? "",
+    imagingDefaultArea: service.imagingDefaultArea ?? "",
+    imagingAreaOptions: service.imagingAreaMode === IMAGING_AREA_MODES.SIDES ? (service.imagingAreaOptions ?? "") : "",
+    imagingJaws: service.imagingAreaMode === IMAGING_AREA_MODES.TEETH && splitAreaOptions(service.imagingAreaOptions).length ? splitAreaOptions(service.imagingAreaOptions) : ALL_JAWS,
 });
 
 // Placeholder of the price field when the price comes from the types, e.g. "Từ 150.000 ₫ (theo loại rẻ nhất)".
@@ -253,6 +285,8 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
                         onChange={(event) => setField("description", event.target.value)}
                     />
                 </FormField>
+
+                {form.roomType === ROOM_TYPES.XRAY && <ImagingServiceFields idPrefix="service-form" form={form} errors={errors} onChange={setField} />}
 
                 {!hasTypes && (
                     <DepositPolicyFields

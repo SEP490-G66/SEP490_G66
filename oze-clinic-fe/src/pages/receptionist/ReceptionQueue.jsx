@@ -188,7 +188,7 @@ const ReceptionQueue = () => {
         if (!data) return <p className="px-6 py-10 text-center text-body-sm text-muted">{TEXT.LOADING}</p>;
         if (!room) return <p className="rounded-xl border border-dashed border-border-strong bg-canvas px-6 py-10 text-center text-body-sm text-muted">{data.ok ? TEXT.NO_ROOMS : TEXT.LOAD_ERROR_EMPTY}</p>;
         return (
-            <div className="grid items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+            <div className="grid items-start gap-5 lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22.5rem_minmax(0,1fr)]">
                 <QueueRoomList groups={groups} selected={room.key} onSelect={setSelected} />
                 <QueueRoomDetail
                     room={room}

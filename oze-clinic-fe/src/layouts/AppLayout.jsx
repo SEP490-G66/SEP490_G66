@@ -8,15 +8,38 @@ import useSession from "../hooks/useSession";
 import { USER_ROLES } from "../utils/messages";
 
 const SIDEBAR_ID = "app-sidebar";
+// < 1024px: the sidebar is a drawer. 1024–1279px: it starts as an icon strip. 1280px+: it starts full.
 const DESKTOP_QUERY = "(min-width: 64rem)";
+const WIDE_QUERY = "(min-width: 80rem)";
+// The user's own choice (full / icon strip), remembered per browser; none = follow the screen width.
+const SIDEBAR_CHOICE_KEY = "sidebar_collapsed";
 
-const subscribeToDesktop = (onChange) => {
-    const query = window.matchMedia(DESKTOP_QUERY);
+const subscribeTo = (media) => (onChange) => {
+    const query = window.matchMedia(media);
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
 };
-
+const subscribeToDesktop = subscribeTo(DESKTOP_QUERY);
+const subscribeToWide = subscribeTo(WIDE_QUERY);
 const getIsDesktop = () => window.matchMedia(DESKTOP_QUERY).matches;
+const getIsWide = () => window.matchMedia(WIDE_QUERY).matches;
+
+const readSidebarChoice = () => {
+    try {
+        const saved = localStorage.getItem(SIDEBAR_CHOICE_KEY);
+        return saved === null ? null : saved === "true";
+    } catch {
+        return null;
+    }
+};
+
+const saveSidebarChoice = (collapsed) => {
+    try {
+        localStorage.setItem(SIDEBAR_CHOICE_KEY, String(collapsed));
+    } catch {
+        // Storage blocked (private window): the choice lasts until the page is reloaded.
+    }
+};
 
 const getPageGroupKey = (pathname) => `/${pathname.split("/")[1] ?? ""}`.toLowerCase();
 
@@ -25,8 +48,10 @@ const AppLayout = ({ publicPage = false }) => {
     const location = useLocation();
     const { role } = useSession();
     const isDesktop = useSyncExternalStore(subscribeToDesktop, getIsDesktop);
+    const isWide = useSyncExternalStore(subscribeToWide, getIsWide);
     const toggleRef = useRef(null);
-    const [collapsed, setCollapsed] = useState(false);
+    const [collapsedChoice, setCollapsedChoice] = useState(readSidebarChoice);
+    const collapsed = collapsedChoice ?? !isWide;
     const [drawerOpen, setDrawerOpen] = useState(false);
     const [drawerLocationKey, setDrawerLocationKey] = useState(location.key);
 
@@ -39,7 +64,10 @@ const AppLayout = ({ publicPage = false }) => {
     const sidebarInDom = isDesktop || drawerOpen;
 
     const handleToggle = () => {
-        if (isDesktop) setCollapsed((current) => !current);
+        if (isDesktop) {
+            setCollapsedChoice(!collapsed);
+            saveSidebarChoice(!collapsed);
+        }
         else setDrawerOpen((current) => !current);
     };
 
@@ -58,7 +86,13 @@ const AppLayout = ({ publicPage = false }) => {
         <>
             <main className={publicPage ? "flex-1" : "app-content flex-1"}>
                 <ErrorBoundary key={getPageGroupKey(location.pathname)}>
-                    <Outlet />
+                    {publicPage ? (
+                        <Outlet />
+                    ) : (
+                        <div className="mx-auto w-full max-w-app" data-role={role}>
+                            <Outlet />
+                        </div>
+                    )}
                 </ErrorBoundary>
             </main>
             {publicPage && <Footer />}

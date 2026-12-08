@@ -7,11 +7,11 @@ import RoomUnitsPanel from "@/components/room/RoomUnitsPanel";
 import useAsync from "@/hooks/useAsync";
 import { getRoomById, getRoomUnits } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import { ROOM_STATUS_OPTIONS, roomSlotLabel, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
+import { roomSlotLabel, roomStatusOption, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
 import { ROUTES } from "@/utils/routes";
 
 const StatusBadge = ({ status }) => {
-    const option = ROOM_STATUS_OPTIONS.find((item) => item.value === status);
+    const option = roomStatusOption(status);
     return option ? <span className={cx("badge", option.badge)}>{option.label}</span> : null;
 };
 

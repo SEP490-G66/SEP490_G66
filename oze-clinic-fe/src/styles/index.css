@@ -66,50 +66,50 @@
   --font-heading: Montserrat, Inter, "Segoe UI", sans-serif;
 
   /* Type scale */
-  --text-display-xl: 56px;
+  --text-display-xl: 3.5rem;
   --text-display-xl--line-height: 1.1;
   --text-display-xl--letter-spacing: -1px;
   --text-display-xl--font-weight: 700;
-  --text-display-lg: 44px;
+  --text-display-lg: 2.75rem;
   --text-display-lg--line-height: 1.15;
   --text-display-lg--letter-spacing: -0.5px;
   --text-display-lg--font-weight: 700;
-  --text-display-section: 40px;
+  --text-display-section: 2.5rem;
   --text-display-section--line-height: 1.15;
   --text-display-section--letter-spacing: -0.5px;
   --text-display-section--font-weight: 700;
-  --text-display-md: 32px;
+  --text-display-md: 2rem;
   --text-display-md--line-height: 1.2;
   --text-display-md--letter-spacing: -0.3px;
   --text-display-md--font-weight: 600;
-  --text-heading-1: 24px;
+  --text-heading-1: 1.5rem;
   --text-heading-1--line-height: 1.3;
   --text-heading-1--font-weight: 700;
-  --text-heading-2: 20px;
+  --text-heading-2: 1.25rem;
   --text-heading-2--line-height: 1.35;
   --text-heading-2--font-weight: 600;
-  --text-heading-3: 16px;
+  --text-heading-3: 1rem;
   --text-heading-3--line-height: 1.4;
   --text-heading-3--font-weight: 600;
-  --text-stat: 28px;
+  --text-stat: 1.75rem;
   --text-stat--line-height: 1.2;
   --text-stat--font-weight: 700;
-  --text-body-lg: 18px;
+  --text-body-lg: 1.125rem;
   --text-body-lg--line-height: 1.6;
-  --text-body-md: 16px;
+  --text-body-md: 1rem;
   --text-body-md--line-height: 1.6;
-  --text-body-sm: 14px;
+  --text-body-sm: 0.875rem;
   --text-body-sm--line-height: 1.5;
-  --text-label: 14px;
+  --text-label: 0.875rem;
   --text-label--line-height: 1.4;
   --text-label--font-weight: 500;
-  --text-title: 14px;
+  --text-title: 0.875rem;
   --text-title--line-height: 1.4;
   --text-title--font-weight: 600;
-  --text-caption: 12px;
+  --text-caption: 0.75rem;
   --text-caption--line-height: 1.4;
   --text-caption--font-weight: 500;
-  --text-button: 14px;
+  --text-button: 0.875rem;
   --text-button--line-height: 1;
   --text-button--font-weight: 500;
 
@@ -130,12 +130,14 @@
   /* [EXT] DESIGN_oze.md says 1200px; widened so public pages do not leave wide empty margins on large screens. */
   --container-public: 1440px;
   --breakpoint-carousel: 100rem;
-  --spacing-sidebar: 256px;
-  --spacing-sidebar-collapsed: 72px;
-  --spacing-topbar: 64px;
-  --spacing-utility-bar: 72px;
-  --spacing-public-nav: 72px;
-  --spacing-control: 40px;
+  --spacing-sidebar: 16rem;
+  --spacing-sidebar-collapsed: 4.5rem;
+  --spacing-topbar: 4rem;
+  --spacing-utility-bar: 4.5rem;
+  --spacing-public-nav: 4.5rem;
+  --spacing-control: 2.5rem;
+  /* [EXT] Max width of the signed-in pages: large screens keep the content centred instead of stretched. */
+  --container-app: 90rem;
 
   /* Animations */
   --animate-drawer-in: drawer-in 200ms ease-out;
@@ -164,6 +166,12 @@
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
+  }
+
+  /* [EXT] Large screens (1600px+, e.g. a 1920 monitor or projector): text, spacing and controls grow ~15%,
+     since the type tokens and Tailwind spacing are in rem. Breakpoints stay put (media queries use the default 16px). */
+  @media (min-width: 100rem) {
+    html { font-size: 115%; }
   }
 
   body {
@@ -350,15 +358,20 @@
   .sidebar { @apply hidden flex-col gap-1 border-r border-border bg-canvas p-3 text-label text-body lg:flex; }
   .sidebar-under-header { @apply sticky top-public-nav; height: calc(100dvh - var(--spacing-public-nav)); }
   .logo-on-light { filter: brightness(0) saturate(100%) invert(32%) sepia(87%) saturate(3015%) hue-rotate(213deg) brightness(97%) contrast(93%); }
-  .sidebar-item { @apply flex h-control items-center gap-3 rounded-md px-3 text-label text-body hover:bg-surface-tint; }
+  .sidebar-item { @apply relative flex h-11 items-center gap-3 rounded-lg px-3 text-label text-body transition-colors hover:bg-surface-tint hover:text-ink; }
   .sidebar-item > svg { @apply size-5 text-muted; }
   .sidebar-item-active, .sidebar-item[aria-current="page"] { @apply bg-primary-soft text-primary hover:bg-primary-soft; }
   .sidebar-item-active > svg, .sidebar-item[aria-current="page"] > svg { @apply text-primary; }
+  /* [EXT] Bar on the sidebar's edge beside the current page (the nav has a 12px side padding) */
+  .sidebar-item-active::before, .sidebar-item[aria-current="page"]::before {
+    content: ""; @apply absolute -left-3 top-2.5 bottom-2.5 w-1 rounded-r bg-primary;
+  }
+  .sidebar-item-active, .sidebar-item[aria-current="page"] { @apply font-semibold; }
   /* Tree: group head (opens / closes) and its children without icons */
-  .sidebar-group { @apply h-9 w-full cursor-pointer font-semibold text-ink; }
+  .sidebar-group { @apply h-10 w-full cursor-pointer font-semibold text-ink; }
   .sidebar-group > svg { @apply text-ink; }
-  .sidebar-subitem { @apply flex h-9 items-center gap-2 rounded-md px-3 text-label text-body hover:bg-surface-tint; }
-  .sidebar-subitem[aria-current="page"] { @apply bg-primary-soft text-primary hover:bg-primary-soft; }
+  .sidebar-subitem { @apply flex h-10 items-center gap-2 rounded-md px-3 text-label text-body transition-colors hover:bg-surface-tint hover:text-ink; }
+  .sidebar-subitem[aria-current="page"] { @apply bg-primary-soft font-semibold text-primary hover:bg-primary-soft hover:text-primary; }
   .sidebar-count { @apply num rounded-full bg-warning-soft px-2 text-caption font-semibold text-warning; }
   .topbar { @apply sticky top-0 z-30 flex h-topbar items-center justify-between gap-4 border-b border-border bg-canvas px-6 text-ink; }
 
@@ -457,4 +470,30 @@
   max-width: calc(1400 * var(--nk-unit));
   margin: 0 auto;
   padding: 0 calc(15 * var(--nk-unit));
+}
+
+/* Every role's screens: every frame (cards, tables, boxes with the plain border) has a blue border. Outside the layers so it
+   wins over the border-border utility. */
+[data-role] :is(.card-app, .table-wrap, .rounded-md.border-border, .rounded-lg.border-border, .rounded-xl.border-border, .rounded-2xl.border-border) {
+  border-color: var(--color-primary);
+}
+
+/* Dialogs (booking and the rest) get the same blue frame. */
+[data-role] .modal {
+  border: 1px solid var(--color-primary);
+}
+
+/* Public booking page (guest, no role) gets the same blue frames. */
+[data-page="booking"] .card-public {
+  border: 1px solid var(--color-primary);
+}
+[data-page="booking"] .card-public :is(.rounded-md.border-border, .rounded-lg.border-border, .rounded-xl.border-border) {
+  border-color: var(--color-primary);
+}
+
+/* Booking frames (reception dialog, patient page, public page): thicker blue border. */
+.modal:has([data-page="booking"]),
+[data-page="booking"] :is(.card-app, .card-public) {
+  border-width: 2px;
+  border-style: solid;
 }

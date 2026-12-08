@@ -11,7 +11,7 @@ namespace OZE.Persistence.Configurations
             builder.ToTable("Rooms", t =>
             {
                 t.HasCheckConstraint("CK_Rooms_RoomType", "[RoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
-                t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('Active', 'Maintenance', 'Inactive')");
+                t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('Active', 'Inactive')");
             });
             builder.HasKey(x => x.Id);
 

@@ -5,7 +5,9 @@ import { toast } from "react-toastify";
 import Modal from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import PageLoadState from "@/components/ui/PageLoadState";
+import ListFooter from "@/components/ui/ListFooter";
 import useAsync from "@/hooks/useAsync";
+import usePagedList from "@/hooks/usePagedList";
 import { DOCTOR_DECISION, decideChangeRequest, getWaitingDoctorRequests } from "@/services/appointmentChangeRequestService";
 import { cx } from "@/utils/cx";
 import { formatDate, formatDateTime } from "@/utils/format";
@@ -207,6 +209,7 @@ const DoctorStopRequestsPage = () => {
     const state = useAsync(() => getWaitingDoctorRequests(), [version]);
     const status = state.loading ? "loading" : state.error || !state.value?.success ? "failed" : "ready";
     const rows = status === "ready" ? state.value.data : [];
+    const list = usePagedList(rows);
     const reload = () => setVersion((current) => current + 1);
 
     return (
@@ -222,31 +225,36 @@ const DoctorStopRequestsPage = () => {
                         <p className="font-semibold text-ink">Không có yêu cầu nào chờ bạn xử lý</p>
                     </div>
                 ) : (
-                    <ul className="flex flex-col gap-3" aria-labelledby={TITLE_ID}>
-                        {rows.map((request) => (
-                            <li key={request.id} className="grid gap-4 rounded-xl border border-border bg-canvas p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] lg:items-center">
-                                <div className="min-w-0">
-                                    <Link to={getDoctorPatientRoute(request.patientId)} className="font-semibold text-ink hover:text-primary">
-                                        {request.patientName}
-                                    </Link>
-                                    <p className="num text-caption text-muted">{request.patientCode}</p>
-                                </div>
-                                <div className="min-w-0 text-body-sm">
-                                    <p className="font-semibold text-ink">
-                                        Buổi {request.stageNumber}/{request.totalStages} · {request.visitTitle}
-                                    </p>
-                                    <p className="text-muted">{request.planName}</p>
-                                    <p className="mt-1 text-ink">
-                                        <span className="text-muted">Lý do:</span> {request.reason}
-                                    </p>
-                                    {request.handledAt && <p className="text-caption text-muted">Lễ tân gửi lúc {formatDateTime(request.handledAt)}</p>}
-                                </div>
-                                <button type="button" className="btn btn-primary" onClick={() => setDeciding(request)}>
-                                    Xử lý
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
+                    <div className="flex flex-col gap-4">
+                        <ul className="flex flex-col gap-3" aria-labelledby={TITLE_ID}>
+                            {list.rows.map((request) => (
+                                <li key={request.id} className="grid gap-4 rounded-xl border border-border bg-canvas p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] lg:items-center">
+                                    <div className="min-w-0">
+                                        <Link to={getDoctorPatientRoute(request.patientId)} className="font-semibold text-ink hover:text-primary">
+                                            {request.patientName}
+                                        </Link>
+                                        <p className="num text-caption text-muted">{request.patientCode}</p>
+                                    </div>
+                                    <div className="min-w-0 text-body-sm">
+                                        <p className="font-semibold text-ink">
+                                            Buổi {request.stageNumber}/{request.totalStages} · {request.visitTitle}
+                                        </p>
+                                        <p className="text-muted">{request.planName}</p>
+                                        <p className="mt-1 text-ink">
+                                            <span className="text-muted">Lý do:</span> {request.reason}
+                                        </p>
+                                        {request.handledAt && <p className="text-caption text-muted">Lễ tân gửi lúc {formatDateTime(request.handledAt)}</p>}
+                                    </div>
+                                    <button type="button" className="btn btn-primary" onClick={() => setDeciding(request)}>
+                                        Xử lý
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                        <div className="text-body-sm text-muted">
+                            <ListFooter list={list} label="Phân trang yêu cầu ngừng điều trị" />
+                        </div>
+                    </div>
                 ))}
             {deciding && (
                 <DecideDialog

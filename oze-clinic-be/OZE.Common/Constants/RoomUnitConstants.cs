@@ -6,12 +6,11 @@ namespace OZE.Common.Constants
         public const string MachineKind = "Machine";
 
         public const string ActiveStatus = "Active";
-        public const string MaintenanceStatus = "Maintenance";
         public const string InactiveStatus = "Inactive";
 
         // Must match CK_RoomUnits_UnitKind and CK_RoomUnits_Status in RoomUnitConfiguration
         public static readonly string[] UnitKinds = { ChairKind, MachineKind };
-        public static readonly string[] Statuses = { ActiveStatus, MaintenanceStatus, InactiveStatus };
+        public static readonly string[] Statuses = { ActiveStatus, InactiveStatus };
 
         public const int MaxInitialUnitCount = 20;
 

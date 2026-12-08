@@ -65,6 +65,31 @@ namespace OZE.Common.Models
         [JsonPropertyName("mode")] public string? Mode { get; set; }
     }
 
+    // One shot on the simulated capture software shown on "Chụp chiếu" (same fields as the simulator console)
+    public class ImagingConsoleShot
+    {
+        public string? PatientId { get; set; }
+        public string? PatientName { get; set; }
+        // yyyy-mm-dd
+        public string? BirthDate { get; set; }
+        // M, F or O
+        public string? Sex { get; set; }
+        public string? AccessionNumber { get; set; }
+        public string? ServiceCode { get; set; }
+        public string? Modality { get; set; }
+        public string? Area { get; set; }
+        public string? DeviceId { get; set; }
+        public int SequenceNumber { get; set; } = 1;
+    }
+
+    // A machine of the simulated capture software and the device modalities it can take
+    public class ImagingConsoleDevice
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public List<string> SupportedModalities { get; set; } = new();
+    }
+
     public class SimulatorCaptureRequest
     {
         [JsonPropertyName("captureRequestId")] public string CaptureRequestId { get; set; } = string.Empty;
@@ -72,8 +97,22 @@ namespace OZE.Common.Models
         [JsonPropertyName("deviceId")] public string DeviceId { get; set; } = string.Empty;
         [JsonPropertyName("modality")] public string Modality { get; set; } = string.Empty;
         [JsonPropertyName("bodyRegion")] public string? BodyRegion { get; set; }
+        // Service code of the order; the simulator returns the sample image of that service
+        [JsonPropertyName("serviceCode")] public string? ServiceCode { get; set; }
         [JsonPropertyName("imageCount")] public int? ImageCount { get; set; }
         [JsonPropertyName("exposure")] public SimulatorExposure? Exposure { get; set; }
+        [JsonPropertyName("patient")] public SimulatorPatient? Patient { get; set; }
+    }
+
+    // Patient shown on the simulator console and written into the image metadata
+    public class SimulatorPatient
+    {
+        [JsonPropertyName("patientId")] public string? PatientId { get; set; }
+        [JsonPropertyName("patientName")] public string? PatientName { get; set; }
+        // yyyy-MM-dd
+        [JsonPropertyName("birthDate")] public string? BirthDate { get; set; }
+        // M, F or O
+        [JsonPropertyName("sex")] public string? Sex { get; set; }
     }
 
     public class SimulatorImage

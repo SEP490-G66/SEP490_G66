@@ -9,7 +9,7 @@ import SearchInput from "@/components/ui/SearchInput";
 import useAsync from "@/hooks/useAsync";
 import { getRooms } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import { ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
+import { ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS, roomStatusOption, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
 import { getAdminRoomRoute } from "@/utils/routes";
 
 const SEARCH_DELAY_MS = 300;
@@ -17,7 +17,7 @@ const SKELETON_ROW_COUNT = 3;
 const COLUMN_COUNT = 7;
 
 const StatusBadge = ({ status }) => {
-    const option = ROOM_STATUS_OPTIONS.find((item) => item.value === status);
+    const option = roomStatusOption(status);
     return option ? <span className={cx("badge", option.badge)}>{option.label}</span> : null;
 };
 

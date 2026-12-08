@@ -3,6 +3,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OZE.Common.Constants;
 using OZE.Domain.Entities;
+using OZE.Persistence.DbContexts;
+using OZE.Persistence.Repositories;
 
 namespace OZE.Persistence.Seed
 {
@@ -65,6 +67,8 @@ namespace OZE.Persistence.Seed
             if (seedSampleData)
             {
                 await SampleDataSeeder.SeedAsync(serviceProvider);
+                // Sample patients are written with fixed codes: new codes continue after the highest one
+                await PatientCodeSequence.SyncAsync(serviceProvider.GetRequiredService<AppIdentityDbContext>());
                 // TEMPORARY: patients BNTN01..09 with plans, visits and receipts for the cashier pages
                 await CashierDemoSeeder.SeedAsync(serviceProvider);
                 // TEMPORARY: patients BNCC01..06 with a confirmed visit today, to test the imaging flow from check-in
@@ -73,6 +77,9 @@ namespace OZE.Persistence.Seed
 
             // 4. Default deposit policy of the service catalog (any environment; only while nothing is set yet)
             await ServiceDepositPolicySeeder.SeedAsync(serviceProvider);
+
+            // 4b. Imaging services the doctor orders (any environment; only the ones not there yet)
+            await ImagingServiceSeeder.SeedAsync(serviceProvider);
 
             // 5. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)
             await PatientAccountDemoSeeder.SeedAsync(serviceProvider);

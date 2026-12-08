@@ -154,16 +154,8 @@ namespace OZE.Persistence.Repositories
             return await query.AnyAsync(cancellationToken);
         }
 
-        public async Task<bool> ExistsByCodeAsync(string code, CancellationToken cancellationToken = default)
-        {
-            if (string.IsNullOrWhiteSpace(code))
-            {
-                return false;
-            }
-
-            var normalized = code.Trim().ToUpperInvariant();
-            return await _context.Patients.AsNoTracking().AnyAsync(p => p.PatientCode == normalized, cancellationToken);
-        }
+        public Task<string> NextPatientCodeAsync(CancellationToken cancellationToken = default) =>
+            PatientCodeSequence.NextAsync(_context, cancellationToken);
 
         public async Task AddAsync(Patient patient, CancellationToken cancellationToken = default)
         {

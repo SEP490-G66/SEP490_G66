@@ -827,8 +827,14 @@ export const saveExamDraft = async (id, exam) => {
     return success({ savedAt: Date.now() });
 };
 
-// Sends an X-ray order to the imaging technician: one request per selected type.
-// request: { types: [ImagingType], area, purpose, needPrint }. Returns the new films.
+// Imaging services the doctor can order, kept in the database: [{ serviceId, serviceCode, serviceName, referencePrice, modality }]
+export const getImagingServices = async () => {
+    const response = translate(await call(() => api.get("/api/imaging-requests/services")));
+    return response.success ? { ...response, data: response.data ?? [] } : response;
+};
+
+// Sends an X-ray order to the imaging technician: one request per ordered service, each with its own area and request.
+// request: { items: [{ code (service code), area, note, imageCount }], needPrint }. Returns the new films.
 // The patient then leaves the room for the imaging queue and comes back to the top of this queue once the film is done.
 // The X-ray / CT price list the doctor orders from: [{ id, code, name, description, price }]
 export const getImagingServices = async () => call(() => api.get("/api/imaging-requests/services"));
@@ -836,10 +842,10 @@ export const getImagingServices = async () => call(() => api.get("/api/imaging-r
 export const requestXray = async (id, request) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
-    if (!request.types?.length || !request.area?.trim()) return failure("Chọn loại chụp và nhập vùng / răng cần chụp.");
-    const purpose = [request.purpose?.trim(), request.needPrint ? "Bệnh nhân cần in ảnh" : ""].filter(Boolean).join(" · ");
+    if (!request.items?.length || request.items.some((order) => !order.area?.trim())) return failure("Chọn loại chụp và vùng / răng cần chụp.");
 
     const films = [];
+<<<<<<< HEAD
     for (const [index, type] of request.types.entries()) {
         const response = translate(
             await call(() =>
@@ -849,6 +855,17 @@ export const requestXray = async (id, request) => {
                     clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
                     // One notice to the desk, with the whole amount, after the last order
                     notifyDesk: index === request.types.length - 1,
+=======
+    for (const order of request.items) {
+        const purpose = [order.note?.trim(), request.needPrint ? "Bệnh nhân cần in ảnh" : ""].filter(Boolean).join(" · ");
+        const response = translate(
+            await call(() =>
+                api.post(`/api/examinations/${item.examinationId}/imaging-requests`, {
+                    imagingType: order.code,
+                    targetArea: order.area.trim(),
+                    clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
+                    imageCount: order.imageCount ?? 1,
+>>>>>>> main
                 }),
             ),
         );

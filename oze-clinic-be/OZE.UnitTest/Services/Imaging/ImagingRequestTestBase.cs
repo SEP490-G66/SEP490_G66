@@ -35,11 +35,22 @@ namespace OZE.UnitTest.Services.Imaging
 
         protected ImagingRequestTestBase()
         {
+<<<<<<< HEAD
             _service = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object,
                 notifications: _notificationsMock.Object, cashier: _cashierMock.Object);
             _imagingRequestRepository
                 .Setup(r => r.GetImagingServiceAsync(PanoramaServiceId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(Panorama());
+=======
+            _service = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object, notifications: _notificationsMock.Object);
+
+            // The imaging service list kept in the database: only Panoramic here
+            _imagingRequestRepository
+                .Setup(r => r.GetImagingServiceAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((string code, CancellationToken _) => string.Equals(code, "PANORAMIC", StringComparison.OrdinalIgnoreCase)
+                    ? new Service { Id = 7, ServiceCode = "PANORAMIC", ServiceName = ImagingRequestConstants.Panoramic, ImagingModality = ImagingCaptureConstants.ModalityPanoramic }
+                    : null);
+>>>>>>> main
         }
 
         protected static ImagingRequest QueueRequest(

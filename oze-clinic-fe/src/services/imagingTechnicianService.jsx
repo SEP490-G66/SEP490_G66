@@ -1,7 +1,6 @@
 import api from "./api";
 import { call } from "./receptionService";
 import { loadPicture, releasePictures } from "./imagingPictures";
-import { MANUAL_UPLOAD_EXTENSIONS } from "@/utils/imagingRequest";
 
 // Imaging technician ("Chụp chiếu", "Lịch sử chụp chiếu"). Every call returns the ApiResponse shape
 // ({ success, message, data, errors }).
@@ -27,6 +26,29 @@ const MESSAGES = [
     [/is not a supported image/i, "Chỉ nhận ảnh .png, .jpg, .jpeg hoặc .dcm."],
     [/larger than 20 MB/i, "Mỗi ảnh tối đa 20 MB."],
     [/is empty./i, "Có ảnh bị rỗng, vui lòng chọn lại."],
+    [/has not been received yet/i, "Chỉ định này chưa được tiếp nhận."],
+    [/needs \d+ image\(s\) but has/i, "Chỉ định này chưa đủ số ảnh bác sĩ yêu cầu."],
+    [/different patients cannot be received together/i, "Chỉ tiếp nhận cùng lúc các chỉ định của một bệnh nhân."],
+    [/and cannot be received/i, "Có chỉ định đã được tiếp nhận hoặc đã đóng. Tải lại hàng chờ."],
+    [/choose the imaging requests to receive/i, "Không có chỉ định nào để tiếp nhận."],
+    [/is not a DICOM file OZE can read/i, "File không phải DICOM đọc được."],
+    [/cannot be accepted: DUPLICATE/i, "File này đã có trong kho ảnh."],
+    [/cannot be accepted: FULL/i, "Chỉ định đã đủ số ảnh."],
+    [/cannot be accepted: MISMATCH/i, "Thông tin trong file lệch với phiếu OZE."],
+    [/cannot be accepted: (CLOSED|NOT_RECEIVED|REQUEST_NOT_FOUND)/i, "Chỉ định này không còn nhận ảnh."],
+    [/choose a DICOM file/i, "Vui lòng chọn file DICOM."],
+    [/enter the image source/i, "Vui lòng nhập nguồn ảnh / thiết bị chụp."],
+    [/enter the verification evidence/i, "Vui lòng nhập căn cứ xác minh."],
+    [/must be at most \d+ characters/i, "Nội dung nhập quá dài."],
+    [/is not a JPG\/PNG image or a \.dcm file/i, "Chỉ nhận ảnh JPG/PNG hoặc file .dcm."],
+    [/is a readable DICOM file/i, "File DICOM đọc được, hãy tải ở bước Tải file DICOM."],
+    [/has already been uploaded/i, "Ảnh này đã được liên kết (trùng nội dung), không nhận lại."],
+    [/needs only \d+ more image/i, "Số ảnh chọn nhiều hơn số ảnh chỉ định còn thiếu."],
+    [/entered details do not match the request/i, "Thông tin KTV nhập không khớp với phiếu."],
+    [/enter the patient ID, patient name and accession number/i, "Nhập Patient ID, Patient Name và Accession No."],
+    [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
+    [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
+    [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
 ];
 
 const translate = (response) => {
@@ -36,7 +58,6 @@ const translate = (response) => {
 };
 
 const success = (data, message = null) => ({ success: true, message, data, errors: null });
-const failure = (message) => ({ success: false, message, data: null, errors: null });
 
 // Orders waiting (Pending) or being imaged (InProgress), oldest first; one row per order.
 export const getImagingQueue = async () => {
@@ -52,6 +73,29 @@ export const completeImagingRequest = async (id) => {
     return translate(response);
 };
 
+// ---- Receive and DICOM upload (the capture software exports .dcm files; OZE routes each one by its Accession No.) ----
+
+// Receives every given request of one patient at once (one identity check). data: their queue rows.
+export const receiveImagingRequests = async (requestIds) =>
+    translate(await call(() => api.post("/api/imaging-requests/receive", { requestIds })));
+
+// Reads the chosen .dcm files and matches each one with its request; nothing is stored.
+// data: [{ fileName, error, accession, requestId, sopInstanceUid, checks: [{ field, fileValue, ozeValue, status }], previewDataUrl }]
+export const inspectDicomFiles = async (patientId, files) => {
+    const form = new FormData();
+    files.forEach((file) => form.append("files", file));
+    return translate(
+        await call(() => api.post(`/api/patients/${patientId}/imaging-dicom/inspect`, form, { headers: { "Content-Type": "multipart/form-data" } })),
+    );
+};
+
+// Keeps one checked file in the store of its request. data: { resultId, fileName, fileUrl, source, createdAt }
+export const acceptDicomFile = async (requestId, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return translate(await call(() => api.post(`/api/imaging-requests/${requestId}/dicom`, form, { headers: { "Content-Type": "multipart/form-data" } })));
+};
+
 // ---- Capture on the X-ray device (ImagingCapturesController; the backend talks to oze-xray-simulator) ----
 
 // These calls answer 503 when the simulator is off: the capture block says so and keeps "Tải ảnh thủ công",
@@ -64,75 +108,16 @@ export const getImagingDevices = async () => {
     return response.success ? { ...response, data: response.data ?? [] } : response;
 };
 
-const CAPTURE_STATUS = { COMPLETED: "COMPLETED", FAILED: "FAILED", CANCELLED: "CANCELLED" };
-
-const toSession = (data) => ({
-    id: data.simulationId,
-    requestId: data.imagingRequestId,
-    deviceId: data.deviceId,
-    imageCount: data.imageCount,
-    progress: data.progress ?? 0,
-    sentAt: data.startedAt,
-});
-
-// setup: { deviceId, imageCount, kv, ma, seconds }. data: the session { id, requestId, deviceId, imageCount, progress, sentAt }.
-// An exposure field left empty is sent as null: the device then uses its own value.
-const optionalNumber = (value) => (value === "" || value == null || Number.isNaN(Number(value)) ? null : Number(value));
-
-export const startCapture = async (requestId, setup) => {
-    const body = {
-        deviceId: setup.deviceId,
-        imageCount: Math.max(1, Number(setup.imageCount) || 1),
-        kv: optionalNumber(setup.kv),
-        ma: optionalNumber(setup.ma),
-        exposureSeconds: optionalNumber(setup.seconds),
-    };
-    const response = translate(await call(() => api.post(`/api/imaging-requests/${requestId}/captures`, body, DEVICE_CALL)));
-    return response.success ? { ...response, data: toSession(response.data) } : response;
-};
-
-// state: "capturing" (with progress) until the device returns the images, then "completed" (images loaded) or "cancelled".
-// A failed capture comes back as success: false with the device's reason.
-export const getCapture = async (requestId, sessionId) => {
-    const response = await call(() => api.get(`/api/imaging-requests/${requestId}/captures/${sessionId}`, DEVICE_CALL));
-    // 409: the device's "done" message was being saved at the same moment; the next poll reads the result
-    if (!response.success && response.status === 409) return success({ id: sessionId, state: "capturing", images: [] });
-    if (!response.success) return translate(response);
-
-    const data = response.data;
-    const session = toSession(data);
-    if (data.status === CAPTURE_STATUS.FAILED) return failure(data.failureMessage || "Máy chụp báo lỗi, vui lòng chụp lại.");
-    if (data.status === CAPTURE_STATUS.CANCELLED) return success({ ...session, state: "cancelled", images: [] });
-    if (data.status !== CAPTURE_STATUS.COMPLETED) return success({ ...session, state: "capturing", images: [] });
-
-    const images = await Promise.all(
-        (data.images ?? []).map((image) => loadPicture({ id: image.resultId, fileName: image.fileName, fileUrl: image.fileUrl, takenAt: data.completedAt })),
-    );
-    return success({ ...session, state: "completed", finishedAt: data.completedAt, images });
-};
-
-export const cancelCapture = async (requestId, sessionId) =>
-    translate(await call(() => api.post(`/api/imaging-requests/${requestId}/captures/${sessionId}/cancel`, null, DEVICE_CALL)));
-
-// "Tải ảnh thủ công" (POST api/imaging-requests/{id}/results, multipart). .jpg / .png get a local preview;
-// a .dcm has none (the server keeps the file, nobody reads DICOM yet).
-export const uploadManualImages = async (requestId, { files, note }) => {
+// "Tải ảnh thủ công" when there is no DICOM file OZE can read (.jpg, .png, or a .dcm OZE cannot read).
+// details: { source, evidence, patientCode, patientName, birthDate, service, area }, read on the source record;
+// the backend keeps the pictures only when they match the request. data: [{ resultId, fileName, fileUrl, source, createdAt }]
+export const uploadManualImages = async (requestId, files, details) => {
     const form = new FormData();
     files.forEach((file) => form.append("files", file));
-    if (note) form.append("note", note);
-    const response = translate(
-        await call(() => api.post(`/api/imaging-requests/${requestId}/results`, form, { headers: { "Content-Type": "multipart/form-data" } })),
+    Object.entries(details).forEach(([key, value]) => form.append(key, value ?? ""));
+    return translate(
+        await call(() => api.post(`/api/imaging-requests/${requestId}/manual-images`, form, { headers: { "Content-Type": "multipart/form-data" } })),
     );
-    if (!response.success) return response;
-
-    const now = new Date().toISOString();
-    const images = (response.data ?? []).map((image, index) => {
-        const file = files[index];
-        const extension = file ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase() : "";
-        const preview = file && MANUAL_UPLOAD_EXTENSIONS.includes(extension) && extension !== ".dcm";
-        return { id: image.resultId, fileName: image.fileName, fileUrl: image.fileUrl, takenAt: now, url: preview ? URL.createObjectURL(file) : undefined };
-    });
-    return success(images, `Đã tải lên ${images.length} ảnh.`);
 };
 
 // ---- History ("Lịch sử chụp chiếu"): done or cancelled orders ----
@@ -160,4 +145,40 @@ export const getImagingHistoryDetail = async (id) => {
     if (!response.success) return response;
     const images = await Promise.all((response.data.images ?? []).map(loadPicture));
     return { ...response, data: { ...response.data, images } };
+};
+
+// ---- Simulated capture software on "Chụp chiếu" (OZE forwards to oze-xray-simulator; nothing is stored) ----
+
+// shot: { patientId, patientName, birthDate, sex, accessionNumber, serviceCode, modality, area, deviceId, sequenceNumber }.
+// Errors come back as a JSON blob: read the message out of it.
+const consoleCall = async (path, shot) => {
+    try {
+        const response = await api.post(`/api/imaging-console/${path}`, shot, { responseType: "blob", skipErrorPage: true });
+        const name = /filename="?([^";]+)/.exec(response.headers?.["content-disposition"] ?? "")?.[1];
+        return success({ blob: response.data, name });
+    } catch (error) {
+        const body = await error.response?.data
+            ?.text?.()
+            .then((text) => JSON.parse(text))
+            .catch(() => null);
+        return translate({ success: false, message: body?.message ?? "Không kết nối được máy chụp. Vui lòng thử lại sau.", data: null, errors: null });
+    }
+};
+
+// data: { blob (PNG) }
+export const shootOnConsole = (shot) => consoleCall("shots", shot);
+
+// data: { blob, name } of the DICOM file
+export const exportDicomOnConsole = (shot) => consoleCall("dicom", shot);
+
+// Imaging services and the device modality each needs: [{ serviceCode, serviceName, modality, ... }]
+export const getImagingServiceList = async () => {
+    const response = translate(await call(() => api.get("/api/imaging-requests/services")));
+    return response.success ? { ...response, data: response.data ?? [] } : response;
+};
+
+// The simulated machines: [{ id, name, supportedModalities }]
+export const getConsoleDevices = async () => {
+    const response = translate(await call(() => api.get("/api/imaging-console/devices")));
+    return response.success ? { ...response, data: response.data ?? [] } : response;
 };

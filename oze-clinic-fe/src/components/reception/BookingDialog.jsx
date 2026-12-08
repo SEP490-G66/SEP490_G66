@@ -242,7 +242,7 @@ const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, on
 
     return (
         <Modal title={TEXT.TITLE} size="xl" onClose={onClose}>
-            <div className="space-y-7">
+            <div className="space-y-7" data-page="booking">
                 <section>
                     <SectionHeading number={1} title={BOOKING_TEXT.PATIENT_SECTION} />
                     <div className="flex flex-col gap-5">

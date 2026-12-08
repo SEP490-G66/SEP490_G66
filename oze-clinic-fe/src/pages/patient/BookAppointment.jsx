@@ -89,7 +89,7 @@ const BookAppointment = () => {
     };
 
     return (
-        <div className="mx-auto w-full max-w-4xl">
+        <div className="mx-auto w-full max-w-4xl" data-page="booking">
             <div className="page-header">
                 <div>
                     <h1 id={BOOKING_IDS.PAGE_TITLE} tabIndex={-1} className="page-title">

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Conventions;
+using OZE.Application.Helpers;
 using OZE.Domain.Entities;
 using OZE.Persistence.Configurations;
 
@@ -87,6 +88,8 @@ namespace OZE.Persistence.DbContexts
 
             IdentityConfiguration.Configure(builder);
             builder.ApplyConfigurationsFromAssembly(typeof(AppIdentityDbContext).Assembly);
+            // Running number of patient codes (PatientCodeHelper)
+            builder.HasSequence<long>(PatientCodeHelper.SequenceName);
         }
     }
 }

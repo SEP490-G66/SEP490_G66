@@ -126,7 +126,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Code = unit.Code,
                 Name = unit.Name,
                 UnitKind = unit.UnitKind,
-                Status = RoomUnitConstants.MaintenanceStatus
+                Status = RoomUnitConstants.InactiveStatus
             });
 
             (await act.Should().ThrowAsync<BadRequestException>())
@@ -134,7 +134,7 @@ namespace OZE.UnitTest.Services.Rooms
         }
 
         [Fact]
-        public async Task PatchUnitStatusAsync_ShouldRejectMaintenance_WhenInUse()
+        public async Task PatchUnitStatusAsync_ShouldRejectInactive_WhenInUse()
         {
             var unit = SampleUnit();
             _roomRepositoryMock

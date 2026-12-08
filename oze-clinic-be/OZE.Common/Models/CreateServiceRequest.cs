@@ -27,6 +27,16 @@ namespace OZE.Common.Models
         [MaxLength(20, ErrorMessage = "RequiredRoomType cannot exceed 20 characters")]
         public string? RequiredRoomType { get; set; }
 
+        // Imaging service the doctor orders (X-ray room only; ignored for other rooms). No modality = not orderable.
+        // Area mode: TEETH / SIDES / FIXED; default area: needed by FIXED; options separated by ';': the choices of
+        // SIDES (at least one), the jaws of TEETH (UPPER / LOWER, empty = both)
+        public string? ImagingModality { get; set; }
+        public string? ImagingAreaMode { get; set; }
+        [MaxLength(100, ErrorMessage = "ImagingDefaultArea cannot exceed 100 characters")]
+        public string? ImagingDefaultArea { get; set; }
+        [MaxLength(300, ErrorMessage = "ImagingAreaOptions cannot exceed 300 characters")]
+        public string? ImagingAreaOptions { get; set; }
+
         // NONE / ALLOWED / REQUIRED; left out = NONE. The percent is needed unless the policy is NONE
         public string? DepositPolicy { get; set; }
 

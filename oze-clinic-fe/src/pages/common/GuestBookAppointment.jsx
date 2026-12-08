@@ -79,7 +79,7 @@ const GuestBookAppointment = () => {
     };
 
     return (
-        <div className="bg-surface-tint">
+        <div className="bg-surface-tint" data-page="booking">
             <div className="container-public max-w-4xl pb-6 pt-3">
                 <Breadcrumb items={BREADCRUMB} />
             </div>

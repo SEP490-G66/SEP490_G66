@@ -36,8 +36,32 @@ namespace OZE.Common.Constants
         public const string UploadFolderPrefix = "manual";
         public const string DicomMimeType = "application/dicom";
 
+<<<<<<< HEAD
         // Imaging services are the active services done in the X-ray room (RoomTypeConstants.XRay)
         public const string ImagingRoomType = "XRay";
+=======
+        // BR-190
+        public const string PeriapicalXRay = "Periapical X-ray";
+        public const string Panoramic = "Panoramic";
+        public const string Cephalometric = "Cephalometric";
+        public const string Cbct = "CBCT";
+        public const string IntraoralPhoto = "Intraoral Photo";
+
+        // Vietnamese names shown for orders made before imaging services were kept in the database (same as the FE labels)
+        public static readonly IReadOnlyDictionary<string, string> ImagingTypeLabels = new Dictionary<string, string>
+        {
+            [PeriapicalXRay] = "Phim quanh chóp",
+            [Panoramic] = "Phim toàn cảnh (Panorama)",
+            [Cephalometric] = "Phim sọ nghiêng",
+            [Cbct] = "CT Cone beam (CBCT)",
+            [IntraoralPhoto] = "Ảnh chụp trong miệng",
+        };
+
+        public static readonly string[] ImagingTypes =
+        {
+            PeriapicalXRay, Panoramic, Cephalometric, Cbct, IntraoralPhoto
+        };
+>>>>>>> main
 
         public const int ImagingTypeMaxLength = 50;
         public const int TargetAreaMaxLength = 200;

@@ -149,6 +149,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
             }
 
+            var imaging = NormalizeImaging(normalizedRoomType, request.ImagingModality, request.ImagingAreaMode, request.ImagingDefaultArea, request.ImagingAreaOptions);
+            if (imaging.Error != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(imaging.Error);
+            }
+
             var normalizedCode = request.ServiceCode.Trim().ToUpperInvariant();
             var isCodeInUse = await _serviceRepository.ExistsByCodeAsync(normalizedCode, null, cancellationToken);
             if (isCodeInUse)
@@ -168,6 +174,10 @@ namespace OZE.Application.Services
             service.ServiceName = request.ServiceName.Trim();
             service.Description = request.Description?.Trim();
             service.RequiredRoomType = normalizedRoomType;
+            service.ImagingModality = imaging.Modality;
+            service.ImagingAreaMode = imaging.AreaMode;
+            service.ImagingDefaultArea = imaging.DefaultArea;
+            service.ImagingAreaOptions = imaging.AreaOptions;
             service.DepositPolicy = deposit.Policy;
             service.DepositPercent = deposit.Percent;
             service.DepositPurpose = deposit.Purpose;
@@ -216,6 +226,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
             }
 
+            var imaging = NormalizeImaging(normalizedRoomType, request.ImagingModality, request.ImagingAreaMode, request.ImagingDefaultArea, request.ImagingAreaOptions);
+            if (imaging.Error != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(imaging.Error);
+            }
+
             var normalizedCode = request.ServiceCode.Trim().ToUpperInvariant();
             var isCodeInUse = await _serviceRepository.ExistsByCodeAsync(normalizedCode, id, cancellationToken);
             if (isCodeInUse)
@@ -237,6 +253,10 @@ namespace OZE.Application.Services
             service.EstimatedMinutes = request.EstimatedMinutes;
             service.RecallIntervalMonths = request.RecallIntervalMonths;
             service.RequiredRoomType = normalizedRoomType;
+            service.ImagingModality = imaging.Modality;
+            service.ImagingAreaMode = imaging.AreaMode;
+            service.ImagingDefaultArea = imaging.DefaultArea;
+            service.ImagingAreaOptions = imaging.AreaOptions;
             service.DepositPolicy = deposit.Policy;
             service.DepositPercent = deposit.Percent;
             service.DepositPurpose = deposit.Purpose;
@@ -533,6 +553,56 @@ namespace OZE.Application.Services
         }
 
         // Policy NONE (or left out) clears the percent and purpose; ALLOWED / REQUIRED need a percent above 0, up to 100
+        // Imaging settings of a service: kept only for an X-ray room service with a device modality, all empty otherwise
+        private static (string? Error, string? Modality, string? AreaMode, string? DefaultArea, string? AreaOptions) NormalizeImaging(
+            string? roomType, string? modality, string? areaMode, string? defaultArea, string? areaOptions)
+        {
+            if (roomType != RoomTypeConstants.XRay || string.IsNullOrWhiteSpace(modality))
+            {
+                return (null, null, null, null, null);
+            }
+
+            var normalizedModality = ImagingServiceConstants.Modalities
+                .FirstOrDefault(m => string.Equals(m, modality.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (normalizedModality == null)
+            {
+                return (ErrorConstants.ServiceMessage.ImagingModalityInvalid, null, null, null, null);
+            }
+
+            var normalizedMode = ImagingServiceConstants.AreaModes
+                .FirstOrDefault(m => string.Equals(m, areaMode?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (normalizedMode == null)
+            {
+                return (ErrorConstants.ServiceMessage.ImagingAreaModeInvalid, null, null, null, null);
+            }
+
+            var area = string.IsNullOrWhiteSpace(defaultArea) ? null : defaultArea.Trim();
+            var options = ImagingServiceConstants.SplitOptions(areaOptions);
+            if (normalizedMode == ImagingServiceConstants.AreaFixed && area == null)
+            {
+                return (ErrorConstants.ServiceMessage.ImagingDefaultAreaRequired, null, null, null, null);
+            }
+
+            if (normalizedMode == ImagingServiceConstants.AreaSides && options.Count == 0)
+            {
+                return (ErrorConstants.ServiceMessage.ImagingAreaOptionsRequired, null, null, null, null);
+            }
+
+            if (normalizedMode == ImagingServiceConstants.AreaTeeth)
+            {
+                options = options.Select(o => o.ToUpperInvariant()).Distinct().ToList();
+                if (options.Any(o => !ImagingServiceConstants.Jaws.Contains(o)))
+                {
+                    return (ErrorConstants.ServiceMessage.ImagingJawsInvalid, null, null, null, null);
+                }
+            }
+
+            var joined = normalizedMode == ImagingServiceConstants.AreaFixed || options.Count == 0
+                ? null
+                : string.Join(ImagingServiceConstants.OptionSeparator, options);
+            return (null, normalizedModality, normalizedMode, area, joined);
+        }
+
         private static (string? Error, string Policy, decimal? Percent, string? Purpose) NormalizeDeposit(
             string? policy, decimal? percent, string? purpose)
         {

@@ -42,10 +42,19 @@ namespace OZE.Application.Interfaces
 
         Task<List<ImagingRequestQueueResponse>> GetQueueAsync(CancellationToken cancellationToken = default);
 
+        // Imaging services the doctor can order
+        Task<List<ImagingServiceResponse>> GetImagingServicesAsync(CancellationToken cancellationToken = default);
+
         Task<ImagingRequestResponse> CompleteAsync(
             long id,
             string? technicianUserId = null,
             string? notes = null,
+            CancellationToken cancellationToken = default);
+
+        // The technician takes the patient in: every given request (all of one patient) becomes InProgress
+        Task<List<ImagingRequestQueueResponse>> ReceiveAsync(
+            string technicianUserId,
+            ReceiveImagingRequests request,
             CancellationToken cancellationToken = default);
 
         Task<bool> ProcessSimulatorWebhookAsync(

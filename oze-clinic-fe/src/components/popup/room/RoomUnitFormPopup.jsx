@@ -1,13 +1,16 @@
 import { useState } from "react";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
+import Toggle from "@/components/ui/Toggle";
 import { createRoomUnit, updateRoomUnit } from "@/services/roomService";
-import { ROOM_STATUSES, ROOM_STATUS_OPTIONS, roomUnitNoun } from "@/utils/constants/room";
+import { ROOM_STATUSES, roomUnitNoun } from "@/utils/constants/room";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 const UNIT_LIMITS = { CODE_MAX: 30, NAME_MAX: 100, NOTE_MAX: 500 };
 
 const EMPTY_FORM = { code: "", name: "", status: ROOM_STATUSES.ACTIVE, note: "" };
+
+const normalizeUnitStatus = (status) => (status === ROOM_STATUSES.ACTIVE ? ROOM_STATUSES.ACTIVE : ROOM_STATUSES.INACTIVE);
 
 const validateUnit = (form, editing) => {
     const errors = {};
@@ -24,15 +27,15 @@ const validateUnit = (form, editing) => {
 const toUnitForm = (unit) => ({
     code: unit.code,
     name: unit.name,
-    status: unit.status,
+    status: normalizeUnitStatus(unit.status),
     note: unit.note ?? "",
 });
 
-// Add or edit a chair/machine of a room. Status lock applies when the unit is in use.
+// Add or edit a chair/machine of a room. Status is Active/Inactive via toggle; locked while in use.
 const RoomUnitFormPopup = ({ room, unit, onClose, onSaved }) => {
     const editing = Boolean(unit);
     const noun = roomUnitNoun(room.type);
-    const lockNonActive = editing && unit.inUse;
+    const lockOff = editing && unit.inUse;
     const [form, setForm] = useState(() => (editing ? toUnitForm(unit) : EMPTY_FORM));
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
@@ -61,7 +64,7 @@ const RoomUnitFormPopup = ({ room, unit, onClose, onSaved }) => {
 
         if (editing && unit.inUse && form.status !== ROOM_STATUSES.ACTIVE) {
             setErrors({
-                form: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} đang được sử dụng. Hãy kết thúc ca hiện tại trước khi chuyển sang Bảo trì hoặc Ngừng sử dụng.`,
+                form: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} đang được sử dụng. Hãy kết thúc ca hiện tại trước khi ngừng sử dụng.`,
             });
             return;
         }
@@ -78,6 +81,8 @@ const RoomUnitFormPopup = ({ room, unit, onClose, onSaved }) => {
         }
         onSaved(result.message);
     };
+
+    const active = form.status === ROOM_STATUSES.ACTIVE;
 
     return (
         <Modal
@@ -123,21 +128,28 @@ const RoomUnitFormPopup = ({ room, unit, onClose, onSaved }) => {
                         required
                         error={errors.status}
                         help={
-                            lockNonActive
-                                ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} đang được sử dụng, không thể chuyển sang Bảo trì hoặc Ngừng sử dụng.`
+                            lockOff
+                                ? `${noun.charAt(0).toUpperCase()}${noun.slice(1)} đang được sử dụng, không thể ngừng sử dụng.`
                                 : undefined
                         }
                     >
-                        <select {...fieldProps("status")} className="input">
-                            {ROOM_STATUS_OPTIONS.map((option) => {
-                                const locked = lockNonActive && option.value !== ROOM_STATUSES.ACTIVE && option.value !== form.status;
-                                return (
-                                    <option key={option.value} value={option.value} disabled={locked}>
-                                        {option.label}
-                                    </option>
-                                );
-                            })}
-                        </select>
+                        <div className="flex h-11 items-center gap-3">
+                            <Toggle
+                                key={`room-unit-status-${form.status}`}
+                                checked={active}
+                                disabled={lockOff || saving}
+                                label={active ? "Chuyển sang Ngừng sử dụng" : "Chuyển sang Hoạt động"}
+                                onChange={(next) => {
+                                    setForm((current) => ({
+                                        ...current,
+                                        status: next ? ROOM_STATUSES.ACTIVE : ROOM_STATUSES.INACTIVE,
+                                    }));
+                                    setErrors((current) => ({ ...current, status: undefined, form: undefined }));
+                                    return true;
+                                }}
+                            />
+                            <span className="text-label text-ink">{active ? "Hoạt động" : "Ngừng sử dụng"}</span>
+                        </div>
                     </FormField>
                 )}
                 <FormField id="room-unit-note" label="Ghi chú" error={errors.note}>

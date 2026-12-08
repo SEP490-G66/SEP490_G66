@@ -9,11 +9,13 @@ import SearchInput from "@/components/ui/SearchInput";
 import useAsync from "@/hooks/useAsync";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import { getImagingHistory, getImagingHistoryDetail, releaseImagingHistoryPictures } from "@/services/imagingTechnicianService";
+import { getImagingServices } from "@/services/examinationService";
 import { clinicToday } from "@/services/receptionService";
 import { IMAGING_REQUEST_STATUSES, IMAGING_REQUEST_STATUS_LABELS, IMAGING_TYPE_LABELS } from "@/utils/imagingRequest";
 
 const SEARCH_DELAY_MS = 300;
-const TYPE_OPTIONS = Object.entries(IMAGING_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+// Orders keep the name of their imaging service; orders made before services were kept in the database keep an old type
+const LEGACY_TYPE_OPTIONS = Object.entries(IMAGING_TYPE_LABELS).map(([value, label]) => ({ value, label }));
 const STATUS_OPTIONS = [IMAGING_REQUEST_STATUSES.COMPLETED, IMAGING_REQUEST_STATUSES.CANCELLED].map((value) => ({ value, label: IMAGING_REQUEST_STATUS_LABELS[value].label }));
 const DEFAULT_RANGE = { from: clinicToday(-6), to: clinicToday() };
 
@@ -26,6 +28,11 @@ const ImagingHistoryPage = () => {
     const [range, setRange] = useState(DEFAULT_RANGE);
     const [page, setPage] = useState(1);
     const [detail, setDetail] = useState(null);
+    const { value: servicesResult } = useAsync(getImagingServices, []);
+    const typeOptions = [
+        ...(servicesResult?.success ? servicesResult.data : []).map((service) => ({ value: service.serviceName, label: service.serviceName })),
+        ...LEGACY_TYPE_OPTIONS,
+    ];
 
     const { loading, value: result } = useAsync(
         () => getImagingHistory({ keyword, imagingType, status, from: range.from, to: range.to, page }),
@@ -89,7 +96,7 @@ const ImagingHistoryPage = () => {
                     onChange={setSearchInput}
                     className={FILTER_SEARCH_CLASS}
                 />
-                <FilterSelect id="imaging-history-type" label="Loại chụp" options={TYPE_OPTIONS} value={imagingType} onChange={change(setImagingType)} className={FILTER_SELECT_CLASS} />
+                <FilterSelect id="imaging-history-type" label="Loại chụp" options={typeOptions} value={imagingType} onChange={change(setImagingType)} className={FILTER_SELECT_CLASS} />
                 <label className="flex w-full items-center gap-2 sm:w-auto">
                     <span className="shrink-0 text-body-sm text-muted">Từ</span>
                     <input type="date" className="input w-full sm:w-auto" max={range.to || undefined} value={range.from} onChange={changeDate("from")} aria-label="Từ ngày" />

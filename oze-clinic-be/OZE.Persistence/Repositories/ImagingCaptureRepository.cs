@@ -51,6 +51,13 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<bool> HasResultAsync(string? sopInstanceUid, string contentHash, CancellationToken cancellationToken = default)
+        {
+            return _context.ImagingResults
+                .AnyAsync(x => x.ReviewStatus != MedicalRecordConstants.RejectedImageStatus
+                    && ((sopInstanceUid != null && x.SopInstanceUid == sopInstanceUid) || x.ContentHash == contentHash), cancellationToken);
+        }
+
         public void AddResults(IEnumerable<ImagingResult> results)
         {
             _context.ImagingResults.AddRange(results);

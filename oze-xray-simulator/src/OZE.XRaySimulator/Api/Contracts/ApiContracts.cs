@@ -8,7 +8,12 @@ public sealed record ExposureRequest(
     double? Seconds,
     string? Mode
 );
-
+public sealed record PatientDto(
+    string? PatientId,
+    string? PatientName,
+    string? BirthDate,
+    string? Sex
+);
 public sealed record CreateCaptureRequest
 {
     [Required]
@@ -25,9 +30,14 @@ public sealed record CreateCaptureRequest
 
     public string? BodyRegion { get; init; }
 
+    // Imaging service code, e.g. CBCT_MAXILLA; picks the sample image with the same Id
+    public string? ServiceCode { get; init; }
+
     public int? ImageCount { get; init; }
 
     public ExposureRequest? Exposure { get; init; }
+
+    public PatientDto? Patient { get; init; }
 }
 
 public sealed record ImageSummaryDto(
@@ -54,7 +64,9 @@ public sealed record CaptureResponse(
     string? FailureMessage,
     IReadOnlyList<ImageSummaryDto> Images,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt
+    DateTimeOffset UpdatedAt,
+    PatientDto? Patient,
+    int ImageCount
 );
 
 public sealed record DeviceResponse(
@@ -78,3 +90,4 @@ public sealed record InjectFaultRequest(
     [Required] string FailureCode,
     [Required] string FailureMessage
 );
+

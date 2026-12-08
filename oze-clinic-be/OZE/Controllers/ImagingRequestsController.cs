@@ -36,6 +36,7 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+<<<<<<< HEAD
         /// The imaging price list (X-ray / CT services) the doctor orders from.
         /// </summary>
         [Authorize(Roles = RoleConstants.DoctorRole)]
@@ -43,6 +44,16 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<List<ImagingServiceResponse>>>> GetServicesAsync(CancellationToken cancellationToken)
         {
             var services = await _imagingRequestService.GetServicesAsync(cancellationToken);
+=======
+        /// Returns the imaging services the doctor can order (UC-82); the technician filters the history by them.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole + "," + RoleConstants.DentalImagingTechnicianRole)]
+        [HttpGet("imaging-requests/services")]
+        public async Task<ActionResult<ApiResponse<List<ImagingServiceResponse>>>> GetImagingServicesAsync(
+            CancellationToken cancellationToken)
+        {
+            var services = await _imagingRequestService.GetImagingServicesAsync(cancellationToken);
+>>>>>>> main
             return Ok(ApiResponse<List<ImagingServiceResponse>>.SuccessResult(services));
         }
 
@@ -120,6 +131,19 @@ namespace OZE.Controllers
             return Ok(ApiResponse<ImagingRequestResponse>.SuccessResult(
                 created,
                 ErrorConstants.ImagingRequestMessage.RequestSubmitted));
+        }
+
+        /// <summary>
+        /// The technician takes the patient in: every given request (all of one patient) is received at once.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
+        [HttpPost("imaging-requests/receive")]
+        public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> ReceiveAsync(
+            [FromBody] ReceiveImagingRequests request,
+            CancellationToken cancellationToken)
+        {
+            var received = await _imagingRequestService.ReceiveAsync(CurrentUserId ?? string.Empty, request, cancellationToken);
+            return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(received, ErrorConstants.ImagingCaptureMessage.RequestsReceived));
         }
 
         /// <summary>

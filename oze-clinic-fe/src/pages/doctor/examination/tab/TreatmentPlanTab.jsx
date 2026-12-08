@@ -221,7 +221,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                         )}
                     </div>
                 </div>
-                <div className="lg:sticky lg:top-4">
+                <div className="lg:sticky lg:top-22">
                     <PlanSummaryCard services={plan.services} titleOf={titleOf} />
                 </div>
             </div>

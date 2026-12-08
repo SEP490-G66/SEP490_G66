@@ -24,9 +24,12 @@ public sealed class ApiKeyMiddleware
             return;
         }
 
-        // Bypass public/health/swagger endpoints
+        // Bypass public/health/swagger endpoints, and what the console page (the machine's own screen) calls:
+        // it only lists the devices and draws simulated pictures and files, OZE is never called from there
         if (path.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
-            path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase))
+            path.StartsWith("/swagger", StringComparison.OrdinalIgnoreCase) ||
+            path.StartsWith("/api/v1/console/", StringComparison.OrdinalIgnoreCase) ||
+            (HttpMethods.IsGet(context.Request.Method) && path.Equals("/api/v1/devices", StringComparison.OrdinalIgnoreCase)))
         {
             await _next(context);
             return;

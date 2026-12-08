@@ -9,6 +9,14 @@ namespace OZE.Domain.Entities
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         public string? RequiredRoomType { get; set; }
+        // X-ray device modality (PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT) of an imaging service the doctor can order; null for other services
+        public string? ImagingModality { get; set; }
+        // How the doctor gives the area of an imaging service: TEETH, SIDES or FIXED (ImagingServiceConstants)
+        public string? ImagingAreaMode { get; set; }
+        // Area always written on the order ("Hai hàm"); the whole area of a FIXED service
+        public string? ImagingDefaultArea { get; set; }
+        // SIDES: the choices; TEETH: the jaws shown (UPPER / LOWER); separated by ';'
+        public string? ImagingAreaOptions { get; set; }
         // Months until the patient should come back for this service (e.g. scaling every 6 months); null = no recall
         public int? RecallIntervalMonths { get; set; }
         // Used only while the service has no variants; a service with variants sets it per variant

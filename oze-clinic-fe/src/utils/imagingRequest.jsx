@@ -17,8 +17,13 @@ export const IMAGING_REQUEST_STATUS_LABELS = {
     Cancelled: { label: "Đã huỷ", badge: "badge-neutral" },
 };
 
+<<<<<<< HEAD
 // ImagingType of an order is now the name of its X-ray / CT service (shown as is). Orders made before the price list
 // kept the old English types, still shown in Vietnamese.
+=======
+// Vietnamese labels of the imaging types of orders made before imaging services were kept in the database.
+// A newer order already carries the service name.
+>>>>>>> main
 export const IMAGING_TYPE_LABELS = {
     "Periapical X-ray": "Phim quanh chóp",
     Panoramic: "Phim toàn cảnh (Panorama)",
@@ -29,13 +34,15 @@ export const IMAGING_TYPE_LABELS = {
 
 export const imagingTypeLabel = (type) => IMAGING_TYPE_LABELS[type] ?? type ?? "";
 
-// Device modality of the order types an X-ray device can take (ImagingCaptureConstants.ModalityByImagingType).
-// Other types are uploaded by hand.
+// Device modality of the old order types (ImagingCaptureConstants.ModalityByImagingType). A newer order brings its
+// modality from the backend (modality of the queue row). Types with none are uploaded by hand.
 export const IMAGING_TYPE_MODALITY = {
     Panorama: "PANORAMIC",
     Panoramic: "PANORAMIC",
     "Chụp X-quang quanh chóp": "PERIAPICAL",
     "Periapical X-ray": "PERIAPICAL",
+    Cephalometric: "CEPHALOMETRIC",
+    CBCT: "CBCT",
 };
 
 // Suggested exposure per order type, filled in for the technician (who can change it), with the usual range of
@@ -54,9 +61,19 @@ export const EXPOSURE_PRESETS = {
     },
 };
 
+<<<<<<< HEAD
 // { kv, ma, seconds } to fill in a new capture form; empty when the order type has no preset
 export const suggestedExposure = (imagingType) => {
     const preset = EXPOSURE_PRESETS[{ PANORAMIC: "Panoramic", PERIAPICAL: "Periapical X-ray" }[IMAGING_TYPE_MODALITY[imagingType]]];
+=======
+// Exposure preset of an order: of its type, else of its device modality
+const PRESET_TYPE_BY_MODALITY = { PANORAMIC: "Panoramic", PERIAPICAL: "Periapical X-ray" };
+export const exposurePreset = (imagingType, modality) => EXPOSURE_PRESETS[imagingType] ?? EXPOSURE_PRESETS[PRESET_TYPE_BY_MODALITY[modality]];
+
+// { kv, ma, seconds } to fill in a new capture form; empty when the order has no preset
+export const suggestedExposure = (imagingType, modality) => {
+    const preset = exposurePreset(imagingType, modality);
+>>>>>>> main
     return preset
         ? { kv: preset.kv.suggested, ma: preset.ma.suggested, seconds: preset.seconds.suggested }
         : { kv: "", ma: "", seconds: "" };
@@ -79,13 +96,16 @@ export const MODALITY_LABELS = {
     PANORAMIC: "Toàn cảnh",
     PERIAPICAL: "Quanh chóp",
     BITEWING: "Cắn cánh",
+    CEPHALOMETRIC: "Cephalometric",
+    CBCT: "CBCT",
 };
 
 export const modalitiesText = (modalities) => (modalities ?? []).map((modality) => MODALITY_LABELS[modality] ?? modality).join(", ");
 
-// Every device, each marked supported when it takes the order type: supported and ready first, then supported, then the others.
-export const devicesForImagingType = (devices, type) => {
-    const modality = IMAGING_TYPE_MODALITY[type];
+// Every device, each marked supported when it takes the order's modality: supported and ready first, then supported, then the others.
+// orderModality: modality the backend gives the order; an old order without one falls back to its type.
+export const devicesForImagingType = (devices, type, orderModality) => {
+    const modality = orderModality ?? IMAGING_TYPE_MODALITY[type];
     const rank = (device) => (device.supported ? 2 : 0) + (device.state === DEVICE_READY ? 1 : 0);
     return (devices ?? [])
         .map((device) => ({ ...device, supported: Boolean(modality && device.supportedModalities?.includes(modality)) }))
@@ -116,3 +136,86 @@ export const CAPTURE_IMAGE_COUNT_MAX = 10;
 // "Tải ảnh thủ công"
 export const MANUAL_UPLOAD_EXTENSIONS = [".dcm", ".jpg", ".jpeg", ".png"];
 export const MANUAL_UPLOAD_MAX_MB = 50;
+
+// How the doctor gives the area of an imaging service (Service.ImagingAreaMode, ImagingServiceConstants)
+export const IMAGING_AREA_MODES = { TEETH: "TEETH", SIDES: "SIDES", FIXED: "FIXED" };
+export const IMAGING_AREA_MODE_OPTIONS = [
+    { value: IMAGING_AREA_MODES.TEETH, label: "Chọn răng trên sơ đồ" },
+    { value: IMAGING_AREA_MODES.SIDES, label: "Chọn theo danh sách vùng" },
+    { value: IMAGING_AREA_MODES.FIXED, label: "Vùng cố định" },
+];
+
+// Jaws of the dental chart of a TEETH service (empty = both)
+export const JAWS = { UPPER: "UPPER", LOWER: "LOWER" };
+export const JAW_OPTIONS = [
+    { value: JAWS.UPPER, label: "Hàm trên" },
+    { value: JAWS.LOWER, label: "Hàm dưới" },
+];
+
+// Device modalities an imaging service can be taken on
+export const IMAGING_SERVICE_MODALITIES = ["PANORAMIC", "PERIAPICAL", "CEPHALOMETRIC", "CBCT"];
+
+// ImagingAreaOptions keeps its choices in one text, separated by ";"
+export const AREA_OPTION_SEPARATOR = ";";
+export const splitAreaOptions = (text) =>
+    (text ?? "")
+        .split(AREA_OPTION_SEPARATOR)
+        .map((option) => option.trim())
+        .filter(Boolean);
+
+// ---- Receive and DICOM upload on "Chụp chiếu" ----
+
+// What the capture software takes as Sex
+export const DICOM_SEX = { Male: "M", Female: "F", Other: "O" };
+export const DICOM_SEX_LABELS = { M: "Nam", F: "Nữ", O: "Khác" };
+
+// Rows compared between the request and an uploaded DICOM file (DicomFieldCheck.field)
+export const DICOM_FIELD_LABELS = {
+    accession: "Mã mục chụp",
+    patientCode: "Mã BN",
+    patientName: "Họ tên",
+    birthDate: "Ngày sinh",
+    sex: "Giới tính",
+    service: "Kiểu chụp",
+    area: "Vùng chụp",
+};
+
+// Why a file cannot go to the store (ImagingDicomConstants.Error*)
+export const DICOM_ERRORS = {
+    NOT_DICOM: "NOT_DICOM",
+    NO_ACCESSION: "NO_ACCESSION",
+    REQUEST_NOT_FOUND: "REQUEST_NOT_FOUND",
+    OTHER_PATIENT: "OTHER_PATIENT",
+    NOT_RECEIVED: "NOT_RECEIVED",
+    CLOSED: "CLOSED",
+    DUPLICATE: "DUPLICATE",
+    FULL: "FULL",
+    MISMATCH: "MISMATCH",
+};
+
+export const dicomErrorText = ({ fileName, accession, error }) => {
+    const name = `"${fileName}"`;
+    switch (error) {
+        case DICOM_ERRORS.NOT_DICOM:
+            return `${name} không phải file DICOM hợp lệ.`;
+        case DICOM_ERRORS.NO_ACCESSION:
+            return `${name} không có mã mục chụp (Accession), không biết thuộc chỉ định nào.`;
+        case DICOM_ERRORS.REQUEST_NOT_FOUND:
+        case DICOM_ERRORS.OTHER_PATIENT:
+            return `${name} có mã mục chụp ${accession}, không thuộc chỉ định nào của bệnh nhân này.`;
+        case DICOM_ERRORS.NOT_RECEIVED:
+            return `${name} thuộc ${accession} nhưng mục này chưa tiếp nhận.`;
+        case DICOM_ERRORS.CLOSED:
+            return `${name} thuộc ${accession}, mục này đã gửi bác sĩ.`;
+        case DICOM_ERRORS.DUPLICATE:
+            return `${name} đã được liên kết (trùng SOP Instance UID), không nhận lại.`;
+        case DICOM_ERRORS.FULL:
+            return `${name} thuộc ${accession}, mục này đã đủ ảnh.`;
+        default:
+            return `${name} không nhận được.`;
+    }
+};
+
+// ---- "Tải ảnh thủ công" on "Chụp chiếu": when there is no DICOM file OZE can read ----
+
+export const MANUAL_IMAGE_EXTENSIONS = [".jpg", ".jpeg", ".png", ".dcm"];
