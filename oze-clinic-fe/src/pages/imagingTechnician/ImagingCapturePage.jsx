@@ -22,7 +22,6 @@ import {
     receiveImagingRequests,
     uploadManualImages,
 } from "@/services/imagingTechnicianService";
-import { formatClock } from "@/utils/format";
 import { DICOM_ERRORS, DICOM_SEX, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
 
 const REFRESH_MS = 20_000;
@@ -393,14 +392,7 @@ const ImagingCapturePage = () => {
         ];
         return (
             <div className="flex flex-col gap-4">
-                <div>
-                    <h3 className="font-heading text-title text-ink">Nhập thông tin này vào phần mềm máy chụp</h3>
-                    <p className="num text-caption text-muted">
-                        {received
-                            .map((order) => `IR-${order.id}: ${[order.receivedByName, formatClock(order.receivedAt)].filter(Boolean).join(" · ")}`)
-                            .join(" · ")}
-                    </p>
-                </div>
+                <h3 className="font-heading text-title text-ink">Nhập thông tin này vào phần mềm máy chụp</h3>
                 <dl className="grid gap-3 sm:grid-cols-2">
                     {fields.map(([label, value], position) => (
                         <div key={`${label}-${position}`} className="rounded-lg border border-primary px-4 py-2.5">
@@ -572,7 +564,7 @@ const ImagingCapturePage = () => {
                 </p>
             )}
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-                <ImagingQueuePanel items={items} orderCount={rows.length} selectedId={patient?.id} onSelect={selectPatient} loading={loading} />
+                <ImagingQueuePanel items={items} selectedId={patient?.id} onSelect={selectPatient} loading={loading} />
 
                 <div className="flex min-w-0 flex-1 flex-col gap-4">
                     <AppointmentTabs tabs={TABS} selected={tab} onSelect={setTab} idPrefix="imaging" labelledBy={undefined} />

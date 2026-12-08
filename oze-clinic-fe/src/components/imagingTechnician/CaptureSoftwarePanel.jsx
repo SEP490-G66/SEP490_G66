@@ -252,7 +252,8 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                 </div>
                 <div className="flex flex-col gap-3 rounded-lg border border-[#334155] p-3.5">
                     <b className="text-[#e2e8f0]">Mục chụp</b>
-                    <div className="grid gap-4 sm:grid-cols-3">
+                    {/* items-end: the fields stay on one line when a label wraps */}
+                    <div className="grid items-end gap-4 sm:grid-cols-3">
                         <div>
                             <label htmlFor="sim-acc" className={label}>
                                 Accession No. (mã mục chụp)
