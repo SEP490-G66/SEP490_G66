@@ -25,6 +25,21 @@ export const ROOM_STATUS_OPTIONS = [
     { value: ROOM_STATUSES.INACTIVE, label: "Ngừng sử dụng", badge: "badge-neutral" },
 ];
 
+// Chairs for treatment / surgery rooms; machines for X-ray rooms (RoomUnit.UnitKind on the backend).
+export const ROOM_UNIT_KINDS = {
+    CHAIR: "Chair",
+    MACHINE: "Machine",
+};
+
+export const roomUsesMachines = (type) => type === ROOM_TYPES.XRAY;
+
+export const roomUnitNoun = (type) => (roomUsesMachines(type) ? "máy" : "ghế");
+
+export const roomUnitKindForType = (type) => (roomUsesMachines(type) ? ROOM_UNIT_KINDS.MACHINE : ROOM_UNIT_KINDS.CHAIR);
+
+// Free / total slots: only Active units count; free = Active && !inUse.
+export const roomSlotLabel = (type) => `${roomUnitNoun(type)} trống`;
+
 // A doctor working in these kinds of room can take patients whose services need every required type.
 // Unknown room types (an older backend) never block; the backend checks again.
 export const fitsRoomTypes = (roomTypes = [], ...required) => !roomTypes.length || required.every((type) => !type || roomTypes.includes(type));
