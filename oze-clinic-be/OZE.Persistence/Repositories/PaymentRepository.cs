@@ -23,6 +23,8 @@ namespace OZE.Persistence.Repositories
         {
             return _context.Payments
                 .Include(x => x.Invoice)
+                    .ThenInclude(i => i.Items)
+                .Include(x => x.Invoice)
                     .ThenInclude(i => i.Payments)
                 .Include(x => x.Invoice)
                     .ThenInclude(i => i.RefundAdjustmentRequests)

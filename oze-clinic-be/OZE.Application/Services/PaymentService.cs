@@ -199,6 +199,10 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure(
                     payment.PaymentStatus == PaymentConstants.Confirmed,
                     ErrorConstants.PaymentMessage.PaymentNotVoidable);
+                // Money of a treatment session or of a visit with imaging is never voided (the patient was let through on it)
+                ConditionGuard.ThrowIf(
+                    payment.TreatmentPlanStageId != null || invoice.Items.Any(i => i.ImagingRequestId != null),
+                    ErrorConstants.CashierMessage.ReceiptLocked);
 
                 payment.PaymentStatus = PaymentConstants.Failed;
                 ClearInstallmentPeriodLink(invoice, payment);

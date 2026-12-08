@@ -70,6 +70,10 @@ const REFERENCE_PAGES = {
     ConsultationRequest: {
         [RECEPTIONIST]: ROUTES.RECEPTION_CONSULTATIONS,
     },
+    // A patient sent to the desk to pay: the list, where the patient is on top with only the urgent lines to tick
+    CashierPatient: {
+        [RECEPTIONIST]: ROUTES.RECEPTION_PAYMENTS,
+    },
     CashSession: {
         [RECEPTIONIST]: ROUTES.RECEPTION_CASH_HANDOVER,
         [CLINIC_MANAGER]: ROUTES.ADMIN_RECONCILIATION,

@@ -1,0 +1,63 @@
+- generic [ref=f4e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f4e4]:
+    - banner [ref=f4e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f4e7] [cursor=pointer]
+      - generic [ref=f4e9]:
+        - button "Thông báo" [ref=f4e11] [cursor=pointer]
+        - button "BS. Trần Minh Khoa" [ref=f4e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f4e17]: K
+    - main [ref=f4e21]:
+      - heading "Hàng chờ · Phòng khám" [level=1] [ref=f4e26]
+      - region "Hàng chờ · Phòng khám" [ref=f4e28]:
+        - generic [ref=f4e30]:
+          - generic [ref=f4e31]:
+            - generic [ref=f4e32]: Tìm bệnh nhân trong hàng chờ
+            - searchbox "Tìm bệnh nhân trong hàng chờ" [ref=f4e33]
+          - generic [ref=f4e34]:
+            - generic [ref=f4e35]: Trạng thái
+            - combobox "Trạng thái" [ref=f4e36]:
+              - option "Tất cả trạng thái" [selected]
+              - option "Đang chờ"
+              - option "Đã gọi"
+              - option "Đang khám"
+              - option "Đã khám"
+        - table "Hàng chờ · Phòng khám" [ref=f4e38]:
+          - rowgroup [ref=f4e39]:
+            - row [ref=f4e40]:
+              - columnheader "STT" [ref=f4e41]
+              - columnheader "Tên bệnh nhân" [ref=f4e42]
+              - columnheader "Dịch vụ đăng ký" [ref=f4e43]
+              - columnheader "Trạng thái" [ref=f4e44]
+              - columnheader "Thao tác" [ref=f4e45]
+          - rowgroup [ref=f4e46]:
+            - row [aria-hidden] [ref=f4e47]:
+              - cell [ref=f4e48]
+              - cell [ref=f4e50]
+              - cell [ref=f4e52]
+              - cell [ref=f4e54]
+              - cell [ref=f4e56]
+            - row [aria-hidden] [ref=f4e58]:
+              - cell [ref=f4e59]
+              - cell [ref=f4e61]
+              - cell [ref=f4e63]
+              - cell [ref=f4e65]
+              - cell [ref=f4e67]
+            - row [aria-hidden] [ref=f4e69]:
+              - cell [ref=f4e70]
+              - cell [ref=f4e72]
+              - cell [ref=f4e74]
+              - cell [ref=f4e76]
+              - cell [ref=f4e78]
+            - row [aria-hidden] [ref=f4e80]:
+              - cell [ref=f4e81]
+              - cell [ref=f4e83]
+              - cell [ref=f4e85]
+              - cell [ref=f4e87]
+              - cell [ref=f4e89]
+            - row [aria-hidden] [ref=f4e91]:
+              - cell [ref=f4e92]
+              - cell [ref=f4e94]
+              - cell [ref=f4e96]
+              - cell [ref=f4e98]
+              - cell [ref=f4e100]

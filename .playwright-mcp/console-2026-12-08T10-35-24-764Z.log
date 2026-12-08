@@ -1,0 +1,5 @@
+[    2435ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=7b1dd75a:15805
+[   72095ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1
+[   74106ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1
+[   79132ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1
+[   89150ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1

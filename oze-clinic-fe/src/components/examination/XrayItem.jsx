@@ -2,7 +2,7 @@ import RecordStatusBadge from "@/components/medicalRecord/RecordStatusBadge";
 import { XRAY_STATUS } from "@/utils/messages";
 
 const subtitle = (film) => {
-    const when = film.status === "cancelled" ? `Gửi lúc ${film.sentAt} · bác sĩ đã huỷ` : film.status === "requested" ? `Gửi lúc ${film.sentAt} · chờ KTV` : film.visitDate ? `Lần khám ${film.visitDate}` : `Gửi lúc ${film.sentAt}`;
+    const when = film.status === "cancelled" ? `Gửi lúc ${film.sentAt} · bác sĩ đã huỷ` : film.status === "requested" ? `Gửi lúc ${film.sentAt} · chờ KTV` : film.status === "awaitingPayment" ? `Gửi lúc ${film.sentAt} · chờ bệnh nhân thanh toán tại quầy` : film.visitDate ? `Lần khám ${film.visitDate}` : `Gửi lúc ${film.sentAt}`;
     return [when, film.purpose].filter(Boolean).join(" · ");
 };
 

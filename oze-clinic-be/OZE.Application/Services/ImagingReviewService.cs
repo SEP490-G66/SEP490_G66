@@ -72,12 +72,14 @@ namespace OZE.Application.Services
 
             // The new order goes through the normal flow: the examination must still be open, the technician is told,
             // the patient goes back to the imaging queue. Nothing is rejected if that fails.
+            // A retake is free: it goes straight to the imaging queue, nothing is charged
+            ConditionGuard.Ensure(request.ServiceId.HasValue, ErrorConstants.ImagingRequestMessage.ServiceRequired);
             var retake = await _imagingRequestService.CreateAsync(doctorUserId, request.ExaminationId, new CreateImagingRequest
             {
-                ImagingType = request.ImagingType,
+                ServiceId = request.ServiceId,
                 TargetArea = request.TargetArea,
                 ClinicalIndication = request.ClinicalIndication
-            }, cancellationToken);
+            }, isRetake: true, cancellationToken);
 
             var now = ClinicClock.UtcNow;
             foreach (var result in request.Results.Where(x => x.ReviewStatus == MedicalRecordConstants.PendingImageStatus))

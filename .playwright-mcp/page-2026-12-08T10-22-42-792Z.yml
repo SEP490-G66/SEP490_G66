@@ -1,0 +1,179 @@
+- generic [ref=f2e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f2e4]:
+    - banner [ref=f2e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f2e7] [cursor=pointer]
+      - generic [ref=f2e9]:
+        - button "Thông báo, 54 chưa đọc" [ref=f2e102] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e103]: "54"
+        - button "BS. Trần Minh Khoa" [ref=f2e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e17]: K
+    - main [ref=f2e21]:
+      - region "Khám bệnh" [ref=f2e104]:
+        - heading "Khám & chẩn đoán" [level=1] [ref=f2e105]
+        - region "Bệnh nhân Hoàng Thu Thảo" [ref=f2e106]:
+          - generic [ref=f2e107]:
+            - generic [ref=f2e108]:
+              - heading "Hoàng Thu Thảo" [level=2] [ref=f2e109]
+              - generic [ref=f2e110]: Đang khám
+            - generic [ref=f2e111]:
+              - generic [ref=f2e112]: Dịch vụ đăng ký
+              - list [ref=f2e113]:
+                - listitem [ref=f2e114]: Khám tổng quát & tư vấn
+                - listitem [ref=f2e115]: Nha khoa tổng quát - Điều trị tủy răng
+            - paragraph [ref=f2e116]:
+              - generic [ref=f2e117]:
+                - text: Giờ hẹn
+                - generic [ref=f2e118]: 08:00–08:30
+              - generic [ref=f2e119]: Bắt đầu khám 09:00
+              - generic [ref=f2e120]: Quá giờ 30 phút
+          - generic [ref=f2e121]:
+            - generic [ref=f2e122]:
+              - button "Chỉ định chuyển phòng" [ref=f2e123] [cursor=pointer]
+              - button "Yêu cầu tài liệu" [ref=f2e124] [cursor=pointer]
+              - link "Hồ sơ bệnh án" [ref=f2e125] [cursor=pointer]:
+                - /url: /doctor/examination/history
+              - button "Lưu nháp" [ref=f2e126] [cursor=pointer]
+              - button "Gia hạn" [ref=f2e127] [cursor=pointer]
+              - button "Kết thúc lượt khám" [ref=f2e128] [cursor=pointer]
+            - paragraph [ref=f2e129]: Tự động lưu nháp
+        - generic [ref=f2e130]:
+          - region "Triệu chứng" [ref=f2e131]:
+            - heading "Triệu chứng" [level=3] [ref=f2e134]
+            - generic [ref=f2e135]:
+              - generic [ref=f2e136]: Triệu chứng
+              - textbox "Triệu chứng" [ref=f2e137]:
+                - /placeholder: "Ví dụ: Ê buốt khi ăn nóng / lạnh, đau khi nhai. Ê buốt răng hàm dưới trái khoảng 1 tuần, tăng dần khi ăn đồ lạnh."
+          - region "Sơ đồ răng" [ref=f2e138]:
+            - generic [ref=f2e139]:
+              - heading "Sơ đồ răng" [level=3] [ref=f2e141]
+              - group "Loại sơ đồ răng" [ref=f2e142]:
+                - button "Người lớn (11–48)" [ref=f2e143] [cursor=pointer]
+                - button "Trẻ em (51–85)" [pressed] [ref=f2e144] [cursor=pointer]
+            - generic [ref=f2e145]:
+              - generic [ref=f2e147]:
+                - paragraph [ref=f2e148]: Hàm trên
+                - generic [ref=f2e149]:
+                  - generic [ref=f2e151]:
+                    - button "Răng 55" [ref=f2e152] [cursor=pointer]: "55"
+                    - button "Răng 54" [ref=f2e153] [cursor=pointer]: "54"
+                    - button "Răng 53" [ref=f2e154] [cursor=pointer]: "53"
+                    - button "Răng 52" [ref=f2e155] [cursor=pointer]: "52"
+                    - button "Răng 51" [ref=f2e156] [cursor=pointer]: "51"
+                  - generic [ref=f2e159]:
+                    - button "Răng 61" [ref=f2e160] [cursor=pointer]: "61"
+                    - button "Răng 62" [ref=f2e161] [cursor=pointer]: "62"
+                    - button "Răng 63" [ref=f2e162] [cursor=pointer]: "63"
+                    - button "Răng 64" [ref=f2e163] [cursor=pointer]: "64"
+                    - button "Răng 65" [ref=f2e164] [cursor=pointer]: "65"
+                - generic [ref=f2e166]:
+                  - generic [ref=f2e168]:
+                    - button "Răng 85" [ref=f2e169] [cursor=pointer]: "85"
+                    - button "Răng 84" [ref=f2e170] [cursor=pointer]: "84"
+                    - button "Răng 83" [ref=f2e171] [cursor=pointer]: "83"
+                    - button "Răng 82" [ref=f2e172] [cursor=pointer]: "82"
+                    - button "Răng 81" [ref=f2e173] [cursor=pointer]: "81"
+                  - generic [ref=f2e176]:
+                    - button "Răng 71" [ref=f2e177] [cursor=pointer]: "71"
+                    - button "Răng 72" [ref=f2e178] [cursor=pointer]: "72"
+                    - button "Răng 73" [ref=f2e179] [cursor=pointer]: "73"
+                    - button "Răng 74" [ref=f2e180] [cursor=pointer]: "74"
+                    - button "Răng 75" [ref=f2e181] [cursor=pointer]: "75"
+                - paragraph [ref=f2e182]: Hàm dưới
+              - paragraph [ref=f2e183]: Mặc định sơ đồ trẻ em cho bệnh nhân ≤ 12 tuổi · bác sĩ có thể chuyển tay
+          - region "Tình trạng răng hiện tại" [ref=f2e184]:
+            - heading "Tình trạng răng hiện tại" [level=3] [ref=f2e187]
+            - paragraph [ref=f2e189]: Chưa có ghi nhận nào. Bấm vào răng trên sơ đồ để thêm.
+          - generic [ref=f2e190]:
+            - heading "Chụp X-quang & chẩn đoán" [level=3] [ref=f2e191]
+            - region "Chẩn đoán hình ảnh" [ref=f2e192]:
+              - generic [ref=f2e193]:
+                - heading "Chẩn đoán hình ảnh" [level=3] [ref=f2e195]
+                - button "+ Chỉ định chụp X-quang" [ref=f2e196] [cursor=pointer]
+              - paragraph [ref=f2e198]: Chưa có chỉ định chụp X-quang trong buổi này.
+          - region "Chẩn đoán xác định" [ref=f2e199]:
+            - generic [ref=f2e200]:
+              - heading "Chẩn đoán xác định" [level=3] [ref=f2e202]
+              - button "+ Thêm chẩn đoán" [ref=f2e203] [cursor=pointer]
+            - table [ref=f2e206]:
+              - rowgroup [ref=f2e207]:
+                - row [ref=f2e208]:
+                  - columnheader "Mã ICD-10" [ref=f2e209]
+                  - columnheader "Răng liên quan" [ref=f2e210]
+                  - columnheader "Mô tả chi tiết" [ref=f2e211]
+                  - columnheader "Thao tác" [ref=f2e212]
+              - rowgroup [ref=f2e214]:
+                - row [ref=f2e215]:
+                  - cell [ref=f2e216]:
+                    - text: K00.4
+                    - paragraph [ref=f2e217]: Rối loạn hình thành răng (thiểu sản men)
+                  - cell "—" [ref=f2e218]
+                  - cell "—" [ref=f2e219]
+                  - cell [ref=f2e220]:
+                    - generic [ref=f2e221]:
+                      - 'button "Sửa: chẩn đoán K00.4" [ref=f2e222] [cursor=pointer]'
+                      - 'button "Xoá: chẩn đoán K00.4" [ref=f2e226] [cursor=pointer]'
+          - dialog "Phiếu chỉ định chụp X-quang" [ref=f2e231]:
+            - generic [ref=f2e232]:
+              - generic [ref=f2e233]:
+                - heading "Phiếu chỉ định chụp X-quang" [level=2] [ref=f2e234]
+                - paragraph [ref=f2e235]: Hoàng Thu Thảo · BS. BS. Trần Minh Khoa
+              - button "Đóng" [ref=f2e236] [cursor=pointer]
+            - generic [ref=f2e240]:
+              - group "Loại chụp *" [ref=f2e241]:
+                - generic [ref=f2e243]:
+                  - generic [ref=f2e244] [cursor=pointer]:
+                    - checkbox "Panorama 200.000 ₫" [ref=f2e245]
+                    - generic [ref=f2e246]: Panorama
+                    - generic [ref=f2e247]: 200.000 ₫
+                  - generic [ref=f2e248] [cursor=pointer]:
+                    - checkbox "Cephalometric 200.000 ₫" [ref=f2e249]
+                    - generic [ref=f2e250]: Cephalometric
+                    - generic [ref=f2e251]: 200.000 ₫
+                  - generic [ref=f2e252] [cursor=pointer]:
+                    - checkbox "Chụp ống tủy 450.000 ₫" [ref=f2e253]
+                    - generic [ref=f2e254]: Chụp ống tủy
+                    - generic [ref=f2e255]: 450.000 ₫
+                  - generic [ref=f2e256] [cursor=pointer]:
+                    - checkbox "Chụp chỉnh nha 3D 1.000.000 ₫" [ref=f2e257]
+                    - generic [ref=f2e258]: Chụp chỉnh nha 3D
+                    - generic [ref=f2e259]: 1.000.000 ₫
+                  - generic [ref=f2e260] [cursor=pointer]:
+                    - checkbox "Chụp khớp thái dương hàm (TMJ) 380.000 ₫" [ref=f2e261]
+                    - generic [ref=f2e262]: Chụp khớp thái dương hàm (TMJ)
+                    - generic [ref=f2e263]: 380.000 ₫
+                  - generic [ref=f2e264] [cursor=pointer]:
+                    - checkbox "Chụp khảo sát và giả định đặt Implant 850.000 ₫" [ref=f2e265]
+                    - generic [ref=f2e266]: Chụp khảo sát và giả định đặt Implant
+                    - generic [ref=f2e267]: 850.000 ₫
+                  - generic [ref=f2e268] [cursor=pointer]:
+                    - checkbox "Chụp Cone Beam CT hàm trên 450.000 ₫" [ref=f2e269]
+                    - generic [ref=f2e270]: Chụp Cone Beam CT hàm trên
+                    - generic [ref=f2e271]: 450.000 ₫
+                  - generic [ref=f2e272] [cursor=pointer]:
+                    - checkbox "Chụp Cone Beam CT hàm dưới 450.000 ₫" [ref=f2e273]
+                    - generic [ref=f2e274]: Chụp Cone Beam CT hàm dưới
+                    - generic [ref=f2e275]: 450.000 ₫
+                  - generic [ref=f2e276] [cursor=pointer]:
+                    - checkbox "Chụp Cone Beam CT hai hàm 750.000 ₫" [ref=f2e277]
+                    - generic [ref=f2e278]: Chụp Cone Beam CT hai hàm
+                    - generic [ref=f2e279]: 750.000 ₫
+                  - generic [ref=f2e280] [cursor=pointer]:
+                    - checkbox "Chụp CT xoang hàm mặt 450.000 ₫" [ref=f2e281]
+                    - generic [ref=f2e282]: Chụp CT xoang hàm mặt
+                    - generic [ref=f2e283]: 450.000 ₫
+              - generic [ref=f2e284]:
+                - generic [ref=f2e285]:
+                  - generic [ref=f2e286]: Vùng / răng *
+                  - textbox "Vùng / răng *" [active] [ref=f2e287]:
+                    - /placeholder: "Ví dụ: Răng 36, toàn hàm"
+                - generic [ref=f2e288]:
+                  - generic [ref=f2e289]: Chụp yêu cầu
+                  - textbox "Chụp yêu cầu" [ref=f2e290]:
+                    - /placeholder: "Ví dụ: Đánh giá độ sâu lỗ sâu răng 36"
+              - generic [ref=f2e291] [cursor=pointer]:
+                - checkbox "Bệnh nhân cần in ảnh" [ref=f2e292]
+                - text: Bệnh nhân cần in ảnh
+              - generic [ref=f2e293]:
+                - button "Huỷ" [ref=f2e294] [cursor=pointer]
+                - button "Gửi chỉ định" [ref=f2e295] [cursor=pointer]

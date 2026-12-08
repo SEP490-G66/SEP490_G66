@@ -36,6 +36,8 @@ namespace OZE.Common.Models
         public string? RoomName { get; set; }
         // Number of the open examination queue entry (checked in, not yet done); given at check-in and kept for the day
         public int? QueueNumber { get; set; }
+        // Checked in for a treatment session not paid yet: the patient pays at the desk before entering the queue
+        public bool AwaitingPayment { get; set; }
         public string? CancellationReason { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

@@ -25,8 +25,17 @@ namespace OZE.Application.Interfaces
         /// <summary>Lấy thông tin cấu hình thu ngân và các chính sách thanh toán hiện hành.</summary>
         Task<CashierConfigResponse> GetConfigAsync(CancellationToken cancellationToken = default);
 
-        /// <summary>Thiết lập hình thức thanh toán (trả thẳng / trả góp theo đợt) cho kế hoạch điều trị.</summary>
-        Task<CashierPlanData> ChoosePaymentOptionAsync(long planId, ChoosePaymentOptionRequest request, string userId, CancellationToken cancellationToken = default);
+        /// <summary>Đưa tiền chụp của một chỉ định chụp vào hóa đơn lượt khám (bệnh nhân trả trước khi chụp).</summary>
+        Task AddImagingChargeAsync(long imagingRequestId, string userId, CancellationToken cancellationToken = default);
+
+        /// <summary>Gỡ tiền chụp của một chỉ định chưa thanh toán khỏi hóa đơn lượt khám; báo lỗi khi đã thu tiền cho nó.</summary>
+        Task RemoveImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
+
+        /// <summary>Buổi điều trị đã được trả đủ phần dự tính chưa (tiền đã xác nhận).</summary>
+        // Tells the receptionists the patient comes to the desk to pay now (only when something is owed now)
+        Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default);
+
+        Task<bool> IsSessionPaidAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default);
 
         /// <summary>Tạo biên lai / phiếu thu tiền mới cho bệnh nhân.</summary>
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);

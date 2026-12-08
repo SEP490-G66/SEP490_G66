@@ -2,9 +2,9 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
-import { completeTreatmentSession, saveTreatmentDraft } from "@/services/examinationService";
+import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft } from "@/services/examinationService";
 import { currentTreatmentSessionId, planSessionList, upcomingPlanSessions } from "@/utils/examination";
-import { getClinicToday } from "@/utils/format";
+import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import ExamReferenceCard from "@/components/examination/ExamReferenceCard";
 import FollowUpCard from "@/components/examination/FollowUpCard";
@@ -36,7 +36,9 @@ const BACK_TO_PLAN = "Quay lại Lập kế hoạch điều trị";
 // "Hoàn thành buổi điều trị" completes the session's stage (onPlanChange gets the new plan) then onComplete (the
 // prescription). It does not end the visit: "Kết thúc lượt khám" does.
 // draft: the visit header's "Lưu nháp" and autosave status (useExamDraft).
-const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlanChange, onEditPlan, onComplete, draft: visitDraft }) => {
+// A session not started yet is first confirmed with "Thực hiện buổi này hôm nay": it is paid before it is done, so an
+// unpaid one sends the patient to the desk (onSentToDesk) and the patient comes back to the queue once it is paid.
+const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlanChange, onEditPlan, onComplete, onSentToDesk, draft: visitDraft }) => {
     const [initialDraft] = useState(() => initialDraftOf(record));
     const {
         value: draft,
@@ -54,6 +56,26 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     const [working, setWorking] = useState(false); // while "Hoàn thành buổi điều trị" runs
     const [itemsError, setItemsError] = useState(null);
     const [pickerKey, setPickerKey] = useState(0);
+    const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(initialDraft.sessionId));
+    const [confirming, setConfirming] = useState(false);
+
+    const doToday = async () => {
+        setConfirming(true);
+        const response = await doSessionToday(queueId, draft.sessionId);
+        setConfirming(false);
+        if (!response.success) {
+            toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
+            return;
+        }
+        if (response.data.awaitingPayment) {
+            toast.success(
+                `Bệnh nhân ra quầy thanh toán ${formatCurrency(response.data.amount)} cho buổi điều trị này. Trả xong bệnh nhân sẽ vào lại hàng chờ.`,
+            );
+            onSentToDesk?.();
+            return;
+        }
+        setConfirmed(true);
+    };
 
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
     // The service's type ("Điều trị tủy răng"), else its own name
@@ -157,6 +179,21 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                 text="Thêm buổi điều trị ở bước Lập kế hoạch điều trị để thực hiện."
                 actionLabel={BACK_TO_PLAN}
                 onAction={onEditPlan}
+            />
+        );
+    }
+
+    if (!confirmed) {
+        return (
+            <StepBlockedCard
+                title="Thực hiện buổi điều trị hôm nay?"
+                text={`Buổi điều trị phải được thanh toán trước khi làm${Number.isFinite(session.cost) ? ` (${formatCurrency(session.cost)})` : ""}. Nếu chưa trả, bệnh nhân ra quầy thanh toán rồi vào lại hàng chờ.`}
+                action={
+                    <button type="button" className="btn btn-primary" disabled={busy || confirming} onClick={doToday}>
+                        {confirming && <span className="btn-spinner" aria-hidden="true" />}
+                        Thực hiện buổi này hôm nay
+                    </button>
+                }
             />
         );
     }

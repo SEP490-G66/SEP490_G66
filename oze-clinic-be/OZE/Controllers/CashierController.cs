@@ -78,19 +78,6 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Phương án thanh toán of a plan (FULL | PERIODS | DEPOSIT), chosen once. Creates the plan invoice.
-        /// </summary>
-        [HttpPost("plans/{planId:long}/payment-option")]
-        public async Task<ActionResult<ApiResponse<CashierPlanData>>> ChoosePaymentOptionAsync(
-            [FromRoute] long planId,
-            [FromBody] ChoosePaymentOptionRequest request,
-            CancellationToken cancellationToken)
-        {
-            var result = await _cashierService.ChoosePaymentOptionAsync(planId, request, CurrentUserId ?? string.Empty, cancellationToken);
-            return Ok(ApiResponse<CashierPlanData>.SuccessResult(result, ErrorConstants.CashierMessage.OptionSaved));
-        }
-
-        /// <summary>
         /// A receipt with one or more lines (DEPOSIT, FULL, PERIOD, VISIT_SERVICE). Cash is confirmed at once;
         /// bank transfer and QR wait for confirmation.
         /// </summary>

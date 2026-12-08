@@ -1,0 +1,22 @@
+- generic [ref=f5e2]:
+  - region "Notifications Alt+T":
+    - alert [ref=f5e400]:
+      - text: Đã gửi 2 chỉ định chụp, chờ bệnh nhân thanh toán.
+      - button "close" [ref=f5e404] [cursor=pointer]
+      - progressbar "notification timer" [ref=f5e409]
+  - generic [ref=f5e4]:
+    - banner [ref=f5e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f5e7] [cursor=pointer]
+      - generic [ref=f5e9]:
+        - button "Thông báo, 54 chưa đọc" [ref=f5e102] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f5e103]: "54"
+        - button "BS. Trần Minh Khoa" [ref=f5e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f5e17]: K
+    - main [ref=f5e21]:
+      - region "Khám bệnh" [ref=f5e230]:
+        - heading "Khám & chẩn đoán" [level=1] [ref=f5e231]
+        - generic [ref=f5e410]:
+          - paragraph [ref=f5e411]: Chưa có lượt khám
+          - paragraph [ref=f5e412]: Có 5 bệnh nhân đang chờ. Gọi bệnh nhân vào khám ở trang Hàng chờ.
+          - link "Mở hàng chờ" [ref=f5e413] [cursor=pointer]:
+            - /url: /doctor/queue

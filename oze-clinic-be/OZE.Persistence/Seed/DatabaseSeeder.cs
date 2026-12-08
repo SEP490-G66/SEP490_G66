@@ -67,6 +67,8 @@ namespace OZE.Persistence.Seed
                 await SampleDataSeeder.SeedAsync(serviceProvider);
                 // TEMPORARY: patients BNTN01..09 with plans, visits and receipts for the cashier pages
                 await CashierDemoSeeder.SeedAsync(serviceProvider);
+                // TEMPORARY: patients BNCC01..06 with a confirmed visit today, to test the imaging flow from check-in
+                await ImagingFlowDemoSeeder.SeedAsync(serviceProvider);
             }
 
             // 4. Default deposit policy of the service catalog (any environment; only while nothing is set yet)

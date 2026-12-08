@@ -1,0 +1,168 @@
+- generic [ref=f2e2]:
+  - region "Notifications Alt+T":
+    - alert [ref=f2e149]:
+      - text: Đăng nhập thành công!
+      - button "close" [ref=f2e153] [cursor=pointer]
+      - progressbar "notification timer" [ref=f2e158]
+  - generic [ref=f2e160]:
+    - banner [ref=f2e162]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f2e163] [cursor=pointer]
+      - generic [ref=f2e165]:
+        - button "Thông báo, 54 chưa đọc" [ref=f2e167] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e171]: "54"
+        - button "BS. Trần Minh Khoa" [ref=f2e173] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f2e174]: K
+    - main [ref=f2e178]:
+      - generic [ref=f2e179]:
+        - generic [ref=f2e181]:
+          - heading "Chào mừng, BS. Trần Minh Khoa" [level=1] [ref=f2e182]
+          - paragraph [ref=f2e183]: Chủ nhật, 29/11/2026
+        - paragraph [ref=f2e190]:
+          - generic [ref=f2e191]: Ca làm việc hôm nay
+          - text: Ca sáng
+          - generic [ref=f2e192]: · 08:00 – 12:00
+          - text: · Chủ nhật, 29/11/2026 · Phòng khám
+        - generic [ref=f2e193]:
+          - link [ref=f2e194] [cursor=pointer]:
+            - /url: /doctor/queue
+            - generic [ref=f2e202]:
+              - paragraph [ref=f2e203]: Tổng bệnh nhân
+              - paragraph [ref=f2e204]: "6"
+              - paragraph [ref=f2e205]: Trong hàng chờ hôm nay
+          - link [ref=f2e206] [cursor=pointer]:
+            - /url: /doctor/queue
+            - generic [ref=f2e212]:
+              - paragraph [ref=f2e213]: Đang chờ
+              - paragraph [ref=f2e214]: "5"
+              - paragraph [ref=f2e215]: Chưa được gọi
+          - link [ref=f2e216] [cursor=pointer]:
+            - /url: /doctor/queue
+            - generic [ref=f2e223]:
+              - paragraph [ref=f2e224]: Đang khám
+              - paragraph [ref=f2e225]: "0"
+              - paragraph [ref=f2e226]: Đã gọi vào phòng
+          - link [ref=f2e227] [cursor=pointer]:
+            - /url: /doctor/queue
+            - generic [ref=f2e233]:
+              - paragraph [ref=f2e234]: Đã xong
+              - paragraph [ref=f2e235]: "1"
+              - paragraph [ref=f2e236]: Đã khám xong hôm nay
+        - generic [ref=f2e238]:
+          - generic [ref=f2e239]:
+            - generic [ref=f2e240]:
+              - generic [ref=f2e241]: Số thứ tự
+              - text: "4"
+            - generic [ref=f2e242]:
+              - paragraph [ref=f2e243]: Bệnh nhân tiếp theo · Hàng chờ khám
+              - generic [ref=f2e244]:
+                - paragraph [ref=f2e245]: Mai Xuân Trường
+                - generic [ref=f2e246]: Nam
+              - paragraph [ref=f2e247]: Kiểm tra tổng quát, tư vấn niềng răng · Check-in 08:26
+          - button "Gọi bệnh nhân tiếp" [ref=f2e249] [cursor=pointer]
+        - region "Hàng chờ · Phòng khám" [ref=f2e250]:
+          - generic [ref=f2e251]:
+            - heading "Hàng chờ · Phòng khám" [level=2] [ref=f2e252]
+            - link "Xem chi tiết hàng chờ" [ref=f2e253] [cursor=pointer]:
+              - /url: /doctor/queue
+              - text: Xem chi tiết hàng chờ
+              - generic [aria-hidden] [ref=f2e254]: ›
+          - table "Hàng chờ · Phòng khám" [ref=f2e257]:
+            - rowgroup [ref=f2e258]:
+              - row [ref=f2e259]:
+                - columnheader "STT" [ref=f2e260]
+                - columnheader "Tên bệnh nhân" [ref=f2e261]
+                - columnheader "Dịch vụ đăng ký" [ref=f2e262]
+                - columnheader "Trạng thái" [ref=f2e263]
+                - columnheader "Thao tác" [ref=f2e264]
+            - rowgroup [ref=f2e266]:
+              - row [ref=f2e267]:
+                - cell "STT 01" [ref=f2e268]
+                - cell "Hoàng Thu Thảo" [ref=f2e269]
+                - cell "Dịch vụ đăng ký Khám tổng quát & tư vấn, Nha khoa tổng quát - Điều trị tủy răng" [ref=f2e270]
+                - cell "Trạng thái Đang chờ Đi chụp X-quang" [ref=f2e271]:
+                  - text: Trạng thái
+                  - generic [ref=f2e272]:
+                    - generic [ref=f2e273]: Đang chờ
+                    - generic [ref=f2e274]: Đi chụp X-quang
+                - cell [ref=f2e275]
+              - row [ref=f2e276]:
+                - cell "STT 03" [ref=f2e277]
+                - cell "Ngô Thị Lan Anh" [ref=f2e278]
+                - cell "Dịch vụ đăng ký Khám tổng quát & tư vấn, Nha khoa tổng quát - Hàn răng" [ref=f2e279]
+                - cell "Trạng thái Đang chờ Chờ thanh toán chụp" [ref=f2e280]:
+                  - text: Trạng thái
+                  - generic [ref=f2e281]:
+                    - generic [ref=f2e282]: Đang chờ
+                    - generic [ref=f2e283]: Chờ thanh toán chụp
+                - cell [ref=f2e284]
+              - row [ref=f2e285]:
+                - cell "STT 04" [ref=f2e286]
+                - cell "Mai Xuân Trường" [ref=f2e287]
+                - cell "Dịch vụ đăng ký Khám tổng quát & tư vấn, Nha khoa tổng quát - Lấy cao răng" [ref=f2e288]
+                - cell "Trạng thái Đang chờ" [ref=f2e289]:
+                  - text: Trạng thái
+                  - generic [ref=f2e290]: Đang chờ
+                - cell [ref=f2e292]:
+                  - button "Gọi" [ref=f2e293] [cursor=pointer]
+              - row [ref=f2e294]:
+                - cell "STT 05" [ref=f2e295]
+                - cell "Lý Hoàng Nam" [ref=f2e296]
+                - cell "Dịch vụ đăng ký Khám tổng quát & tư vấn" [ref=f2e297]
+                - cell "Trạng thái Đang chờ Đi chụp X-quang" [ref=f2e298]:
+                  - text: Trạng thái
+                  - generic [ref=f2e299]:
+                    - generic [ref=f2e300]: Đang chờ
+                    - generic [ref=f2e301]: Đi chụp X-quang
+                - cell [ref=f2e302]
+              - row [ref=f2e303]:
+                - cell "STT 25" [ref=f2e304]
+                - cell "Trần Văn Bình" [ref=f2e305]
+                - cell "Dịch vụ đăng ký Khám tổng quát & tư vấn, Nha khoa tổng quát - Điều trị tủy răng" [ref=f2e306]
+                - cell "Trạng thái Đang chờ Đi chụp X-quang" [ref=f2e307]:
+                  - text: Trạng thái
+                  - generic [ref=f2e308]:
+                    - generic [ref=f2e309]: Đang chờ
+                    - generic [ref=f2e310]: Đi chụp X-quang
+                - cell [ref=f2e311]
+        - region "Lịch làm việc trong tuần" [ref=f2e312]:
+          - generic [ref=f2e313]:
+            - heading "Lịch làm việc trong tuần" [level=2] [ref=f2e314]
+            - generic [ref=f2e315]: 6 ca trong tuần
+            - link "Xem lịch làm việc" [ref=f2e316] [cursor=pointer]:
+              - /url: /common/work-schedule
+              - text: Xem lịch làm việc
+              - generic [aria-hidden] [ref=f2e317]: ›
+          - list "Lịch làm việc trong tuần" [ref=f2e319]:
+            - listitem [ref=f2e320]:
+              - generic [ref=f2e321]: T2 23/11
+              - generic [ref=f2e322]:
+                - text: Ca sáng
+                - generic [ref=f2e323]: Phòng khám
+            - listitem [ref=f2e324]:
+              - generic [ref=f2e325]: T3 24/11
+              - generic [ref=f2e326]:
+                - text: Ca sáng
+                - generic [ref=f2e327]: Phòng khám
+            - listitem [ref=f2e328]:
+              - generic [ref=f2e329]: T4 25/11
+              - generic [ref=f2e330]:
+                - text: Ca sáng
+                - generic [ref=f2e331]: Phòng khám
+            - listitem [ref=f2e332]:
+              - generic [ref=f2e333]: T5 26/11
+              - generic [ref=f2e334]:
+                - text: Ca sáng
+                - generic [ref=f2e335]: Phòng khám
+            - listitem [ref=f2e336]:
+              - generic [ref=f2e337]: T6 27/11
+              - generic [ref=f2e338]: Nghỉ
+            - listitem [ref=f2e339]:
+              - generic [ref=f2e340]: T7 28/11
+              - generic [ref=f2e341]:
+                - text: Ca sáng
+                - generic [ref=f2e342]: Phòng khám
+            - listitem [ref=f2e343]:
+              - generic [ref=f2e344]: CN 29/11 · Hôm nay
+              - generic [ref=f2e345]:
+                - text: Ca sáng
+                - generic [ref=f2e346]: Phòng khám

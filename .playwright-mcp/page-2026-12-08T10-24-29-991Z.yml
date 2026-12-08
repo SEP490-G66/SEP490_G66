@@ -1,0 +1,24 @@
+- generic [ref=f6e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f6e4]:
+    - banner [ref=f6e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f6e7] [cursor=pointer]
+      - generic [ref=f6e9]:
+        - button "Thông báo" [ref=f6e11] [cursor=pointer]
+        - button "Lê Thị Mai" [ref=f6e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f6e17]: M
+    - main [ref=f6e21]:
+      - generic [ref=f6e22]:
+        - generic [ref=f6e23]:
+          - generic [ref=f6e24]:
+            - link "Quay lại danh sách thanh toán" [ref=f6e25] [cursor=pointer]:
+              - /url: /reception/payments
+            - navigation "Breadcrumb" [ref=f6e28]:
+              - generic [ref=f6e29]: Thu ngân
+              - generic [ref=f6e30]: /
+              - link "Danh sách thanh toán" [ref=f6e31] [cursor=pointer]:
+                - /url: /reception/payments
+              - generic [ref=f6e32]: /
+              - generic [ref=f6e33]: Thu tiền
+          - heading "Thu tiền" [level=1] [ref=f6e34]
+        - status [ref=f6e35]: Đang kiểm tra ca thu ngân…

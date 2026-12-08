@@ -198,6 +198,22 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// The patient chose to have the next session done now, in the examination going on. When it is not paid yet the
+        /// patient goes to the desk first and comes back to the doctor's queue once it is paid.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpPost("{id:long}/stages/{stageId:long}/do-today")]
+        public async Task<ActionResult<ApiResponse<DoSessionTodayResponse>>> DoSessionTodayAsync(
+            [FromRoute] long id,
+            [FromRoute] long stageId,
+            [FromBody] DoSessionTodayRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _treatmentPlanService.DoSessionTodayAsync(id, stageId, request, GetUserId(), cancellationToken);
+            return Ok(ApiResponse<DoSessionTodayResponse>.SuccessResult(result));
+        }
+
+        /// <summary>
         /// Starts the next scheduled stage. The stage becomes InProgress; the plan becomes InProgress on the first start (UC-52 step 3–4).
         /// </summary>
         [Authorize(Roles = RoleConstants.DoctorRole)]

@@ -1,0 +1,24 @@
+- generic [ref=f1e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f1e4]:
+    - link [ref=f1e5] [cursor=pointer]:
+      - /url: /
+      - img "OZE Dental" [ref=f1e6]
+    - generic [ref=f1e7]:
+      - generic [ref=f1e8]: "HTTP 403: Truy cập bị từ chối"
+      - heading "403 - Bạn không có quyền thực hiện hành động này" [level=1] [ref=f1e9]
+      - heading "Thông tin về lỗi" [level=2] [ref=f1e10]
+      - paragraph [ref=f1e11]: Yêu cầu của bạn không được phép. Vui lòng liên hệ với quản trị viên nếu bạn nghĩ đây là một lỗi.
+      - generic [ref=f1e12]:
+        - button "Quay lại" [ref=f1e13] [cursor=pointer]
+        - link "Về trang tổng quan" [ref=f1e14] [cursor=pointer]:
+          - /url: /dashboard
+      - separator [ref=f1e15]
+      - paragraph [ref=f1e16]:
+        - text: "Cần hỗ trợ gấp? Liên hệ số điện thoại:"
+        - link "0866 866 010" [ref=f1e17] [cursor=pointer]:
+          - /url: tel:0866866010
+        - text: "hoặc email:"
+        - link "nhakhoaoze@gmail.com" [ref=f1e18] [cursor=pointer]:
+          - /url: mailto:nhakhoaoze@gmail.com
+        - text: để nhận hỗ trợ.

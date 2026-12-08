@@ -79,6 +79,24 @@ namespace OZE.Application.Interfaces
 
         /// <summary>Lưu các thay đổi dữ liệu bất đồng bộ.</summary>
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
+
+        // An imaging order with its examination (visit, patient), tracked
+        Task<ImagingRequest?> GetTrackedImagingRequestAsync(long imagingRequestId, CancellationToken cancellationToken = default);
+
+        // The not cancelled invoice line charging an imaging order, with its invoice (lines, payments, refunds), tracked
+        Task<InvoiceItem?> GetTrackedImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
+
+        // Imaging orders of the patient still waiting for payment, with examination (visit, patient), tracked
+        Task<List<ImagingRequest>> GetTrackedAwaitingImagingAsync(int patientId, CancellationToken cancellationToken = default);
+
+        // Visits of the patient on that day waiting at the desk for a treatment session to be paid: checked in, not in the
+        // examination queue, with a session not started yet (booked for the session, or the session chosen to be done in it)
+        Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default);
+        // Same as above for every patient of the day (sessions of the "Cần thu ngay" rows on Thanh toán)
+        Task<List<CashierWaitingSession>> GetAllSessionsWaitingAtDeskAsync(DateOnly date, CancellationToken cancellationToken = default);
+
+        // Imaging orders that have a line on the given invoices (receipts paying them cannot be voided)
+        Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default);
     }
 }
 

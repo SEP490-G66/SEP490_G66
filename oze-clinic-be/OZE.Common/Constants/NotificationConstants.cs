@@ -26,6 +26,8 @@ namespace OZE.Common.Constants
             public const string ConsultationRequest = "ConsultationRequest";
             public const string CashSession = "CashSession";
             public const string WorkShift = "WorkShift";
+            // ReferenceId is the patient id: the desk opens Thu tiền of that patient
+            public const string CashierPatient = "CashierPatient";
         }
 
         // Texts shown to the user. {0}, {1}... are filled by the caller.
@@ -62,6 +64,9 @@ namespace OZE.Common.Constants
             public const string FollowUpReminderTitle = "Nhắc lịch tái khám";
             public const string YourTurnTitle = "Đến lượt bạn";
             public const string YourTurnMessage = "Số {0}, mời bạn vào {1}.";
+            // Receptionist: a patient comes to the desk to pay before the next step (imaging, a session) or after the visit
+            public const string PayAtDeskTitle = "Bệnh nhân ra quầy thanh toán";
+            public const string PayAtDeskMessage = "{0} ({1}) ra quầy thanh toán {2} ₫.";
             public const string YourTurnAtDeskMessage = "Số {0}, mời bạn đến quầy lễ tân để được chỉ phòng.";
             public const string MissedTurnTitle = "Bạn đã lỡ lượt gọi";
             public const string MissedTurnMessage = "Số {0} đã được gọi khi bạn vắng mặt. Bạn vẫn giữ số và sẽ được gọi lại.";

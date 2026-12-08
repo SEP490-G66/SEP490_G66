@@ -26,6 +26,8 @@ namespace OZE.Application.Services
         private readonly IInvoiceRepository? _invoiceRepository;
         private readonly IInstallmentRepository? _installmentRepository;
         private readonly INotificationService? _notifications;
+        // Reads whether a treatment session is paid (check-in of a session waits for its payment). Optional for unit tests.
+        private readonly ICashierRepository? _cashierRepository;
 
         public AppointmentService(
             IAppointmentRepository appointmentRepository,
@@ -39,8 +41,10 @@ namespace OZE.Application.Services
             IQueueService? queueService = null,
             IInvoiceRepository? invoiceRepository = null,
             IInstallmentRepository? installmentRepository = null,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            ICashierRepository? cashierRepository = null)
         {
+            _cashierRepository = cashierRepository;
             _appointmentRepository = appointmentRepository;
             _registrationRepository = registrationRepository;
             _serviceRepository = serviceRepository;
@@ -1168,7 +1172,10 @@ namespace OZE.Application.Services
 
             await _appointmentRepository.UpdateAsync(appointment);
 
-            var entry = await EnterExaminationQueueAsync(appointment, room, request?.Reason, cancellationToken);
+            // A treatment session is paid before it is done: not paid yet, the patient goes to the desk first and enters
+            // the doctor's queue once the money is confirmed
+            var awaitingPayment = await IsSessionUnpaidAsync(appointment, cancellationToken);
+            var entry = awaitingPayment ? null : await EnterExaminationQueueAsync(appointment, room, request?.Reason, cancellationToken);
 
             await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 new { Status = oldStatus }, new { appointment.Status, appointment.Priority }, request?.Reason?.Trim());
@@ -1181,6 +1188,10 @@ namespace OZE.Application.Services
                         NotificationConstants.Reference.Appointment, appointment.Id.ToString()), cancellationToken));
             }
             await NotifyCheckedInAsync(appointment, entry, doctorName, room, cancellationToken);
+            if (awaitingPayment)
+            {
+                await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
+            }
 
             var response = MapToResponse(appointment);
             response.DoctorId = appointment.DoctorId;
@@ -1188,7 +1199,62 @@ namespace OZE.Application.Services
             response.RoomId = room?.Id;
             response.RoomName = room?.RoomName;
             response.QueueNumber = entry?.QueueNumber;
+            response.AwaitingPayment = awaitingPayment;
             return response;
+        }
+
+        // The session booked on this visit is not paid yet (only a session not started counts)
+        private async Task<bool> IsSessionUnpaidAsync(Appointment appointment, CancellationToken cancellationToken)
+        {
+            if (_cashierRepository == null || !appointment.TreatmentPlanStageId.HasValue)
+            {
+                return false;
+            }
+
+            var stage = await _appointmentRepository.GetTreatmentStageAsync(appointment.TreatmentPlanStageId.Value);
+            if (stage == null || stage.StageStatus != TreatmentPlanConstants.StageStatus.Scheduled)
+            {
+                return false;
+            }
+
+            var patient = await _cashierRepository.GetPatientAsync(appointment.PatientId, cancellationToken);
+            if (patient == null)
+            {
+                return false;
+            }
+
+            var account = (await _cashierRepository.GetAccountsAsync(new[] { patient }, cancellationToken)).FirstOrDefault();
+            return account == null || !CashierCalculator.IsSessionPaid(account, stage.TreatmentPlanId, stage.Id);
+        }
+
+        // The session of a checked-in visit was paid at the desk: the patient enters the doctor's queue like any other
+        // patient (no priority), in the room of the doctor's shift. Nothing happens when the patient is already queued.
+        public async Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default)
+        {
+            if (_queueService == null)
+            {
+                return;
+            }
+
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId, cancellationToken);
+            if (appointment == null
+                || appointment.Status != AppointmentConstants.CheckedInStatus
+                || await _queueService.GetActiveEntryAsync(appointment.Id, QueueConstants.ExaminationType, cancellationToken) != null)
+            {
+                return;
+            }
+
+            if (appointment.Priority != PriorityConstants.Normal)
+            {
+                appointment.Priority = PriorityConstants.Normal;
+                appointment.PriorityReason = null;
+                appointment.UpdatedAt = ClinicClock.UtcNow;
+                await _appointmentRepository.UpdateAsync(appointment);
+            }
+
+            var room = await FindDoctorRoomAsync(appointment);
+            var entry = await EnterExaminationQueueAsync(appointment, room, null, cancellationToken);
+            await NotifyCheckedInAsync(appointment, entry, appointment.Doctor?.FullName, room, cancellationToken);
         }
 
         public async Task<List<NeedsAttentionResponse>> GetNeedsAttentionAsync(CancellationToken cancellationToken = default)
@@ -2007,6 +2073,8 @@ namespace OZE.Application.Services
 
             await _auditLogService.LogAsync(AuditConstants.AppointmentCompleted, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 new { Status = oldStatus }, new { appointment.Status, ExaminationId = examination.Id, examination.ExaminationStatus });
+            // Money left on the visit (or a session done in it): the desk collects it before the patient leaves
+            await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
 
             await NotifyAsync(n => n.NotifyPatientAsync(appointment.PatientId,
                 new NotificationContent(NotificationConstants.Text.ExaminationCompletedTitle,

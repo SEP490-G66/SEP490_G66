@@ -276,6 +276,9 @@ namespace OZE.Common.Constants
             public const string PlanNotApproved = "Cannot start treatment because the plan is not approved.";
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
+            public const string SessionNotPaid = "This treatment session has not been paid yet. The patient pays for it at the desk before it is done.";
+            public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
+            public const string SessionNotNext = "Only the next session of the plan can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
             public const string PlanNotInProgress = "Cannot complete this stage because the plan is not in progress.";
             // MSG07 / BR-187
@@ -540,6 +543,9 @@ namespace OZE.Common.Constants
         {
             // MSG07
             public const string ImagingTypeRequired = "Please enter imaging type.";
+            public const string ServiceRequired = "Please choose an imaging service.";
+            public const string ServiceInvalid = "The imaging service is not available. Please choose another one.";
+            public const string ChargeAlreadyPaid = "Money was already taken for this imaging order. Cancel it after the money is refunded.";
             public const string TargetAreaRequired = "Please enter target area.";
             public const string ClinicalIndicationRequired = "Please enter clinical indication.";
             // MSG66
@@ -864,6 +870,7 @@ namespace OZE.Common.Constants
         // Cashier pages (Thanh toán, Đặt cọc, Theo đợt, Ghi nhận thu tiền)
         public static class CashierMessage
         {
+            public const string ReceiptLocked = "This receipt pays a treatment session or an X-ray and cannot be voided or reported.";
             public const string PatientNotFound = "Patient not found.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";

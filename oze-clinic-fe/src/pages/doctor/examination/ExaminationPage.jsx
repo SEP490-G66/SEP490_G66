@@ -76,7 +76,7 @@ const EXAM_TABS = {
             draft={draft}
         />
     ),
-    [STEP.TREATMENT]: ({ item, record, busy, handlers, goTo, draft }) => (
+    [STEP.TREATMENT]: ({ item, record, busy, handlers, goTo, onReload, draft }) => (
         <TreatmentTab
             queueId={item.id}
             record={record}
@@ -85,6 +85,7 @@ const EXAM_TABS = {
             onPlanChange={handlers.onPlanChange}
             onEditPlan={() => goTo(STEP.PLAN)}
             onComplete={() => goTo(STEP.PRESCRIPTION)}
+            onSentToDesk={onReload}
             draft={draft}
         />
     ),

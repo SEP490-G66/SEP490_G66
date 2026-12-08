@@ -2,6 +2,7 @@
 
 // RequestStatus of an imaging order. The technician cannot cancel one: only the doctor who ordered it can.
 export const IMAGING_REQUEST_STATUSES = {
+    AWAITING_PAYMENT: "AwaitingPayment",
     PENDING: "Pending",
     IN_PROGRESS: "InProgress",
     COMPLETED: "Completed",
@@ -9,13 +10,15 @@ export const IMAGING_REQUEST_STATUSES = {
 };
 
 export const IMAGING_REQUEST_STATUS_LABELS = {
+    AwaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     Pending: { label: "Chờ chụp", badge: "badge-neutral" },
     InProgress: { label: "Đang chụp", badge: "badge-info" },
     Completed: { label: "Hoàn tất", badge: "badge-success" },
     Cancelled: { label: "Đã huỷ", badge: "badge-neutral" },
 };
 
-// ImagingType values of the backend (ImagingRequestConstants.ImagingTypes).
+// ImagingType of an order is now the name of its X-ray / CT service (shown as is). Orders made before the price list
+// kept the old English types, still shown in Vietnamese.
 export const IMAGING_TYPE_LABELS = {
     "Periapical X-ray": "Phim quanh chóp",
     Panoramic: "Phim toàn cảnh (Panorama)",
@@ -29,7 +32,9 @@ export const imagingTypeLabel = (type) => IMAGING_TYPE_LABELS[type] ?? type ?? "
 // Device modality of the order types an X-ray device can take (ImagingCaptureConstants.ModalityByImagingType).
 // Other types are uploaded by hand.
 export const IMAGING_TYPE_MODALITY = {
+    Panorama: "PANORAMIC",
     Panoramic: "PANORAMIC",
+    "Chụp X-quang quanh chóp": "PERIAPICAL",
     "Periapical X-ray": "PERIAPICAL",
 };
 
@@ -51,7 +56,7 @@ export const EXPOSURE_PRESETS = {
 
 // { kv, ma, seconds } to fill in a new capture form; empty when the order type has no preset
 export const suggestedExposure = (imagingType) => {
-    const preset = EXPOSURE_PRESETS[imagingType];
+    const preset = EXPOSURE_PRESETS[{ PANORAMIC: "Panoramic", PERIAPICAL: "Periapical X-ray" }[IMAGING_TYPE_MODALITY[imagingType]]];
     return preset
         ? { kv: preset.kv.suggested, ma: preset.ma.suggested, seconds: preset.seconds.suggested }
         : { kv: "", ma: "", seconds: "" };

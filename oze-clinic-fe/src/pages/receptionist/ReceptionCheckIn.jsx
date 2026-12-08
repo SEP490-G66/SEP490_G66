@@ -128,7 +128,11 @@ const ReceptionCheckIn = () => {
     const appointments = (result?.items ?? []).filter((a) => a.status !== "PENDING");
     const pendingCount = appointments.filter((a) => stateOf(a) === "notyet").length;
     const now = clinicClock();
-    const checkedInText = (a) => (data) => TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
+    // A treatment session not paid yet: checked in, but queued only once it is paid at the desk
+    const checkedInText = (a) => (data) =>
+        data.awaitingPayment
+            ? `Đã check-in ${a.patientName}. Buổi điều trị chưa thanh toán: thu tiền buổi này tại quầy, trả xong bệnh nhân mới vào hàng chờ.`
+            : TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
     const startCheckIn = (a) => {
         if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a });
         else act(() => checkInAppointment(a.id), checkedInText(a), nextAfter(a.id));

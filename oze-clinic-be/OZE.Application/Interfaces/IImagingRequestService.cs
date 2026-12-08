@@ -10,6 +10,20 @@ namespace OZE.Application.Interfaces
             CreateImagingRequest request,
             CancellationToken cancellationToken = default);
 
+        // isRetake: a retake asked after reviewing the film, free and sent straight to the technician
+        Task<ImagingRequestResponse> CreateAsync(
+            string userId,
+            long examinationId,
+            CreateImagingRequest request,
+            bool isRetake,
+            CancellationToken cancellationToken = default);
+
+        // A paid order (or a free retake) reaches the technician: notification and imaging queue entry
+        Task SendToTechnicianAsync(OZE.Domain.Entities.ImagingRequest imagingRequest, OZE.Domain.Entities.Examination examination, CancellationToken cancellationToken = default);
+
+        // Active imaging services (X-ray room) with their price, for the doctor's order form
+        Task<List<ImagingServiceResponse>> GetServicesAsync(CancellationToken cancellationToken = default);
+
         Task<List<ImagingRequestResponse>> GetByExaminationAsync(
             string userId,
             long examinationId,

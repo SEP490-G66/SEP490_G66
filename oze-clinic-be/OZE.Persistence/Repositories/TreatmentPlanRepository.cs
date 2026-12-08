@@ -192,6 +192,13 @@ namespace OZE.Persistence.Repositories
             return await _context.Examinations.FirstOrDefaultAsync(x => x.Id == examinationId, cancellationToken);
         }
 
+        public Task<Examination?> GetExaminationWithVisitAsync(long examinationId, CancellationToken cancellationToken = default)
+        {
+            return _context.Examinations
+                .Include(x => x.Appointment)
+                .FirstOrDefaultAsync(x => x.Id == examinationId, cancellationToken);
+        }
+
         public async Task<bool> HasOpenPlanAsync(long examinationId, CancellationToken cancellationToken = default)
         {
             return await _context.TreatmentPlans.AnyAsync(x => x.ExaminationId == examinationId

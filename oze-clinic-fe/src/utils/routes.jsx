@@ -199,11 +199,10 @@ export const getReceptionPatientEditRoute = (patientId) => generatePath(RECEPTIO
 // Cashier pages: the patient's payment record and the payment option of one plan are nested under Thanh toán;
 // the other pages keep the patient / plan / lines to add in the query string.
 const CASHIER_ACCOUNT = `${ROUTES.RECEPTION_PAYMENTS}/:patientId`;
-const CASHIER_OPTION = `${ROUTES.RECEPTION_PAYMENTS}/:patientId/plans/:planId/option`;
 
-export const getCashierAccountRoute = (patientId) => generatePath(CASHIER_ACCOUNT, { patientId: String(patientId) });
+export const getCashierAccountRoute = (patientId, add) =>
+    generatePath(CASHIER_ACCOUNT, { patientId: String(patientId) }) + (add ? `?${new URLSearchParams({ add })}` : "");
 
-export const getCashierOptionRoute = (patientId, planId) => generatePath(CASHIER_OPTION, { patientId: String(patientId), planId: String(planId) });
 
 export const getCashierRoute = (path, { patient, plan, add } = {}) => {
     const query = new URLSearchParams();

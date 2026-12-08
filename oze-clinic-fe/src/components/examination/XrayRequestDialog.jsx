@@ -1,14 +1,23 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { cx } from "@/utils/cx";
-import { IMAGING_TYPE_LABELS } from "@/utils/imagingRequest";
-
-// The imaging types the backend takes (ImagingRequestConstants.ImagingTypes), with their Vietnamese labels.
-const XRAY_TYPES = Object.keys(IMAGING_TYPE_LABELS);
+import { formatCurrency } from "@/utils/format";
+import { getImagingServices } from "@/services/examinationService";
 
 // "Phiếu chỉ định chụp X-quang". subtitle: "Nguyễn Văn A · sinh 1998 · BS. Trần Minh Khoa".
-// defaultArea: prefilled from the selected tooth ("Răng 36"). onSubmit receives { types (backend imaging types), area, purpose, needPrint }.
+// defaultArea: prefilled from the selected tooth ("Răng 36"). The services are the X-ray / CT price list
+// (GET api/imaging-requests/services). onSubmit receives { types (service ids), area, purpose, needPrint }.
 const XrayRequestDialog = ({ subtitle, defaultArea = "", busy = false, onSubmit, onClose }) => {
+    const [services, setServices] = useState(null);
+    useEffect(() => {
+        let active = true;
+        getImagingServices().then((response) => active && setServices(response.success ? response.data : []));
+        return () => {
+            active = false;
+        };
+    }, []);
+    const XRAY_TYPES = (services ?? []).map((service) => service.id);
+    const serviceOf = (id) => services?.find((service) => service.id === id);
     const areaId = useId();
     const purposeId = useId();
     const typesErrorId = useId();
@@ -40,6 +49,8 @@ const XrayRequestDialog = ({ subtitle, defaultArea = "", busy = false, onSubmit,
                     <legend className="label mb-2">
                         Loại chụp <span className="text-danger-solid">*</span>
                     </legend>
+                    {services == null && <p className="text-body-sm text-muted">Đang tải bảng giá chụp…</p>}
+                    {services?.length === 0 && <p className="text-body-sm text-muted">Chưa có dịch vụ chụp nào đang mở.</p>}
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {XRAY_TYPES.map((type) => {
                             const checked = form.types.includes(type);
@@ -52,7 +63,8 @@ const XrayRequestDialog = ({ subtitle, defaultArea = "", busy = false, onSubmit,
                                     )}
                                 >
                                     <input type="checkbox" className="size-4 shrink-0" checked={checked} onChange={() => toggleType(type)} />
-                                    {IMAGING_TYPE_LABELS[type]}
+                                    <span className="min-w-0 flex-1">{serviceOf(type)?.name}</span>
+                                    <span className="num shrink-0 text-muted">{formatCurrency(serviceOf(type)?.price ?? 0)}</span>
                                 </label>
                             );
                         })}

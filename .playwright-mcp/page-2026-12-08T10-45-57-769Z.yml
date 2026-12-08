@@ -1,0 +1,188 @@
+- generic [ref=f6e2]:
+  - region "Notifications Alt+T":
+    - alert [ref=f6e149]:
+      - text: Đăng nhập thành công!
+      - button "close" [ref=f6e153] [cursor=pointer]
+      - progressbar "notification timer" [ref=f6e158]
+  - generic [ref=f6e160]:
+    - banner [ref=f6e162]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f6e163] [cursor=pointer]
+      - generic [ref=f6e165]:
+        - button "Thông báo, 5 chưa đọc" [ref=f6e167] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f6e171]: "5"
+        - button "Lê Thị Mai" [ref=f6e173] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f6e174]: M
+    - main [ref=f6e178]:
+      - generic [ref=f6e179]:
+        - generic [ref=f6e180]:
+          - generic [ref=f6e181]:
+            - heading "Tổng quan" [level=1] [ref=f6e182]
+            - generic [ref=f6e183]:
+              - generic [ref=f6e184]: Chủ Nhật, 29/11/2026 · Ca 08:00 – 12:00
+              - link "Ca thu ngân đang mở" [ref=f6e185] [cursor=pointer]:
+                - /url: /reception/cash-handover
+          - group "Thao tác nhanh" [ref=f6e187]:
+            - button "Tạo hồ sơ" [ref=f6e188] [cursor=pointer]
+            - button "Đặt lịch" [ref=f6e189] [cursor=pointer]
+            - button "Tiếp nhận bệnh nhân" [ref=f6e190] [cursor=pointer]
+            - link "Thu tiền" [ref=f6e191] [cursor=pointer]:
+              - /url: /reception/payments
+        - group "Thống kê hôm nay" [ref=f6e192]:
+          - 'link "Tổng lịch hẹn hôm nay: 33 lịch" [ref=f6e193] [cursor=pointer]':
+            - /url: /reception/check-in
+            - generic [ref=f6e194]: Tổng lịch hẹn hôm nay
+            - generic [ref=f6e195]: 33lịch
+          - 'link "Lịch hẹn cần xác nhận: 10 lịch" [ref=f6e196] [cursor=pointer]':
+            - /url: /reception/appointments
+            - generic [ref=f6e197]: Lịch hẹn cần xác nhận
+            - generic [ref=f6e198]: 10lịch
+          - 'link "Doanh thu trong ca làm việc: 650.000 đ" [ref=f6e199] [cursor=pointer]':
+            - /url: /reception/payments
+            - generic [ref=f6e200]: Doanh thu trong ca làm việc
+            - generic [ref=f6e201]: 650.000đ
+          - 'link "Yêu cầu tư vấn đang chờ xử lý: 11 yêu cầu" [ref=f6e202] [cursor=pointer]':
+            - /url: /reception/consultations
+            - generic [ref=f6e203]: Yêu cầu tư vấn đang chờ xử lý
+            - generic [ref=f6e204]: 11yêu cầu
+        - generic [ref=f6e205]:
+          - region "Lịch hẹn trong tuần" [ref=f6e206]:
+            - heading "Lịch hẹn trong tuần" [level=2] [ref=f6e208]
+            - paragraph [ref=f6e209]: Bấm vào một cột để xem lịch hẹn của ngày đó theo giờ
+            - generic [ref=f6e210]:
+              - list [ref=f6e211]:
+                - 'listitem "Thứ Hai 23/11, 2 lịch: 2 đã xong" [ref=f6e212]':
+                  - generic [ref=f6e213]: "2"
+                  - 'generic "Đã xong: 2" [ref=f6e216]'
+                - 'listitem "Thứ Ba 24/11, 3 lịch: 1 đã xong, 2 chưa đến" [ref=f6e217]':
+                  - generic [ref=f6e218]: "3"
+                  - generic [ref=f6e220]:
+                    - 'generic "Đã xong: 1" [ref=f6e221]'
+                    - 'generic "Chưa đến: 2" [ref=f6e222]'
+                - 'listitem "Thứ Tư 25/11, 6 lịch: 6 đã xong" [ref=f6e223]':
+                  - generic [ref=f6e224]: "6"
+                  - 'generic "Đã xong: 6" [ref=f6e227]'
+                - 'listitem "Thứ Năm 26/11, 21 lịch: 1 đang phục vụ, 14 đã đến, đang chờ, 3 chưa đến, 3 không đến / đã huỷ" [ref=f6e228]':
+                  - generic [ref=f6e229]: "21"
+                  - generic [ref=f6e231]:
+                    - 'generic "Đang phục vụ: 1" [ref=f6e232]'
+                    - 'generic "Đã đến, đang chờ: 14" [ref=f6e233]'
+                    - 'generic "Chưa đến: 3" [ref=f6e234]'
+                    - 'generic "Không đến / Đã huỷ: 3" [ref=f6e235]'
+                - 'listitem "Thứ Sáu 27/11, 33 lịch: 1 đang phục vụ, 23 đã đến, đang chờ, 7 chưa đến, 2 không đến / đã huỷ" [ref=f6e236]':
+                  - generic [ref=f6e237]: "33"
+                  - generic [ref=f6e239]:
+                    - 'generic "Đang phục vụ: 1" [ref=f6e240]'
+                    - 'generic "Đã đến, đang chờ: 23" [ref=f6e241]'
+                    - 'generic "Chưa đến: 7" [ref=f6e242]'
+                    - 'generic "Không đến / Đã huỷ: 2" [ref=f6e243]'
+                - 'listitem "Thứ Bảy 28/11, 25 lịch: 19 đã đến, đang chờ, 3 chưa đến, 3 không đến / đã huỷ" [ref=f6e244]':
+                  - generic [ref=f6e245]: "25"
+                  - generic [ref=f6e247]:
+                    - 'generic "Đã đến, đang chờ: 19" [ref=f6e248]'
+                    - 'generic "Chưa đến: 3" [ref=f6e249]'
+                    - 'generic "Không đến / Đã huỷ: 3" [ref=f6e250]'
+                - 'listitem "Chủ Nhật 29/11, 33 lịch: 1 đã xong, 24 đã đến, đang chờ, 8 chưa đến" [ref=f6e251]':
+                  - generic [ref=f6e252]: "33"
+                  - generic [ref=f6e254]:
+                    - 'generic "Đã xong: 1" [ref=f6e255]'
+                    - 'generic "Đã đến, đang chờ: 24" [ref=f6e256]'
+                    - 'generic "Chưa đến: 8" [ref=f6e257]'
+              - generic [aria-hidden] [ref=f6e258]:
+                - generic [ref=f6e259]: T2
+                - generic [ref=f6e260]: T3
+                - generic [ref=f6e261]: T4
+                - generic [ref=f6e262]: T5
+                - generic [ref=f6e263]: T6
+                - generic [ref=f6e264]: T7
+                - generic [ref=f6e265]: CN
+            - list [ref=f6e266]:
+              - listitem [ref=f6e267]: Đã xong
+              - listitem [ref=f6e269]: Đang phục vụ
+              - listitem [ref=f6e271]: Đã đến, đang chờ
+              - listitem [ref=f6e273]: Chưa đến
+              - listitem [ref=f6e275]: Không đến / Đã huỷ
+          - region "Hàng chờ theo phòng" [ref=f6e277]:
+            - generic [ref=f6e278]:
+              - heading "Hàng chờ theo phòng" [level=2] [ref=f6e279]
+              - link "Mở trang Hàng chờ" [ref=f6e280] [cursor=pointer]:
+                - /url: /reception/queue
+            - list [ref=f6e281]:
+              - listitem [ref=f6e282]:
+                - 'link "Phòng khám: 2 bệnh nhân đang chờ" [ref=f6e283] [cursor=pointer]':
+                  - /url: /reception/queue
+                  - generic [ref=f6e284]:
+                    - text: Phòng khám
+                    - generic [ref=f6e285]: BS. Trần Minh Khoa
+                  - generic [ref=f6e288]: "2"
+              - listitem [ref=f6e289]:
+                - 'link "Phòng khám: 3 bệnh nhân đang chờ" [ref=f6e290] [cursor=pointer]':
+                  - /url: /reception/queue
+                  - generic [ref=f6e291]:
+                    - text: Phòng khám
+                    - generic [ref=f6e292]: BS. Phan Ngọc Ánh
+                  - generic [ref=f6e295]: "3"
+              - listitem [ref=f6e296]:
+                - 'link "Phòng khám 2: 7 bệnh nhân đang chờ" [ref=f6e297] [cursor=pointer]':
+                  - /url: /reception/queue
+                  - generic [ref=f6e298]:
+                    - text: Phòng khám 2
+                    - generic [ref=f6e299]: BS. Lê Thu Hà
+                  - generic [ref=f6e302]: "7"
+              - listitem [ref=f6e303]:
+                - 'link "Phòng tiểu phẫu: 7 bệnh nhân đang chờ" [ref=f6e304] [cursor=pointer]':
+                  - /url: /reception/queue
+                  - generic [ref=f6e305]:
+                    - text: Phòng tiểu phẫu
+                    - generic [ref=f6e306]: BS. Ngô Văn Đức
+                  - generic [ref=f6e309]: "7"
+              - listitem [ref=f6e310]:
+                - 'link "Chưa gán phòng: 6 bệnh nhân đang chờ" [ref=f6e311] [cursor=pointer]':
+                  - /url: /reception/queue
+                  - generic [ref=f6e312]: Chưa gán phòng
+                  - generic [ref=f6e315]: "6"
+          - region "Việc cần làm" [ref=f6e316]:
+            - heading "Việc cần làm" [level=2] [ref=f6e317]
+            - generic [ref=f6e318]:
+              - 'link "Phòng hết ca còn bệnh nhân chờ: 0, mở Hàng chờ" [ref=f6e319] [cursor=pointer]':
+                - /url: /reception/queue
+                - generic [ref=f6e320]: Phòng hết ca còn bệnh nhân chờ
+                - generic [ref=f6e321]: "0"
+                - generic [ref=f6e324]: Hàng chờ
+              - 'link "Quá giờ hẹn chưa đến: 0, mở Check-in hôm nay" [ref=f6e325] [cursor=pointer]':
+                - /url: /reception/check-in
+                - generic [ref=f6e326]: Quá giờ hẹn chưa đến
+                - generic [ref=f6e327]: "0"
+                - generic [ref=f6e330]: Check-in hôm nay
+              - 'link "Hoàn tiền chờ chi cho bệnh nhân: 2, mở Hoàn tiền" [ref=f6e331] [cursor=pointer]':
+                - /url: /reception/refunds
+                - generic [ref=f6e332]: Hoàn tiền chờ chi cho bệnh nhân
+                - generic [ref=f6e333]: "2"
+                - generic [ref=f6e336]: Hoàn tiền
+              - 'link "Lịch chờ xác nhận: 10, mở Xác nhận lịch hẹn" [ref=f6e338] [cursor=pointer]':
+                - /url: /reception/appointments
+                - generic [ref=f6e339]:
+                  - text: Lịch chờ xác nhận
+                  - generic [ref=f6e340]: 7 ngày tới
+                - generic [ref=f6e341]: "10"
+                - generic [ref=f6e344]: Xác nhận lịch hẹn
+              - 'link "Yêu cầu đổi / huỷ lịch: 0, mở Yêu cầu đổi / huỷ lịch" [ref=f6e345] [cursor=pointer]':
+                - /url: /reception/change-requests
+                - generic [ref=f6e346]: Yêu cầu đổi / huỷ lịch
+                - generic [ref=f6e347]: "0"
+                - generic [ref=f6e350]: Yêu cầu đổi / huỷ lịch
+              - 'link "Yêu cầu tư vấn mới: 11, mở Yêu cầu tư vấn" [ref=f6e352] [cursor=pointer]':
+                - /url: /reception/consultations
+                - generic [ref=f6e353]: Yêu cầu tư vấn mới
+                - generic [ref=f6e354]: "11"
+                - generic [ref=f6e357]: Yêu cầu tư vấn
+              - 'link "Đến hạn tái khám, chưa có lịch: 2, mở Nhắc tái khám" [ref=f6e358] [cursor=pointer]':
+                - /url: /reception/follow-ups
+                - generic [ref=f6e359]:
+                  - text: Đến hạn tái khám, chưa có lịch
+                  - generic [ref=f6e360]: trong tuần
+                - generic [ref=f6e361]: "2"
+                - generic [ref=f6e364]: Nhắc tái khám
+            - list [ref=f6e365]:
+              - listitem [ref=f6e366]: Tại quầy hôm nay
+              - listitem [ref=f6e368]: Lịch hẹn cần gọi
+              - listitem [ref=f6e370]: Chăm sóc khách hàng

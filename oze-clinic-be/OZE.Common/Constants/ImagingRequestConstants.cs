@@ -3,6 +3,8 @@ namespace OZE.Common.Constants
     public static class ImagingRequestConstants
     {
         // Must match CK_ImagingRequests_Status in ImagingRequestConfiguration.
+        // Ordered by the doctor, not paid yet: the technician does not see it until the patient pays at the desk
+        public const string AwaitingPayment = "AwaitingPayment";
         public const string Pending = "Pending";
         public const string InProgress = "InProgress";
         public const string Completed = "Completed";
@@ -34,17 +36,8 @@ namespace OZE.Common.Constants
         public const string UploadFolderPrefix = "manual";
         public const string DicomMimeType = "application/dicom";
 
-        // BR-190
-        public const string PeriapicalXRay = "Periapical X-ray";
-        public const string Panoramic = "Panoramic";
-        public const string Cephalometric = "Cephalometric";
-        public const string Cbct = "CBCT";
-        public const string IntraoralPhoto = "Intraoral Photo";
-
-        public static readonly string[] ImagingTypes =
-        {
-            PeriapicalXRay, Panoramic, Cephalometric, Cbct, IntraoralPhoto
-        };
+        // Imaging services are the active services done in the X-ray room (RoomTypeConstants.XRay)
+        public const string ImagingRoomType = "XRay";
 
         public const int ImagingTypeMaxLength = 50;
         public const int TargetAreaMaxLength = 200;

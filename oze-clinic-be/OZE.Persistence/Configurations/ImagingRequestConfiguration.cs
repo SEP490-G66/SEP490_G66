@@ -10,11 +10,13 @@ namespace OZE.Persistence.Configurations
         {
             builder.ToTable("ImagingRequests", t =>
             {
-                t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('Pending', 'InProgress', 'Completed', 'Cancelled')");
+                t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('AwaitingPayment', 'Pending', 'InProgress', 'Completed', 'Cancelled')");
             });
             builder.HasKey(x => x.Id);
 
-            builder.Property(x => x.ImagingType).HasMaxLength(50).IsRequired();
+            builder.Property(x => x.ImagingType).HasMaxLength(200).IsRequired();
+            builder.Property(x => x.Price).HasPrecision(18, 2).HasDefaultValue(0m);
+            builder.Property(x => x.IsRetake).HasDefaultValue(false);
             builder.Property(x => x.TargetArea).HasMaxLength(200);
             builder.Property(x => x.RequestStatus).HasMaxLength(20).HasDefaultValue("Pending");
             builder.Property(x => x.ClinicalIndication).HasMaxLength(500);
@@ -30,6 +32,12 @@ namespace OZE.Persistence.Configurations
                    .WithMany()
                    .HasForeignKey(x => x.RequestedByDoctorId)
                    .HasConstraintName("FK_ImagingRequests_Doctors")
+                   .OnDelete(DeleteBehavior.NoAction);
+
+            builder.HasOne(x => x.Service)
+                   .WithMany()
+                   .HasForeignKey(x => x.ServiceId)
+                   .HasConstraintName("FK_ImagingRequests_Services")
                    .OnDelete(DeleteBehavior.NoAction);
 
             builder.HasIndex(x => x.ExaminationId).HasDatabaseName("IX_ImagingRequests_ExaminationId");

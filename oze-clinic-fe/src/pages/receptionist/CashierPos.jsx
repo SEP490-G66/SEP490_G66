@@ -16,7 +16,7 @@ import { cx } from "@/utils/cx";
 import { formatDate } from "@/utils/format";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { safeListSearch } from "@/utils/patientRecord";
-import { ROUTES, getCashierOptionRoute } from "@/utils/routes";
+import { ROUTES } from "@/utils/routes";
 
 const POS_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 
@@ -136,7 +136,9 @@ const CashierPos = () => {
     const view = !loading && state?.account.success ? state.account.data : null;
     const rows = useMemo(() => (view ? rowsOf(view) : []), [view]);
     const takeable = rows.filter((r) => r.take > 0);
-    const isPicked = (row) => picked[row.key] ?? true;
+    // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
+    const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
+    const isPicked = (row) => picked[row.key] ?? (urgentKeys.size === 0 || urgentKeys.has(row.key));
     const amountOf = (row) => (amounts[row.key] ?? String(row.take));
     const lines = takeable.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
@@ -198,16 +200,6 @@ const CashierPos = () => {
                         {view.depositLeft > 0 && <Stat label={CASHIER_TEXT.DEPOSIT_UNUSED} value={money(view.depositLeft)} />}
                         {view.refundable > 0 && <Stat label={CASHIER_TEXT.DEPOSIT_REFUND} value={money(view.refundable)} />}
                     </Stats>
-                    {view.plans
-                        .filter((p) => p.option === null)
-                        .map((p) => (
-                            <div key={p.id} className="alert alert-warning flex flex-wrap items-center gap-3">
-                                <span className="flex-1">{T.NO_OPTION(p.name)}</span>
-                                <Link to={getCashierOptionRoute(view.id, p.id)} className="btn btn-secondary h-9">
-                                    {T.CHOOSE_OPTION}
-                                </Link>
-                            </div>
-                        ))}
                     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
                         <div className="space-y-5">
                             <section className="rounded-xl border border-border bg-canvas" aria-labelledby="pos-items-title">

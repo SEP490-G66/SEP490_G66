@@ -1,0 +1,248 @@
+- generic [ref=f3e2]:
+  - region "Notifications Alt+T":
+    - alert [ref=f3e211]:
+      - generic [ref=f3e215]:
+        - paragraph [ref=f3e216]: Bệnh nhân ra quầy thanh toán
+        - paragraph [ref=f3e217]: Mai Xuân Trường (BN000157) ra quầy thanh toán 200.000 ₫.
+      - button "close" [ref=f3e218] [cursor=pointer]
+      - progressbar "notification timer" [ref=f3e223]
+  - generic [ref=f3e4]:
+    - banner [ref=f3e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f3e7] [cursor=pointer]
+      - generic [ref=f3e9]:
+        - button "Thông báo, 7 chưa đọc" [ref=f3e224] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f3e15]: "7"
+        - button "Lê Thị Mai" [ref=f3e17] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f3e18]: M
+    - main [ref=f3e22]:
+      - generic [ref=f3e23]:
+        - generic [ref=f3e24]:
+          - navigation "Breadcrumb" [ref=f3e25]:
+            - generic [ref=f3e26]: Thu ngân
+            - generic [ref=f3e27]: /
+            - generic [ref=f3e28]: Danh sách thanh toán
+          - heading "Danh sách thanh toán" [level=1] [ref=f3e29]
+        - generic [ref=f3e30]:
+          - generic [ref=f3e32]:
+            - generic [ref=f3e33]:
+              - generic [ref=f3e34]: Tìm bệnh nhân
+              - searchbox "Tìm bệnh nhân" [ref=f3e36]
+            - generic [ref=f3e37]:
+              - generic [ref=f3e38]: Ngày khám
+              - combobox "Ngày khám" [ref=f3e39]:
+                - option "Tất cả" [selected]
+                - option "Hôm nay"
+                - option "Chọn ngày"
+            - generic [ref=f3e40]:
+              - generic [ref=f3e41]: Tình trạng
+              - combobox "Tình trạng" [ref=f3e42]:
+                - option "Tất cả" [selected]
+                - option "Còn phải thu"
+                - option "Có khoản chờ xác nhận"
+                - option "Còn cọc cần hoàn"
+                - option "Chưa đến đợt thu"
+                - option "Đã thanh toán hết"
+          - table [ref=f3e44]:
+            - rowgroup [ref=f3e45]:
+              - row [ref=f3e46]:
+                - columnheader "STT" [ref=f3e47]
+                - columnheader "Bệnh nhân" [ref=f3e48]
+                - columnheader "Ngày khám gần nhất" [ref=f3e49]
+                - columnheader "Dịch vụ" [ref=f3e50]
+                - columnheader "Còn phải thu" [ref=f3e51]
+                - columnheader "Trạng thái" [ref=f3e52]
+                - columnheader "Thao tác" [ref=f3e53]
+            - rowgroup [ref=f3e54]:
+              - row [ref=f3e72] [cursor=pointer]:
+                - text: STT
+                - cell "Hoàng Thu Thảo BN000090 · 0934 667 788" [ref=f3e73]:
+                  - link "Hoàng Thu Thảo" [ref=f3e74]:
+                    - /url: /reception/payments/19
+                  - generic [ref=f3e75]: BN000090 · 0934 667 788
+                - cell "Ngày khám gần nhất 29/11/2026" [ref=f3e76]
+                - cell "Dịch vụ Kế hoạch điều trị · Nha khoa tổng quát +2" [ref=f3e77]:
+                  - text: Dịch vụ
+                  - generic "Kế hoạch điều trị · Nha khoa tổng quát · Panorama, Chụp ống tủy, Panorama · Tẩy trắng răng" [ref=f3e78]: Kế hoạch điều trị · Nha khoa tổng quát +2
+                - cell "Còn phải thu 2.700.000 ₫" [ref=f3e79]
+                - cell "Trạng thái Cần thu ngay Chỉ định chụp · 200.000 ₫" [ref=f3e80]:
+                  - text: Trạng thái
+                  - generic [ref=f3e81]:
+                    - generic [ref=f3e82]: Cần thu ngay
+                    - generic [ref=f3e83]: Chỉ định chụp · 200.000 ₫
+                - cell [ref=f3e84]:
+                  - link "Thu tiền" [ref=f3e85]:
+                    - /url: /reception/payments/19?add=visit%3A327
+              - row [ref=f3e225] [cursor=pointer]:
+                - text: STT
+                - cell "Mai Xuân Trường BN000157 · 0916 445 566" [ref=f3e226]:
+                  - link "Mai Xuân Trường" [ref=f3e227]:
+                    - /url: /reception/payments/22
+                  - generic [ref=f3e228]: BN000157 · 0916 445 566
+                - cell "Ngày khám gần nhất 29/11/2026" [ref=f3e229]
+                - cell "Dịch vụ Cephalometric, Chụp Cone Beam CT hai hàm, Panorama +1" [ref=f3e230]:
+                  - text: Dịch vụ
+                  - generic "Cephalometric, Chụp Cone Beam CT hai hàm, Panorama · Nhổ răng sữa" [ref=f3e231]: Cephalometric, Chụp Cone Beam CT hai hàm, Panorama +1
+                - cell "Còn phải thu 400.000 ₫" [ref=f3e232]
+                - cell "Trạng thái Cần thu ngay Chỉ định chụp · 200.000 ₫" [ref=f3e233]:
+                  - text: Trạng thái
+                  - generic [ref=f3e234]:
+                    - generic [ref=f3e235]: Cần thu ngay
+                    - generic [ref=f3e236]: Chỉ định chụp · 200.000 ₫
+                - cell [ref=f3e237]:
+                  - link "Thu tiền" [ref=f3e238]:
+                    - /url: /reception/payments/22?add=visit%3A330
+              - row [ref=f3e86] [cursor=pointer]:
+                - text: STT
+                - cell "Huỳnh Ngọc Mai BN000311 · 0935 110 211" [ref=f3e87]:
+                  - link "Huỳnh Ngọc Mai" [ref=f3e88]:
+                    - /url: /reception/payments/103
+                  - generic [ref=f3e89]: BN000311 · 0935 110 211
+                - cell "Ngày khám gần nhất 29/11/2026" [ref=f3e90]
+                - cell "Dịch vụ Kế hoạch điều trị · Nha khoa tổng quát - Trám răng +1" [ref=f3e91]:
+                  - text: Dịch vụ
+                  - generic "Kế hoạch điều trị · Nha khoa tổng quát - Trám răng · Khám tổng quát & tư vấn, Nha khoa tổng quát" [ref=f3e92]: Kế hoạch điều trị · Nha khoa tổng quát - Trám răng +1
+                - cell "Còn phải thu 400.000 ₫" [ref=f3e93]
+                - cell "Trạng thái Cần thu ngay Vừa khám xong · 400.000 ₫" [ref=f3e94]:
+                  - text: Trạng thái
+                  - generic [ref=f3e95]:
+                    - generic [ref=f3e96]: Cần thu ngay
+                    - generic [ref=f3e97]: Vừa khám xong · 400.000 ₫
+                - cell [ref=f3e98]:
+                  - link "Thu tiền" [ref=f3e99]:
+                    - /url: /reception/payments/103?add=visit%3A328
+              - row [ref=f3e100] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test BNTEST01 · 0909 990 002" [ref=f3e101]:
+                  - link "Bệnh nhân Test" [ref=f3e102]:
+                    - /url: /reception/payments/108
+                  - generic [ref=f3e103]: BNTEST01 · 0909 990 002
+                - cell "Ngày khám gần nhất 25/11/2026" [ref=f3e104]
+                - cell "Dịch vụ Cấy ghép Implant răng 36" [ref=f3e105]:
+                  - text: Dịch vụ
+                  - generic "Cấy ghép Implant răng 36" [ref=f3e106]
+                - cell "Còn phải thu 4.000.000 ₫" [ref=f3e107]
+                - cell "Trạng thái Còn phải thu" [ref=f3e108]:
+                  - text: Trạng thái
+                  - generic [ref=f3e109]: Còn phải thu
+                - cell [ref=f3e110]:
+                  - link "Thu tiền" [ref=f3e111]:
+                    - /url: /reception/payments/108
+              - row [ref=f3e112] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 001 BN900001 · 0902 593 855" [ref=f3e113]:
+                  - link "Bệnh nhân Test 001" [ref=f3e114]:
+                    - /url: /reception/payments/29
+                  - generic [ref=f3e115]: BN900001 · 0902 593 855
+                - cell "Ngày khám gần nhất 19/11/2026" [ref=f3e116]
+                - cell "Dịch vụ Playwright TPIT A 00124 +1" [ref=f3e117]:
+                  - text: Dịch vụ
+                  - generic "Playwright TPIT A 00124 · Playwright TPIT A 37325" [ref=f3e118]: Playwright TPIT A 00124 +1
+                - cell "Còn phải thu 1.500.000 ₫" [ref=f3e119]
+                - cell "Trạng thái Còn phải thu" [ref=f3e120]:
+                  - text: Trạng thái
+                  - generic [ref=f3e121]: Còn phải thu
+                - cell [ref=f3e122]:
+                  - link "Thu tiền" [ref=f3e123]:
+                    - /url: /reception/payments/29
+              - row [ref=f3e124] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 002 BN900002 · 0904 785 833" [ref=f3e125]:
+                  - link "Bệnh nhân Test 002" [ref=f3e126]:
+                    - /url: /reception/payments/30
+                  - generic [ref=f3e127]: BN900002 · 0904 785 833
+                - cell "Ngày khám gần nhất 18/11/2026" [ref=f3e128]
+                - cell "Dịch vụ Khám tổng quát & tư vấn" [ref=f3e129]:
+                  - text: Dịch vụ
+                  - generic "Khám tổng quát & tư vấn" [ref=f3e130]
+                - cell "Còn phải thu 0 ₫" [ref=f3e131]
+                - cell "Trạng thái Đã thanh toán hết" [ref=f3e132]:
+                  - text: Trạng thái
+                  - generic [ref=f3e133]: Đã thanh toán hết
+                - cell [ref=f3e134]:
+                  - link "Chi tiết" [ref=f3e135]:
+                    - /url: /reception/payments/30
+              - row [ref=f3e136] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 3420 BN-261119-343268 · 0982 733 420" [ref=f3e137]:
+                  - link "Bệnh nhân Test 3420" [ref=f3e138]:
+                    - /url: /reception/payments/38
+                  - generic [ref=f3e139]: BN-261119-343268 · 0982 733 420
+                - cell "Ngày khám gần nhất 19/11/2026" [ref=f3e140]
+                - cell "Dịch vụ Kế hoạch điều trị · Nhổ răng khôn" [ref=f3e141]:
+                  - text: Dịch vụ
+                  - generic "Kế hoạch điều trị · Nhổ răng khôn" [ref=f3e142]
+                - cell "Còn phải thu 0 ₫" [ref=f3e143]
+                - cell "Trạng thái Chưa đến đợt thu" [ref=f3e144]:
+                  - text: Trạng thái
+                  - generic [ref=f3e145]: Chưa đến đợt thu
+                - cell [ref=f3e146]:
+                  - link "Chi tiết" [ref=f3e147]:
+                    - /url: /reception/payments/38
+              - row [ref=f3e148] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 3940 BN-261119-444439 · 0982 253 940" [ref=f3e149]:
+                  - link "Bệnh nhân Test 3940" [ref=f3e150]:
+                    - /url: /reception/payments/37
+                  - generic [ref=f3e151]: BN-261119-444439 · 0982 253 940
+                - cell "Ngày khám gần nhất 19/11/2026" [ref=f3e152]
+                - cell "Dịch vụ Khám tổng quát & tư vấn" [ref=f3e153]:
+                  - text: Dịch vụ
+                  - generic "Khám tổng quát & tư vấn" [ref=f3e154]
+                - cell "Còn phải thu 0 ₫" [ref=f3e155]
+                - cell "Trạng thái Đã thanh toán hết" [ref=f3e156]:
+                  - text: Trạng thái
+                  - generic [ref=f3e157]: Đã thanh toán hết
+                - cell [ref=f3e158]:
+                  - link "Chi tiết" [ref=f3e159]:
+                    - /url: /reception/payments/37
+              - row [ref=f3e160] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 5860 BN-261119-135069 · 0912 255 860" [ref=f3e161]:
+                  - link "Bệnh nhân Test 5860" [ref=f3e162]:
+                    - /url: /reception/payments/33
+                  - generic [ref=f3e163]: BN-261119-135069 · 0912 255 860
+                - cell "Ngày khám gần nhất 19/11/2026" [ref=f3e164]
+                - cell "Dịch vụ Khám tổng quát & tư vấn" [ref=f3e165]:
+                  - text: Dịch vụ
+                  - generic "Khám tổng quát & tư vấn" [ref=f3e166]
+                - cell "Còn phải thu 0 ₫" [ref=f3e167]
+                - cell "Trạng thái Đã thanh toán hết" [ref=f3e168]:
+                  - text: Trạng thái
+                  - generic [ref=f3e169]: Đã thanh toán hết
+                - cell [ref=f3e170]:
+                  - link "Chi tiết" [ref=f3e171]:
+                    - /url: /reception/payments/33
+              - row [ref=f3e172] [cursor=pointer]:
+                - text: STT
+                - cell "Bệnh nhân Test 6590 BN-261119-731510 · 0910 636 590" [ref=f3e173]:
+                  - link "Bệnh nhân Test 6590" [ref=f3e174]:
+                    - /url: /reception/payments/31
+                  - generic [ref=f3e175]: BN-261119-731510 · 0910 636 590
+                - cell "Ngày khám gần nhất 19/11/2026" [ref=f3e176]
+                - cell "Dịch vụ Khám tổng quát & tư vấn" [ref=f3e177]:
+                  - text: Dịch vụ
+                  - generic "Khám tổng quát & tư vấn" [ref=f3e178]
+                - cell "Còn phải thu 0 ₫" [ref=f3e179]
+                - cell "Trạng thái Đã thanh toán hết" [ref=f3e180]:
+                  - text: Trạng thái
+                  - generic [ref=f3e181]: Đã thanh toán hết
+                - cell [ref=f3e182]:
+                  - link "Chi tiết" [ref=f3e183]:
+                    - /url: /reception/payments/31
+          - generic [ref=f3e67]:
+            - paragraph [ref=f3e196]:
+              - text: Hiển thị
+              - generic [ref=f3e197]: 1–10
+              - text: trên 44 bệnh nhân
+            - generic [ref=f3e68]:
+              - generic [ref=f3e69]:
+                - generic [ref=f3e70]: Số dòng mỗi trang
+                - spinbutton "Số dòng mỗi trang" [ref=f3e71]: "10"
+              - navigation "Phân trang danh sách thanh toán" [ref=f3e198]:
+                - button "Trang trước" [disabled] [ref=f3e199]
+                - button "Trang 1" [ref=f3e202] [cursor=pointer]: "1"
+                - button "Trang 2" [ref=f3e203] [cursor=pointer]: "2"
+                - button "Trang 3" [ref=f3e204] [cursor=pointer]: "3"
+                - button "Trang 4" [ref=f3e205] [cursor=pointer]: "4"
+                - button "Trang 5" [ref=f3e206] [cursor=pointer]: "5"
+                - button "Trang sau" [ref=f3e207] [cursor=pointer]

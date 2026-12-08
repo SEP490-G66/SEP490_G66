@@ -1,0 +1,76 @@
+- generic [ref=f7e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f7e4]:
+    - banner [ref=f7e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f7e7] [cursor=pointer]
+      - generic [ref=f7e9]:
+        - button "Thông báo, 5 chưa đọc" [ref=f7e71] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f7e72]: "5"
+        - button "Lê Thị Mai" [ref=f7e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f7e17]: M
+    - main [ref=f7e21]:
+      - generic [ref=f7e22]:
+        - generic [ref=f7e23]:
+          - navigation "Breadcrumb" [ref=f7e24]:
+            - generic [ref=f7e25]: Thu ngân
+            - generic [ref=f7e26]: /
+            - generic [ref=f7e27]: Danh sách thanh toán
+          - heading "Danh sách thanh toán" [level=1] [ref=f7e28]
+        - generic [ref=f7e29]:
+          - generic [ref=f7e30]:
+            - generic [ref=f7e31]:
+              - generic [ref=f7e32]:
+                - generic [ref=f7e33]: Tìm bệnh nhân
+                - searchbox "Tìm bệnh nhân" [active] [ref=f7e35]: Mai Xuân Trường
+              - generic [ref=f7e36]:
+                - generic [ref=f7e37]: Ngày khám
+                - combobox "Ngày khám" [disabled] [ref=f7e38]:
+                  - option "Tất cả" [selected]
+                  - option "Hôm nay"
+                  - option "Chọn ngày"
+              - generic [ref=f7e39]:
+                - generic [ref=f7e40]: Tình trạng
+                - combobox "Tình trạng" [ref=f7e41]:
+                  - option "Tất cả" [selected]
+                  - option "Còn phải thu"
+                  - option "Có khoản chờ xác nhận"
+                  - option "Còn cọc cần hoàn"
+                  - option "Chưa đến đợt thu"
+                  - option "Đã thanh toán hết"
+            - paragraph [ref=f7e207]: Đang tìm trên mọi ngày khám.
+          - table [ref=f7e43]:
+            - rowgroup [ref=f7e44]:
+              - row [ref=f7e45]:
+                - columnheader "STT" [ref=f7e46]
+                - columnheader "Bệnh nhân" [ref=f7e47]
+                - columnheader "Ngày khám gần nhất" [ref=f7e48]
+                - columnheader "Dịch vụ" [ref=f7e49]
+                - columnheader "Còn phải thu" [ref=f7e50]
+                - columnheader "Trạng thái" [ref=f7e51]
+                - columnheader "Thao tác" [ref=f7e52]
+            - rowgroup [ref=f7e53]:
+              - row [ref=f7e208] [cursor=pointer]:
+                - text: STT
+                - cell "Mai Xuân Trường BN000157 · 0916 445 566" [ref=f7e209]:
+                  - link "Mai Xuân Trường" [ref=f7e210]:
+                    - /url: /reception/payments/22
+                  - generic [ref=f7e211]: BN000157 · 0916 445 566
+                - cell "Ngày khám gần nhất 29/11/2026" [ref=f7e212]
+                - cell "Dịch vụ Cephalometric, Chụp Cone Beam CT hai hàm +1" [ref=f7e213]:
+                  - text: Dịch vụ
+                  - generic "Cephalometric, Chụp Cone Beam CT hai hàm · Nhổ răng sữa" [ref=f7e214]: Cephalometric, Chụp Cone Beam CT hai hàm +1
+                - cell "Còn phải thu 1.150.000 ₫" [ref=f7e215]
+                - cell "Trạng thái Còn phải thu" [ref=f7e216]:
+                  - text: Trạng thái
+                  - generic [ref=f7e217]: Còn phải thu
+                - cell [ref=f7e218]:
+                  - link "Thu tiền" [ref=f7e219]:
+                    - /url: /reception/payments/22
+          - generic [ref=f7e66]:
+            - paragraph [ref=f7e193]:
+              - text: Hiển thị
+              - generic [ref=f7e220]: 1–1
+              - text: trên 1 bệnh nhân
+            - generic [ref=f7e68]:
+              - generic [ref=f7e69]: Số dòng mỗi trang
+              - spinbutton "Số dòng mỗi trang" [ref=f7e70]: "10"

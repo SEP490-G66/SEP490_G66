@@ -39,6 +39,15 @@ namespace OZE.Persistence.Configurations
                    .HasConstraintName("FK_InvoiceItems_Stages")
                    .OnDelete(DeleteBehavior.NoAction);
 
+            builder.HasOne(x => x.ImagingRequest)
+                   .WithMany()
+                   .HasForeignKey(x => x.ImagingRequestId)
+                   .HasConstraintName("FK_InvoiceItems_ImagingRequests")
+                   .OnDelete(DeleteBehavior.NoAction);
+            builder.HasIndex(x => x.ImagingRequestId)
+                   .HasDatabaseName("IX_InvoiceItems_ImagingRequestId")
+                   .HasFilter("[ImagingRequestId] IS NOT NULL");
+
             builder.HasIndex(x => new { x.InvoiceId, x.SortOrder })
                    .HasDatabaseName("IX_InvoiceItems_InvoiceId");
         }

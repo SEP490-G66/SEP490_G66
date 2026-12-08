@@ -22,11 +22,11 @@ export const PERIOD_STATUS = {
     DUE: "DUE",
 };
 // In the order the status column picks the first one that applies
-export const PATIENT_STATUS = { SETUP: "SETUP", OWED: "OWED", PENDING: "PENDING", REFUND: "REFUND", UPCOMING: "UPCOMING", SETTLED: "SETTLED" };
+export const PATIENT_STATUS = { OWED: "OWED", PENDING: "PENDING", REFUND: "REFUND", UPCOMING: "UPCOMING", SETTLED: "SETTLED" };
 export const PATIENT_STATUS_ORDER = Object.values(PATIENT_STATUS);
 // Loại on the Ghi nhận thu tiền picker
 export const COLLECT_KIND = { VISIT: "VISIT", PLAN: "PLAN" };
-export const ACTION = { CHOOSE: "CHOOSE", DEPOSIT: "DEPOSIT", FULL: "FULL", COLLECT: "COLLECT", VIEW: "VIEW" };
+export const ACTION = { DEPOSIT: "DEPOSIT", FULL: "FULL", COLLECT: "COLLECT", VIEW: "VIEW" };
 
 const bySeq = (a, b) => a.seq - b.seq;
 const sum = (list, pick = (x) => x) => list.reduce((total, item) => total + pick(item), 0);
@@ -66,9 +66,11 @@ const planTotals = (plan, lines) => {
 };
 
 // E2: where the money of a plan lands, period by period.
+// Each session is paid before it is done (PERIOD lines on a session not finished pay its plan part); the extra part
+// (phát sinh) is paid once it is done. FULL / DEPOSIT money only exists on plans paid that way before the per-session rule.
 // Pass 1: FULL money covers planAmount of every period by seq (finished or not), never the extra part.
-// Pass 2, finished periods only, by seq: PERIOD lines, then the deposit; plan part first, then the extra part.
-// On a FULL plan the PERIOD lines only pay the extra part (the plan part is paid through "Thu toàn bộ").
+// Pass 2, by seq: PERIOD lines (plan part first, then the extra part of a finished session), then on finished
+// sessions the deposit. On a FULL plan the PERIOD lines only pay the extra part (the plan part is paid through "Thu toàn bộ").
 export const allocatePlan = (plan, totals) => {
     let fullLeft = plan.option === OPTION.FULL ? totals.full : 0;
     let depositLeft = plan.option === OPTION.DEPOSIT ? totals.deposit : 0;
@@ -104,14 +106,24 @@ export const allocatePlan = (plan, totals) => {
             depositUsed += use;
             planDue -= depositPlan;
             extraDue -= depositExtra;
+        } else if (plan.option !== OPTION.FULL) {
+            // Paid ahead: the session is paid before the doctor does it
+            paidPlan = Math.min(totals.periodPaid.get(p.id) ?? 0, planDue);
+            planDue -= paidPlan;
         }
         return { period: p, cover, paidPlan, paidExtra, depositPlan, depositExtra, planDue, extraDue };
     });
     return { rows, depositUsed };
 };
 
-const periodStatus = ({ period, due, part, ceiling, moneyIn }) => {
-    if (!period.finished) return PERIOD_STATUS.NOT_YET;
+const periodStatus = ({ period, isNext, due, part, ceiling, moneyIn }) => {
+    if (!period.finished) {
+        // A session not done yet: paid ahead, waiting for a transfer, to be paid now (the next one), or later
+        if (due === 0) return PERIOD_STATUS.PAID;
+        if (ceiling === 0) return PERIOD_STATUS.PENDING;
+        if (!isNext) return PERIOD_STATUS.NOT_YET;
+        return moneyIn ? PERIOD_STATUS.PARTIAL : PERIOD_STATUS.DUE;
+    }
     if (due === 0) return PERIOD_STATUS.PAID;
     if (part.isFull && part.extraDue === 0) return PERIOD_STATUS.WAIT_FULL;
     if (part.value > 0 && ceiling === 0) return PERIOD_STATUS.PENDING;
@@ -130,6 +142,8 @@ export const computePlan = (plan, receipts) => {
     const paidAlloc = allocatePlan(plan, paid);
     const heldAlloc = allocatePlan(plan, held);
     const pendingLines = linesOf(receipts, [RECEIPT_STATUS.PENDING]).filter((l) => l.planId === plan.id);
+    // The next session to do: the only one not done yet that may be paid (paid for the session about to be done)
+    const nextId = [...plan.periods].sort(bySeq).find((p) => !p.finished)?.id ?? null;
 
     const periods = paidAlloc.rows.map((row, index) => {
         const heldRow = heldAlloc.rows[index];
@@ -137,7 +151,8 @@ export const computePlan = (plan, receipts) => {
         const value = isFull ? row.extraDue : due;
         const ceiling = Math.max(0, isFull ? heldRow.extraDue : heldRow.planDue + heldRow.extraDue);
         const moneyIn = row.cover > 0 || row.paidPlan + row.paidExtra > 0 || row.depositPlan + row.depositExtra > 0;
-        const collectable = plan.option !== null && row.period.finished && ceiling > 0;
+        const isNext = row.period.id === nextId;
+        const collectable = (row.period.finished || isNext) && ceiling > 0;
         return {
             ...row.period,
             amount: row.period.planAmount + row.period.extraAmount,
@@ -149,7 +164,7 @@ export const computePlan = (plan, receipts) => {
             due,
             ceiling,
             collectable,
-            status: periodStatus({ period: row.period, due, part: { isFull, extraDue: row.extraDue, value }, ceiling, moneyIn }),
+            status: periodStatus({ period: row.period, isNext, due, part: { isFull, extraDue: row.extraDue, value }, ceiling, moneyIn }),
         };
     });
     const finished = periods.filter((p) => p.finished);
@@ -184,8 +199,7 @@ export const computePlan = (plan, receipts) => {
 
     const collectablePeriods = periods.filter((p) => p.collectable);
     let action = ACTION.VIEW;
-    if (plan.option === null) action = ACTION.CHOOSE;
-    else if (isDeposit && depositToPay > 0) action = ACTION.DEPOSIT;
+    if (isDeposit && depositToPay > 0) action = ACTION.DEPOSIT;
     else if (isFull && fullCeiling > 0) action = ACTION.FULL;
     else if (collectablePeriods.length) action = ACTION.COLLECT;
 
@@ -255,7 +269,6 @@ export const computePatient = (patient, { plans, visits, receipts }, today) => {
     const lastVisit = visitDates.length ? visitDates.sort().at(-1) : null;
 
     const statuses = [];
-    if (planViews.some((p) => p.option === null)) statuses.push(PATIENT_STATUS.SETUP);
     if (owedHeld > 0) statuses.push(PATIENT_STATUS.OWED);
     if (pending > 0) statuses.push(PATIENT_STATUS.PENDING);
     if (refundable > 0) statuses.push(PATIENT_STATUS.REFUND);
@@ -316,7 +329,6 @@ export const matchesSearch = (patient, query) => {
 // Lines the "Ghi nhận thu tiền" page may add, with the most each one may take now
 export const collectablesOf = (patientView) => {
     const plans = patientView.plans
-        .filter((p) => p.option !== null)
         .map((p) => ({
             id: p.id,
             name: p.name,

@@ -267,7 +267,10 @@ namespace OZE.Application.Services
             }
 
             var imaging = await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken);
-            return (imaging ?? new List<QueueEntry>()).Select(x => x.AppointmentId).ToHashSet();
+            var away = (imaging ?? new List<QueueEntry>()).Select(x => x.AppointmentId).ToHashSet();
+            // Paying for the X-ray at the desk: not back in the doctor's room either
+            away.UnionWith(await _queueRepository.GetAppointmentsAwaitingImagingPaymentAsync(cancellationToken) ?? new HashSet<long>());
+            return away;
         }
 
         // The examination queue uses the waiting-list order, so "call next" calls the patient shown on top of the

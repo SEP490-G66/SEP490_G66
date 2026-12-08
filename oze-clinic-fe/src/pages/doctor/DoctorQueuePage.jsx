@@ -144,7 +144,7 @@ const DoctorQueuePage = () => {
                 type="button"
                 className={cx("btn btn-secondary", SMALL_BUTTON)}
                 disabled={busy || Boolean(inRoom) || row.atImaging}
-                title={row.atImaging ? "Bệnh nhân đang đi chụp X-quang" : inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
+                title={row.payingForImaging ? "Bệnh nhân đang ra quầy thanh toán tiền chụp" : row.atImaging ? "Bệnh nhân đang đi chụp X-quang" : inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
                 onClick={() => run(callPatient, row.id)}
             >
                 Gọi vào khám

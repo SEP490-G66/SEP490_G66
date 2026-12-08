@@ -295,8 +295,20 @@ namespace OZE.Persistence.Seed
             new("DV012", "Bọc răng sứ", "Phục hình bằng mão răng sứ hoặc mặt dán sứ Veneer", 2500000, 90, RoomTypeConstants.GeneralTreatment, 6),
             new("DV004", "Nhổ răng khôn", "Nhổ răng khôn bằng phương pháp truyền thống hoặc kỹ thuật hỗ trợ Piezotome", 1500000, 60, RoomTypeConstants.MinorSurgery, 1),
             new("DV024", "Nha khoa tổng quát", "Điều trị nha khoa cơ bản: nhổ răng, trám răng, lấy cao răng, điều trị tủy, tẩy trắng, phục hình và bệnh nướu", 400000, 30, RoomTypeConstants.GeneralTreatment, 6),
-            new("DV007", "Chụp Panorama", "Phim toàn cảnh hai hàm", 250000, 15, RoomTypeConstants.XRay),
-            new("DV011", "Chụp X-quang quanh chóp", "Phim quanh chóp một răng", 100000, 15, RoomTypeConstants.XRay),
+            // Imaging price list: the doctor orders these during an examination and the patient pays before the film is taken.
+            // RoomType XRay keeps them off the booking lists.
+            new("DV007", "Panorama", "Panoramic X-ray · 2D", 200000, 15, RoomTypeConstants.XRay),
+            new("DV030", "Cephalometric", "Cephalometric X-ray · 2D", 200000, 15, RoomTypeConstants.XRay),
+            new("DV031", "Chụp ống tủy", "Endodontic Imaging", 450000, 15, RoomTypeConstants.XRay),
+            new("DV032", "Chụp chỉnh nha 3D", "3D Orthodontic Imaging · 3D", 1000000, 20, RoomTypeConstants.XRay),
+            new("DV033", "Chụp khớp thái dương hàm (TMJ)", "Temporomandibular Joint Imaging · 2D hoặc 3D", 380000, 20, RoomTypeConstants.XRay),
+            new("DV034", "Chụp khảo sát và giả định đặt Implant", "Implant Planning Imaging · 3D", 850000, 20, RoomTypeConstants.XRay),
+            new("DV035", "Chụp Cone Beam CT hàm trên", "Maxillary CBCT · 3D", 450000, 20, RoomTypeConstants.XRay),
+            new("DV036", "Chụp Cone Beam CT hàm dưới", "Mandibular CBCT · 3D", 450000, 20, RoomTypeConstants.XRay),
+            new("DV037", "Chụp Cone Beam CT hai hàm", "Both Jaws CBCT · 3D", 750000, 20, RoomTypeConstants.XRay),
+            new("DV038", "Chụp CT xoang hàm mặt", "Maxillofacial Sinus CT · 3D", 450000, 20, RoomTypeConstants.XRay),
+            // Not on the imaging price list any more; past visits and invoices still point at it
+            new("DV011", "Chụp X-quang quanh chóp", "Phim quanh chóp một răng", 100000, 15, RoomTypeConstants.XRay, Active: false, Archived: true),
 
             // Old flat list, now variants of the services above
             new("DV002", "Lấy cao răng", "Làm sạch cao răng, đánh bóng", 150000, 30, RoomTypeConstants.GeneralTreatment, 6, Active: false, Archived: true),
@@ -914,9 +926,9 @@ namespace OZE.Persistence.Seed
                 var exam = tuan.Appointment.Examination!;
                 var doctor = tuan.Shift.StaffProfile;
                 var orderedAt = tuan.CheckIn.AddMinutes(20);
-                AddImaging(exam, doctor, ImagingRequestConstants.Cancelled, ImagingRequestConstants.PeriapicalXRay, "Răng 36", orderedAt.AddMinutes(-5),
+                AddImaging(exam, doctor, ImagingRequestConstants.Cancelled, "DV011", "Răng 36", orderedAt.AddMinutes(-5),
                     cancelReason: "Chỉ định trùng, đã thay bằng yêu cầu khác");
-                var request = AddImaging(exam, doctor, ImagingRequestConstants.Completed, ImagingRequestConstants.PeriapicalXRay, "Răng 36", orderedAt);
+                var request = AddImaging(exam, doctor, ImagingRequestConstants.Completed, "DV011", "Răng 36", orderedAt);
                 AddResult(request, TechnicianAt(tuan.Shift.ScheduleDate, TimeOnly.FromTimeSpan(orderedAt.TimeOfDay)), "pa_molar_quad4.png", orderedAt.AddMinutes(15),
                     "Reviewed", doctor, "Chân răng 38 nằm sát ống thần kinh, nhổ cẩn thận.");
             }
@@ -964,7 +976,7 @@ namespace OZE.Persistence.Seed
                 var khanhAt = At(Today, khanh.Time);
                 var khanhExam = NewExamination(khanhVisit, khanh.Appointment, khanh.Shift.StaffProfile, khanhAt.AddMinutes(15));
                 var technician = TechnicianAt(Today, khanh.Time.AddMinutes(25));
-                var request = AddImaging(khanhExam, khanh.Shift.StaffProfile, ImagingRequestConstants.Completed, ImagingRequestConstants.Panoramic, "Toàn hàm", khanhAt.AddMinutes(25));
+                var request = AddImaging(khanhExam, khanh.Shift.StaffProfile, ImagingRequestConstants.Completed, "DV007", "Toàn hàm", khanhAt.AddMinutes(25));
                 AddResult(request, technician, "pano_full_adult_01.png", khanhAt.AddMinutes(43), "Pending");
                 AddResult(request, technician, "bw_left_molar_01.png", khanhAt.AddMinutes(44), "Pending");
                 AddQueue(khanh.Appointment, QueueConstants.ImagingType, technician.Room, technician.StaffProfile, khanhAt.AddMinutes(26), QueueConstants.Completed);
@@ -977,7 +989,7 @@ namespace OZE.Persistence.Seed
                 var baoAt = At(Today, bao.Time);
                 var baoExam = NewExamination(baoVisit, bao.Appointment, bao.Shift.StaffProfile, baoAt.AddMinutes(2));
                 technician = TechnicianAt(Today, bao.Time.AddMinutes(5));
-                request = AddImaging(baoExam, bao.Shift.StaffProfile, ImagingRequestConstants.InProgress, ImagingRequestConstants.Panoramic, "Toàn hàm", baoAt.AddMinutes(5));
+                request = AddImaging(baoExam, bao.Shift.StaffProfile, ImagingRequestConstants.InProgress, "DV007", "Toàn hàm", baoAt.AddMinutes(5));
                 AddResult(request, technician, "pano_pediatric_01.png", baoAt.AddMinutes(20), "Rejected", bao.Shift.StaffProfile, "Ảnh bị nhoè do bệnh nhân cử động, cần chụp lại.");
                 AddQueue(bao.Appointment, QueueConstants.ImagingType, technician.Room, null, baoAt.AddMinutes(30), QueueConstants.Waiting, notes: "Chụp lại phim toàn cảnh");
 
@@ -1340,12 +1352,16 @@ namespace OZE.Persistence.Seed
                 });
             }
 
-            private ImagingRequest AddImaging(Examination exam, StaffProfile doctor, string status, string type, string area, DateTimeOffset createdAt, string? cancelReason = null)
+            // serviceCode: the imaging service ordered (its name is what the request shows)
+            private ImagingRequest AddImaging(Examination exam, StaffProfile doctor, string status, string serviceCode, string area, DateTimeOffset createdAt, string? cancelReason = null)
             {
+                var service = _services[serviceCode];
                 var request = new ImagingRequest
                 {
                     RequestedByDoctor = doctor,
-                    ImagingType = type,
+                    Service = service,
+                    ImagingType = service.ServiceName,
+                    Price = service.ReferencePrice,
                     TargetArea = area,
                     RequestStatus = status,
                     ClinicalIndication = "Đánh giá tình trạng răng và chân răng",

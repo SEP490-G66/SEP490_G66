@@ -36,6 +36,17 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// The imaging price list (X-ray / CT services) the doctor orders from.
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        [HttpGet("imaging-requests/services")]
+        public async Task<ActionResult<ApiResponse<List<ImagingServiceResponse>>>> GetServicesAsync(CancellationToken cancellationToken)
+        {
+            var services = await _imagingRequestService.GetServicesAsync(cancellationToken);
+            return Ok(ApiResponse<List<ImagingServiceResponse>>.SuccessResult(services));
+        }
+
+        /// <summary>
         /// Returns the imaging requests of one examination for the examining doctor (UC-82).
         /// </summary>
         [Authorize(Roles = RoleConstants.DoctorRole)]

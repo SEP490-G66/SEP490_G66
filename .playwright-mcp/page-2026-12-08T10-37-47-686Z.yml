@@ -1,0 +1,61 @@
+- generic [ref=f1e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=f1e4]:
+    - banner [ref=f1e6]:
+      - button "Ẩn hoặc hiện thanh bên" [ref=f1e7] [cursor=pointer]
+      - generic [ref=f1e9]:
+        - button "Thông báo" [ref=f1e11] [cursor=pointer]
+        - button "Lê Thị Mai" [ref=f1e16] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f1e17]: M
+    - main [ref=f1e21]:
+      - generic [ref=f1e22]:
+        - generic [ref=f1e23]:
+          - navigation "Breadcrumb" [ref=f1e24]:
+            - generic [ref=f1e25]: Thu ngân
+            - generic [ref=f1e26]: /
+            - generic [ref=f1e27]: Danh sách thanh toán
+          - heading "Danh sách thanh toán" [level=1] [ref=f1e28]
+        - generic [ref=f1e29]:
+          - generic [ref=f1e31]:
+            - generic [ref=f1e32]:
+              - generic [ref=f1e33]: Tìm bệnh nhân
+              - searchbox "Tìm bệnh nhân" [ref=f1e35]
+            - generic [ref=f1e36]:
+              - generic [ref=f1e37]: Ngày khám
+              - combobox "Ngày khám" [ref=f1e38]:
+                - option "Tất cả" [selected]
+                - option "Hôm nay"
+                - option "Chọn ngày"
+            - generic [ref=f1e39]:
+              - generic [ref=f1e40]: Tình trạng
+              - combobox "Tình trạng" [ref=f1e41]:
+                - option "Tất cả" [selected]
+                - option "Còn phải thu"
+                - option "Có khoản chờ xác nhận"
+                - option "Còn cọc cần hoàn"
+                - option "Chưa đến đợt thu"
+                - option "Đã thanh toán hết"
+          - table [ref=f1e43]:
+            - rowgroup [ref=f1e44]:
+              - row [ref=f1e45]:
+                - columnheader "STT" [ref=f1e46]
+                - columnheader "Bệnh nhân" [ref=f1e47]
+                - columnheader "Ngày khám gần nhất" [ref=f1e48]
+                - columnheader "Dịch vụ" [ref=f1e49]
+                - columnheader "Còn phải thu" [ref=f1e50]
+                - columnheader "Trạng thái" [ref=f1e51]
+                - columnheader "Thao tác" [ref=f1e52]
+            - rowgroup [ref=f1e53]:
+              - row [ref=f1e54]:
+                - cell [ref=f1e55]
+              - row [ref=f1e57]:
+                - cell [ref=f1e58]
+              - row [ref=f1e60]:
+                - cell [ref=f1e61]
+              - row [ref=f1e63]:
+                - cell [ref=f1e64]
+          - generic [ref=f1e66]:
+            - paragraph
+            - generic [ref=f1e68]:
+              - generic [ref=f1e69]: Số dòng mỗi trang
+              - spinbutton "Số dòng mỗi trang" [ref=f1e70]: "10"

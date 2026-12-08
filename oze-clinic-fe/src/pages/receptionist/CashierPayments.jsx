@@ -6,11 +6,12 @@ import Pagination from "@/components/ui/Pagination";
 import { money, dmy, phoneText } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError } from "@/components/cashier/cashierUi";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
+import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import { getPaymentPatients } from "@/services/cashierService";
 import { PATIENT_STATUS_ORDER } from "@/utils/cashier";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
-import { ROUTES, getCashierAccountRoute, getCashierOptionRoute } from "@/utils/routes";
+import { ROUTES, getCashierAccountRoute } from "@/utils/routes";
 
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.LIST_TITLE }];
 const DAYS = ["all", "today", "custom"];
@@ -52,6 +53,8 @@ const CashierPayments = () => {
     const [sizeBox, setSizeBox] = useState(String(size));
     const [result, setResult] = useState(null);
     const [version, setVersion] = useState(0);
+    // A notification (a patient sent to the desk, a payment...) reloads the list in place, without the skeleton
+    const [refresh, setRefresh] = useState(0);
     const { schedule, cancel } = useDebounced(300);
 
     usePageTitle(TEXT.LIST_DOC_TITLE);
@@ -116,7 +119,13 @@ const CashierPayments = () => {
         return () => {
             active = false;
         };
-    }, [q, day, date, status, page, size, version]);
+    }, [q, day, date, status, page, size, version, refresh]);
+
+    useEffect(() => {
+        const reload = () => setRefresh((n) => n + 1);
+        window.addEventListener(LIVE_NOTIFICATION_EVENT, reload);
+        return () => window.removeEventListener(LIVE_NOTIFICATION_EVENT, reload);
+    }, []);
 
     const loading = result?.key !== `${q}|${day}|${date}|${status}|${page}|${size}|${version}`;
     const rows = result?.data?.items ?? [];
@@ -237,7 +246,11 @@ const CashierPayments = () => {
                                               </tr>
                                           ))
                                         : rows.map((p, index) => (
-                                              <tr key={p.id} className="cursor-pointer" onClick={() => navigate(getCashierAccountRoute(p.id), { state: accountState })}>
+                                              <tr
+                                                  key={p.id}
+                                                  className={cx("cursor-pointer", p.urgent && "bg-danger-soft")}
+                                                  onClick={() => navigate(getCashierAccountRoute(p.id, p.urgentAdd), { state: accountState })}
+                                              >
                                                   <td data-label={C.NO} data-hide-stack className="num text-right text-muted">
                                                       {firstNo + index}
                                                   </td>
@@ -266,28 +279,26 @@ const CashierPayments = () => {
                                                       {money(p.owed)}
                                                   </td>
                                                   <td data-label={C.STATUS} className="whitespace-nowrap">
-                                                      <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
+                                                      {p.urgent ? (
+                                                          <div className="inline-flex flex-col items-end gap-0.5 lg:items-start">
+                                                              <span className="badge badge-danger">{TEXT.URGENT}</span>
+                                                              <span className="text-caption text-muted">
+                                                                  {p.urgentReasons.map((r) => TEXT.URGENT_REASON[r] ?? r).join(" · ")} · <span className="num">{money(p.urgentAmount)}</span>
+                                                              </span>
+                                                          </div>
+                                                      ) : (
+                                                          <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
+                                                      )}
                                                   </td>
                                                   <td data-actions className="text-right whitespace-nowrap">
-                                                      {p.setupPlanId ? (
-                                                          <Link
-                                                              to={getCashierOptionRoute(p.id, p.setupPlanId)}
-                                                              state={accountState}
-                                                              className="btn btn-primary h-8 px-3 text-sm"
-                                                              onClick={(e) => e.stopPropagation()}
-                                                          >
-                                                              {TEXT.ROW_ACTION.SETUP}
-                                                          </Link>
-                                                      ) : (
-                                                          <Link
-                                                              to={getCashierAccountRoute(p.id)}
-                                                              state={accountState}
-                                                              className={cx("btn h-8 px-3 text-sm", p.owedHeld > 0 ? "btn-primary" : "btn-secondary")}
-                                                              onClick={(e) => e.stopPropagation()}
-                                                          >
-                                                              {p.owedHeld > 0 ? TEXT.ROW_ACTION.COLLECT : TEXT.ROW_ACTION.VIEW}
-                                                          </Link>
-                                                      )}
+                                                      <Link
+                                                          to={getCashierAccountRoute(p.id, p.urgentAdd)}
+                                                          state={accountState}
+                                                          className={cx("btn h-8 px-3 text-sm", p.owedHeld > 0 ? "btn-primary" : "btn-secondary")}
+                                                          onClick={(e) => e.stopPropagation()}
+                                                      >
+                                                          {p.owedHeld > 0 ? TEXT.ROW_ACTION.COLLECT : TEXT.ROW_ACTION.VIEW}
+                                                      </Link>
                                                   </td>
                                               </tr>
                                           ))}

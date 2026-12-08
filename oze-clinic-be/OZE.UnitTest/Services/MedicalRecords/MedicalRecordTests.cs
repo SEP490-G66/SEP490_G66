@@ -125,7 +125,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
             prescription.Items.Add(new PrescriptionItem { Id = 2, MedicationName = "Paracetamol", SortOrder = 2 });
             prescription.Items.Add(new PrescriptionItem { Id = 1, MedicationName = "Amoxicillin", SortOrder = 1 });
             exam.Prescriptions.Add(prescription);
-            var imaging = new ImagingRequest { ImagingType = ImagingRequestConstants.Panoramic, TargetArea = "Full arch" };
+            var imaging = new ImagingRequest { ImagingType = "Panorama", TargetArea = "Full arch" };
             imaging.Results.Add(new ImagingResult { Id = 1, FileName = "ok.jpg", ReviewStatus = "Approved", CreatedAt = DateTimeOffset.UtcNow });
             imaging.Results.Add(new ImagingResult { Id = 2, FileName = "blur.jpg", ReviewStatus = MedicalRecordConstants.RejectedImageStatus, CreatedAt = DateTimeOffset.UtcNow });
             exam.ImagingRequests.Add(imaging);

@@ -31,8 +31,11 @@ namespace OZE.Common.Constants
         public static readonly IReadOnlyDictionary<string, string> ModalityByImagingType =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-                [ImagingRequestConstants.Panoramic] = ModalityPanoramic,
-                [ImagingRequestConstants.PeriapicalXRay] = ModalityPeriapical
+                // Keyed by the name of the imaging service ordered (ImagingRequest.ImagingType); old names kept for past requests
+                ["Panorama"] = ModalityPanoramic,
+                ["Panoramic"] = ModalityPanoramic,
+                ["Chụp X-quang quanh chóp"] = ModalityPeriapical,
+                ["Periapical X-ray"] = ModalityPeriapical
             };
 
         public const int MinImageCount = 1;

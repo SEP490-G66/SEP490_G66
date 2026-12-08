@@ -27,7 +27,7 @@ namespace OZE.UnitTest.Services.Imaging
                     Id = 99,
                     ExaminationId = ExaminationId,
                     RequestedByDoctorId = 5,
-                    ImagingType = ImagingRequestConstants.PeriapicalXRay,
+                    ImagingType = "Chụp X-quang quanh chóp",
                     TargetArea = "Tooth 36",
                     ClinicalIndication = "Check the root",
                     RequestStatus = ImagingRequestConstants.Pending,
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Id.Should().Be(99);
             result.ExaminationId.Should().Be(ExaminationId);
             result.PatientId.Should().Be(3);
-            result.ImagingType.Should().Be(ImagingRequestConstants.PeriapicalXRay);
+            result.ImagingType.Should().Be("Chụp X-quang quanh chóp");
             result.TargetArea.Should().Be("Tooth 36");
             result.ClinicalIndication.Should().Be("Check the root");
             result.RequestStatus.Should().Be(ImagingRequestConstants.Pending);

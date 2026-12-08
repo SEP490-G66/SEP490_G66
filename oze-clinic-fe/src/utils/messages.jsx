@@ -351,6 +351,7 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
     [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
     // Display only (still waiting): sent for an X-ray, or back from it with the visit still open
+    PAYING_IMAGING: { label: "Chờ thanh toán chụp", badge: "badge-warning" },
     AT_IMAGING: { label: "Chờ chụp chiếu", badge: "badge-warning" },
     RETURNED: { label: "Chụp xong · khám tiếp", badge: "badge-info" },
 };
@@ -451,6 +452,7 @@ export const EXAM_TOOTH_SURFACES = [
 
 // X-ray order statuses: sent to the technician, image taken, image reviewed by the doctor.
 export const XRAY_STATUS = {
+    awaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     requested: { label: "Chờ chụp", badge: "badge-neutral" },
     captured: { label: "Chờ đọc kết quả", badge: "badge-info" },
     reviewed: { label: "Đã xem", badge: "badge-success" },
@@ -2240,6 +2242,8 @@ export const CASHIER_POS_TEXT = {
     VOID: "Huỷ phiếu",
     REPORT: "Báo sai sót",
     WAIT_MANAGER: "Chờ quản lý xử lý",
+    // A receipt paying a treatment session or an X-ray let the patient through: set right by a refund, never voided
+    LOCKED: "Sai sót xử lý bằng hoàn tiền",
     CONFIRM_TITLE: (code) => `Xác nhận chuyển khoản ${code}`,
     MUST_MATCH: "Số tiền phải khớp",
     BANK_CODE: "Mã giao dịch ngân hàng",
@@ -2327,6 +2331,9 @@ export const CASHIER_TEXT = {
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
     ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết" },
+    // Patients at the desk now (CashierConstants.UrgentReason), always on top of the list
+    URGENT: "Cần thu ngay",
+    URGENT_REASON: { IMAGING: "Chỉ định chụp", SESSION: "Buổi điều trị", FINISHED: "Vừa khám xong" },
     PAGINATION: "Phân trang danh sách thanh toán",
     COUNT: (range, total) => ["Hiển thị ", range, " trên ", total, " bệnh nhân"],
     PAGE_SIZE_LABEL: "Số dòng mỗi trang",
@@ -2498,6 +2505,7 @@ export const CASHIER_TEXT = {
         SHIFT_OF_RECEIPT_CLOSED: "Ca thu phiếu này đã đóng. Hãy báo quản lý.",
         SHIFT_OF_RECEIPT_OPEN: "Ca thu phiếu này còn mở. Hãy huỷ phiếu.",
         ALREADY_REPORTED: "Phiếu này đã được báo quản lý.",
+        RECEIPT_LOCKED: "Phiếu thu tiền buổi điều trị hoặc tiền chụp không huỷ hay báo sai sót được. Sai sót xử lý bằng hoàn tiền.",
         NO_PATIENT: "Không tìm thấy bệnh nhân.",
         NO_PLAN: "Không tìm thấy kế hoạch điều trị.",
         NO_RECEIPT: "Không tìm thấy phiếu thu.",

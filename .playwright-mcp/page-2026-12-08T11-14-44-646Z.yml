@@ -1,0 +1,24 @@
+- generic [ref=e2]:
+  - region "Notifications Alt+T"
+  - generic [ref=e4]:
+    - link [ref=e5] [cursor=pointer]:
+      - /url: /
+      - img "OZE Dental" [ref=e6]
+    - generic [ref=e7]:
+      - generic [ref=e8]: "HTTP 503: Dịch vụ không khả dụng"
+      - heading "503 - Dịch vụ không khả dụng" [level=1] [ref=e9]
+      - heading "Thông tin về lỗi" [level=2] [ref=e10]
+      - paragraph [ref=e11]: Hệ thống đang bảo trì hoặc không khả dụng. Vui lòng thử lại sau.
+      - generic [ref=e12]:
+        - button "Quay lại" [ref=e13] [cursor=pointer]
+        - link "Về trang tổng quan" [ref=e14] [cursor=pointer]:
+          - /url: /dashboard
+      - separator [ref=e15]
+      - paragraph [ref=e16]:
+        - text: "Cần hỗ trợ gấp? Liên hệ số điện thoại:"
+        - link "0866 866 010" [ref=e17] [cursor=pointer]:
+          - /url: tel:0866866010
+        - text: "hoặc email:"
+        - link "nhakhoaoze@gmail.com" [ref=e18] [cursor=pointer]:
+          - /url: mailto:nhakhoaoze@gmail.com
+        - text: để nhận hỗ trợ.

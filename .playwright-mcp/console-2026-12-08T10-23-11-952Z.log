@@ -1,0 +1,6 @@
+[    1828ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=7b1dd75a:15805
+[    2548ms] [ERROR] Received `%s` for a non-boolean attribute `%s`.
+
+If you want to write it to the DOM, pass a string instead: %s="%s" or %s={value.toString()}.
+
+If you used to conditionally omit it with %s={condition && value}, pass %s={condition ? value : undefined} instead. false className className false className className className @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=7b1dd75a:2051
