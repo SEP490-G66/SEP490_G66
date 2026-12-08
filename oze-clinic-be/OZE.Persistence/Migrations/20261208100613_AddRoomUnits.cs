@@ -35,7 +35,7 @@ namespace OZE.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_RoomUnits", x => x.Id);
-                    table.CheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Maintenance', 'Inactive')");
+                    table.CheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Inactive')");
                     table.CheckConstraint("CK_RoomUnits_UnitKind", "[UnitKind] IN ('Chair', 'Machine')");
                     table.ForeignKey(
                         name: "FK_RoomUnits_Rooms",

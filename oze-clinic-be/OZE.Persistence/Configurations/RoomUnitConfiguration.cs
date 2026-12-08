@@ -11,7 +11,7 @@ namespace OZE.Persistence.Configurations
             builder.ToTable("RoomUnits", t =>
             {
                 t.HasCheckConstraint("CK_RoomUnits_UnitKind", "[UnitKind] IN ('Chair', 'Machine')");
-                t.HasCheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Maintenance', 'Inactive')");
+                t.HasCheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Inactive')");
             });
             builder.HasKey(x => x.Id);
 

@@ -2834,7 +2834,7 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("RoomUnits", null, t =>
                         {
-                            t.HasCheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Maintenance', 'Inactive')");
+                            t.HasCheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Inactive')");
 
                             t.HasCheckConstraint("CK_RoomUnits_UnitKind", "[UnitKind] IN ('Chair', 'Machine')");
                         });
