@@ -64,9 +64,9 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
             
-        public async Task<bool> HasRunningShiftInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
+        public async Task<int> CountRunningShiftsInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
         {
-            return await context.StaffSchedules.AnyAsync(x =>
+            return await context.StaffSchedules.CountAsync(x =>
                 x.RoomId == roomId
                 && x.ScheduleDate == scheduleDate
                 && x.Id != excludeShiftId
@@ -74,9 +74,9 @@ namespace OZE.Persistence.Repositories
                 && x.ActualEndTime == null);
         }
 
-        public async Task<bool> HasRoomOverlapAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null)
+        public async Task<int> CountRoomOverlapsAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null)
         {
-            return await context.StaffSchedules.AnyAsync(x =>
+            return await context.StaffSchedules.CountAsync(x =>
                 x.RoomId == roomId
                 && x.ScheduleDate == scheduleDate
                 && x.Id != excludeShiftId

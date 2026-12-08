@@ -136,8 +136,8 @@ namespace OZE.UnitTest.Services.WorkShifts
             };
 
             _workShiftRepositoryMock
-                .Setup(r => r.HasRoomOverlapAsync(ValidRoomId, from, new TimeOnly(8, 0), new TimeOnly(12, 0), null))
-                .ReturnsAsync(true);
+                .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, from, new TimeOnly(8, 0), new TimeOnly(12, 0), null))
+                .ReturnsAsync(1);
 
             var result = await _service.CreateBulkWorkShiftsAsync(request);
 

@@ -129,7 +129,7 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<bool> TryMarkCalledAsync(long id, int? roomId, DateTimeOffset calledAt, CancellationToken cancellationToken = default)
+        public async Task<bool> TryMarkCalledAsync(long id, int? roomId, int? roomUnitId, DateTimeOffset calledAt, CancellationToken cancellationToken = default)
         {
             // One statement that only succeeds while the entry is still waiting, so two callers cannot both get it
             var rows = await _context.QueueEntries
@@ -137,7 +137,8 @@ namespace OZE.Persistence.Repositories
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.Called)
                     .SetProperty(x => x.CalledAt, calledAt)
-                    .SetProperty(x => x.RoomId, x => roomId ?? x.RoomId), cancellationToken);
+                    .SetProperty(x => x.RoomId, x => roomId ?? x.RoomId)
+                    .SetProperty(x => x.RoomUnitId, x => roomUnitId ?? x.RoomUnitId), cancellationToken);
             return rows == 1;
         }
 
@@ -149,6 +150,7 @@ namespace OZE.Persistence.Repositories
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.Waiting)
                     .SetProperty(x => x.CalledAt, (DateTimeOffset?)null)
+                    .SetProperty(x => x.RoomUnitId, (int?)null)
                     .SetProperty(x => x.SkipCount, x => x.SkipCount + 1), cancellationToken);
             return rows == 1;
         }

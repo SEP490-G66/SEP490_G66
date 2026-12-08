@@ -66,6 +66,7 @@ export const ROUTES = {
     ADMIN_STAFF: "/admin/staff",
     ADMIN_ROLES: "/admin/roles",
     ADMIN_ROOMS: "/admin/rooms",
+    ADMIN_ROOM_DETAIL: "/admin/rooms/:roomId",
     ADMIN_SERVICES: "/admin/services",
     ADMIN_WORK_SHIFTS: "/admin/work-shifts",
     ADMIN_LEAVE_REQUESTS: "/admin/leave-requests",
@@ -140,6 +141,8 @@ export const DOCTOR_PATIENTS_ALL_PARAM = "all";
 export const DOCTOR_PATIENTS_LIST_ROUTE = `${ROUTES.DOCTOR_PATIENTS}?${DOCTOR_PATIENTS_ALL_PARAM}=1`;
 
 // slug of a public service, e.g. "nieng-rang" (utils/data/publicServices.jsx)
+export const getAdminRoomRoute = (roomId) => generatePath(ROUTES.ADMIN_ROOM_DETAIL, { roomId: String(roomId) });
+
 export const getServiceDetailRoute = (serviceSlug) => generatePath(ROUTES.SERVICE_DETAIL, { serviceSlug });
 
 export const getServiceSearchRoute = (keyword) => (keyword ? `${ROUTES.SERVICES}?q=${encodeURIComponent(keyword)}` : ROUTES.SERVICES);

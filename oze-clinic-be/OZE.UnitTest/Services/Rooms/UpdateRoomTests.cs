@@ -243,7 +243,7 @@ namespace OZE.UnitTest.Services.Rooms
             var room = CreateSampleRoom(status: RoomConstants.ActiveStatus);
             var request = Request(
                 roomName: ValidRoomName,
-                status: RoomConstants.MaintenanceStatus,
+                status: RoomConstants.InactiveStatus,
                 floor: "1",
                 description: "Ghe so 1");
 

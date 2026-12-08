@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, DoorOpen, Pencil } from "lucide-react";
+import { CheckCircle2, DoorOpen, Pencil, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 import RoomFormPopup from "@/components/popup/room/RoomFormPopup";
 import FilterBar, { FILTER_SEARCH_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/FilterBar";
 import FilterSelect from "@/components/ui/FilterSelect";
@@ -8,50 +9,63 @@ import SearchInput from "@/components/ui/SearchInput";
 import useAsync from "@/hooks/useAsync";
 import { getRooms } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import { ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/utils/constants/room";
+import { ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS, roomStatusOption, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
+import { getAdminRoomRoute } from "@/utils/routes";
 
 const SEARCH_DELAY_MS = 300;
 const SKELETON_ROW_COUNT = 3;
 const COLUMN_COUNT = 7;
 
 const StatusBadge = ({ status }) => {
-    const option = ROOM_STATUS_OPTIONS.find((item) => item.value === status);
+    const option = roomStatusOption(status);
     return option ? <span className={cx("badge", option.badge)}>{option.label}</span> : null;
 };
 
-const RoomRow = ({ room, index, onEdit }) => (
-    <tr>
-        <td data-hide-stack className="num">
-            {index}
-        </td>
-        <td data-primary className="cell-primary whitespace-nowrap">
-            {room.name}
-        </td>
-        <td data-label="Loại phòng" className="whitespace-nowrap">
-            {roomTypeLabel(room.type)}
-        </td>
-        <td data-label="Tầng" className="whitespace-nowrap">
-            {room.floor || <span className="text-muted">—</span>}
-        </td>
-        <td data-label="Mô tả">{room.description || <span className="text-muted">—</span>}</td>
-        <td data-label="Trạng thái">
-            <StatusBadge status={room.status} />
-        </td>
-        <td data-actions>
-            <div className="flex justify-end">
-                <button
-                    type="button"
-                    className="btn btn-secondary btn-icon size-8"
-                    aria-label={`Chỉnh sửa ${room.name}`}
-                    title="Chỉnh sửa"
-                    onClick={() => onEdit(room)}
-                >
-                    <Pencil className="size-4" aria-hidden="true" />
-                </button>
-            </div>
-        </td>
-    </tr>
-);
+const RoomRow = ({ room, index, onEdit }) => {
+    const noun = roomUnitNoun(room.type);
+
+    return (
+        <tr>
+            <td data-hide-stack className="num">
+                {index}
+            </td>
+            <td data-primary className="cell-primary whitespace-nowrap">
+                {room.name}
+            </td>
+            <td data-label="Loại phòng" className="whitespace-nowrap">
+                {roomTypeLabel(room.type)}
+            </td>
+            <td data-label="Tầng" className="whitespace-nowrap">
+                {room.floor || <span className="text-muted">—</span>}
+            </td>
+            <td data-label="Mô tả">{room.description || <span className="text-muted">—</span>}</td>
+            <td data-label="Trạng thái">
+                <StatusBadge status={room.status} />
+            </td>
+            <td data-actions>
+                <div className="flex justify-end gap-2">
+                    <Link
+                        to={getAdminRoomRoute(room.id)}
+                        className="btn btn-secondary btn-icon size-8"
+                        aria-label={`Cấu hình ${noun} của ${room.name}`}
+                        title={noun.charAt(0).toUpperCase() + noun.slice(1)}
+                    >
+                        <Wrench className="size-4" aria-hidden="true" />
+                    </Link>
+                    <button
+                        type="button"
+                        className="btn btn-secondary btn-icon size-8"
+                        aria-label={`Chỉnh sửa ${room.name}`}
+                        title="Chỉnh sửa"
+                        onClick={() => onEdit(room)}
+                    >
+                        <Pencil className="size-4" aria-hidden="true" />
+                    </button>
+                </div>
+            </td>
+        </tr>
+    );
+};
 
 const RoomManagement = () => {
     const [searchInput, setSearchInput] = useState("");

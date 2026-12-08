@@ -53,5 +53,51 @@ namespace OZE.Controllers
             await _roomService.DeleteRoomAsync(id, cancellationToken);
             return Ok(ApiResponse.SuccessResult(ErrorConstants.RoomMessage.RoomDeleted));
         }
+
+        [HttpGet("{roomId:int}/units")]
+        public async Task<ActionResult<ApiResponse<List<RoomUnitResponse>>>> GetUnitsAsync(int roomId, CancellationToken cancellationToken)
+        {
+            var units = await _roomService.GetUnitsAsync(roomId, cancellationToken);
+            return Ok(ApiResponse<List<RoomUnitResponse>>.SuccessResult(units));
+        }
+
+        [HttpPost("{roomId:int}/units")]
+        public async Task<ActionResult<ApiResponse<RoomUnitResponse>>> CreateUnitAsync(
+            int roomId,
+            [FromBody] CreateRoomUnitRequest request,
+            CancellationToken cancellationToken)
+        {
+            var unit = await _roomService.CreateUnitAsync(roomId, request, cancellationToken);
+            return StatusCode(StatusCodes.Status201Created, ApiResponse<RoomUnitResponse>.SuccessResult(unit, ErrorConstants.RoomUnitMessage.UnitCreated));
+        }
+
+        [HttpPut("{roomId:int}/units/{unitId:int}")]
+        public async Task<ActionResult<ApiResponse<RoomUnitResponse>>> UpdateUnitAsync(
+            int roomId,
+            int unitId,
+            [FromBody] UpdateRoomUnitRequest request,
+            CancellationToken cancellationToken)
+        {
+            var unit = await _roomService.UpdateUnitAsync(roomId, unitId, request, cancellationToken);
+            return Ok(ApiResponse<RoomUnitResponse>.SuccessResult(unit, ErrorConstants.RoomUnitMessage.UnitUpdated));
+        }
+
+        [HttpPatch("{roomId:int}/units/{unitId:int}/status")]
+        public async Task<ActionResult<ApiResponse<RoomUnitResponse>>> PatchUnitStatusAsync(
+            int roomId,
+            int unitId,
+            [FromBody] PatchRoomUnitStatusRequest request,
+            CancellationToken cancellationToken)
+        {
+            var unit = await _roomService.PatchUnitStatusAsync(roomId, unitId, request, cancellationToken);
+            return Ok(ApiResponse<RoomUnitResponse>.SuccessResult(unit, ErrorConstants.RoomUnitMessage.UnitUpdated));
+        }
+
+        [HttpDelete("{roomId:int}/units/{unitId:int}")]
+        public async Task<ActionResult<ApiResponse>> DeleteUnitAsync(int roomId, int unitId, CancellationToken cancellationToken)
+        {
+            await _roomService.DeleteUnitAsync(roomId, unitId, cancellationToken);
+            return Ok(ApiResponse.SuccessResult(ErrorConstants.RoomUnitMessage.UnitDeleted));
+        }
     }
 }

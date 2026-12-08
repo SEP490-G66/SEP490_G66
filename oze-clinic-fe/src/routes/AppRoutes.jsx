@@ -59,6 +59,7 @@ import AuditLogManagement from "../pages/admin/AuditLogManagement";
 import DebtManagement from "../pages/admin/DebtManagement";
 import LeaveRequestManagement from "../pages/admin/LeaveRequestManagement";
 import RefundRequestManagement from "../pages/admin/RefundRequestManagement";
+import RoomDetail from "../pages/admin/RoomDetail";
 import RoomManagement from "../pages/admin/RoomManagement";
 import ServiceManagement from "../pages/admin/ServiceManagement";
 import StaffManagement from "../pages/admin/StaffManagement";
@@ -288,7 +289,13 @@ const ROLE_PAGES = {
     [ROUTES.DOCTOR_STOP_REQUESTS]: <DoctorStopRequestsPage />,
     [ROUTES.TECHNICIAN_IMAGING_REQUESTS]: <ImagingCapturePage />,
     [ROUTES.TECHNICIAN_IMAGING_RESULTS]: <ImagingHistoryPage />,
-    [ROUTES.ADMIN_ROOMS]: <RoomManagement />,
+    [ROUTES.ADMIN_ROOMS]: (
+        <Routes>
+            <Route index element={<RoomManagement />} />
+            <Route path=":roomId" element={<RoomDetail />} />
+            <Route path="*" element={NOT_FOUND} />
+        </Routes>
+    ),
     [ROUTES.ADMIN_SERVICES]: <ServiceManagement />,
     [ROUTES.ADMIN_STAFF]: <StaffManagement />,
     [ROUTES.ADMIN_WORK_SHIFTS]: <WorkShiftManagement />,

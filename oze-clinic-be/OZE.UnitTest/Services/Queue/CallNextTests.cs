@@ -28,8 +28,10 @@ namespace OZE.UnitTest.Services.Queue
         {
             // Arrange
             var queueRepoMock = new Mock<IQueueRepository>();
+            var roomUnitRepo = new Mock<IRoomUnitRepository>();
+            roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
             var loggerMock = new Mock<ILogger<QueueService>>();
-            var queueService = new QueueService(queueRepoMock.Object, loggerMock.Object);
+            var queueService = new QueueService(queueRepoMock.Object, roomUnitRepo.Object, loggerMock.Object);
 
             // The repository gives the number together with saving
             queueRepoMock
@@ -41,7 +43,7 @@ namespace OZE.UnitTest.Services.Queue
                 });
 
             queueRepoMock
-                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
             queueRepoMock
                 .Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, It.IsAny<CancellationToken>()))
@@ -239,9 +241,11 @@ namespace OZE.UnitTest.Services.Queue
                 .Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, It.IsAny<CancellationToken>()))
                 .ReturnsAsync("15");
             queueRepoMock
-                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
-            return new QueueService(queueRepoMock.Object, Mock.Of<ILogger<QueueService>>());
+            var roomUnitRepo = new Mock<IRoomUnitRepository>();
+            roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            return new QueueService(queueRepoMock.Object, roomUnitRepo.Object, Mock.Of<ILogger<QueueService>>());
         }
     }
 }

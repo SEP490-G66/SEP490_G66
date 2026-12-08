@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Rooms
                 id: 2,
                 roomName: "Phong XQuang",
                 roomType: RoomTypeConstants.XRay,
-                status: RoomConstants.MaintenanceStatus,
+                status: RoomConstants.InactiveStatus,
                 floor: null,
                 description: null);
             room.UpdatedAt = DateTimeOffset.Parse("2026-11-10T08:00:00Z");
@@ -62,7 +62,7 @@ namespace OZE.UnitTest.Services.Rooms
             result.Id.Should().Be(2);
             result.RoomName.Should().Be("Phong XQuang");
             result.RoomType.Should().Be(RoomTypeConstants.XRay);
-            result.Status.Should().Be(RoomConstants.MaintenanceStatus);
+            result.Status.Should().Be(RoomConstants.InactiveStatus);
             result.Floor.Should().BeNull();
             result.Description.Should().BeNull();
             result.UpdatedAt.Should().Be(room.UpdatedAt);

@@ -19,5 +19,9 @@ namespace OZE.Common.Models
 
         [MaxLength(500, ErrorMessage = "Description must not exceed 500 characters")]
         public string? Description { get; set; }
+
+        // Seeded chairs/machines on create only (0–20). Ignored on update.
+        [Range(0, RoomUnitConstants.MaxInitialUnitCount, ErrorMessage = ErrorConstants.RoomMessage.InvalidInitialUnitCount)]
+        public int InitialUnitCount { get; set; }
     }
 }

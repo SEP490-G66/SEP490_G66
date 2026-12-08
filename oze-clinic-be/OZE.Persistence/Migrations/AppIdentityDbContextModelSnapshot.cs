@@ -2628,6 +2628,9 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("RoomId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("RoomUnitId")
+                        .HasColumnType("int");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -2653,6 +2656,9 @@ namespace OZE.Persistence.Migrations
 
                     b.HasIndex("AppointmentId")
                         .HasDatabaseName("IX_QueueEntries_AppointmentId");
+
+                    b.HasIndex("RoomUnitId", "Status")
+                        .HasDatabaseName("IX_QueueEntries_RoomUnitId_Status");
 
                     b.HasIndex("RoomId", "Status", "QueueNumber")
                         .HasDatabaseName("IX_QueueEntries_RoomId_Status");
@@ -2813,7 +2819,69 @@ namespace OZE.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Rooms_RoomType", "[RoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
 
-                            t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('Active', 'Maintenance', 'Inactive')");
+                            t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('Active', 'Inactive')");
+                        });
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.RoomUnit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Active");
+
+                    b.Property<string>("UnitKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTimeOffset?>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RoomUnits_Code");
+
+                    b.HasIndex("RoomId")
+                        .HasDatabaseName("IX_RoomUnits_RoomId");
+
+                    b.ToTable("RoomUnits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_RoomUnits_Status", "[Status] IN ('Active', 'Inactive')");
+
+                            t.HasCheckConstraint("CK_RoomUnits_UnitKind", "[UnitKind] IN ('Chair', 'Machine')");
                         });
                 });
 
@@ -4383,11 +4451,19 @@ namespace OZE.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_QueueEntries_Rooms");
 
+                    b.HasOne("OZE.Domain.Entities.RoomUnit", "RoomUnit")
+                        .WithMany()
+                        .HasForeignKey("RoomUnitId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_QueueEntries_RoomUnits");
+
                     b.Navigation("Appointment");
 
                     b.Navigation("AssignedStaff");
 
                     b.Navigation("Room");
+
+                    b.Navigation("RoomUnit");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.RefundAdjustmentRequest", b =>
@@ -4427,6 +4503,18 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("Invoice");
 
                     b.Navigation("Payment");
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.RoomUnit", b =>
+                {
+                    b.HasOne("OZE.Domain.Entities.Room", "Room")
+                        .WithMany("Units")
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_RoomUnits_Rooms");
+
+                    b.Navigation("Room");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.ServiceVariant", b =>
@@ -4658,6 +4746,11 @@ namespace OZE.Persistence.Migrations
             modelBuilder.Entity("OZE.Domain.Entities.Prescription", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.Room", b =>
+                {
+                    b.Navigation("Units");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.Service", b =>
