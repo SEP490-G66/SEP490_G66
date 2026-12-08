@@ -98,7 +98,9 @@ namespace OZE.UnitTest.Services.Appointments
 
         public GetQueueTests()
         {
-            _service = new QueueService(_queueRepo.Object, new Mock<ILogger<QueueService>>().Object);
+            var roomUnitRepo = new Mock<IRoomUnitRepository>();
+            roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _service = new QueueService(_queueRepo.Object, roomUnitRepo.Object, new Mock<ILogger<QueueService>>().Object);
         }
 
         private void Entries(params QueueEntry[] entries) =>

@@ -1,21 +1,29 @@
 import { useState } from "react";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
-import { createRoom, updateRoom } from "@/services/roomService";
+import { createRoom, ROOM_UNIT_INITIAL_MAX, updateRoom } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import { ROOM_STATUSES, ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
+import { ROOM_STATUSES, ROOM_STATUS_OPTIONS, ROOM_TYPE_OPTIONS, ROOM_TYPES, roomUnitNoun } from "@/utils/constants/room";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 const ROOM_LIMITS = { NAME_MAX: 100, FLOOR_MAX: 20, DESCRIPTION_MAX: 500 };
 
-const EMPTY_FORM = { name: "", type: "", floor: "", status: ROOM_STATUSES.ACTIVE, description: "" };
+const EMPTY_FORM = { name: "", type: "", floor: "", status: ROOM_STATUSES.ACTIVE, description: "", initialUnitCount: "0" };
 
-const validateRoom = (form) => {
+const validateRoom = (form, editing) => {
     const errors = {};
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên phòng");
     else if (form.name.trim().length > ROOM_LIMITS.NAME_MAX) errors.name = `Tên phòng không được vượt quá ${ROOM_LIMITS.NAME_MAX} ký tự.`;
     if (!form.type) errors.type = "Vui lòng chọn loại phòng.";
     if (!form.status) errors.status = "Vui lòng chọn trạng thái.";
+    if (!editing) {
+        const raw = String(form.initialUnitCount ?? "").trim();
+        const count = raw === "" ? NaN : Number(raw);
+        const noun = roomUnitNoun(form.type || ROOM_TYPES.GENERAL_TREATMENT);
+        if (!Number.isInteger(count) || count < 0 || count > ROOM_UNIT_INITIAL_MAX) {
+            errors.initialUnitCount = `Số ${noun} phải là số nguyên từ 0 đến ${ROOM_UNIT_INITIAL_MAX}.`;
+        }
+    }
     return errors;
 };
 
@@ -25,6 +33,7 @@ const toRoomForm = (room) => ({
     floor: room.floor ?? "",
     status: room.status,
     description: room.description ?? "",
+    initialUnitCount: "0",
 });
 
 // Add (room = null) or update a room. onSaved(message) runs after a successful save.
@@ -33,6 +42,8 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
     const [form, setForm] = useState(() => (editing ? toRoomForm(room) : EMPTY_FORM));
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
+
+    const unitNoun = roomUnitNoun(form.type || ROOM_TYPES.GENERAL_TREATMENT);
 
     const fieldProps = (name) => ({
         id: `room-${name}`,
@@ -48,7 +59,7 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        const nextErrors = validateRoom(form);
+        const nextErrors = validateRoom(form, editing);
         setErrors(nextErrors);
         if (Object.keys(nextErrors).length > 0) {
             event.currentTarget.querySelector('[aria-invalid="true"]')?.focus();
@@ -56,7 +67,10 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
         }
 
         setSaving(true);
-        const result = editing ? await updateRoom(room.id, form) : await createRoom(form);
+        const payload = editing
+            ? form
+            : { ...form, initialUnitCount: Number(String(form.initialUnitCount).trim() || 0) };
+        const result = editing ? await updateRoom(room.id, payload) : await createRoom(payload);
         setSaving(false);
 
         if (!result.success) {
@@ -107,6 +121,18 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
                 <FormField id="room-description" label="Mô tả">
                     <textarea {...fieldProps("description")} className="input" rows={3} maxLength={ROOM_LIMITS.DESCRIPTION_MAX} />
                 </FormField>
+                {!editing && (
+                    <FormField id="room-initialUnitCount" label={`Số ${unitNoun}`} error={errors.initialUnitCount}>
+                        <input
+                            {...fieldProps("initialUnitCount")}
+                            type="number"
+                            min={0}
+                            max={ROOM_UNIT_INITIAL_MAX}
+                            step={1}
+                            className="input"
+                        />
+                    </FormField>
+                )}
                 <div className="modal-actions -mx-6 mt-2 border-t border-border px-6 pt-4">
                     <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
                         Huỷ

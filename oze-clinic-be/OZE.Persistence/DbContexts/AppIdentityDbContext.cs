@@ -28,6 +28,7 @@ namespace OZE.Persistence.DbContexts
 
         // Configuration
         public DbSet<Room> Rooms => Set<Room>();
+        public DbSet<RoomUnit> RoomUnits => Set<RoomUnit>();
         public DbSet<ServiceVariant> ServiceVariants => Set<ServiceVariant>();
         public DbSet<Service> Services => Set<Service>();
         public DbSet<SystemConfiguration> SystemConfigurations => Set<SystemConfiguration>();

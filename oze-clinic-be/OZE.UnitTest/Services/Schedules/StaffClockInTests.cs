@@ -16,12 +16,14 @@ namespace OZE.UnitTest.Services.Schedules
         private readonly Mock<IWorkShiftRepository> _shiftRepo = new();
         private readonly Mock<IAppointmentRepository> _appointmentRepo = new();
         private readonly Mock<IStaffRepository> _staffRepo = new();
+        private readonly Mock<IRoomUnitRepository> _roomUnitRepo = new();
         private readonly DoctorScheduleService _service;
         private readonly StaffProfile _receptionist = new() { Id = 7, UserId = "le-tan", FullName = "Le Tan" };
 
         public StaffClockInTests()
         {
-            _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object);
+            _roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object, _roomUnitRepo.Object);
             _staffRepo.Setup(r => r.GetByUserIdAsync("le-tan")).ReturnsAsync(_receptionist);
             // A receptionist has no appointments of their own
             _appointmentRepo.Setup(r => r.GetDoctorAppointmentsAsync(7, It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync(new List<Appointment>());

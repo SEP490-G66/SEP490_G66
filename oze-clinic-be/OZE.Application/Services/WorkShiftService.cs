@@ -18,6 +18,7 @@ namespace OZE.Application.Services
         private readonly IWorkShiftRepository _workShipRepository;
         private readonly IStaffRepository _staffRepository;
         private readonly IRoomRepository _roomRepository;
+        private readonly IRoomUnitRepository _roomUnitRepository;
         private readonly INotificationService? _notifications;
         private readonly IAuditLogService? _auditLogService;
 
@@ -25,12 +26,14 @@ namespace OZE.Application.Services
             IWorkShiftRepository workShipRepository,
             IStaffRepository staffRepository,
             IRoomRepository roomRepository,
+            IRoomUnitRepository roomUnitRepository,
             INotificationService? notifications = null,
             IAuditLogService? auditLogService = null)
         {
             _workShipRepository = workShipRepository;
             _staffRepository = staffRepository;
             _roomRepository = roomRepository;
+            _roomUnitRepository = roomUnitRepository;
             _notifications = notifications;
             _auditLogService = auditLogService;
         }
@@ -61,11 +64,10 @@ namespace OZE.Application.Services
             var hasOverlap = await _workShipRepository.HasOverlapAsync(staff.Id, scheduleDate, shiftStart, shiftEnd);
             ConditionGuard.ThrowIf(hasOverlap, ErrorConstants.WorkShiftMessage.ShiftOverlap);
 
-            // One room is used by one person at a time
+            // Concurrent overlapping shifts in a room are capped by Active unit count (rooms with 0 units keep capacity 1)
             if (request.RoomId.HasValue)
             {
-                var roomTaken = await _workShipRepository.HasRoomOverlapAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd);
-                ConditionGuard.ThrowIf(roomTaken, ErrorConstants.WorkShiftMessage.RoomOverlap);
+                await EnsureRoomHasCapacityAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd);
             }
 
             var schedule = new StaffSchedule
@@ -215,11 +217,13 @@ namespace OZE.Application.Services
             }
 
             Room? room = null;
+            var roomCapacity = 1;
             if (request.RoomId.HasValue)
             {
                 room = await _roomRepository.GetByIdAsync(request.RoomId.Value);
                 ConditionGuard.Ensure<NotFoundException>(room != null, ErrorConstants.WorkShiftMessage.RoomNotFound);
                 ConditionGuard.Ensure(room!.Status == RoomConstants.ActiveStatus, ErrorConstants.WorkShiftMessage.RoomNotActive);
+                roomCapacity = await GetRoomCapacityAsync(request.RoomId.Value);
             }
 
             var pendingBatch = new List<(int StaffProfileId, DateOnly Date, TimeOnly Start, TimeOnly End, int? RoomId)>();
@@ -254,7 +258,7 @@ namespace OZE.Application.Services
                         {
                             MarkInvalid(preview, ErrorConstants.WorkShiftMessage.PastDate);
                         }
-                        else if (HasBatchOverlap(pendingBatch, staff.Id, day, slot.Start, slot.End, request.RoomId))
+                        else if (HasBatchOverlap(pendingBatch, staff.Id, day, slot.Start, slot.End, request.RoomId, roomCapacity))
                         {
                             MarkInvalid(preview, ErrorConstants.WorkShiftMessage.BulkShiftBatchOverlap);
                         }
@@ -263,7 +267,7 @@ namespace OZE.Application.Services
                             MarkInvalid(preview, ErrorConstants.WorkShiftMessage.ShiftOverlap);
                         }
                         else if (request.RoomId.HasValue
-                            && await _workShipRepository.HasRoomOverlapAsync(request.RoomId.Value, day, slot.Start, slot.End))
+                            && await IsRoomAtCapacityAsync(request.RoomId.Value, day, slot.Start, slot.End, roomCapacity))
                         {
                             MarkInvalid(preview, ErrorConstants.WorkShiftMessage.RoomOverlap);
                         }
@@ -323,8 +327,10 @@ namespace OZE.Application.Services
             DateOnly date,
             TimeOnly start,
             TimeOnly end,
-            int? roomId)
+            int? roomId,
+            int roomCapacity)
         {
+            var roomOverlapCount = 0;
             foreach (var item in pending)
             {
                 if (item.Date != date || !TimesOverlap(item.Start, item.End, start, end))
@@ -332,9 +338,46 @@ namespace OZE.Application.Services
                 if (item.StaffProfileId == staffProfileId)
                     return true;
                 if (roomId.HasValue && item.RoomId == roomId)
-                    return true;
+                {
+                    roomOverlapCount++;
+                    if (roomOverlapCount >= roomCapacity)
+                        return true;
+                }
             }
             return false;
+        }
+
+        // Rooms with no units keep capacity 1 so existing single-doctor rooms behave as before
+        private async Task<int> GetRoomCapacityAsync(int roomId, CancellationToken cancellationToken = default)
+        {
+            var activeUnits = await _roomUnitRepository.CountActiveAsync(roomId, cancellationToken);
+            return Math.Max(1, activeUnits);
+        }
+
+        private async Task<bool> IsRoomAtCapacityAsync(
+            int roomId,
+            DateOnly scheduleDate,
+            TimeOnly shiftStart,
+            TimeOnly shiftEnd,
+            int? capacity = null,
+            long? excludeShiftId = null)
+        {
+            var roomCapacity = capacity ?? await GetRoomCapacityAsync(roomId);
+            var overlapping = await _workShipRepository.CountRoomOverlapsAsync(
+                roomId, scheduleDate, shiftStart, shiftEnd, excludeShiftId);
+            return overlapping >= roomCapacity;
+        }
+
+        private async Task EnsureRoomHasCapacityAsync(
+            int roomId,
+            DateOnly scheduleDate,
+            TimeOnly shiftStart,
+            TimeOnly shiftEnd,
+            long? excludeShiftId = null)
+        {
+            ConditionGuard.ThrowIf(
+                await IsRoomAtCapacityAsync(roomId, scheduleDate, shiftStart, shiftEnd, excludeShiftId: excludeShiftId),
+                ErrorConstants.WorkShiftMessage.RoomOverlap);
         }
 
         private static bool TimesOverlap(TimeOnly startA, TimeOnly endA, TimeOnly startB, TimeOnly endB)
@@ -491,11 +534,10 @@ namespace OZE.Application.Services
             var hasOverlap = await _workShipRepository.HasOverlapAsync(staff.Id, scheduleDate, shiftStart, shiftEnd, id);
             ConditionGuard.ThrowIf(hasOverlap, ErrorConstants.WorkShiftMessage.ShiftOverlap);
 
-            // One room is used by one person at a time (the shift itself is left out)
+            // Concurrent overlapping shifts in a room are capped by Active unit count (the shift itself is left out)
             if (request.RoomId.HasValue)
             {
-                var roomTaken = await _workShipRepository.HasRoomOverlapAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd, id);
-                ConditionGuard.ThrowIf(roomTaken, ErrorConstants.WorkShiftMessage.RoomOverlap);
+                await EnsureRoomHasCapacityAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd, id);
             }
 
             // The absence (a leave approved without a substitute) was the old person's: the new person starts unmarked,

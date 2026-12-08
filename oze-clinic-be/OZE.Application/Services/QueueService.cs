@@ -17,13 +17,19 @@ namespace OZE.Application.Services
     public class QueueService : IQueueService
     {
         private readonly IQueueRepository _queueRepository;
+        private readonly IRoomUnitRepository _roomUnitRepository;
         private readonly ILogger<QueueService> _logger;
         private readonly INotificationService? _notifications;
 
         // Notifications are optional so unit tests can build the service without them
-        public QueueService(IQueueRepository queueRepository, ILogger<QueueService> logger, INotificationService? notifications = null)
+        public QueueService(
+            IQueueRepository queueRepository,
+            IRoomUnitRepository roomUnitRepository,
+            ILogger<QueueService> logger,
+            INotificationService? notifications = null)
         {
             _queueRepository = queueRepository;
+            _roomUnitRepository = roomUnitRepository;
             _logger = logger;
             _notifications = notifications;
         }
@@ -82,10 +88,16 @@ namespace OZE.Application.Services
             else if (newStatus == QueueConstants.InProgress)
             {
                 entry.StartedAt = now;
+                // Start may happen without a prior call that assigned a unit (e.g. imaging resume paths)
+                if (entry.RoomUnitId == null && entry.RoomId.HasValue)
+                {
+                    entry.RoomUnitId = (await _roomUnitRepository.FindFirstFreeActiveAsync(entry.RoomId.Value, cancellationToken))?.Id;
+                }
             }
             else if (newStatus == QueueConstants.Completed || newStatus == QueueConstants.Skipped || newStatus == QueueConstants.Cancelled)
             {
                 entry.CompletedAt = now;
+                entry.RoomUnitId = null;
             }
 
             await _queueRepository.UpdateAsync(entry, cancellationToken);
@@ -127,6 +139,7 @@ namespace OZE.Application.Services
         public async Task<QueueEntryResponse?> CallNextAsync(
             string queueType,
             int? roomId = null,
+            int? unitId = null,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default)
         {
@@ -149,9 +162,12 @@ namespace OZE.Application.Services
                 && !atImaging.Contains(x.AppointmentId)
                 && (!offDuty || x.Appointment?.Examination != null)))
             {
+                var targetRoomId = roomId ?? next.RoomId;
+                var assignedUnitId = await ResolveUnitForCallAsync(targetRoomId, unitId, cancellationToken);
+
                 var calledAt = ClinicClock.UtcNow;
                 // Someone else may have called this patient a moment ago, then the next one in line is ours
-                if (!await _queueRepository.TryMarkCalledAsync(next.Id, roomId, calledAt, cancellationToken))
+                if (!await _queueRepository.TryMarkCalledAsync(next.Id, roomId, assignedUnitId, calledAt, cancellationToken))
                 {
                     continue;
                 }
@@ -165,6 +181,11 @@ namespace OZE.Application.Services
                 {
                     next.RoomId = roomId.Value;
                 }
+                next.RoomUnitId = assignedUnitId ?? next.RoomUnitId;
+                if (assignedUnitId.HasValue)
+                {
+                    next.RoomUnit = await _roomUnitRepository.GetByIdAsync(assignedUnitId.Value, cancellationToken);
+                }
 
                 var called = MapToResponse(next, includePatientDetails: true);
                 await NotifyCalledAsync(next, called, cancellationToken);
@@ -177,6 +198,7 @@ namespace OZE.Application.Services
         public async Task<QueueEntryResponse> CallAsync(
             long queueEntryId,
             int? roomId = null,
+            int? unitId = null,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default)
         {
@@ -196,9 +218,12 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(DateOnly.FromDateTime(ClinicClock.ToClinicTime(entry!.CreatedAt)) == DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.QueueMessage.NotInTodayQueue);
             ConditionGuard.Ensure(entry.Status == QueueConstants.Waiting, ErrorConstants.QueueMessage.OnlyWaitingCanBeCalled);
 
+            var targetRoomId = roomId ?? entry.RoomId;
+            var assignedUnitId = await ResolveUnitForCallAsync(targetRoomId, unitId, cancellationToken);
+
             var calledAt = ClinicClock.UtcNow;
             // Checked again in the update itself: someone else may have called this number a moment ago
-            ConditionGuard.Ensure(await _queueRepository.TryMarkCalledAsync(entry.Id, roomId, calledAt, cancellationToken),
+            ConditionGuard.Ensure(await _queueRepository.TryMarkCalledAsync(entry.Id, roomId, assignedUnitId, calledAt, cancellationToken),
                 ErrorConstants.QueueMessage.OnlyWaitingCanBeCalled);
             // Saved by the update above; the copy below only builds the answer and must not be saved again
             _queueRepository.Detach(entry);
@@ -208,6 +233,11 @@ namespace OZE.Application.Services
             if (roomId.HasValue)
             {
                 entry.RoomId = roomId.Value;
+            }
+            entry.RoomUnitId = assignedUnitId ?? entry.RoomUnitId;
+            if (assignedUnitId.HasValue)
+            {
+                entry.RoomUnit = await _roomUnitRepository.GetByIdAsync(assignedUnitId.Value, cancellationToken);
             }
 
             var response = MapToResponse(entry, includePatientDetails: true);
@@ -309,6 +339,7 @@ namespace OZE.Application.Services
             {
                 entry.Status = QueueConstants.Waiting;
                 entry.CalledAt = null;
+                entry.RoomUnitId = null;
             }
 
             await _queueRepository.UpdateAsync(entry, cancellationToken);
@@ -336,6 +367,7 @@ namespace OZE.Application.Services
             entry.Status = QueueConstants.Waiting;
             entry.CalledAt = null;
             entry.StartedAt = null;
+            entry.RoomUnitId = null;
             entry.Notes = notes;
 
             await _queueRepository.UpdateAsync(entry, cancellationToken);
@@ -379,12 +411,43 @@ namespace OZE.Application.Services
 
             entry.Status = QueueConstants.Waiting;
             entry.CalledAt = null;
+            entry.RoomUnitId = null;
             entry.SkipCount++;
             _logger.LogInformation("Queue entry {QueueId} of appointment {AppointmentId} was called and not there, now skipped {SkipCount} time(s)",
                 entry.Id, entry.AppointmentId, entry.SkipCount);
 
             await NotifySkippedAsync(entry, cancellationToken);
             return MapToResponse(entry, includePatientDetails: true);
+        }
+
+        // Auto-assign a free Active unit when unitId is omitted; validate an explicit override
+        private async Task<int?> ResolveUnitForCallAsync(int? roomId, int? unitId, CancellationToken cancellationToken)
+        {
+            if (!roomId.HasValue)
+            {
+                ConditionGuard.ThrowIf(unitId.HasValue, ErrorConstants.RoomUnitMessage.UnitNotInRoom);
+                return null;
+            }
+
+            if (unitId.HasValue)
+            {
+                var unit = await _roomUnitRepository.GetByIdAsync(roomId.Value, unitId.Value, cancellationToken);
+                ConditionGuard.Ensure<NotFoundException>(unit != null, ErrorConstants.RoomUnitMessage.UnitNotFound);
+                ConditionGuard.Ensure(unit!.Status == RoomUnitConstants.ActiveStatus, ErrorConstants.RoomUnitMessage.UnitNotActive);
+                ConditionGuard.ThrowIf(await _roomUnitRepository.IsUnitInUseAsync(unit.Id, cancellationToken), ErrorConstants.RoomUnitMessage.UnitOccupied);
+                return unit.Id;
+            }
+
+            var activeCount = await _roomUnitRepository.CountActiveAsync(roomId.Value, cancellationToken);
+            if (activeCount == 0)
+            {
+                // Rooms without configured units keep the old room-only occupancy behaviour
+                return null;
+            }
+
+            var free = await _roomUnitRepository.FindFirstFreeActiveAsync(roomId.Value, cancellationToken);
+            ConditionGuard.Ensure(free != null, ErrorConstants.RoomUnitMessage.NoFreeUnit);
+            return free!.Id;
         }
 
         private static QueueEntryResponse MapToResponse(QueueEntry x, bool includePatientDetails) => new()
@@ -394,6 +457,9 @@ namespace OZE.Application.Services
             QueueType = x.QueueType,
             RoomId = x.RoomId,
             RoomName = x.Room?.RoomName,
+            RoomUnitId = x.RoomUnitId,
+            RoomUnitCode = x.RoomUnit?.Code,
+            RoomUnitName = x.RoomUnit?.Name,
             AssignedStaffId = x.AssignedStaffId,
             StaffName = x.AssignedStaff?.FullName,
             PatientName = includePatientDetails

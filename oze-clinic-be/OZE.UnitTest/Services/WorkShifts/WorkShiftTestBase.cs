@@ -16,6 +16,7 @@ namespace OZE.UnitTest.Services.WorkShifts
         protected readonly Mock<IWorkShiftRepository> _workShiftRepositoryMock;
         protected readonly Mock<IStaffRepository> _staffRepositoryMock;
         protected readonly Mock<IRoomRepository> _roomRepositoryMock;
+        protected readonly Mock<IRoomUnitRepository> _roomUnitRepositoryMock;
         protected readonly Mock<IAuditLogService> _auditLogServiceMock;
         protected readonly WorkShiftService _service;
 
@@ -29,12 +30,18 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock = new Mock<IWorkShiftRepository>();
             _staffRepositoryMock = new Mock<IStaffRepository>();
             _roomRepositoryMock = new Mock<IRoomRepository>();
+            _roomUnitRepositoryMock = new Mock<IRoomUnitRepository>();
             _auditLogServiceMock = new Mock<IAuditLogService>();
+
+            _roomUnitRepositoryMock
+                .Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(0);
 
             _service = new WorkShiftService(
                 _workShiftRepositoryMock.Object,
                 _staffRepositoryMock.Object,
                 _roomRepositoryMock.Object,
+                _roomUnitRepositoryMock.Object,
                 notifications: null,
                 auditLogService: _auditLogServiceMock.Object);
         }
@@ -136,8 +143,8 @@ namespace OZE.UnitTest.Services.WorkShifts
                 .ReturnsAsync(false);
 
             _workShiftRepositoryMock
-                .Setup(r => r.HasRoomOverlapAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>()))
-                .ReturnsAsync(false);
+                .Setup(r => r.CountRoomOverlapsAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), It.IsAny<long?>()))
+                .ReturnsAsync(0);
 
             _workShiftRepositoryMock
                 .Setup(r => r.AddAsync(It.IsAny<StaffSchedule>()))
