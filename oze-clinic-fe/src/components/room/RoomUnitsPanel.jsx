@@ -2,10 +2,10 @@ import { Armchair, Pencil, Plus, ScanLine } from "lucide-react";
 import dentalChairImage from "@/assets/rooms/dental-chair.png";
 import xrayMachineImage from "@/assets/rooms/xray-machine.png";
 import { cx } from "@/utils/cx";
-import { ROOM_STATUSES, ROOM_STATUS_OPTIONS, roomUsesMachines, roomUnitNoun } from "@/utils/constants/room";
+import { ROOM_STATUSES, roomUnitStatusOption, roomUsesMachines, roomUnitNoun } from "@/utils/constants/room";
 
 const StatusBadge = ({ status }) => {
-    const option = ROOM_STATUS_OPTIONS.find((item) => item.value === status);
+    const option = roomUnitStatusOption(status);
     return option ? <span className={cx("badge", option.badge)}>{option.label}</span> : null;
 };
 

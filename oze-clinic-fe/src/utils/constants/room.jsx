@@ -15,15 +15,27 @@ export const ROOM_TYPE_OPTIONS = [
 
 export const ROOM_STATUSES = {
     ACTIVE: "Active",
-    MAINTENANCE: "Maintenance",
     INACTIVE: "Inactive",
+    // Legacy backend value; treat as Inactive in the UI.
+    MAINTENANCE: "Maintenance",
 };
 
+// Rooms and units: Active / Inactive only (toggle). Maintenance is legacy display mapping.
 export const ROOM_STATUS_OPTIONS = [
     { value: ROOM_STATUSES.ACTIVE, label: "Hoạt động", badge: "badge-success" },
-    { value: ROOM_STATUSES.MAINTENANCE, label: "Bảo trì", badge: "badge-warning" },
     { value: ROOM_STATUSES.INACTIVE, label: "Ngừng sử dụng", badge: "badge-neutral" },
 ];
+
+export const ROOM_UNIT_STATUS_OPTIONS = ROOM_STATUS_OPTIONS;
+
+export const roomStatusOption = (status) =>
+    ROOM_STATUS_OPTIONS.find((option) => option.value === status)
+    ?? (status === ROOM_STATUSES.MAINTENANCE ? ROOM_STATUS_OPTIONS[1] : undefined);
+
+export const roomUnitStatusOption = roomStatusOption;
+
+export const normalizeRoomStatus = (status) =>
+    status === ROOM_STATUSES.ACTIVE ? ROOM_STATUSES.ACTIVE : ROOM_STATUSES.INACTIVE;
 
 // Chairs for treatment / surgery rooms; machines for X-ray rooms (RoomUnit.UnitKind on the backend).
 export const ROOM_UNIT_KINDS = {
