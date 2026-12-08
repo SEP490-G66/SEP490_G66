@@ -1,7 +1,0 @@
-[    2369ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://localhost:5173/node_modules/.vite/deps/react-dom_client.js?v=7b1dd75a:15805
-[    2441ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/api/clinic/now:1
-[    2550ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1
-[    2558ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/api/notifications/unread-count:1
-[    2561ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/api/appointments/bookable-services:1
-[    2562ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/api/notifications/unread-count:1
-[    2569ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://localhost:5080/hubs/notifications/negotiate?negotiateVersion=1:1

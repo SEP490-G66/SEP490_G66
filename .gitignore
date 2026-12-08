@@ -24,3 +24,8 @@
 /graphify-out
 # Local EF Core migration bundle
 /migration-test/
+
+# Playwright (MCP snapshots, screenshots, reports)
+.playwright-mcp/
+playwright-report/
+test-results/

@@ -38,7 +38,6 @@ const rowsOf = (view) => {
         if (plan.option === OPTION.FULL) {
             rows.push({ key: `full:${plan.id}`, group: "FULL", name: T.FULL_ITEM(plan.name), value: plan.planPrice, left: plan.fullDue, take: plan.fullCeiling, ready: true, line: { kind: LINE.FULL, planId: plan.id } });
         }
-        if (plan.option === null) return;
         plan.periods
             .filter((p) => plan.option !== OPTION.FULL || p.extraAmount > 0)
             .forEach((p) => {
@@ -50,9 +49,10 @@ const rowsOf = (view) => {
                     name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
                     sub: [plan.name, p.date && formatDate(p.date)].filter(Boolean).join(" · "),
                     value,
-                    left: p.finished ? left : value,
+                    // A session is paid before it is done: the next one is due now, like a finished one
+                    left: p.finished || p.collectable ? left : value,
                     take: p.collectable ? p.ceiling : 0,
-                    ready: p.finished,
+                    ready: p.finished || p.collectable,
                     line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
                 });
             });
