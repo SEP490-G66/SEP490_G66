@@ -20,6 +20,7 @@ namespace OZE.Application.Services
         private readonly IWorkShiftRepository _workShiftRepository;
         private readonly IAppointmentRepository _appointmentRepository;
         private readonly IStaffRepository _staffRepository;
+        private readonly IRoomUnitRepository _roomUnitRepository;
         private readonly IQueueService? _queueService;
         private readonly IAuditLogService? _auditLogService;
         private readonly IAuditLogRepository? _auditLogRepository;
@@ -31,6 +32,7 @@ namespace OZE.Application.Services
         public DoctorScheduleService(IWorkShiftRepository workShiftRepository,
             IAppointmentRepository appointmentRepository,
             IStaffRepository staffRepository,
+            IRoomUnitRepository roomUnitRepository,
             IQueueService? queueService = null,
             IAuditLogService? auditLogService = null,
             IAuditLogRepository? auditLogRepository = null,
@@ -47,6 +49,7 @@ namespace OZE.Application.Services
             _workShiftRepository = workShiftRepository;
             _appointmentRepository = appointmentRepository;
             _staffRepository = staffRepository;
+            _roomUnitRepository = roomUnitRepository;
             _queueService = queueService;
             _auditLogService = auditLogService;
         }
@@ -96,11 +99,10 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(now.ToTimeSpan() >= shift.ShiftStart.ToTimeSpan() - TimeSpan.FromMinutes(WorkShiftConstants.ClockInEarlyMinutes),
                 ErrorConstants.DoctorScheduleMessage.ShiftTooEarlyToStart);
 
-            // Two doctors cannot work in the same room at once, as when a shift is reopened
+            // Concurrent running shifts in a room are capped by Active unit count (0 units → capacity 1)
             if (shift.RoomId.HasValue)
             {
-                var roomInUse = await _workShiftRepository.HasRunningShiftInRoomAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
-                ConditionGuard.ThrowIf(roomInUse, ErrorConstants.DoctorScheduleMessage.RoomInUse);
+                await EnsureRoomHasRunningCapacityAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
             }
 
             shift.IsPresent = true;
@@ -217,11 +219,10 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(shift.ScheduleDate == DateOnly.FromDateTime(ClinicClock.Today)
                 && TimeOnly.FromDateTime(ClinicClock.Now) < shift.ShiftEnd, ErrorConstants.DoctorScheduleMessage.ShiftTimeOver);
 
-            // The room belongs to whoever is working in it now; reopening never takes it from another doctor
+            // Concurrent running shifts in a room are capped by Active unit count; reopening never exceeds capacity
             if (shift.RoomId.HasValue)
             {
-                var roomInUse = await _workShiftRepository.HasRunningShiftInRoomAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
-                ConditionGuard.ThrowIf(roomInUse, ErrorConstants.DoctorScheduleMessage.RoomInUse);
+                await EnsureRoomHasRunningCapacityAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
             }
 
             var response = new ReopenShiftResponse { ShiftId = shift.Id };
@@ -387,6 +388,15 @@ namespace OZE.Application.Services
                 AppointmentCount = inShift.Count,
                 Appointments = inShift
             };
+        }
+
+        // Rooms with no units keep capacity 1 so existing single-doctor rooms behave as before
+        private async Task EnsureRoomHasRunningCapacityAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
+        {
+            var activeUnits = await _roomUnitRepository.CountActiveAsync(roomId);
+            var capacity = Math.Max(1, activeUnits);
+            var running = await _workShiftRepository.CountRunningShiftsInRoomAsync(roomId, scheduleDate, excludeShiftId);
+            ConditionGuard.ThrowIf(running >= capacity, ErrorConstants.DoctorScheduleMessage.RoomInUse);
         }
     }
 }

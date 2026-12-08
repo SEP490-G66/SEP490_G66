@@ -10,8 +10,8 @@ namespace OZE.Application.Interfaces
     public interface IWorkShiftRepository
     {
         Task<bool> HasOverlapAsync(int staffProfileId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
-        // True when another shift uses the same room at a time that overlaps
-        Task<bool> HasRoomOverlapAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
+        // How many other shifts use the same room at a time that overlaps
+        Task<int> CountRoomOverlapsAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
         // A system setting (Clinic.SlotDurationMinutes: shift starts must fall on a slot boundary)
         Task<string?> GetConfigValueAsync(string configKey);
         Task AddAsync(StaffSchedule schedule);
@@ -20,8 +20,8 @@ namespace OZE.Application.Interfaces
         Task<List<StaffSchedule>> GetAllAsync(DateOnly fromDate, DateOnly toDate, string? staffUserId, int? roomId);
         Task<StaffSchedule?> GetByIdAsync(long id);
         Task<bool> HasBookedAppointmentsAsync(int staffProfileId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd);
-        // True when another shift of that day in the same room has been started and not ended
-        Task<bool> HasRunningShiftInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId);
+        // How many other shifts of that day in the same room have been started and not ended
+        Task<int> CountRunningShiftsInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId);
         // Shifts of active doctors on that day, with staff profile and room
         Task<List<StaffSchedule>> GetDoctorShiftsOnDateAsync(DateOnly date);
         // Doctor (StaffProfile id) -> patients checked in on that day and not examined yet
