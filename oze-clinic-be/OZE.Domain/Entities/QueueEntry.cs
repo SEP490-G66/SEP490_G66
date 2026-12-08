@@ -6,6 +6,8 @@ namespace OZE.Domain.Entities
         public long AppointmentId { get; set; }
         public string QueueType { get; set; } = string.Empty;
         public int? RoomId { get; set; }
+        // Chair/machine occupied while CALLED or IN_PROGRESS; waiting alone does not occupy a unit
+        public int? RoomUnitId { get; set; }
         public int? AssignedStaffId { get; set; }
         public int QueueNumber { get; set; }
         public int Priority { get; set; }
@@ -21,6 +23,7 @@ namespace OZE.Domain.Entities
 
         public virtual Appointment Appointment { get; set; } = null!;
         public virtual Room? Room { get; set; }
+        public virtual RoomUnit? RoomUnit { get; set; }
         public virtual StaffProfile? AssignedStaff { get; set; }
     }
 }

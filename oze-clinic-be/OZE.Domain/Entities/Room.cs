@@ -10,5 +10,8 @@ namespace OZE.Domain.Entities
         public string? Description { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
+
+        public virtual ICollection<RoomUnit> Units { get; set; } = new List<RoomUnit>();
     }
 }
+
