@@ -46,9 +46,12 @@ public sealed class CapturesController : ControllerBase
                 MA: request.Exposure?.MA,
                 Seconds: request.Exposure?.Seconds,
                 Mode: request.Exposure?.Mode ?? "STANDARD"
-            )
+            ),
+            Patient: request.Patient == null
+                ? null
+                : new PatientInfo(request.Patient.PatientId, request.Patient.PatientName, request.Patient.BirthDate, request.Patient.Sex),
+            ServiceCode: string.IsNullOrWhiteSpace(request.ServiceCode) ? null : request.ServiceCode.Trim()
         );
-
         var result = await _captureService.CreateCaptureSessionAsync(command, cancellationToken);
         if (!result.Success || result.Session == null)
         {
@@ -172,6 +175,23 @@ public sealed class CapturesController : ControllerBase
                 IsSimulated: i.IsSimulated
             )).ToList(),
             CreatedAt: s.CreatedAt,
-            UpdatedAt: s.UpdatedAt
+            UpdatedAt: s.UpdatedAt,
+            Patient: s.Patient == null
+                ? null
+                : new PatientDto(s.Patient.PatientId, s.Patient.PatientName, s.Patient.BirthDate, s.Patient.Sex),
+            ImageCount: s.ImageCount
         );
+
+    // The latest captures, newest first, for the simulator console page
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<CaptureResponse>), StatusCodes.Status200OK)]
+    public IActionResult GetRecent([FromHeader(Name = "X-Api-Key")] string? apiKey = null)
+    {
+        var recent = _captureService.GetAllSessions()
+            .OrderByDescending(s => s.CreatedAt)
+            .Take(20)
+            .Select(s => MapToResponse(s, 0))
+            .ToList();
+        return Ok(recent);
+    }
 }

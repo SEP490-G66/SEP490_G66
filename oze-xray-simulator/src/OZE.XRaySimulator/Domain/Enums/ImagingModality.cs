@@ -4,5 +4,7 @@ public enum ImagingModality
 {
     PANORAMIC,
     PERIAPICAL,
-    BITEWING
+    BITEWING,
+    CEPHALOMETRIC,
+    CBCT            
 }

@@ -4,6 +4,8 @@ namespace OZE.Application.Interfaces
 {
     public interface IRegistrationRepository
     {
+        // Next patient code from the PatientCodeNumbers sequence (BN000001, BN000002, ...)
+        Task<string> NextPatientCodeAsync(CancellationToken cancellationToken = default);
         Task<ApplicationUser?> FindUserByPhoneAsync(IReadOnlyCollection<string> phoneNumbers);
         Task<List<Patient>> FindUnlinkedPatientsByPhoneAsync(IReadOnlyCollection<string> phoneNumbers);
         // Every patient record with one of these phone numbers, with or without an account

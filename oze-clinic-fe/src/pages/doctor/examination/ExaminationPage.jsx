@@ -125,7 +125,6 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
     const [refer, setRefer] = useState(null);
     const [referring, setReferring] = useState(false);
     const { userName } = useSession();
-    const birthYear = record.patient.birthdate?.slice(0, 4);
 
     // What is being typed in the step is saved first: the patient leaves the room
     const sendToImaging = async (request) => {
@@ -259,7 +258,8 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
             )}
             {refer === "imaging" && (
                 <XrayRequestDialog
-                    subtitle={[record.patient.name, birthYear && `sinh ${birthYear}`, userName && `BS. ${userName}`].filter(Boolean).join(" · ")}
+                    patient={record.patient}
+                    doctorName={userName}
                     busy={referring}
                     onSubmit={sendToImaging}
                     onClose={() => setRefer(null)}

@@ -23,7 +23,7 @@ const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, onMove
     const overrun = !room.ended && left !== null && left < 0 ? -left : 0;
 
     return (
-        <section aria-labelledby="queue-room-title" aria-live="polite" className="@container overflow-hidden rounded-2xl border border-primary bg-canvas lg:sticky lg:top-4 lg:mt-7.5">
+        <section aria-labelledby="queue-room-title" aria-live="polite" className="@container overflow-hidden rounded-2xl border border-primary bg-canvas lg:sticky lg:top-22 lg:mt-7.5">
             <div className="flex flex-wrap items-center gap-3 border-b border-border px-5.5 py-4.5">
                 <h2 id="queue-room-title" className="flex-1 font-heading text-heading-3 text-ink">
                     {room.name ?? TEXT.NO_ROOM}

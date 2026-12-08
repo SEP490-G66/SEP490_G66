@@ -1,11 +1,11 @@
-using System.Security.Cryptography;
-
 namespace OZE.Application.Helpers
 {
     public static class PatientCodeHelper
     {
-        // Format: BN-yyMMdd-XXXXXX (fits Patients.PatientCode NVARCHAR(20)).
-        public static string Generate() =>
-            $"BN-{ClinicClock.UtcDateTime:yyMMdd}-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}";
+        // Patient codes are "BN" + a running number of 6 digits (BN000001, BN000002, ...); the number comes from the
+        // SQL sequence below, so two patients created at the same time never get the same code.
+        public const string SequenceName = "PatientCodeNumbers";
+
+        public static string Format(long number) => $"BN{number:D6}";
     }
 }

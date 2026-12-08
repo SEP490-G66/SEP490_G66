@@ -14,7 +14,9 @@ public sealed record CreateCaptureCommand(
     ImagingModality Modality,
     string? BodyRegion,
     int ImageCount,
-    ExposureSettings Exposure
+    ExposureSettings Exposure,
+    PatientInfo? Patient = null,
+    string? ServiceCode = null
 );
 
 public sealed record CreateCaptureResult(
@@ -141,7 +143,9 @@ public sealed class CaptureService : ICaptureService
             modality: command.Modality,
             bodyRegion: command.BodyRegion,
             imageCount: command.ImageCount,
-            exposure: command.Exposure
+            exposure: command.Exposure,
+            patient: command.Patient,
+            serviceCode: command.ServiceCode
         );
 
         _sessionStore.GetOrAdd(session);

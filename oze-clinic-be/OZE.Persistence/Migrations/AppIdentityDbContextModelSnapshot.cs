@@ -22,6 +22,8 @@ namespace OZE.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("PatientCodeNumbers");
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.Property<int>("Id")
@@ -1508,6 +1510,12 @@ namespace OZE.Persistence.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("ReceivedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("ReceivedByTechnicianId")
+                        .HasColumnType("int");
+
                     b.Property<string>("RequestStatus")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -1516,6 +1524,14 @@ namespace OZE.Persistence.Migrations
                         .HasDefaultValue("Pending");
 
                     b.Property<int>("RequestedByDoctorId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("RequiredImageCount")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<int?>("ServiceId")
                         .HasColumnType("int");
 
                     b.Property<string>("TargetArea")
@@ -1548,10 +1564,18 @@ namespace OZE.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("ContentHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetimeoffset")
                         .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("DicomFilePath")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
 
                     b.Property<string>("DoctorNotes")
                         .HasColumnType("nvarchar(max)");
@@ -1572,6 +1596,14 @@ namespace OZE.Persistence.Migrations
                     b.Property<long>("ImagingRequestId")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ManualEvidence")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("ManualSource")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("MimeType")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
@@ -1589,6 +1621,14 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("ReviewedByDoctorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("SopInstanceUid")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Source")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("TechnicianNotes")
                         .HasColumnType("nvarchar(max)");
 
@@ -1597,12 +1637,20 @@ namespace OZE.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ContentHash")
+                        .HasDatabaseName("IX_ImagingResults_Hash")
+                        .HasFilter("[ContentHash] IS NOT NULL");
+
                     b.HasIndex("ImagingRequestId")
                         .HasDatabaseName("IX_ImagingResults_RequestId");
 
                     b.HasIndex("ReviewStatus")
                         .HasDatabaseName("IX_ImagingResults_ReviewStatus")
                         .HasFilter("[ReviewStatus] = 'Pending'");
+
+                    b.HasIndex("SopInstanceUid")
+                        .HasDatabaseName("IX_ImagingResults_Sop")
+                        .HasFilter("[SopInstanceUid] IS NOT NULL");
 
                     b.ToTable("ImagingResults", null, t =>
                         {
@@ -2871,6 +2919,22 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("EstimatedMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("ImagingAreaMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ImagingAreaOptions")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ImagingDefaultArea")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ImagingModality")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -4008,6 +4072,12 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_ImagingRequests_Examinations");
 
+                    b.HasOne("OZE.Domain.Entities.StaffProfile", "ReceivedByTechnician")
+                        .WithMany()
+                        .HasForeignKey("ReceivedByTechnicianId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ImagingRequests_ReceivedBy");
+
                     b.HasOne("OZE.Domain.Entities.StaffProfile", "RequestedByDoctor")
                         .WithMany()
                         .HasForeignKey("RequestedByDoctorId")
@@ -4015,9 +4085,19 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_ImagingRequests_Doctors");
 
+                    b.HasOne("OZE.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ImagingRequests_Services");
+
                     b.Navigation("Examination");
 
+                    b.Navigation("ReceivedByTechnician");
+
                     b.Navigation("RequestedByDoctor");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.ImagingResult", b =>

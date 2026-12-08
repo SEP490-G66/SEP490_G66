@@ -84,7 +84,7 @@ const CashierPeriods = () => {
                                 <PeriodCard key={p.id} patientId={Number(patientId)} plan={plan} period={p} />
                             ))}
                         </div>
-                        <Card title={TEXT.OPTION_INFO} className="self-start">
+                        <Card title={TEXT.OPTION_INFO} className="self-start lg:sticky lg:top-22">
                             <div className="space-y-3 px-5 py-4 text-body-sm">
                                 <OptionBadge option={plan.option} />
                                 <p className="text-body">{action.line}</p>

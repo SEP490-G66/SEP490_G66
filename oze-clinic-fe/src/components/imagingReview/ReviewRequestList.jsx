@@ -1,6 +1,8 @@
 import { useId, useState } from "react";
 import SearchInput from "@/components/ui/SearchInput";
 import StatusTabs from "@/components/ui/StatusTabs";
+import ListFooter from "@/components/ui/ListFooter";
+import usePagedList from "@/hooks/usePagedList";
 import { cx } from "@/utils/cx";
 import { IMAGING_REVIEW_STATUS } from "@/utils/messages";
 import ReviewRequestItem from "./ReviewRequestItem";
@@ -17,6 +19,7 @@ const TOGGLE = "btn btn-secondary h-8 shrink-0 px-3 text-caption pointer-coarse:
 const ReviewRequestList = ({ requests = [], selectedId, onSelect, search, onSearchChange, filter, onFilterChange, counts = {}, className }) => {
     const [collapsed, setCollapsed] = useState(false);
     const panelId = useId();
+    const list = usePagedList(requests, { resetKey: `${filter}|${search}` });
 
     if (collapsed) {
         return (
@@ -35,7 +38,7 @@ const ReviewRequestList = ({ requests = [], selectedId, onSelect, search, onSear
     }
 
     return (
-        <section id={panelId} aria-label="Danh sách kết quả chụp" className={cx("card-app flex w-full flex-col p-0 lg:w-90 lg:shrink-0", className)}>
+        <section id={panelId} aria-label="Danh sách kết quả chụp" className={cx("card-app flex w-full flex-col p-0 lg:sticky lg:top-22 lg:max-h-[calc(100dvh-7rem)] lg:w-80 lg:shrink-0 xl:w-90", className)}>
             <div className="flex items-center gap-3 border-b border-border px-4 py-3">
                 <div className="min-w-0 flex-1">
                     <h2 className="font-heading text-body-md font-semibold text-ink">Kết quả chụp</h2>
@@ -55,7 +58,7 @@ const ReviewRequestList = ({ requests = [], selectedId, onSelect, search, onSear
                     «
                 </button>
             </div>
-            <div className="flex flex-col gap-3 p-4">
+            <div className="flex min-h-0 flex-col gap-3 p-4">
                 <SearchInput
                     id="imaging-review-search"
                     label="Tìm kết quả chụp"
@@ -67,13 +70,18 @@ const ReviewRequestList = ({ requests = [], selectedId, onSelect, search, onSear
                 {requests.length === 0 ? (
                     <p className="rounded-[10px] border border-dashed border-border px-3 py-6 text-center text-muted">Không có yêu cầu nào.</p>
                 ) : (
-                    <ul className="flex flex-col gap-3">
-                        {requests.map((request) => (
+                    <ul className="-m-1 flex min-h-0 flex-col gap-3 overflow-y-auto p-1">
+                        {list.rows.map((request) => (
                             <ReviewRequestItem key={request.id} request={request} selected={request.id === selectedId} onSelect={onSelect} />
                         ))}
                     </ul>
                 )}
             </div>
+            {requests.length > 0 && (
+                <div className="border-t border-border px-4 py-3 text-caption text-muted">
+                    <ListFooter list={list} label="Phân trang danh sách kết quả chụp" />
+                </div>
+            )}
         </section>
     );
 };

@@ -88,7 +88,6 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
 
     useExamDraft(draft, saveNow, statusText);
 
-    const birthYear = record.patient.birthdate?.slice(0, 4);
 
     return (
         <>
@@ -139,8 +138,9 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
             )}
             {xrayOpen && (
                 <XrayRequestDialog
-                    subtitle={[record.patient.name, birthYear && `sinh ${birthYear}`, userName && `BS. ${userName}`].filter(Boolean).join(" · ")}
-                    defaultArea={selectedTooth ? `Răng ${selectedTooth}` : ""}
+                    patient={record.patient}
+                    doctorName={userName}
+                    defaultTooth={selectedTooth ? Number(selectedTooth) : null}
                     busy={sendingXray}
                     onSubmit={sendXray}
                     onClose={() => setXrayOpen(false)}

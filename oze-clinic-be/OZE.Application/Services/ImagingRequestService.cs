@@ -54,22 +54,31 @@ namespace OZE.Application.Services
             var targetArea = RequireValue(request.TargetArea, ErrorConstants.ImagingRequestMessage.TargetAreaRequired);
             var clinicalIndication = RequireValue(request.ClinicalIndication, ErrorConstants.ImagingRequestMessage.ClinicalIndicationRequired);
 
-            var canonicalType = ImagingRequestConstants.ImagingTypes
-                .FirstOrDefault(type => string.Equals(type, imagingType, StringComparison.OrdinalIgnoreCase));
-            ConditionGuard.Ensure(canonicalType != null, ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
+            // The doctor picks one of the imaging services kept in the database
+            var service = await _imagingRequestRepository.GetImagingServiceAsync(imagingType, cancellationToken);
+            ConditionGuard.Ensure(service != null, ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
+            var canonicalType = service!.ServiceName.Length <= ImagingRequestConstants.ImagingTypeMaxLength
+                ? service.ServiceName
+                : service.ServiceName[..ImagingRequestConstants.ImagingTypeMaxLength];
             ConditionGuard.Ensure(targetArea.Length <= ImagingRequestConstants.TargetAreaMaxLength, ErrorConstants.ImagingRequestMessage.TargetAreaInvalid);
             ConditionGuard.Ensure(
                 clinicalIndication.Length <= ImagingRequestConstants.ClinicalIndicationMaxLength,
                 ErrorConstants.ImagingRequestMessage.ClinicalIndicationInvalid);
+            var imageCount = request.ImageCount ?? ImagingCaptureConstants.MinImageCount;
+            ConditionGuard.Ensure(
+                imageCount >= ImagingCaptureConstants.MinImageCount && imageCount <= ImagingCaptureConstants.MaxImageCount,
+                ErrorConstants.ImagingCaptureMessage.ImageCountInvalid);
 
             var now = ClinicClock.UtcNow;
             var imagingRequest = new ImagingRequest
             {
                 ExaminationId = examination.Id,
                 RequestedByDoctorId = doctor.Id,
-                ImagingType = canonicalType!,
+                ImagingType = canonicalType,
+                ServiceId = service.Id,
                 TargetArea = targetArea,
                 ClinicalIndication = clinicalIndication,
+                RequiredImageCount = imageCount,
                 RequestStatus = ImagingRequestConstants.Pending,
                 CreatedAt = now
             };
@@ -231,9 +240,60 @@ namespace OZE.Application.Services
                 ImagingRequestConstants.QueueStatuses.Contains(request!.RequestStatus),
                 string.Format(ErrorConstants.ImagingRequestMessage.RequestNotOpen, request.RequestStatus));
 
+            // The technician sends the request to the doctor: only once received and with every picture the doctor asked for
+            if (technicianUserId != null)
+            {
+                ConditionGuard.Ensure(request.ReceivedAt != null, string.Format(ErrorConstants.ImagingCaptureMessage.RequestNotReceived, request.Id));
+                var kept = (await _imagingRequestRepository.GetTrackedWithResultsAsync(request.Id, cancellationToken))?.Results
+                    .Count(r => r.ReviewStatus != MedicalRecordConstants.RejectedImageStatus) ?? 0;
+                ConditionGuard.Ensure(
+                    kept >= request.RequiredImageCount,
+                    string.Format(ErrorConstants.ImagingCaptureMessage.NotEnoughImages, request.Id, request.RequiredImageCount, kept));
+            }
+
             var examination = await CompleteAndReturnPatientAsync(request, cancellationToken);
 
             return ToResponse(request, examination?.PatientId ?? 0);
+        }
+
+        public async Task<List<ImagingRequestQueueResponse>> ReceiveAsync(
+            string technicianUserId,
+            ReceiveImagingRequests request,
+            CancellationToken cancellationToken = default)
+        {
+            var ids = (request.RequestIds ?? new List<long>()).Distinct().ToList();
+            ConditionGuard.Ensure(ids.Count > 0, ErrorConstants.ImagingCaptureMessage.ReceiveRequestsRequired);
+
+            var technician = await _staffRepository.GetByUserIdAsync(technicianUserId);
+            ConditionGuard.Ensure<NotFoundException>(technician != null, ErrorConstants.ImagingCaptureMessage.TechnicianNotFound);
+
+            var requests = await _imagingRequestRepository.GetTrackedByIdsAsync(ids, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(requests.Count == ids.Count, ErrorConstants.ImagingRequestMessage.RequestNotFound);
+            // One identity check covers one patient
+            ConditionGuard.Ensure(
+                requests.Select(r => r.Examination?.PatientId).Distinct().Count() == 1,
+                ErrorConstants.ImagingCaptureMessage.ReceiveOtherPatient);
+            foreach (var item in requests)
+            {
+                ConditionGuard.Ensure(
+                    // InProgress without a receiver: started before requests were received
+                    ImagingRequestConstants.QueueStatuses.Contains(item.RequestStatus) && item.ReceivedAt == null,
+                    string.Format(ErrorConstants.ImagingCaptureMessage.ReceiveNotPending, item.Id, item.RequestStatus));
+            }
+
+            var now = ClinicClock.UtcNow;
+            foreach (var item in requests)
+            {
+                item.RequestStatus = ImagingRequestConstants.InProgress;
+                item.ReceivedByTechnicianId = technician!.Id;
+                item.ReceivedAt = now;
+                item.UpdatedAt = now;
+            }
+
+            await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
+
+            var queue = await GetQueueAsync(cancellationToken);
+            return queue.Where(q => ids.Contains(q.Id)).ToList();
         }
 
         public async Task<bool> ProcessSimulatorWebhookAsync(
@@ -357,8 +417,27 @@ namespace OZE.Application.Services
                 ClinicalIndication = request.ClinicalIndication ?? string.Empty,
                 RequestStatus = request.RequestStatus,
                 CancelReason = request.CancelReason,
+                RequiredImageCount = request.RequiredImageCount,
                 CreatedAt = request.CreatedAt
             };
+        }
+
+        public async Task<List<ImagingServiceResponse>> GetImagingServicesAsync(CancellationToken cancellationToken = default)
+        {
+            var services = await _imagingRequestRepository.GetImagingServicesAsync(cancellationToken);
+            return services
+                .Select(service => new ImagingServiceResponse
+                {
+                    ServiceId = service.Id,
+                    ServiceCode = service.ServiceCode,
+                    ServiceName = service.ServiceName,
+                    ReferencePrice = service.ReferencePrice,
+                    Modality = service.ImagingModality ?? string.Empty,
+                    AreaMode = service.ImagingAreaMode ?? ImagingServiceConstants.AreaFixed,
+                    DefaultArea = service.ImagingDefaultArea,
+                    AreaOptions = ImagingServiceConstants.SplitOptions(service.ImagingAreaOptions)
+                })
+                .ToList();
         }
 
         private static ImagingRequestQueueResponse ToQueueResponse(ImagingRequest request)
@@ -368,12 +447,32 @@ namespace OZE.Application.Services
                 Id = request.Id,
                 PatientId = request.Examination?.PatientId ?? 0,
                 PatientName = request.Examination?.Patient?.FullName?.Trim() ?? string.Empty,
+                PatientCode = request.Examination?.Patient?.PatientCode ?? string.Empty,
+                DateOfBirth = request.Examination?.Patient?.DateOfBirth,
+                Gender = request.Examination?.Patient?.Gender,
+                ServiceCode = request.Service?.ServiceCode,
                 DoctorName = request.RequestedByDoctor?.FullName?.Trim() ?? string.Empty,
                 ImagingType = request.ImagingType,
+                Modality = ImagingCaptureConstants.ModalityOf(request.Service?.ImagingModality, request.ImagingType),
                 TargetArea = request.TargetArea ?? string.Empty,
                 ClinicalIndication = request.ClinicalIndication ?? string.Empty,
                 RequestStatus = request.RequestStatus,
-                CreatedAt = request.CreatedAt
+                CreatedAt = request.CreatedAt,
+                RequiredImageCount = request.RequiredImageCount,
+                ReceivedByName = request.ReceivedByTechnician?.FullName?.Trim(),
+                ReceivedAt = request.ReceivedAt,
+                Images = request.Results
+                    .Where(r => r.ReviewStatus != MedicalRecordConstants.RejectedImageStatus)
+                    .OrderBy(r => r.Id)
+                    .Select(r => new ImagingStoredImageResponse
+                    {
+                        ResultId = r.Id,
+                        FileName = r.FileName,
+                        FileUrl = $"/api/imaging-results/{r.Id}/file",
+                        Source = r.Source,
+                        CreatedAt = r.CreatedAt
+                    })
+                    .ToList()
             };
         }
     }

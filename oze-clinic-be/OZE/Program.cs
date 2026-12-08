@@ -1,4 +1,6 @@
 using System.Net;
+using FellowOakDicom;
+using FellowOakDicom.Imaging;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -229,7 +231,13 @@ builder.Services.AddSwaggerGen(options =>
     options.CustomSchemaIds(type => type.FullName ?? type.ToString());
 });
 
+// fo-dicom: DICOM pictures are drawn with ImageSharp (also on Linux); the native codecs decode compressed files
+builder.Services.AddFellowOakDicom()
+    .AddImageManager<ImageSharpImageManager>()
+    .AddTranscoderManager<FellowOakDicom.Imaging.NativeCodec.NativeTranscoderManager>();
+
 var app = builder.Build();
+DicomSetupBuilder.UseServiceProvider(app.Services);
 
 // Fake clinic time for testing (Clinic:FakeNow, Development only). Set before seeding so "today" data matches it,
 // and read again when appsettings.Development.json / appsettings.Local.json changes, so the time can be moved without a restart

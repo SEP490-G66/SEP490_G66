@@ -27,10 +27,20 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
     }
 
     [Fact]
-    public async Task DevicesEndpoint_WithoutApiKey_ShouldReturn401()
+    public async Task DevicesEndpoint_WithoutApiKey_ShouldReturnOk()
     {
+        // The console page (the machine's own screen) lists the devices without the key
         var client = _factory.CreateClient();
         var response = await client.GetAsync("/api/v1/devices");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task CapturesEndpoint_WithoutApiKey_ShouldReturn401()
+    {
+        var client = _factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/v1/captures", new { });
 
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
@@ -47,7 +57,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         var devices = await response.Content.ReadFromJsonAsync<List<DeviceResponse>>();
         devices.Should().NotBeNull();
         devices!.Should().NotBeEmpty();
-        devices.Should().Contain(d => d.Id == "XR-PANO-01");
+        devices.Should().Contain(d => d.Id == "XR-2D-01");
     }
 
     [Fact]
@@ -62,7 +72,7 @@ public class IntegrationTests : IClassFixture<WebApplicationFactory<Program>>
         {
             CaptureRequestId = requestId,
             OrderReference = "ORD-TEST-001",
-            DeviceId = "XR-PANO-01",
+            DeviceId = "XR-2D-01",
             Modality = "PANORAMIC",
             BodyRegion = "FULL_JAW",
             ImageCount = 1,

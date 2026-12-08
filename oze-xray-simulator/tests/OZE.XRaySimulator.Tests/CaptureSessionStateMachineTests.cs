@@ -13,7 +13,7 @@ public class CaptureSessionStateMachineTests
             simulationId: "SIM-01",
             captureRequestId: "REQ-01",
             orderReference: "ORD-01",
-            deviceId: "XR-PANO-01",
+            deviceId: "XR-2D-01",
             modality: ImagingModality.PANORAMIC,
             bodyRegion: "FULL_JAW",
             imageCount: 1,

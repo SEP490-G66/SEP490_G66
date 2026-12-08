@@ -163,7 +163,7 @@ namespace OZE.Application.Services
                     {
                         patient = new Patient
                         {
-                            PatientCode = PatientCodeHelper.Generate(),
+                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
                             FullName = request.FullName.Trim(),
                             PhoneNumber = phone,
                             Email = email,
@@ -282,7 +282,7 @@ namespace OZE.Application.Services
                     {
                         patient = new Patient
                         {
-                            PatientCode = PatientCodeHelper.Generate(),
+                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
                             FullName = request.FullName!.Trim(),
                             PhoneNumber = phone,
                             Email = email,
@@ -1628,7 +1628,7 @@ namespace OZE.Application.Services
                 {
                     patient = new Patient
                     {
-                        PatientCode = PatientCodeHelper.Generate(),
+                        PatientCode = await _registrationRepository.NextPatientCodeAsync(),
                         FullName = request.FullName.Trim(),
                         PhoneNumber = phone,
                         Email = email,

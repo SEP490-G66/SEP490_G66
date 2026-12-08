@@ -6,6 +6,8 @@ namespace OZE.Application.Interfaces
 {
     public interface IPatientRepository
     {
+        // Next patient code from the PatientCodeNumbers sequence (BN000001, BN000002, ...)
+        Task<string> NextPatientCodeAsync(CancellationToken cancellationToken = default);
         // The record is tracked, so its changes are saved together with the account by UserManager.UpdateAsync.
         Task<Patient?> GetByUserIdAsync(string userId);
         // Locks the account for good, ends its sessions and access tokens
@@ -18,7 +20,6 @@ namespace OZE.Application.Interfaces
         Task<Patient?> GetByCodeAsync(string patientCode, bool includeMedicalProfiles = false, CancellationToken cancellationToken = default);
         Task<PagedResult<Patient>> GetAllAsync(PatientQueryParameters parameters, CancellationToken cancellationToken = default);
         Task<bool> ExistsByPhoneAsync(string phone, int? excludeId = null, CancellationToken cancellationToken = default);
-        Task<bool> ExistsByCodeAsync(string code, CancellationToken cancellationToken = default);
         Task AddAsync(Patient patient, CancellationToken cancellationToken = default);
         Task UpdateAsync(Patient patient, CancellationToken cancellationToken = default);
         Task AddMedicalProfileAsync(PatientMedicalProfile profile, CancellationToken cancellationToken = default);

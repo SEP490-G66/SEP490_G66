@@ -146,7 +146,7 @@ const ReceptionistDashboard = () => {
                 <div className="min-w-64 flex-1">
                     <h1 className="page-title">{TEXT.TITLE}</h1>
                     <div className="page-description mt-1 flex flex-wrap items-center gap-2">
-                        <span className="first-letter:uppercase">
+                        <span className="text-body-lg font-bold text-primary first-letter:uppercase">
                             {TEXT.SHIFT_LINE(weekdayDate(today), myShift && TEXT.MY_SHIFT(hhmm(myShift.shiftStart), hhmm(myShift.shiftEnd)), myShift?.roomName)}
                         </span>
                         {data && (

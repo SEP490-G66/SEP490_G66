@@ -222,6 +222,11 @@ namespace OZE.Common.Constants
         public static class ServiceMessage
         {
             public const string HasOpenAppointments = "This service is in appointments that are not finished yet; it cannot be turned off now";
+            public const string ImagingModalityInvalid = "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT";
+            public const string ImagingAreaModeInvalid = "Imaging area mode must be one of: TEETH, SIDES, FIXED";
+            public const string ImagingDefaultAreaRequired = "Please enter the area of the imaging service.";
+            public const string ImagingAreaOptionsRequired = "Please enter at least one area choice.";
+            public const string ImagingJawsInvalid = "The jaws of a dental chart must be UPPER and/or LOWER.";
             public const string ServiceNotFound = "Service not found in system";
             public const string ServiceCodeExist = "Service code already exists in system";
             public const string ServiceNameExist = "Service name already exists in system";
@@ -672,6 +677,29 @@ namespace OZE.Common.Constants
             public const string UploadFileTooLarge = "{0} is larger than 20 MB.";
             public const string UploadFileEmpty = "{0} is empty.";
             public const string ImagesUploaded = "Images uploaded.";
+            public const string ReceiveRequestsRequired = "Please choose the imaging requests to receive.";
+            public const string ReceiveOtherPatient = "Imaging requests of different patients cannot be received together.";
+            public const string ReceiveNotPending = "Imaging request IR-{0} is {1} and cannot be received.";
+            public const string RequestsReceived = "Imaging requests received.";
+            public const string DicomFileRequired = "Please choose a DICOM file.";
+            public const string DicomInvalid = "{0} is not a DICOM file OZE can read.";
+            public const string DicomRejected = "{0} cannot be accepted: {1}.";
+            public const string DicomAccepted = "Image accepted into the store.";
+            public const string RequestNotReceived = "Imaging request IR-{0} has not been received yet.";
+            public const string NotEnoughImages = "Imaging request IR-{0} needs {1} image(s) but has {2}.";
+            public const string ManualSourceRequired = "Please enter the image source.";
+            public const string ManualEvidenceRequired = "Please enter the verification evidence.";
+            public const string ManualTextTooLong = "{0} must be at most {1} characters.";
+            public const string ManualFileTypeInvalid = "{0} is not a JPG/PNG image or a .dcm file.";
+            public const string ManualReadableDicom = "{0} is a readable DICOM file; upload it as a DICOM file.";
+            public const string ManualDuplicate = "{0} has already been uploaded.";
+            public const string ManualTooMany = "Imaging request IR-{0} needs only {1} more image(s).";
+            public const string ManualFieldsMismatch = "The entered details do not match the request: {0}.";
+            public const string ManualImagesAccepted = "Images linked to the request.";
+            public const string ConsoleFieldsRequired = "Please enter the patient ID, patient name and accession number.";
+            public const string ConsoleBirthDateInvalid = "Birth date must be yyyy-mm-dd.";
+            public const string ConsoleServiceUnknown = "There is no sample picture for imaging service {0}.";
+            public const string ConsoleDeviceCannotTake = "Device {0} cannot take {1}.";
         }
 
         public static class InvoiceMessage

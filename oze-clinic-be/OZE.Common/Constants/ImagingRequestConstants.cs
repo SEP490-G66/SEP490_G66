@@ -41,6 +41,16 @@ namespace OZE.Common.Constants
         public const string Cbct = "CBCT";
         public const string IntraoralPhoto = "Intraoral Photo";
 
+        // Vietnamese names shown for orders made before imaging services were kept in the database (same as the FE labels)
+        public static readonly IReadOnlyDictionary<string, string> ImagingTypeLabels = new Dictionary<string, string>
+        {
+            [PeriapicalXRay] = "Phim quanh chóp",
+            [Panoramic] = "Phim toàn cảnh (Panorama)",
+            [Cephalometric] = "Phim sọ nghiêng",
+            [Cbct] = "CT Cone beam (CBCT)",
+            [IntraoralPhoto] = "Ảnh chụp trong miệng",
+        };
+
         public static readonly string[] ImagingTypes =
         {
             PeriapicalXRay, Panoramic, Cephalometric, Cbct, IntraoralPhoto

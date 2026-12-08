@@ -6,7 +6,9 @@ import Modal from "@/components/ui/Modal";
 import PageHeader from "@/components/ui/PageHeader";
 import PageLoadState from "@/components/ui/PageLoadState";
 import StatusTabs from "@/components/ui/StatusTabs";
+import ListFooter from "@/components/ui/ListFooter";
 import useAsync from "@/hooks/useAsync";
+import usePagedList from "@/hooks/usePagedList";
 import {
     CHANGE_REQUEST_STATUS,
     CHANGE_REQUEST_TYPE,
@@ -176,7 +178,7 @@ const RequestCard = ({ request, onResolve }) => {
     return (
         <li className={cx("overflow-hidden rounded-xl border bg-canvas", done ? "border-border" : cancel ? "border-danger-solid/40" : "border-primary/40")}>
             <div className={cx("h-1", done ? "bg-border" : cancel ? "bg-danger-solid" : "bg-primary")} aria-hidden="true" />
-            <div className="grid gap-4 p-4 lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1.2fr)_auto] lg:items-start">
+            <div className="grid gap-4 p-4 md:grid-cols-2 xl:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_minmax(0,1.2fr)_auto] xl:items-start">
                 <div className="flex items-center gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-primary-softer font-semibold text-primary">{initials(request.patientName)}</span>
                     <div className="min-w-0">
@@ -230,7 +232,7 @@ const RequestCard = ({ request, onResolve }) => {
                     <p className="mt-1 text-caption text-muted">Gửi lúc {formatDateTime(request.createdAt)}</p>
                 </div>
 
-                <div className="flex flex-wrap gap-2 lg:w-44 lg:flex-col">
+                <div className="flex flex-wrap gap-2 xl:w-44 xl:flex-col">
                     {waitingDoctor ? (
                         <div className="flex flex-col gap-1">
                             <span className="badge badge-warning">Chờ bác sĩ xử lý</span>
@@ -284,6 +286,7 @@ const ReceptionChangeRequests = () => {
     const open = all.filter((request) => OPEN_STATUSES.includes(request.status)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const done = all.filter((request) => !OPEN_STATUSES.includes(request.status));
     const rows = tab === TAB.OPEN ? open : done;
+    const list = usePagedList(rows, { resetKey: tab });
     const reload = () => setVersion((current) => current + 1);
 
     return (
@@ -309,11 +312,16 @@ const ReceptionChangeRequests = () => {
                             <p className="text-body-sm text-muted">Khi bệnh nhân bấm &quot;Xin đổi / huỷ&quot;, yêu cầu sẽ hiện ở đây.</p>
                         </div>
                     ) : (
-                        <ul aria-labelledby={TITLE_ID} className="flex flex-col gap-3">
-                            {rows.map((request) => (
-                                <RequestCard key={request.id} request={request} onResolve={(item, outcome) => setResolving({ request: item, outcome })} />
-                            ))}
-                        </ul>
+                        <>
+                            <ul aria-labelledby={TITLE_ID} className="flex flex-col gap-3">
+                                {list.rows.map((request) => (
+                                    <RequestCard key={request.id} request={request} onResolve={(item, outcome) => setResolving({ request: item, outcome })} />
+                                ))}
+                            </ul>
+                            <div className="text-body-sm text-muted">
+                                <ListFooter list={list} label="Phân trang yêu cầu đổi / huỷ lịch" />
+                            </div>
+                        </>
                     )}
                 </div>
             )}

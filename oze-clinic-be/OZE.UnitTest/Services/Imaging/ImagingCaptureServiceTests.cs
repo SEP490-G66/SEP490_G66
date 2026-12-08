@@ -183,12 +183,12 @@ namespace OZE.UnitTest.Services.Imaging
         [Fact]
         public async Task StartAsync_ShouldThrow_WhenDeviceCannotTakeType()
         {
-            _request.ImagingType = ImagingRequestConstants.Cbct;
+            _request.ImagingType = ImagingRequestConstants.IntraoralPhoto;
 
             var act = () => _service.StartAsync(TechnicianUserId, RequestId, Body());
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should()
-                .Be(string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, ImagingRequestConstants.Cbct));
+                .Be(string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, ImagingRequestConstants.IntraoralPhoto));
         }
 
         [Fact]
