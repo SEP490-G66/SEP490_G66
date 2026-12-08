@@ -344,11 +344,12 @@ namespace OZE.UnitTest.Services.Appointments
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
             _patient.IsProvisional = true;
             _patient.PatientCode = "TAM-261129-000001";
+            _registrationRepoMock.Setup(r => r.NextPatientCodeAsync(It.IsAny<CancellationToken>())).ReturnsAsync("BN000321");
 
             var result = await _service.CheckInAppointmentAsync(Id, null);
 
             _patient.IsProvisional.Should().BeFalse();
-            _patient.PatientCode.Should().StartWith("BN-");
+            _patient.PatientCode.Should().Be("BN000321");
             appointment.PatientId.Should().Be(_patient.Id);
             result.PatientProvisional.Should().BeFalse();
         }

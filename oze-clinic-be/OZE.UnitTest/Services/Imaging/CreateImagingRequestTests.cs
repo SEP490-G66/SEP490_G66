@@ -14,72 +14,63 @@ namespace OZE.UnitTest.Services.Imaging
     public class CreateImagingRequestTests : ImagingRequestTestBase
     {
         [Fact]
-        public async Task CreateAsync_ShouldWaitForPayment_AndChargeTheVisit()
+        public async Task CreateAsync_ShouldSavePendingRequest_AndNotifyActiveTechnicians()
         {
-            SetupReadyExamination();
+            var doctor = new StaffProfile { Id = 5, UserId = DoctorUserId, FullName = "Dr An" };
+            var examination = ExaminationInProgress();
             ImagingRequest? saved = null;
+
+            _staffRepository.Setup(r => r.GetByUserIdAsync(DoctorUserId)).ReturnsAsync(doctor);
+            _imagingRequestRepository
+                .Setup(r => r.GetExaminationAsync(ExaminationId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(examination);
             _imagingRequestRepository
                 .Setup(r => r.AddAsync(It.IsAny<ImagingRequest>(), It.IsAny<CancellationToken>()))
-                .Callback<ImagingRequest, CancellationToken>((request, _) => { request.Id = 99; saved = request; })
+                .Callback<ImagingRequest, CancellationToken>((request, _) =>
+                {
+                    request.Id = 99;
+                    saved = request;
+                })
                 .Returns(Task.CompletedTask);
 
             var result = await _service.CreateAsync(DoctorUserId, ExaminationId, new CreateImagingRequest
             {
-                ServiceId = PanoramaServiceId,
+                ImagingType = " panoramic ",
                 TargetArea = " Tooth 36 ",
                 ClinicalIndication = " Check root "
             });
 
             result.Id.Should().Be(99);
-            result.PatientId.Should().Be(3);
-            result.ServiceId.Should().Be(PanoramaServiceId);
-            result.ImagingType.Should().Be("Panorama");
-            result.Price.Should().Be(200000);
+            result.ExaminationId.Should().Be(ExaminationId);
+            result.PatientId.Should().Be(examination.PatientId);
+            result.ImagingType.Should().Be(ImagingRequestConstants.Panoramic);
             result.TargetArea.Should().Be("Tooth 36");
             result.ClinicalIndication.Should().Be("Check root");
-            result.RequestStatus.Should().Be(ImagingRequestConstants.AwaitingPayment);
-            saved!.RequestedByDoctorId.Should().Be(5);
-
-            // Charged on the visit invoice; the technicians see it only once it is paid
-            _cashierMock.Verify(c => c.AddImagingChargeAsync(99, DoctorUserId, It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyRolesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task CreateAsync_Retake_ShouldBeFree_AndGoStraightToTheTechnicians()
-        {
-            SetupReadyExamination();
-            _imagingRequestRepository
-                .Setup(r => r.AddAsync(It.IsAny<ImagingRequest>(), It.IsAny<CancellationToken>()))
-                .Callback<ImagingRequest, CancellationToken>((request, _) => request.Id = 99)
-                .Returns(Task.CompletedTask);
-
-            var result = await _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest(), isRetake: true);
-
             result.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
-            result.Price.Should().Be(0);
-            result.IsRetake.Should().BeTrue();
-            _cashierMock.Verify(c => c.AddImagingChargeAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+
+            saved.Should().NotBeNull();
+            saved!.RequestedByDoctorId.Should().Be(doctor.Id);
+            saved.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(
                 It.Is<IReadOnlyCollection<string>>(r => r.Contains(RoleConstants.DentalImagingTechnicianRole)),
-                It.Is<NotificationContent>(c => c.Message == "Chỉ định chụp Panorama cho Lan Nguyen vừa được gửi." && c.ReferenceId == "99"),
+                It.Is<NotificationContent>(c => c.Message == "Chỉ định chụp Panoramic cho Lan Nguyen vừa được gửi." && c.ReferenceId == "99"),
                 It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Theory]
-        [InlineData(null, "Tooth 36", "Pain", "Please choose an imaging service.")]
-        [InlineData(PanoramaServiceId, null, "Pain", "Please enter target area.")]
-        [InlineData(PanoramaServiceId, " ", "Pain", "Please enter target area.")]
-        [InlineData(PanoramaServiceId, "Tooth 36", null, "Please enter clinical indication.")]
-        [InlineData(PanoramaServiceId, "Tooth 36", "  ", "Please enter clinical indication.")]
-        public async Task CreateAsync_ShouldRejectMissingFields(int? serviceId, string? targetArea, string? indication, string expectedMessage)
+        [InlineData(null, "Tooth 36", "Pain", "Please enter imaging type.")]
+        [InlineData("   ", "Tooth 36", "Pain", "Please enter imaging type.")]
+        [InlineData("Panoramic", null, "Pain", "Please enter target area.")]
+        [InlineData("Panoramic", " ", "Pain", "Please enter target area.")]
+        [InlineData("Panoramic", "Tooth 36", null, "Please enter clinical indication.")]
+        [InlineData("Panoramic", "Tooth 36", "  ", "Please enter clinical indication.")]
+        public async Task CreateAsync_ShouldRejectMissingFields(string? imagingType, string? targetArea, string? indication, string expectedMessage)
         {
             SetupReadyExamination();
 
             var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, new CreateImagingRequest
             {
-                ServiceId = serviceId,
+                ImagingType = imagingType,
                 TargetArea = targetArea,
                 ClinicalIndication = indication
             });
@@ -92,14 +83,14 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         [Fact]
-        public async Task CreateAsync_ShouldRejectServiceOutsideTheImagingPriceList()
+        public async Task CreateAsync_ShouldRejectImagingTypeOutsideTheAllowedList()
         {
             SetupReadyExamination();
 
-            var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest(serviceId: 42));
+            var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest("MRI"));
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.ServiceInvalid);
+            error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
         }
 
         [Theory]

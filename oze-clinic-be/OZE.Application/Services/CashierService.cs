@@ -872,9 +872,9 @@ namespace OZE.Application.Services
                 ServiceId = request.ServiceId,
                 ServiceName = request.ImagingType,
                 Description = request.TargetArea,
-                UnitPrice = request.Price,
+                UnitPrice = request.Service?.ReferencePrice ?? 0m,
                 Quantity = 1,
-                Amount = request.Price,
+                Amount = request.Service?.ReferencePrice ?? 0m,
                 ImagingRequestId = request.Id,
                 SortOrder = invoice.Items.Count == 0 ? 0 : invoice.Items.Max(i => i.SortOrder) + 1
             });

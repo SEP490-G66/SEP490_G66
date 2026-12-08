@@ -36,15 +36,6 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-<<<<<<< HEAD
-        /// The imaging price list (X-ray / CT services) the doctor orders from.
-        /// </summary>
-        [Authorize(Roles = RoleConstants.DoctorRole)]
-        [HttpGet("imaging-requests/services")]
-        public async Task<ActionResult<ApiResponse<List<ImagingServiceResponse>>>> GetServicesAsync(CancellationToken cancellationToken)
-        {
-            var services = await _imagingRequestService.GetServicesAsync(cancellationToken);
-=======
         /// Returns the imaging services the doctor can order (UC-82); the technician filters the history by them.
         /// </summary>
         [Authorize(Roles = RoleConstants.DoctorRole + "," + RoleConstants.DentalImagingTechnicianRole)]
@@ -53,7 +44,6 @@ namespace OZE.Controllers
             CancellationToken cancellationToken)
         {
             var services = await _imagingRequestService.GetImagingServicesAsync(cancellationToken);
->>>>>>> main
             return Ok(ApiResponse<List<ImagingServiceResponse>>.SuccessResult(services));
         }
 

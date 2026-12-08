@@ -162,7 +162,6 @@ namespace OZE.Application.Services
                     // relatives may share); the receptionist links it or makes it a real record at check-in
                     return await CreateProvisionalPatientAsync(phoneVariants, new Patient
                     {
-<<<<<<< HEAD
                         FullName = request.FullName.Trim(),
                         PhoneNumber = phone,
                         Email = email,
@@ -170,31 +169,6 @@ namespace OZE.Application.Services
                         DateOfBirth = request.DateOfBirth,
                         Address = address
                     });
-=======
-                        patient = new Patient
-                        {
-                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
-                            FullName = request.FullName.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-                    else
-                    {
-                        // A walk-in record of this phone: what it is missing is filled in, what it has is kept
-                        patient.Email ??= email;
-                        patient.Gender ??= gender;
-                        patient.DateOfBirth ??= request.DateOfBirth;
-                        patient.Address ??= address;
-                    }
-
-                    return patient;
->>>>>>> main
                 });
 
             await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: false);
@@ -290,7 +264,6 @@ namespace OZE.Application.Services
                     // (a known patient is booked by picking the record, PatientId)
                     return await CreateProvisionalPatientAsync(variants, new Patient
                     {
-<<<<<<< HEAD
                         FullName = request.FullName!.Trim(),
                         PhoneNumber = phone,
                         Email = email,
@@ -298,23 +271,6 @@ namespace OZE.Application.Services
                         DateOfBirth = request.DateOfBirth,
                         Address = address
                     });
-=======
-                        patient = new Patient
-                        {
-                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
-                            FullName = request.FullName!.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-
-                    return patient;
->>>>>>> main
                 }, initialStatus: AppointmentConstants.ConfirmedStatus, treatmentPlanStageId: stage?.Id);
 
             await SendBookingEmailAsync(appointment, patient.Email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
@@ -1293,7 +1249,7 @@ namespace OZE.Application.Services
             }
 
             provisional.IsProvisional = false;
-            provisional.PatientCode = PatientCodeHelper.Generate();
+            provisional.PatientCode = await _registrationRepository.NextPatientCodeAsync();
             provisional.UpdatedAt = ClinicClock.UtcNow;
             return (before, new { appointment.PatientId, provisional.PatientCode, Linked = false });
         }

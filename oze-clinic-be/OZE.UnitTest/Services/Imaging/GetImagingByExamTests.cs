@@ -27,7 +27,7 @@ namespace OZE.UnitTest.Services.Imaging
                     {
                         Id = 2,
                         ExaminationId = ExaminationId,
-                        ImagingType = "Chụp Cone Beam CT hai hàm",
+                        ImagingType = ImagingRequestConstants.Cbct,
                         TargetArea = "Full arch",
                         ClinicalIndication = "Implant plan",
                         RequestStatus = ImagingRequestConstants.Pending,
@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.Imaging
                     {
                         Id = 1,
                         ExaminationId = ExaminationId,
-                        ImagingType = "Panorama",
+                        ImagingType = ImagingRequestConstants.Panoramic,
                         TargetArea = "Tooth 36",
                         ClinicalIndication = "Check the root",
                         RequestStatus = ImagingRequestConstants.Cancelled,
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Imaging
 
             result.Should().HaveCount(2);
             result[0].RequestStatus.Should().Be(ImagingRequestConstants.Cancelled);
-            result[1].ImagingType.Should().Be("Chụp Cone Beam CT hai hàm");
+            result[1].ImagingType.Should().Be(ImagingRequestConstants.Cbct);
             result[1].TargetArea.Should().Be("Full arch");
             result[1].ClinicalIndication.Should().Be("Implant plan");
             result[1].RequestStatus.Should().Be(ImagingRequestConstants.Pending);

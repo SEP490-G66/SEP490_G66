@@ -32,7 +32,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Select(item => item.Id).Should().Equal(1, 2);
             result[0].PatientName.Should().Be("Lan Nguyen");
             result[0].DoctorName.Should().Be("Dr Binh");
-            result[0].ImagingType.Should().Be("Panorama");
+            result[0].ImagingType.Should().Be(ImagingRequestConstants.Panoramic);
             result[0].TargetArea.Should().Be("Tooth 36");
             result[0].ClinicalIndication.Should().Be("Check the root");
             result[0].RequestStatus.Should().Be(ImagingRequestConstants.Pending);

@@ -86,7 +86,7 @@ namespace OZE.Persistence.Repositories
         {
             var ids = await _context.ImagingRequests
                 .AsNoTracking()
-                .Where(r => r.RequestStatus == ImagingRequestConstants.AwaitingPayment)
+                .Where(r => r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
                 .Select(r => r.Examination.AppointmentId)
                 .Distinct()
                 .ToListAsync(cancellationToken);

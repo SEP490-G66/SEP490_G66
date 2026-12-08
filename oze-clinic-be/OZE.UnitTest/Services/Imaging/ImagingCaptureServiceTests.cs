@@ -32,7 +32,7 @@ namespace OZE.UnitTest.Services.Imaging
         {
             Id = RequestId,
             ExaminationId = 10,
-            ImagingType = "Panorama",
+            ImagingType = ImagingRequestConstants.Panoramic,
             TargetArea = "Tooth 36",
             RequestStatus = ImagingRequestConstants.Pending
         };
@@ -126,7 +126,7 @@ namespace OZE.UnitTest.Services.Imaging
         [Fact]
         public async Task StartAsync_ShouldUsePeriapicalModality_ForPeriapicalRequest()
         {
-            _request.ImagingType = "Chụp X-quang quanh chóp";
+            _request.ImagingType = ImagingRequestConstants.PeriapicalXRay;
             SimulatorAccepts();
 
             await _service.StartAsync(TechnicianUserId, RequestId, Body("XR-IO-01"));
@@ -183,20 +183,12 @@ namespace OZE.UnitTest.Services.Imaging
         [Fact]
         public async Task StartAsync_ShouldThrow_WhenDeviceCannotTakeType()
         {
-<<<<<<< HEAD
-            _request.ImagingType = "Chụp Cone Beam CT hai hàm";
-=======
             _request.ImagingType = ImagingRequestConstants.IntraoralPhoto;
->>>>>>> main
 
             var act = () => _service.StartAsync(TechnicianUserId, RequestId, Body());
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should()
-<<<<<<< HEAD
-                .Be(string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, "Chụp Cone Beam CT hai hàm"));
-=======
                 .Be(string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, ImagingRequestConstants.IntraoralPhoto));
->>>>>>> main
         }
 
         [Fact]

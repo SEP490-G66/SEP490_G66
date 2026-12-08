@@ -2,7 +2,6 @@
 
 // RequestStatus of an imaging order. The technician cannot cancel one: only the doctor who ordered it can.
 export const IMAGING_REQUEST_STATUSES = {
-    AWAITING_PAYMENT: "AwaitingPayment",
     PENDING: "Pending",
     IN_PROGRESS: "InProgress",
     COMPLETED: "Completed",
@@ -10,20 +9,14 @@ export const IMAGING_REQUEST_STATUSES = {
 };
 
 export const IMAGING_REQUEST_STATUS_LABELS = {
-    AwaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     Pending: { label: "Chờ chụp", badge: "badge-neutral" },
     InProgress: { label: "Đang chụp", badge: "badge-info" },
     Completed: { label: "Hoàn tất", badge: "badge-success" },
     Cancelled: { label: "Đã huỷ", badge: "badge-neutral" },
 };
 
-<<<<<<< HEAD
-// ImagingType of an order is now the name of its X-ray / CT service (shown as is). Orders made before the price list
-// kept the old English types, still shown in Vietnamese.
-=======
 // Vietnamese labels of the imaging types of orders made before imaging services were kept in the database.
 // A newer order already carries the service name.
->>>>>>> main
 export const IMAGING_TYPE_LABELS = {
     "Periapical X-ray": "Phim quanh chóp",
     Panoramic: "Phim toàn cảnh (Panorama)",
@@ -37,9 +30,7 @@ export const imagingTypeLabel = (type) => IMAGING_TYPE_LABELS[type] ?? type ?? "
 // Device modality of the old order types (ImagingCaptureConstants.ModalityByImagingType). A newer order brings its
 // modality from the backend (modality of the queue row). Types with none are uploaded by hand.
 export const IMAGING_TYPE_MODALITY = {
-    Panorama: "PANORAMIC",
     Panoramic: "PANORAMIC",
-    "Chụp X-quang quanh chóp": "PERIAPICAL",
     "Periapical X-ray": "PERIAPICAL",
     Cephalometric: "CEPHALOMETRIC",
     CBCT: "CBCT",
@@ -61,11 +52,6 @@ export const EXPOSURE_PRESETS = {
     },
 };
 
-<<<<<<< HEAD
-// { kv, ma, seconds } to fill in a new capture form; empty when the order type has no preset
-export const suggestedExposure = (imagingType) => {
-    const preset = EXPOSURE_PRESETS[{ PANORAMIC: "Panoramic", PERIAPICAL: "Periapical X-ray" }[IMAGING_TYPE_MODALITY[imagingType]]];
-=======
 // Exposure preset of an order: of its type, else of its device modality
 const PRESET_TYPE_BY_MODALITY = { PANORAMIC: "Panoramic", PERIAPICAL: "Periapical X-ray" };
 export const exposurePreset = (imagingType, modality) => EXPOSURE_PRESETS[imagingType] ?? EXPOSURE_PRESETS[PRESET_TYPE_BY_MODALITY[modality]];
@@ -73,7 +59,6 @@ export const exposurePreset = (imagingType, modality) => EXPOSURE_PRESETS[imagin
 // { kv, ma, seconds } to fill in a new capture form; empty when the order has no preset
 export const suggestedExposure = (imagingType, modality) => {
     const preset = exposurePreset(imagingType, modality);
->>>>>>> main
     return preset
         ? { kv: preset.kv.suggested, ma: preset.ma.suggested, seconds: preset.seconds.suggested }
         : { kv: "", ma: "", seconds: "" };

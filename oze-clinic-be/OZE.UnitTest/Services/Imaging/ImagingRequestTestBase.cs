@@ -18,30 +18,10 @@ namespace OZE.UnitTest.Services.Imaging
         protected readonly Mock<IImagingRequestRepository> _imagingRequestRepository = new();
         protected readonly Mock<IStaffRepository> _staffRepository = new();
         protected readonly Mock<INotificationService> _notificationsMock = new();
-        protected readonly Mock<ICashierService> _cashierMock = new();
         protected readonly ImagingRequestService _service;
-
-        // The imaging price list entry the tests order
-        protected const int PanoramaServiceId = 1;
-        protected static Service Panorama() => new()
-        {
-            Id = PanoramaServiceId,
-            ServiceCode = "DV007",
-            ServiceName = "Panorama",
-            ReferencePrice = 200000,
-            RequiredRoomType = RoomTypeConstants.XRay,
-            IsActive = true
-        };
 
         protected ImagingRequestTestBase()
         {
-<<<<<<< HEAD
-            _service = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object,
-                notifications: _notificationsMock.Object, cashier: _cashierMock.Object);
-            _imagingRequestRepository
-                .Setup(r => r.GetImagingServiceAsync(PanoramaServiceId, It.IsAny<bool>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Panorama());
-=======
             _service = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object, notifications: _notificationsMock.Object);
 
             // The imaging service list kept in the database: only Panoramic here
@@ -50,7 +30,6 @@ namespace OZE.UnitTest.Services.Imaging
                 .ReturnsAsync((string code, CancellationToken _) => string.Equals(code, "PANORAMIC", StringComparison.OrdinalIgnoreCase)
                     ? new Service { Id = 7, ServiceCode = "PANORAMIC", ServiceName = ImagingRequestConstants.Panoramic, ImagingModality = ImagingCaptureConstants.ModalityPanoramic }
                     : null);
->>>>>>> main
         }
 
         protected static ImagingRequest QueueRequest(
@@ -65,8 +44,7 @@ namespace OZE.UnitTest.Services.Imaging
                 Id = id,
                 ExaminationId = ExaminationId,
                 RequestedByDoctorId = 5,
-                ImagingType = "Panorama",
-                ServiceId = PanoramaServiceId,
+                ImagingType = ImagingRequestConstants.Panoramic,
                 TargetArea = "Tooth 36",
                 ClinicalIndication = "Check the root",
                 RequestStatus = status,
@@ -98,8 +76,7 @@ namespace OZE.UnitTest.Services.Imaging
                 Id = 99,
                 ExaminationId = ExaminationId,
                 RequestedByDoctorId = 5,
-                ImagingType = "Panorama",
-                ServiceId = PanoramaServiceId,
+                ImagingType = ImagingRequestConstants.Panoramic,
                 TargetArea = "Tooth 36",
                 ClinicalIndication = "Check the root",
                 RequestStatus = ImagingRequestConstants.Pending,
@@ -130,11 +107,11 @@ namespace OZE.UnitTest.Services.Imaging
             };
         }
 
-        protected static CreateImagingRequest ValidRequest(int? serviceId = PanoramaServiceId)
+        protected static CreateImagingRequest ValidRequest(string imagingType = "Panoramic")
         {
             return new CreateImagingRequest
             {
-                ServiceId = serviceId,
+                ImagingType = imagingType,
                 TargetArea = "Tooth 36",
                 ClinicalIndication = "Check the root"
             };

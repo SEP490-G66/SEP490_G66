@@ -496,13 +496,12 @@ const toEntry = (finding) => ({
 
 const toDiagnosis = (diagnosis) => ({ id: diagnosis.id, code: diagnosis.diagnosisCode ?? "", teeth: diagnosis.teeth ?? [], note: diagnosis.description ?? "" });
 
-const FILM_STATUS = { AwaitingPayment: "awaitingPayment", Pending: "requested", InProgress: "requested", Completed: "captured", Cancelled: "cancelled" };
+const FILM_STATUS = { Pending: "requested", InProgress: "requested", Completed: "captured", Cancelled: "cancelled" };
 
 const toFilm = (request, review) => ({
     id: request.id,
     code: `IR-${request.id}`,
     type: imagingTypeLabel(request.imagingType),
-    price: request.price ?? 0,
     area: request.targetArea ?? "",
     purpose: request.clinicalIndication ?? "",
     status:
@@ -836,26 +835,12 @@ export const getImagingServices = async () => {
 // Sends an X-ray order to the imaging technician: one request per ordered service, each with its own area and request.
 // request: { items: [{ code (service code), area, note, imageCount }], needPrint }. Returns the new films.
 // The patient then leaves the room for the imaging queue and comes back to the top of this queue once the film is done.
-// The X-ray / CT price list the doctor orders from: [{ id, code, name, description, price }]
-export const getImagingServices = async () => call(() => api.get("/api/imaging-requests/services"));
-
 export const requestXray = async (id, request) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
     if (!request.items?.length || request.items.some((order) => !order.area?.trim())) return failure("Chọn loại chụp và vùng / răng cần chụp.");
 
     const films = [];
-<<<<<<< HEAD
-    for (const [index, type] of request.types.entries()) {
-        const response = translate(
-            await call(() =>
-                api.post(`/api/examinations/${item.examinationId}/imaging-requests`, {
-                    serviceId: type,
-                    targetArea: request.area.trim(),
-                    clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
-                    // One notice to the desk, with the whole amount, after the last order
-                    notifyDesk: index === request.types.length - 1,
-=======
     for (const order of request.items) {
         const purpose = [order.note?.trim(), request.needPrint ? "Bệnh nhân cần in ảnh" : ""].filter(Boolean).join(" · ");
         const response = translate(
@@ -865,7 +850,6 @@ export const requestXray = async (id, request) => {
                     targetArea: order.area.trim(),
                     clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
                     imageCount: order.imageCount ?? 1,
->>>>>>> main
                 }),
             ),
         );
@@ -874,8 +858,7 @@ export const requestXray = async (id, request) => {
         }
         films.push(toFilm(response.data));
     }
-    const waiting = films.some((film) => film.status === "awaitingPayment");
-    return success(films, waiting ? `Đã gửi ${films.length} chỉ định chụp, chờ bệnh nhân thanh toán.` : `Đã gửi ${films.length} chỉ định chụp.`);
+    return success(films, `Đã gửi ${films.length} yêu cầu chụp tới kỹ thuật viên. Bệnh nhân sang phòng chụp, chụp xong sẽ quay lại đầu hàng chờ.`);
 };
 
 // ---- Step 1 "Lập hồ sơ bệnh án": the patient's medical history ----

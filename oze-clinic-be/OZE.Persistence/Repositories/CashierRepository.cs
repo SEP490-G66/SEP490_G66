@@ -527,6 +527,7 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(e => e.Appointment)
                 .Include(r => r.Examination)
                     .ThenInclude(e => e.Patient)
+                .Include(r => r.Service)
                 .FirstOrDefaultAsync(r => r.Id == imagingRequestId, cancellationToken);
         }
 
@@ -551,7 +552,7 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(e => e.Appointment)
                 .Include(r => r.Examination)
                     .ThenInclude(e => e.Patient)
-                .Where(r => r.Examination.PatientId == patientId && r.RequestStatus == ImagingRequestConstants.AwaitingPayment)
+                .Where(r => r.Examination.PatientId == patientId && r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
                 .OrderBy(r => r.CreatedAt)
                 .ThenBy(r => r.Id)
                 .ToListAsync(cancellationToken);

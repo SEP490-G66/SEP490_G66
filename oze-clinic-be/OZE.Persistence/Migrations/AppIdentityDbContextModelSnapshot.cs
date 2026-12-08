@@ -1504,30 +1504,17 @@ namespace OZE.Persistence.Migrations
 
                     b.Property<string>("ImagingType")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<bool>("IsRetake")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
-<<<<<<< HEAD
-                    b.Property<decimal>("Price")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)")
-                        .HasDefaultValue(0m);
-=======
                     b.Property<DateTimeOffset?>("ReceivedAt")
                         .HasColumnType("datetimeoffset");
 
                     b.Property<int?>("ReceivedByTechnicianId")
                         .HasColumnType("int");
->>>>>>> main
 
                     b.Property<string>("RequestStatus")
                         .IsRequired()
@@ -1539,14 +1526,11 @@ namespace OZE.Persistence.Migrations
                     b.Property<int>("RequestedByDoctorId")
                         .HasColumnType("int");
 
-<<<<<<< HEAD
-=======
                     b.Property<int>("RequiredImageCount")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
->>>>>>> main
                     b.Property<int?>("ServiceId")
                         .HasColumnType("int");
 
@@ -1568,7 +1552,7 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("ImagingRequests", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('AwaitingPayment', 'Pending', 'InProgress', 'Completed', 'Cancelled')");
+                            t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('Pending', 'InProgress', 'Completed', 'Cancelled')");
                         });
                 });
 

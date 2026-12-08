@@ -7,7 +7,6 @@ using OZE.Common.Constants;
 using OZE.Common.Exceptions;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
-using OZE.UnitTest.Services.Imaging;
 using OZE.UnitTest.Services.TreatmentPlans;
 using Xunit;
 
@@ -127,44 +126,6 @@ namespace OZE.UnitTest.Services.Prepayment
             };
 
             WaitingOrder.GetGroup(appointment, 15).Should().Be(WaitingOrder.WalkInGroup);
-        }
-    }
-
-    // Cancelling an X-ray order not paid yet takes its charge off the visit invoice
-    [Trait("Tab", "Prepay-Imaging")]
-    public class ImagingPrepaymentCancelTests : ImagingRequestTestBase
-    {
-        [Fact]
-        public async Task CancelAsync_AwaitingPayment_ShouldRemoveTheCharge_AndNotTouchTheTechnicians()
-        {
-            var request = PendingRequest();
-            request.RequestStatus = ImagingRequestConstants.AwaitingPayment;
-            _staffRepository.Setup(r => r.GetByUserIdAsync(DoctorUserId)).ReturnsAsync(new StaffProfile { Id = 5, UserId = DoctorUserId });
-            _imagingRequestRepository.Setup(r => r.GetTrackedByIdAsync(99, It.IsAny<CancellationToken>())).ReturnsAsync(request);
-
-            var result = await _service.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Patient refused to pay" });
-
-            result.RequestStatus.Should().Be(ImagingRequestConstants.Cancelled);
-            _cashierMock.Verify(c => c.RemoveImagingChargeAsync(99, It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyRolesAsync(
-                It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task CancelAsync_AlreadyPaid_ShouldBeRefused()
-        {
-            var request = PendingRequest();
-            request.RequestStatus = ImagingRequestConstants.AwaitingPayment;
-            _staffRepository.Setup(r => r.GetByUserIdAsync(DoctorUserId)).ReturnsAsync(new StaffProfile { Id = 5, UserId = DoctorUserId });
-            _imagingRequestRepository.Setup(r => r.GetTrackedByIdAsync(99, It.IsAny<CancellationToken>())).ReturnsAsync(request);
-            _cashierMock.Setup(c => c.RemoveImagingChargeAsync(99, It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new BadRequestException(ErrorConstants.ImagingRequestMessage.ChargeAlreadyPaid));
-
-            var act = () => _service.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Changed mind" });
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.ChargeAlreadyPaid);
-            request.RequestStatus.Should().Be(ImagingRequestConstants.AwaitingPayment);
         }
     }
 

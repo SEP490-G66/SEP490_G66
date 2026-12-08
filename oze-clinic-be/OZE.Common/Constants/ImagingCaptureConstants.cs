@@ -34,18 +34,10 @@ namespace OZE.Common.Constants
         public static readonly IReadOnlyDictionary<string, string> ModalityByImagingType =
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
-<<<<<<< HEAD
-                // Keyed by the name of the imaging service ordered (ImagingRequest.ImagingType); old names kept for past requests
-                ["Panorama"] = ModalityPanoramic,
-                ["Panoramic"] = ModalityPanoramic,
-                ["Chụp X-quang quanh chóp"] = ModalityPeriapical,
-                ["Periapical X-ray"] = ModalityPeriapical
-=======
                 [ImagingRequestConstants.Panoramic] = ModalityPanoramic,
                 [ImagingRequestConstants.PeriapicalXRay] = ModalityPeriapical,
                 [ImagingRequestConstants.Cephalometric] = ModalityCephalometric,
                 [ImagingRequestConstants.Cbct] = ModalityCbct
->>>>>>> main
             };
 
         // Device modality of an order: its service's, or the old type's for orders made before services were kept

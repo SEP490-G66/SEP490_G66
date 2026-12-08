@@ -1,37 +1,9 @@
-<<<<<<< HEAD
-import { useEffect, useId, useState } from "react";
-=======
 import { useId, useState } from "react";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
->>>>>>> main
 import Modal from "@/components/ui/Modal";
 import useAsync from "@/hooks/useAsync";
 import { getImagingServices } from "@/services/examinationService";
 import { cx } from "@/utils/cx";
-<<<<<<< HEAD
-import { formatCurrency } from "@/utils/format";
-import { getImagingServices } from "@/services/examinationService";
-
-// "Phiếu chỉ định chụp X-quang". subtitle: "Nguyễn Văn A · sinh 1998 · BS. Trần Minh Khoa".
-// defaultArea: prefilled from the selected tooth ("Răng 36"). The services are the X-ray / CT price list
-// (GET api/imaging-requests/services). onSubmit receives { types (service ids), area, purpose, needPrint }.
-const XrayRequestDialog = ({ subtitle, defaultArea = "", busy = false, onSubmit, onClose }) => {
-    const [services, setServices] = useState(null);
-    useEffect(() => {
-        let active = true;
-        getImagingServices().then((response) => active && setServices(response.success ? response.data : []));
-        return () => {
-            active = false;
-        };
-    }, []);
-    const XRAY_TYPES = (services ?? []).map((service) => service.id);
-    const serviceOf = (id) => services?.find((service) => service.id === id);
-    const areaId = useId();
-    const purposeId = useId();
-    const typesErrorId = useId();
-    const areaErrorId = useId();
-    const [form, setForm] = useState({ types: [], area: defaultArea, purpose: "", needPrint: false });
-=======
 import { ADULT_CHART } from "@/utils/examination";
 import { formatCurrency, formatDate } from "@/utils/format";
 import { IMAGING_AREA_MODES, JAWS } from "@/utils/imagingRequest";
@@ -275,7 +247,6 @@ const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy
     const [details, setDetails] = useState({});
     const [opened, setOpened] = useState(null);
     const [needPrint, setNeedPrint] = useState(false);
->>>>>>> main
     const [errors, setErrors] = useState({});
 
     const chosen = selected.map((code) => services.find((service) => service.serviceCode === code)).filter(Boolean);
@@ -327,16 +298,6 @@ const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy
     const subtitle = [patient.code, GENDER_LABELS[patient.gender], patient.age != null && `${patient.age} tuổi`].filter(Boolean).join(" · ");
 
     return (
-<<<<<<< HEAD
-        <Modal title="Phiếu chỉ định chụp X-quang" description={subtitle} size="lg" onClose={onClose} closeDisabled={busy}>
-            <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
-                <fieldset aria-describedby={errors.types ? typesErrorId : undefined}>
-                    <legend className="label mb-2">
-                        Loại chụp <span className="text-danger-solid">*</span>
-                    </legend>
-                    {services == null && <p className="text-body-sm text-muted">Đang tải bảng giá chụp…</p>}
-                    {services?.length === 0 && <p className="text-body-sm text-muted">Chưa có dịch vụ chụp nào đang mở.</p>}
-=======
         <Modal title="Phiếu chỉ định chụp X-quang" description="Lập yêu cầu chẩn đoán hình ảnh" size="lg" onClose={onClose} closeDisabled={busy}>
             <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-5">
                 <section className="rounded-lg border border-primary bg-surface-tint p-4">
@@ -370,7 +331,6 @@ const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy
                         </legend>
                         <span className="text-caption text-muted">{services.length} dịch vụ</span>
                     </div>
->>>>>>> main
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                         {services.map((service) => {
                             const checked = selected.includes(service.serviceCode);
@@ -382,17 +342,11 @@ const XrayRequestDialog = ({ patient = {}, doctorName, defaultTooth = null, busy
                                         checked ? "border-primary bg-primary-soft text-ink" : "border-primary/40 bg-surface-tint text-ink hover:border-primary hover:bg-surface-muted",
                                     )}
                                 >
-<<<<<<< HEAD
-                                    <input type="checkbox" className="size-4 shrink-0" checked={checked} onChange={() => toggleType(type)} />
-                                    <span className="min-w-0 flex-1">{serviceOf(type)?.name}</span>
-                                    <span className="num shrink-0 text-muted">{formatCurrency(serviceOf(type)?.price ?? 0)}</span>
-=======
                                     <input type="checkbox" className="size-4 shrink-0" checked={checked} disabled={busy} onChange={() => toggleService(service)} />
                                     <span className="flex-1">
                                         <span className={cx("block", checked && "font-medium")}>{service.serviceName}</span>
                                         <span className="num block text-caption text-muted">{formatCurrency(Number(service.referencePrice))}</span>
                                     </span>
->>>>>>> main
                                 </label>
                             );
                         })}

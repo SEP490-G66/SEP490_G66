@@ -207,22 +207,5 @@ namespace OZE.Persistence.Repositories
             _context.ImagingRequests.Add(request);
             await _context.SaveChangesAsync(cancellationToken);
         }
-
-        public Task<Service?> GetImagingServiceAsync(int serviceId, bool activeOnly, CancellationToken cancellationToken = default)
-        {
-            return _context.Services
-                .AsNoTracking()
-                .FirstOrDefaultAsync(s => s.Id == serviceId && (!activeOnly || (s.IsActive && !s.IsArchived))
-                    && s.RequiredRoomType == ImagingRequestConstants.ImagingRoomType, cancellationToken);
-        }
-
-        public Task<List<Service>> GetImagingServicesAsync(CancellationToken cancellationToken = default)
-        {
-            return _context.Services
-                .AsNoTracking()
-                .Where(s => s.IsActive && !s.IsArchived && s.RequiredRoomType == ImagingRequestConstants.ImagingRoomType)
-                .OrderBy(s => s.ServiceCode)
-                .ToListAsync(cancellationToken);
-        }
     }
 }

@@ -27,9 +27,5 @@ namespace OZE.Application.Interfaces
         Task<Service?> GetImagingServiceAsync(string serviceCode, CancellationToken cancellationToken = default);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
         Task AddAsync(ImagingRequest request, CancellationToken cancellationToken = default);
-        // A service done in the X-ray room; activeOnly: also active and not archived (a retake repeats the service of its order as it was)
-        Task<Service?> GetImagingServiceAsync(int serviceId, bool activeOnly, CancellationToken cancellationToken = default);
-        // Every active, not archived service done in the X-ray room, by code
-        Task<List<Service>> GetImagingServicesAsync(CancellationToken cancellationToken = default);
     }
 }

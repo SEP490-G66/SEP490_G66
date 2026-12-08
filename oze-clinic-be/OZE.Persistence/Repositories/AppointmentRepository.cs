@@ -234,13 +234,8 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Services
                 .AsNoTracking()
-<<<<<<< HEAD
-                // Imaging (X-ray room) is ordered by the doctor during the examination, never booked
-                .Where(s => s.IsActive && !s.IsArchived && s.RequiredRoomType != RoomTypeConstants.XRay)
-=======
                 // Imaging (X-ray room) services are ordered by the doctor during the visit, so they are not offered for booking
                 .Where(s => s.IsActive && !s.IsArchived && (s.RequiredRoomType == null || s.RequiredRoomType != RoomTypeConstants.XRay))
->>>>>>> main
                 .Include(s => s.Variants.Where(v => v.IsActive).OrderBy(v => v.DisplayOrder))
                 .OrderBy(s => s.ServiceName)
                 .ToListAsync();

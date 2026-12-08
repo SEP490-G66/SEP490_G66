@@ -92,6 +92,10 @@ namespace OZE.Common.Constants
             TreatmentPlanConstants.Completed
         };
 
+        // Status of an imaging order waiting for its money at the desk (prepay before imaging). The imaging module
+        // (ImagingRequestConstants) does not set it, so no order is in this status
+        public const string ImagingAwaitingPayment = "AwaitingPayment";
+
         // Used when Payment.DepositRate is missing or not a number
         public const decimal DefaultDepositRatePercent = 30m;
 
