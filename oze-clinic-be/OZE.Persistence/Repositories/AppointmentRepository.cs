@@ -49,7 +49,10 @@ namespace OZE.Persistence.Repositories
 
         // A transaction the database gave up because another one, doing the same thing, was in its way
         private const int DeadlockErrorNumber = 1205;
-        private const int MaxDeadlockAttempts = 3;
+        // Several doctors free at the same time means several bookings may race for one start time; each deadlock victim
+        // waits a random, growing moment before trying again so the racers spread out instead of colliding again
+        private const int MaxDeadlockAttempts = 6;
+        private const int DeadlockBackoffMilliseconds = 40;
 
         public async Task<T> ExecuteSerializableAsync<T>(Func<Task<T>> action)
         {
@@ -71,6 +74,7 @@ namespace OZE.Persistence.Repositories
                     // Two requests asked for the same thing at once and this one had to give way. Forget what it read and
                     // try again: it now sees the result of the other one (for example the patient record just created).
                     _context.ChangeTracker.Clear();
+                    await Task.Delay(Random.Shared.Next(DeadlockBackoffMilliseconds, DeadlockBackoffMilliseconds * 3) * attempt);
                 }
             }
         }

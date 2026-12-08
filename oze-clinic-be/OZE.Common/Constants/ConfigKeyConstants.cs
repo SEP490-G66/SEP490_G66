@@ -24,6 +24,8 @@ namespace OZE.Common.Constants
         public const string BookingPendingConfirmHours = "Booking.PendingConfirmHours";
         // A PENDING appointment whose visit starts within this many hours is overdue, however recently it was booked
         public const string BookingPendingVisitSoonHours = "Booking.PendingVisitSoonHours";
+        // The desk must confirm an online booking at least this many hours before its time; later ones are auto-cancelled
+        public const string BookingConfirmCutoffHours = "Booking.ConfirmCutoffHours";
         // Deposit rate in percent (0-100) a plan paid by deposit asks for; copied onto the plan when the option is chosen
         public const string PaymentDepositRate = "Payment.DepositRate";
         // The fake clinic time the clinic manager set on the admin screen (JSON, test servers only); not listed with the other settings

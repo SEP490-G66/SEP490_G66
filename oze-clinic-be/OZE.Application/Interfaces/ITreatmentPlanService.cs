@@ -71,6 +71,10 @@ namespace OZE.Application.Interfaces
             string userId, CancellationToken cancellationToken = default);
 
         /// <summary>Bắt đầu thực hiện một giai đoạn trong kế hoạch điều trị.</summary>
+        // The next session is done in the examination going on; the patient pays for it first when not paid yet
+        Task<DoSessionTodayResponse> DoSessionTodayAsync(long treatmentPlanId, long stageId, DoSessionTodayRequest request, string userId,
+            CancellationToken cancellationToken = default);
+
         Task<TreatmentPlanProgressResponse> StartStageAsync(long treatmentPlanId, long stageId,
             string userId, CancellationToken cancellationToken = default);
 

@@ -16,6 +16,8 @@ namespace OZE.Common.Models
         public DateOnly? PatientDateOfBirth { get; set; }
         public string? PatientAddress { get; set; }
         public string? PatientEmail { get; set; }
+        // Booked without an account: the record is provisional until check-in
+        public bool PatientProvisional { get; set; }
         public int? DoctorId { get; set; }
         public string? DoctorName { get; set; }
         // The kind of room the services need (RoomTypeConstants); only a doctor with a shift in such a room can take the patient
@@ -36,6 +38,8 @@ namespace OZE.Common.Models
         public string? RoomName { get; set; }
         // Number of the open examination queue entry (checked in, not yet done); given at check-in and kept for the day
         public int? QueueNumber { get; set; }
+        // Checked in for a treatment session not paid yet: the patient pays at the desk before entering the queue
+        public bool AwaitingPayment { get; set; }
         public string? CancellationReason { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

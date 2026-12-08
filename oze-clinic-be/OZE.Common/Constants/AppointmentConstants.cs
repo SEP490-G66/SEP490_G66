@@ -19,7 +19,8 @@ namespace OZE.Common.Constants
         public const int AvailableDaysMaxRange = 62;
 
         // An online booking must be confirmed by the desk at least this long before its time; after that it is cancelled
-        public const int ConfirmCutoffHours = 1;
+        // Used when Booking.ConfirmCutoffHours is missing from the settings
+        public const int DefaultConfirmCutoffHours = 1;
         public const string ExpiredReason = "Quá hạn xác nhận";
 
         // Groups of the list of patients the front desk has to deal with after a doctor ended the shift

@@ -66,6 +66,33 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(cancellationToken);
         }
 
+        public async Task<HashSet<long>> GetAppointmentsWithImagingTakenAsync(IReadOnlyCollection<long> appointmentIds, CancellationToken cancellationToken = default)
+        {
+            if (appointmentIds.Count == 0)
+            {
+                return new HashSet<long>();
+            }
+
+            var ids = await _context.ImagingRequests
+                .AsNoTracking()
+                .Where(r => r.RequestStatus == ImagingRequestConstants.Completed && appointmentIds.Contains(r.Examination.AppointmentId))
+                .Select(r => r.Examination.AppointmentId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            return ids.ToHashSet();
+        }
+
+        public async Task<HashSet<long>> GetAppointmentsAwaitingImagingPaymentAsync(CancellationToken cancellationToken = default)
+        {
+            var ids = await _context.ImagingRequests
+                .AsNoTracking()
+                .Where(r => r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
+                .Select(r => r.Examination.AppointmentId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            return ids.ToHashSet();
+        }
+
         public async Task<List<QueueEntry>> GetActiveEntriesAsync(string? queueType, int? roomId, int? assignedStaffId, CancellationToken cancellationToken = default)
         {
             var (today, tomorrow) = DayWindow(DateOnly.FromDateTime(ClinicClock.Today));

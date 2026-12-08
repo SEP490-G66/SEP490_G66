@@ -19,6 +19,10 @@ namespace OZE.Domain.Entities
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
         public DateTimeOffset? DeletedAt { get; set; }
+        // Made by an online or phone booking of someone without an account: not a real record yet. Hidden from patient
+        // lists and phone matching; at check-in the receptionist links the visit to an existing record or turns this one
+        // into a real record with a real code.
+        public bool IsProvisional { get; set; }
 
         public virtual ApplicationUser? User { get; set; }
         public virtual ICollection<PatientMedicalProfile> MedicalProfiles { get; set; } = new List<PatientMedicalProfile>();

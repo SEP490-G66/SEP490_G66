@@ -1870,6 +1870,9 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<long?>("ImagingRequestId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("InvoiceId")
                         .HasColumnType("bigint");
 
@@ -1899,6 +1902,10 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImagingRequestId")
+                        .HasDatabaseName("IX_InvoiceItems_ImagingRequestId")
+                        .HasFilter("[ImagingRequestId] IS NOT NULL");
 
                     b.HasIndex("InvoiceId", "SortOrder")
                         .HasDatabaseName("IX_InvoiceItems_InvoiceId");
@@ -2113,6 +2120,11 @@ namespace OZE.Persistence.Migrations
                     b.Property<string>("InsuranceNumber")
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
+
+                    b.Property<bool>("IsProvisional")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
@@ -4203,6 +4215,12 @@ namespace OZE.Persistence.Migrations
 
             modelBuilder.Entity("OZE.Domain.Entities.InvoiceItem", b =>
                 {
+                    b.HasOne("OZE.Domain.Entities.ImagingRequest", "ImagingRequest")
+                        .WithMany()
+                        .HasForeignKey("ImagingRequestId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_InvoiceItems_ImagingRequests");
+
                     b.HasOne("OZE.Domain.Entities.Invoice", "Invoice")
                         .WithMany("Items")
                         .HasForeignKey("InvoiceId")
@@ -4221,6 +4239,8 @@ namespace OZE.Persistence.Migrations
                         .HasForeignKey("TreatmentPlanStageId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_InvoiceItems_Stages");
+
+                    b.Navigation("ImagingRequest");
 
                     b.Navigation("Invoice");
 

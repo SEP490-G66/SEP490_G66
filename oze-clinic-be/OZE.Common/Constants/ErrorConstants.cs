@@ -301,6 +301,9 @@ namespace OZE.Common.Constants
             public const string PlanNotApproved = "Cannot start treatment because the plan is not approved.";
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
+            public const string SessionNotPaid = "This treatment session has not been paid yet. The patient pays for it at the desk before it is done.";
+            public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
+            public const string SessionNotNext = "Only the next session of the plan can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
             public const string PlanNotInProgress = "Cannot complete this stage because the plan is not in progress.";
             // MSG07 / BR-187
@@ -386,6 +389,7 @@ namespace OZE.Common.Constants
             public const string PhoneHasAccount = "This phone number already has an account. Please sign in to book";
             public const string WalkInPatientInClinic = "The patient is already being seen today";
             public const string WalkInPatientHasConfirmedToday = "The patient has a confirmed appointment today. Check in that appointment instead";
+            public const string PatientNotProvisional = "This appointment already belongs to a patient record and cannot be linked to another";
             public const string PatientHasUnfinishedAppointment = "You already have an appointment that is not finished. Please finish or cancel it before booking a new one";
             // The patient has an approved or running treatment plan: only its sessions (and follow-ups) can be booked until it is cancelled
             public const string PatientHasActiveTreatmentPlan = "This patient is undergoing a treatment plan. Book the next session of the plan, or cancel the plan before booking a new appointment";
@@ -429,7 +433,7 @@ namespace OZE.Common.Constants
             public const string PriorityReasonRequired = "A reason is required when the priority is above normal";
             public const string PriorityOnlyForWaiting = "The priority can only be changed while the patient is checked in and waiting";
             public const string OnlyPendingCanBeConfirmed = "Only an appointment that is waiting for confirmation can be confirmed";
-            public const string ConfirmTooLate = "An appointment must be confirmed at least 1 hour before its time";
+            public const string ConfirmTooLate = "An appointment must be confirmed at least {0} hour(s) before its time";
             public const string OnlyCheckedInCanStartExamination = "Only a patient who is checked in can be examined";
             public const string ExaminationWrongDay = "An examination can only be started on the day of the appointment";
             public const string DoctorAlreadyExamining = "You are already examining another patient. Complete that examination first";
@@ -565,6 +569,9 @@ namespace OZE.Common.Constants
         {
             // MSG07
             public const string ImagingTypeRequired = "Please enter imaging type.";
+            public const string ServiceRequired = "Please choose an imaging service.";
+            public const string ServiceInvalid = "The imaging service is not available. Please choose another one.";
+            public const string ChargeAlreadyPaid = "Money was already taken for this imaging order. Cancel it after the money is refunded.";
             public const string TargetAreaRequired = "Please enter target area.";
             public const string ClinicalIndicationRequired = "Please enter clinical indication.";
             // MSG66
@@ -912,6 +919,7 @@ namespace OZE.Common.Constants
         // Cashier pages (Thanh toán, Đặt cọc, Theo đợt, Ghi nhận thu tiền)
         public static class CashierMessage
         {
+            public const string ReceiptLocked = "This receipt pays a treatment session or an X-ray and cannot be voided or reported.";
             public const string PatientNotFound = "Patient not found.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";

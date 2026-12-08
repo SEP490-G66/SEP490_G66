@@ -26,6 +26,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.EmergencyContactPhone).HasMaxLength(20);
             builder.Property(x => x.BloodType).HasMaxLength(5);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            builder.Property(x => x.IsProvisional).HasDefaultValue(false);
 
             builder.HasOne(x => x.User)
                    .WithOne(x => x.Patient)

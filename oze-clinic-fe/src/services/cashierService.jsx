@@ -46,6 +46,7 @@ const backendErrors = {
     "The shift that took this receipt is closed. Report it to the manager.": errors.SHIFT_OF_RECEIPT_CLOSED,
     "The shift that took this receipt is still open. Void it instead.": errors.SHIFT_OF_RECEIPT_OPEN,
     "This receipt has already been reported to the manager.": errors.ALREADY_REPORTED,
+    "This receipt pays a treatment session or an X-ray and cannot be voided or reported.": errors.RECEIPT_LOCKED,
 };
 
 const translate = (result) => {
@@ -204,13 +205,6 @@ export const getTransferAccount = async () => {
 export const getReceiptStatus = async ({ patientId, receiptId }) => {
     const result = await request(() => api.get(`/api/cashier/patients/${patientId}/account`, { skipErrorPage: true }));
     return result.success ? ok(result.data.receipts.find((r) => r.id === receiptId)?.status ?? null) : result;
-};
-
-export const choosePaymentOption = async ({ patientId, planId, option }) => {
-    const shift = await checkShift();
-    if (!shift.success) return shift;
-    const result = await request(() => api.post(`/api/cashier/plans/${planId}/payment-option`, { patientId: Number(patientId), option }));
-    return result.success ? ok(result.data, CASHIER_TEXT.OPTION_SAVED) : result;
 };
 
 const saveReceipt = async ({ patientId, method, ref, note, lines }) => {

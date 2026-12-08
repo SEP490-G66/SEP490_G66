@@ -41,7 +41,6 @@ import CashHandoverDetail from "../pages/receptionist/CashHandoverDetail";
 import CashierPayments from "../pages/receptionist/CashierPayments";
 import CashierPos from "../pages/receptionist/CashierPos";
 import CashierReceipts from "../pages/receptionist/CashierReceipts";
-import CashierPaymentOption from "../pages/receptionist/CashierPaymentOption";
 import WorkSchedule from "../pages/common/WorkSchedule";
 import MyAppointments from "../pages/patient/MyAppointments";
 import AppointmentDetail from "../pages/patient/AppointmentDetail";
@@ -201,7 +200,6 @@ const ROLE_PAGES = {
         <Routes>
             <Route index element={<CashierPayments />} />
             <Route path=":patientId" element={<CashierPos />} />
-            <Route path=":patientId/plans/:planId/option" element={<CashierPaymentOption />} />
             <Route path="*" element={NOT_FOUND} />
         </Routes>
     ),

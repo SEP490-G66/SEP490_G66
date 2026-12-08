@@ -42,6 +42,17 @@ namespace OZE.Common.Constants
             public const string Due = "DUE";
         }
 
+        // Why a patient is on top of Thanh toán (Cần thu ngay), most pressing first
+        public static class UrgentReason
+        {
+            // Imaging ordered in a visit still going on: the film waits for the money
+            public const string Imaging = "IMAGING";
+            // A treatment session checked in or chosen today: it starts once paid
+            public const string Session = "SESSION";
+            // A visit or session finished today with money left
+            public const string Finished = "FINISHED";
+        }
+
         // In the order the status column picks the first one that applies
         public static class PatientStatus
         {
@@ -80,6 +91,10 @@ namespace OZE.Common.Constants
             TreatmentPlanConstants.InProgress,
             TreatmentPlanConstants.Completed
         };
+
+        // Status of an imaging order waiting for its money at the desk (prepay before imaging). The imaging module
+        // (ImagingRequestConstants) does not set it, so no order is in this status
+        public const string ImagingAwaitingPayment = "AwaitingPayment";
 
         // Used when Payment.DepositRate is missing or not a number
         public const decimal DefaultDepositRatePercent = 30m;

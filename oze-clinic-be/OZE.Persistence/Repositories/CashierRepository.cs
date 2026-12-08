@@ -22,9 +22,11 @@ namespace OZE.Persistence.Repositories
         {
             return _context.Patients
                 .AsNoTracking()
-                .Where(p => p.DeletedAt == null
+                .Where(p => p.DeletedAt == null && !p.IsProvisional
                     && (_context.TreatmentPlans.Any(t => t.PatientId == p.Id && CashierConstants.PlanStatuses.Contains(t.Status))
-                        || _context.Appointments.Any(a => a.PatientId == p.Id && a.Status == AppointmentConstants.CompletedStatus)))
+                        || _context.Appointments.Any(a => a.PatientId == p.Id && a.Status == AppointmentConstants.CompletedStatus)
+                        || _context.Invoices.Any(i => i.PatientId == p.Id && i.TreatmentPlanId == null && i.AppointmentId != null
+                            && i.PaymentStatus != InvoiceConstants.Cancelled && i.Items.Any(it => it.ImagingRequestId != null))))
                 .OrderBy(p => p.FullName)
                 .Select(p => new CashierPatientInfo { Id = p.Id, Code = p.PatientCode, Name = p.FullName, Phone = p.PhoneNumber })
                 .ToListAsync(cancellationToken);
@@ -60,7 +62,11 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .Include(a => a.ServiceItems)
                     .ThenInclude(s => s.Service)
-                .Where(a => ids.Contains(a.PatientId) && a.Status == AppointmentConstants.CompletedStatus)
+                // Finished visits, and visits still going on that have imaging to pay
+                .Where(a => ids.Contains(a.PatientId)
+                    && (a.Status == AppointmentConstants.CompletedStatus
+                        || _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
+                            && i.PaymentStatus != InvoiceConstants.Cancelled && i.Items.Any(it => it.ImagingRequestId != null))))
                 .ToListAsync(cancellationToken);
             var appointmentIds = appointments.Select(a => a.Id).ToList();
 
@@ -188,6 +194,7 @@ namespace OZE.Persistence.Repositories
         {
             List<CashierVisitServiceData> services;
             decimal amount;
+            var finished = appointment.Status == AppointmentConstants.CompletedStatus;
             if (invoice != null)
             {
                 services = invoice.Items
@@ -195,6 +202,14 @@ namespace OZE.Persistence.Repositories
                     .Select(i => new CashierVisitServiceData { Id = i.Id, Name = i.ServiceName, Amount = i.Amount })
                     .ToList();
                 amount = invoice.FinalAmount;
+
+                // An invoice opened for imaging during the visit gets the booked services once the visit is over
+                if (finished)
+                {
+                    var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessionServices.GetValueOrDefault(appointment.Id));
+                    services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = s.Id, Name = s.Service?.ServiceName ?? string.Empty, Amount = s.PriceAtBooking }));
+                    amount += missing.Sum(s => s.PriceAtBooking);
+                }
             }
             else
             {
@@ -224,6 +239,7 @@ namespace OZE.Persistence.Repositories
                     + "T" + time.ToString("HH:mm", CultureInfo.InvariantCulture),
                 InvoiceId = invoice?.Id,
                 Amount = amount,
+                Finished = finished,
                 Services = services
             };
         }
@@ -502,6 +518,101 @@ namespace OZE.Persistence.Repositories
                     throw;
                 }
             });
+        }
+
+        public Task<ImagingRequest?> GetTrackedImagingRequestAsync(long imagingRequestId, CancellationToken cancellationToken = default)
+        {
+            return _context.ImagingRequests
+                .Include(r => r.Examination)
+                    .ThenInclude(e => e.Appointment)
+                .Include(r => r.Examination)
+                    .ThenInclude(e => e.Patient)
+                .Include(r => r.Service)
+                .FirstOrDefaultAsync(r => r.Id == imagingRequestId, cancellationToken);
+        }
+
+        public Task<InvoiceItem?> GetTrackedImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default)
+        {
+            return _context.InvoiceItems
+                .Include(it => it.Invoice)
+                    .ThenInclude(i => i.Items)
+                .Include(it => it.Invoice)
+                    .ThenInclude(i => i.Payments)
+                .Include(it => it.Invoice)
+                    .ThenInclude(i => i.RefundAdjustmentRequests)
+                .AsSplitQuery()
+                .FirstOrDefaultAsync(it => it.ImagingRequestId == imagingRequestId
+                    && it.Invoice.PaymentStatus != InvoiceConstants.Cancelled, cancellationToken);
+        }
+
+        public Task<List<ImagingRequest>> GetTrackedAwaitingImagingAsync(int patientId, CancellationToken cancellationToken = default)
+        {
+            return _context.ImagingRequests
+                .Include(r => r.Examination)
+                    .ThenInclude(e => e.Appointment)
+                .Include(r => r.Examination)
+                    .ThenInclude(e => e.Patient)
+                .Where(r => r.Examination.PatientId == patientId && r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
+                .OrderBy(r => r.CreatedAt)
+                .ThenBy(r => r.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)
+            => FindSessionsWaitingAtDeskAsync(patientId, date, cancellationToken);
+
+        public Task<List<CashierWaitingSession>> GetAllSessionsWaitingAtDeskAsync(DateOnly date, CancellationToken cancellationToken = default)
+            => FindSessionsWaitingAtDeskAsync(null, date, cancellationToken);
+
+        private async Task<List<CashierWaitingSession>> FindSessionsWaitingAtDeskAsync(int? patientId, DateOnly date, CancellationToken cancellationToken)
+        {
+            var visits = await _context.Appointments
+                .AsNoTracking()
+                .Where(a => (patientId == null || a.PatientId == patientId)
+                    && a.AppointmentDate == date
+                    && a.Status == AppointmentConstants.CheckedInStatus
+                    && !a.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType && QueueConstants.ActiveStatuses.Contains(q.Status)))
+                .Select(a => new { a.Id, a.TreatmentPlanStageId })
+                .ToListAsync(cancellationToken);
+            if (visits.Count == 0)
+            {
+                return new List<CashierWaitingSession>();
+            }
+
+            var visitIds = visits.Select(v => v.Id).ToList();
+            var bookedStageIds = visits.Where(v => v.TreatmentPlanStageId.HasValue).Select(v => v.TreatmentPlanStageId!.Value).ToList();
+            var stages = await _context.TreatmentPlanStages
+                .AsNoTracking()
+                .Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled
+                    && (bookedStageIds.Contains(s.Id) || (s.AppointmentId != null && visitIds.Contains(s.AppointmentId.Value))))
+                .Select(s => new { s.Id, s.TreatmentPlanId, s.AppointmentId })
+                .ToListAsync(cancellationToken);
+
+            return visits
+                .Select(v => new
+                {
+                    v.Id,
+                    Stage = stages.FirstOrDefault(s => s.Id == v.TreatmentPlanStageId) ?? stages.FirstOrDefault(s => s.AppointmentId == v.Id)
+                })
+                .Where(x => x.Stage != null)
+                .Select(x => new CashierWaitingSession { AppointmentId = x.Id, PlanId = x.Stage!.TreatmentPlanId, StageId = x.Stage.Id })
+                .ToList();
+        }
+
+        public async Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default)
+        {
+            if (invoiceIds.Count == 0)
+            {
+                return new HashSet<long>();
+            }
+
+            var ids = await _context.InvoiceItems
+                .AsNoTracking()
+                .Where(it => it.ImagingRequestId != null && invoiceIds.Contains(it.InvoiceId))
+                .Select(it => it.InvoiceId)
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            return ids.ToHashSet();
         }
 
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)

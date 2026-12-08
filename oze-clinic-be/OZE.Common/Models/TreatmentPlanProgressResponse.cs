@@ -31,3 +31,21 @@ namespace OZE.Common.Models
         public List<TreatmentPlanStageResponse> Stages { get; set; } = new();
     }
 }
+
+namespace OZE.Common.Models
+{
+    // Body of "do the next session today": the examination going on
+    public class DoSessionTodayRequest
+    {
+        public long ExaminationId { get; set; }
+    }
+
+    public class DoSessionTodayResponse
+    {
+        public TreatmentPlanProgressResponse Plan { get; set; } = new();
+        // The session is not paid: the patient pays it at the desk and comes back to the doctor's queue
+        public bool AwaitingPayment { get; set; }
+        // What the patient pays for the session before it is done
+        public decimal Amount { get; set; }
+    }
+}

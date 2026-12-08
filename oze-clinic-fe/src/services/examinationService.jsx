@@ -43,6 +43,12 @@ const MESSAGES = [
     [/only IN_SERVICE|must be in service|not in service/i, "Bệnh nhân không còn trong phòng khám (có thể đang đi chụp X-quang)."],
     [/Cannot request imaging because the examination is/i, "Lượt khám đã kết thúc, không gửi chỉ định chụp được."],
     [/Please enter clinical indication/i, "Nhập mục đích chụp."],
+    [/Please choose an imaging service/i, "Chọn dịch vụ chụp."],
+    [/imaging service is not available/i, "Dịch vụ chụp này đã ngừng, chọn dịch vụ khác."],
+    [/Money was already taken for this imaging order/i, "Bệnh nhân đã trả tiền chỉ định chụp này. Hoàn tiền tại quầy trước rồi mới huỷ được."],
+    [/treatment session has not been paid/i, "Buổi điều trị này chưa được thanh toán. Bệnh nhân ra quầy trả tiền buổi này trước khi làm."],
+    [/A session is done today only during an examination/i, "Chỉ làm buổi điều trị hôm nay trong lượt khám đang diễn ra của bệnh nhân này."],
+    [/Only the next session of the plan/i, "Chỉ làm hôm nay được buổi kế tiếp của kế hoạch."],
     [/Please enter target area/i, "Nhập vùng hoặc răng cần chụp."],
     [/Tooth surfaces must be/i, "Mặt răng chỉ gồm M, O, D, B, L."],
     [/tooth condition/i, "Nhập tình trạng răng (tối đa 100 ký tự)."],
@@ -350,7 +356,7 @@ const shiftOf = (shifts) => {
 const toQueueItem = (item) => {
     const status = queueStatusByApi[item.status] ?? QUEUE_STATUS.WAITING;
     // A visit handed over from another room (item.note "Chuyển từ…") is resumed too, but it is not back from an X-ray
-    const badge = status === QUEUE_STATUS.WAITING ? (item.atImaging ? "AT_IMAGING" : item.isReturning && !item.note ? "RETURNED" : undefined) : undefined;
+    const badge = status === QUEUE_STATUS.WAITING ? (item.payingForImaging ? "PAYING_IMAGING" : item.atImaging ? "AT_IMAGING" : item.isReturning && !item.note ? "RETURNED" : undefined) : undefined;
     return {
         id: item.appointmentId,
         queueNumber: item.queueNumber,
@@ -358,6 +364,7 @@ const toQueueItem = (item) => {
         status,
         badge,
         atImaging: item.atImaging,
+        payingForImaging: Boolean(item.payingForImaging),
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
         // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
@@ -417,6 +424,7 @@ export const getExamWorkspace = () => loadWorkspace();
 export const callPatient = async (id) => {
     const item = itemOf(id);
     if (!item || item.status !== "WAITING") return failure("Bệnh nhân không còn trong hàng chờ.");
+    if (item.payingForImaging) return failure("Bệnh nhân đang ra quầy thanh toán tiền chụp, chưa gọi vào được.");
     if (item.atImaging) return failure("Bệnh nhân đang đi chụp X-quang, chưa gọi vào được.");
     return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/call`), `Đã gọi số ${item.queueNumber} · ${item.patientName} vào phòng khám.`);
 };
@@ -1055,6 +1063,25 @@ const sessionStage = (item, treatment) => {
     if (!plan || !stageId) return { error: "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch." };
     if (!["Approved", "InProgress"].includes(plan.status)) return { error: "Kế hoạch điều trị chưa được lưu. Quay lại bước Lập kế hoạch và bấm Lưu kế hoạch điều trị." };
     return { plan, stageId };
+};
+
+// Today's session already started in this visit (its stage in progress or done)
+export const isTodaySessionStarted = (sessionId) => ["InProgress", "Completed"].includes(state.stageStatus.get(state.stageIds.get(sessionId)));
+
+// "Thực hiện buổi này hôm nay" (POST stages/{id}/do-today): the session is done in this visit. Paid already: the doctor
+// goes on (data.awaitingPayment false). Not paid: the patient leaves the room for the desk and comes back to the queue,
+// without priority, once the session is paid (data: { awaitingPayment: true, amount }).
+export const doSessionToday = async (id, sessionId) => {
+    const item = itemOf(id);
+    if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
+    const { plan, stageId, error } = sessionStage(item, { sessionId });
+    if (error) return failure(error);
+    const response = translate(
+        await call(() => api.post(`/api/treatmentplans/${plan.id}/stages/${stageId}/do-today`, { examinationId: item.examinationId })),
+    );
+    if (!response.success) return response;
+    plan.status = response.data.plan?.status ?? plan.status;
+    return success({ awaitingPayment: response.data.awaitingPayment, amount: response.data.amount });
 };
 
 // Marks the stage in progress the first time something is saved for it (StartStage)

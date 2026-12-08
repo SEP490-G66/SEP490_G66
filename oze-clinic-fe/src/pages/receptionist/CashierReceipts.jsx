@@ -172,6 +172,7 @@ const CashierReceipts = () => {
             );
         }
         if (r.status !== RECEIPT_STATUS.CONFIRMED) return null;
+        if (r.locked) return <span className="text-caption text-muted">{T.LOCKED}</span>;
         if (r.shiftOpen) {
             return (
                 <button type="button" className="btn btn-secondary h-8 px-3 text-sm text-danger" disabled={!lock.open} onClick={() => setDialog({ kind: "void", receipt: r })}>

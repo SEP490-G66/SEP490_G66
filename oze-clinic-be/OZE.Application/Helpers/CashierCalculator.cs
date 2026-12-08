@@ -104,9 +104,11 @@ namespace OZE.Application.Helpers
         }
 
         // Where the money of a plan lands, period by period.
+        // Each session is paid before it is done (PERIOD lines on a session not finished pay its plan part); the extra part
+        // (phát sinh) is paid once it is done. FULL / DEPOSIT money only exists on plans paid that way before the per-session rule.
         // Pass 1: FULL money covers planAmount of every period by seq (finished or not), never the extra part.
-        // Pass 2, finished periods only, by seq: PERIOD lines, then the deposit; plan part first, then the extra part.
-        // On a FULL plan the PERIOD lines only pay the extra part (the plan part is paid through "Thu toàn bộ").
+        // Pass 2, by seq: PERIOD lines (plan part first, then the extra part of a finished session), then on finished
+        // sessions the deposit. On a FULL plan the PERIOD lines only pay the extra part (the plan part is paid through "Thu toàn bộ").
         private static (List<Row> Rows, decimal DepositUsed) Allocate(CashierPlanData plan, Totals totals)
         {
             var fullLeft = plan.Option == CashierConstants.Option.Full ? totals.Full : 0m;
@@ -145,6 +147,12 @@ namespace OZE.Application.Helpers
                     planDue -= depositPlan;
                     extraDue -= depositExtra;
                 }
+                else if (plan.Option != CashierConstants.Option.Full)
+                {
+                    // Paid ahead: the session is paid before the doctor does it
+                    paidPlan = Math.Min(totals.PeriodPaid.GetValueOrDefault(p.Id), planDue);
+                    planDue -= paidPlan;
+                }
 
                 rows.Add(new Row(p, cover, paidPlan, paidExtra, depositPlan, depositExtra, planDue, extraDue));
             }
@@ -152,9 +160,16 @@ namespace OZE.Application.Helpers
             return (rows, depositUsed);
         }
 
-        private static string PeriodStatusOf(bool finished, decimal due, bool isFull, decimal extraDue, decimal value, decimal ceiling, bool moneyIn)
+        private static string PeriodStatusOf(bool finished, bool isNext, decimal due, bool isFull, decimal extraDue, decimal value, decimal ceiling, bool moneyIn)
         {
-            if (!finished) return CashierConstants.PeriodStatus.NotYet;
+            if (!finished)
+            {
+                // A session not done yet: paid ahead, waiting for a transfer, to be paid now (the next one), or later
+                if (due == 0) return CashierConstants.PeriodStatus.Paid;
+                if (ceiling == 0) return CashierConstants.PeriodStatus.Pending;
+                if (!isNext) return CashierConstants.PeriodStatus.NotYet;
+                return moneyIn ? CashierConstants.PeriodStatus.Partial : CashierConstants.PeriodStatus.Due;
+            }
             if (due == 0) return CashierConstants.PeriodStatus.Paid;
             if (isFull && extraDue == 0) return CashierConstants.PeriodStatus.WaitFull;
             if (value > 0 && ceiling == 0) return CashierConstants.PeriodStatus.Pending;
@@ -171,6 +186,8 @@ namespace OZE.Application.Helpers
             var paidAlloc = Allocate(plan, paid);
             var heldAlloc = Allocate(plan, held);
             var pendingLines = lines.Where(l => l.PlanId == plan.Id && l.Status == CashierConstants.ReceiptStatus.Pending).ToList();
+            // The next session to do: the only one not done yet that may be paid (paid for the session about to be done)
+            var nextId = plan.Periods.Where(p => !p.Finished).OrderBy(p => p.Seq).Select(p => (long?)p.Id).FirstOrDefault();
 
             var periods = new List<PeriodView>();
             for (var i = 0; i < paidAlloc.Rows.Count; i++)
@@ -181,7 +198,8 @@ namespace OZE.Application.Helpers
                 var value = isFull ? row.ExtraDue : due;
                 var ceiling = Math.Max(0m, isFull ? heldRow.ExtraDue : heldRow.PlanDue + heldRow.ExtraDue);
                 var moneyIn = row.Cover > 0 || row.PaidPlan + row.PaidExtra > 0 || row.DepositPlan + row.DepositExtra > 0;
-                var collectable = plan.Option != null && row.Period.Finished && ceiling > 0;
+                var isNext = row.Period.Id == nextId;
+                var collectable = (row.Period.Finished || isNext) && ceiling > 0;
                 periods.Add(new PeriodView(
                     row.Period,
                     row.Cover,
@@ -192,7 +210,7 @@ namespace OZE.Application.Helpers
                     due,
                     ceiling,
                     collectable,
-                    PeriodStatusOf(row.Period.Finished, due, isFull, row.ExtraDue, value, ceiling, moneyIn)));
+                    PeriodStatusOf(row.Period.Finished, isNext, due, isFull, row.ExtraDue, value, ceiling, moneyIn)));
             }
 
             var finished = periods.Where(p => p.Period.Finished).ToList();
@@ -227,8 +245,7 @@ namespace OZE.Application.Helpers
             var hasCollectable = periods.Any(p => p.Collectable);
 
             var action = CashierConstants.Action.View;
-            if (plan.Option == null) action = CashierConstants.Action.Choose;
-            else if (isDeposit && depositToPay > 0) action = CashierConstants.Action.Deposit;
+            if (isDeposit && depositToPay > 0) action = CashierConstants.Action.Deposit;
             else if (isFull && fullCeiling > 0) action = CashierConstants.Action.Full;
             else if (hasCollectable) action = CashierConstants.Action.Collect;
 
@@ -294,7 +311,6 @@ namespace OZE.Application.Helpers
             DateOnly? lastVisit = visitDates.Count > 0 ? visitDates.Max() : null;
 
             var statuses = new List<string>();
-            if (account.Plans.Any(p => p.Option == null)) statuses.Add(CashierConstants.PatientStatus.Setup);
             if (owedHeld > 0) statuses.Add(CashierConstants.PatientStatus.Owed);
             if (pending > 0) statuses.Add(CashierConstants.PatientStatus.Pending);
             if (refundable > 0) statuses.Add(CashierConstants.PatientStatus.Refund);
@@ -361,7 +377,6 @@ namespace OZE.Application.Helpers
                 {
                     var plan = view.Plans.FirstOrDefault(p => p.Plan.Id == line.PlanId);
                     if (plan == null) return ErrorConstants.CashierMessage.WrongPatient;
-                    if (plan.Plan.Option == null) return ErrorConstants.CashierMessage.OptionNotChosen;
 
                     if (kind == CashierConstants.LineKind.Deposit)
                     {
@@ -404,6 +419,21 @@ namespace OZE.Application.Helpers
             return null;
         }
 
+        // The session is paid ahead: confirmed money covers its plan part (what it is estimated to cost). False when the plan
+        // or session is not one the cashier works on.
+        public static bool IsSessionPaid(CashierAccountResponse account, long planId, long stageId)
+        {
+            var plan = account.Plans.FirstOrDefault(p => p.Id == planId);
+            if (plan == null)
+            {
+                return false;
+            }
+
+            var view = ComputePlan(plan, LinesOf(account.Receipts));
+            var period = view.Periods.FirstOrDefault(p => p.Period.Id == stageId);
+            return period != null && period.PlanDue == 0;
+        }
+
         public static CashierPatientSummaryResponse ToSummary(CashierPatientInfo patient, PatientView view) => new()
         {
             Id = patient.Id,
@@ -420,6 +450,34 @@ namespace OZE.Application.Helpers
             Status = view.Statuses[0],
             Open = view.Open.ToList()
         };
+
+        public sealed record UrgentView(decimal Amount, IReadOnlyList<string> Reasons, IReadOnlyList<string> Keys);
+
+        // Cần thu ngay: what the patient at the desk must pay today. waitingStageIds are sessions checked in (or chosen
+        // today) that wait for their money before the patient goes back to the queue.
+        public static UrgentView? Urgent(PatientView view, IReadOnlySet<long> waitingStageIds, DateOnly today)
+        {
+            var reasons = new List<string>();
+            var keys = new List<string>();
+            var amount = 0m;
+            void Add(string reason, string key, decimal ceiling)
+            {
+                if (!reasons.Contains(reason)) reasons.Add(reason);
+                keys.Add(key);
+                amount += ceiling;
+            }
+
+            foreach (var v in view.Visits.Where(v => !v.Visit.Finished && v.Ceiling > 0))
+                Add(CashierConstants.UrgentReason.Imaging, $"visit:{v.Visit.Id}", v.Ceiling);
+            foreach (var p in view.Plans.SelectMany(p => p.Periods).Where(p => p.Collectable && !p.Period.Finished && waitingStageIds.Contains(p.Period.Id)))
+                Add(CashierConstants.UrgentReason.Session, $"period:{p.Period.Id}", p.Ceiling);
+            foreach (var v in view.Visits.Where(v => v.Visit.Finished && v.Date == today && v.Ceiling > 0))
+                Add(CashierConstants.UrgentReason.Finished, $"visit:{v.Visit.Id}", v.Ceiling);
+            foreach (var p in view.Plans.SelectMany(p => p.Periods).Where(p => p.Collectable && p.Period.Finished && p.Period.Date == today))
+                Add(CashierConstants.UrgentReason.Finished, $"period:{p.Period.Id}", p.Ceiling);
+
+            return keys.Count == 0 ? null : new UrgentView(amount, reasons, keys);
+        }
 
         public static CashierDebtItemResponse ToDebtItem(CashierPatientInfo patient, PatientView view, DateOnly today) => new()
         {

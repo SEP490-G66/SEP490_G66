@@ -78,7 +78,7 @@ const DoctorQueueSection = ({ queue, roomName, loading, nextId, calling, onCall 
                                         <td data-label="Trạng thái">
                                             <span className="flex flex-wrap gap-1">
                                                 <span className={`badge ${badge}`}>{label}</span>
-                                                {row.atImaging && <span className="badge badge-warning">Đi chụp X-quang</span>}
+                                                {row.atImaging && <span className="badge badge-warning">{row.payingForImaging ? "Chờ thanh toán chụp" : "Đi chụp X-quang"}</span>}
                                             </span>
                                         </td>
                                         <td data-actions className="text-right">

@@ -32,6 +32,11 @@ namespace OZE.Application.Interfaces
         // Stops tracking an entry whose row was already updated in the database, so a later save leaves it alone
         void Detach(QueueEntry entry);
         // Value of a SystemConfigurations key, null when the key is missing
+        // Visits with an imaging order waiting to be paid at the desk (the patient is away from the doctor's room)
+        // Visits among these with an X-ray already taken (the patient comes back from the imaging room)
+        Task<HashSet<long>> GetAppointmentsWithImagingTakenAsync(IReadOnlyCollection<long> appointmentIds, CancellationToken cancellationToken = default);
+
+        Task<HashSet<long>> GetAppointmentsAwaitingImagingPaymentAsync(CancellationToken cancellationToken = default);
         Task<string?> GetConfigValueAsync(string configKey, CancellationToken cancellationToken = default);
     }
 }

@@ -17,6 +17,7 @@ namespace OZE.Application.Services
         private readonly IServiceRepository _serviceRepository;
         private readonly INotificationService? _notifications;
         private readonly ICashierService? _cashier;
+        private readonly IQueueService? _queueService;
 
         public TreatmentPlanService(
             ITreatmentPlanRepository treatmentPlanRepository,
@@ -24,8 +25,10 @@ namespace OZE.Application.Services
             IMedicalRecordRepository medicalRecordRepository,
             IServiceRepository serviceRepository,
             INotificationService? notifications = null,
-            ICashierService? cashier = null)
+            ICashierService? cashier = null,
+            IQueueService? queueService = null)
         {
+            _queueService = queueService;
             _treatmentPlanRepository = treatmentPlanRepository;
             _staffRepository = staffRepository;
             _medicalRecordRepository = medicalRecordRepository;
@@ -679,6 +682,7 @@ namespace OZE.Application.Services
                 && s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
                 && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
             ConditionGuard.ThrowIf(earlierStageOpen, ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
+            await EnsurePaidAsync(plan, stage, cancellationToken);
 
             var now = ClinicClock.UtcNow;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.InProgress;
@@ -692,6 +696,89 @@ namespace OZE.Application.Services
 
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
             return ToProgressResponse(plan);
+        }
+
+        // Each session is paid before it is done (its estimate; what it costs over that is paid after)
+        private async Task EnsurePaidAsync(TreatmentPlan plan, TreatmentPlanStage stage, CancellationToken cancellationToken)
+        {
+            if (_cashier == null)
+            {
+                return;
+            }
+
+            var paid = await _cashier.IsSessionPaidAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
+            ConditionGuard.Ensure(paid, ErrorConstants.TreatmentPlanMessage.SessionNotPaid);
+        }
+
+        // The patient chose to have the next session done now, in the examination going on. Paid already: the doctor goes
+        // on. Not paid: the patient leaves the doctor's queue for the desk, the doctor is free for other patients, and the
+        // patient comes back to the queue (no priority) once the session is paid.
+        public async Task<DoSessionTodayResponse> DoSessionTodayAsync(
+            long treatmentPlanId,
+            long stageId,
+            DoSessionTodayRequest request,
+            string userId,
+            CancellationToken cancellationToken = default)
+        {
+            var plan = await _treatmentPlanRepository.GetTrackedByIdWithStagesAsync(treatmentPlanId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(plan != null, ErrorConstants.TreatmentPlanMessage.PlanNotFound);
+            var doctor = await EnsureAccessAsync(userId, plan!);
+
+            var stage = plan!.Stages.FirstOrDefault(s => s.Id == stageId);
+            ConditionGuard.Ensure<NotFoundException>(stage != null, ErrorConstants.TreatmentPlanMessage.StageNotFound);
+            ConditionGuard.Ensure(
+                plan.Status == TreatmentPlanConstants.Approved || plan.Status == TreatmentPlanConstants.InProgress,
+                ErrorConstants.TreatmentPlanMessage.PlanNotApproved);
+            ConditionGuard.Ensure(
+                stage!.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled,
+                ErrorConstants.TreatmentPlanMessage.StageNotScheduled);
+            var next = plan.Stages
+                .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
+                    && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
+                .OrderBy(s => s.StageNumber)
+                .FirstOrDefault();
+            ConditionGuard.Ensure(next?.Id == stage.Id, ErrorConstants.TreatmentPlanMessage.SessionNotNext);
+
+            var examination = await _treatmentPlanRepository.GetExaminationWithVisitAsync(request.ExaminationId, cancellationToken);
+            ConditionGuard.Ensure(
+                examination != null
+                    && examination.DoctorId == doctor.Id
+                    && examination.PatientId == plan.PatientId
+                    && examination.ExaminationStatus == ExaminationConstants.InProgress
+                    && examination.Appointment != null,
+                ErrorConstants.TreatmentPlanMessage.SessionTodayNeedsExamination);
+
+            // The visit the session is done in: the cashier does not collect its service again with the visit
+            var now = ClinicClock.UtcNow;
+            stage.AppointmentId = examination!.AppointmentId;
+            stage.UpdatedAt = now;
+
+            var paid = _cashier == null || await _cashier.IsSessionPaidAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
+            if (!paid)
+            {
+                // Sent to the desk; back in the queue once paid, as a session visit (no priority)
+                var appointment = examination.Appointment!;
+                appointment.Status = AppointmentConstants.CheckedInStatus;
+                appointment.TreatmentPlanStageId ??= stage.Id;
+                appointment.UpdatedAt = now;
+            }
+
+            await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
+            if (!paid && _queueService != null)
+            {
+                await _queueService.UpdateStatusAsync(examination.AppointmentId, QueueConstants.ExaminationType, QueueConstants.Cancelled, cancellationToken);
+            }
+            if (!paid)
+            {
+                await _cashier!.NotifyPatientAtDeskAsync(plan.PatientId, cancellationToken);
+            }
+
+            return new DoSessionTodayResponse
+            {
+                Plan = ToProgressResponse(plan),
+                AwaitingPayment = !paid,
+                Amount = stage.EstimatedCost
+            };
         }
 
         public async Task<TreatmentPlanProgressResponse> UpdateStageAsync(
@@ -908,6 +995,10 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 stage!.StageStatus != TreatmentPlanConstants.StageStatus.Completed,
                 ErrorConstants.TreatmentPlanMessage.StageAlreadyCompleted);
+            if (stage.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled)
+            {
+                await EnsurePaidAsync(plan, stage, cancellationToken);
+            }
 
             var notes = Clean(request.Notes) ?? stage.Notes;
             var actualCost = request.ActualCost ?? stage.ActualCost ?? stage.EstimatedCost;

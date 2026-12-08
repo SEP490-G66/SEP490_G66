@@ -351,6 +351,7 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
     [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
     // Display only (still waiting): sent for an X-ray, or back from it with the visit still open
+    PAYING_IMAGING: { label: "Chờ thanh toán chụp", badge: "badge-warning" },
     AT_IMAGING: { label: "Chờ chụp chiếu", badge: "badge-warning" },
     RETURNED: { label: "Chụp xong · khám tiếp", badge: "badge-info" },
 };
@@ -451,6 +452,7 @@ export const EXAM_TOOTH_SURFACES = [
 
 // X-ray order statuses: sent to the technician, image taken, image reviewed by the doctor.
 export const XRAY_STATUS = {
+    awaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     requested: { label: "Chờ chụp", badge: "badge-neutral" },
     captured: { label: "Chờ đọc kết quả", badge: "badge-info" },
     reviewed: { label: "Đã xem", badge: "badge-success" },
@@ -1426,9 +1428,11 @@ export const FOLLOW_UP_TEXT = {
 export const APPOINTMENT_ERROR_TEXT = [
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
-    ["confirmed at least 1 hour before", "Đã quá hạn xác nhận (trước giờ khám 1 tiếng). Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
+    ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
     ["too far in advance", "Ngày hẹn vượt quá thời gian mở lịch."],
     ["date cannot be in the past", "Ngày hẹn đã qua."],
+    ["already belongs to a patient record", "Lượt khám này đã có hồ sơ bệnh nhân, không gắn sang hồ sơ khác được."],
+    ["already has an appointment at this time", "Bệnh nhân đã có lịch hẹn khác trùng giờ này. Vui lòng chọn giờ khác."],
     ["not finished", "Bệnh nhân đang có một lịch hẹn chưa xong nên không đặt thêm được."],
     ["undergoing a treatment plan", "Bệnh nhân đang thực hiện kế hoạch điều trị. Đặt lịch cho buổi tiếp theo của kế hoạch, hoặc huỷ kế hoạch trước khi đặt lịch khám mới."],
     ["follow-up appointment has already been scheduled", "Lượt khám này đã có lịch tái khám. Vui lòng tải lại danh sách."],
@@ -1525,6 +1529,23 @@ export const SCHEDULE_TEXT = {
     LOAD_ERROR: "Không tải được lịch hẹn của tuần này.",
     RETRY: "Thử lại",
     BOOKED: (name, day, time, room) => `Đã đặt lịch cho ${name}: ${day} ${time}${room ? `, ${room}` : ""}`,
+};
+
+export const PATIENT_LINK_TEXT = {
+    TITLE: "Xác định hồ sơ bệnh nhân",
+    DESCRIPTION: (name, phone) => `${name} đặt lịch không có tài khoản${phone ? ` (SĐT ${phone})` : ""}. Chọn hồ sơ của lượt khám này.`,
+    LOADING: "Đang tìm hồ sơ cùng số điện thoại…",
+    LOAD_ERROR: "Không tải được danh sách hồ sơ cùng số điện thoại.",
+    PICK: "Hồ sơ cùng số điện thoại",
+    NONE_FOUND: "Chưa có hồ sơ nào cùng số điện thoại",
+    SAME_NAME: "Cùng tên",
+    BORN: (date) => `Sinh ${date}`,
+    HAS_ACCOUNT: "Có tài khoản",
+    CREATE_NEW: (name) => `Tạo hồ sơ mới cho ${name}`,
+    CREATE_NEW_HINT: "Bệnh nhân mới đến lần đầu; hồ sơ được lập từ thông tin lúc đặt lịch.",
+    SUBMIT: "Tiếp tục check-in",
+    CLOSE: "Đóng",
+    PROVISIONAL: "Hồ sơ tạm",
 };
 
 export const CHECK_IN_TEXT = {
@@ -2240,6 +2261,8 @@ export const CASHIER_POS_TEXT = {
     VOID: "Huỷ phiếu",
     REPORT: "Báo sai sót",
     WAIT_MANAGER: "Chờ quản lý xử lý",
+    // A receipt paying a treatment session or an X-ray let the patient through: set right by a refund, never voided
+    LOCKED: "Sai sót xử lý bằng hoàn tiền",
     CONFIRM_TITLE: (code) => `Xác nhận chuyển khoản ${code}`,
     MUST_MATCH: "Số tiền phải khớp",
     BANK_CODE: "Mã giao dịch ngân hàng",
@@ -2327,6 +2350,9 @@ export const CASHIER_TEXT = {
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
     ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết" },
+    // Patients at the desk now (CashierConstants.UrgentReason), always on top of the list
+    URGENT: "Cần thu ngay",
+    URGENT_REASON: { IMAGING: "Chỉ định chụp", SESSION: "Buổi điều trị", FINISHED: "Vừa khám xong" },
     PAGINATION: "Phân trang danh sách thanh toán",
     COUNT: (range, total) => ["Hiển thị ", range, " trên ", total, " bệnh nhân"],
     PAGE_SIZE_LABEL: "Số dòng mỗi trang",
@@ -2498,6 +2524,7 @@ export const CASHIER_TEXT = {
         SHIFT_OF_RECEIPT_CLOSED: "Ca thu phiếu này đã đóng. Hãy báo quản lý.",
         SHIFT_OF_RECEIPT_OPEN: "Ca thu phiếu này còn mở. Hãy huỷ phiếu.",
         ALREADY_REPORTED: "Phiếu này đã được báo quản lý.",
+        RECEIPT_LOCKED: "Phiếu thu tiền buổi điều trị hoặc tiền chụp không huỷ hay báo sai sót được. Sai sót xử lý bằng hoàn tiền.",
         NO_PATIENT: "Không tìm thấy bệnh nhân.",
         NO_PLAN: "Không tìm thấy kế hoạch điều trị.",
         NO_RECEIPT: "Không tìm thấy phiếu thu.",
