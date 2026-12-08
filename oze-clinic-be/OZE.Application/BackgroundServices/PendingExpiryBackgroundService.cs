@@ -3,6 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using OZE.Application.Helpers;
 using OZE.Application.Interfaces;
+using OZE.Application.Services;
 using OZE.Common.Constants;
 using OZE.Common.Models;
 
@@ -60,7 +61,9 @@ namespace OZE.Application.BackgroundServices
             var audit = scope.ServiceProvider.GetRequiredService<IAuditLogService>();
             var notifications = scope.ServiceProvider.GetService<INotificationService>();
 
-            var cutoff = ClinicClock.Now.AddHours(AppointmentConstants.ConfirmCutoffHours);
+            var cutoffHours = AppointmentService.ConfirmCutoffHoursOf(
+                await appointments.GetConfigValueAsync(ConfigKeyConstants.BookingConfirmCutoffHours));
+            var cutoff = ClinicClock.Now.AddHours(cutoffHours);
             var expired = await appointments.CancelUnconfirmedAsync(cutoff, AppointmentConstants.ExpiredReason, cancellationToken);
             foreach (var appointment in expired)
             {
@@ -74,7 +77,7 @@ namespace OZE.Application.BackgroundServices
                 try
                 {
                     var message = string.Format(NotificationConstants.Text.AppointmentExpiredMessage,
-                        appointment.TimeSlotStart?.ToString("HH:mm") ?? string.Empty, appointment.AppointmentDate.ToString("dd/MM/yyyy"));
+                        appointment.TimeSlotStart?.ToString("HH:mm") ?? string.Empty, appointment.AppointmentDate.ToString("dd/MM/yyyy"), cutoffHours);
                     await notifications.NotifyPatientAsync(appointment.PatientId,
                         new NotificationContent(NotificationConstants.Text.AppointmentExpiredTitle, message,
                             NotificationConstants.Reference.Appointment, appointment.Id.ToString()),

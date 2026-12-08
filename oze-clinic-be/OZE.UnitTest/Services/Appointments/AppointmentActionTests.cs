@@ -177,6 +177,19 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
 
+        // UTCID09 (A): the new time overlaps another appointment of the same patient (a plan session, say)
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientBusyAtNewTime()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
+            _appointmentRepoMock.Setup(r => r.HasPatientOverlapAsync(_patient.Id, NewDate, new TimeOnly(10, 0), new TimeOnly(10, 30), Id)).ReturnsAsync(true);
+
+            var act = () => _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(10, 0)), null);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientTimeOverlap);
+            appointment.AppointmentDate.Should().Be(Today.AddDays(5));
+        }
+
         // UTCID03 (N): staff move a booking; it is CONFIRMED at once
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldConfirm_WhenStaffReschedules()
@@ -322,6 +335,66 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Priority.Should().Be(PriorityConstants.Normal);
             appointment.CheckInAt.Should().NotBeNull();
             result.RoomId.Should().Be(RoomId);
+        }
+
+        // UTCID11 (N): a booking without an account, nothing picked: the provisional record becomes a real one with a real code
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldMakeProvisionalRecordReal_WhenNoLinkGiven()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
+            _patient.IsProvisional = true;
+            _patient.PatientCode = "TAM-261129-000001";
+
+            var result = await _service.CheckInAppointmentAsync(Id, null);
+
+            _patient.IsProvisional.Should().BeFalse();
+            _patient.PatientCode.Should().StartWith("BN-");
+            appointment.PatientId.Should().Be(_patient.Id);
+            result.PatientProvisional.Should().BeFalse();
+        }
+
+        // UTCID12 (N): the receptionist links the visit to the existing record; the provisional one is removed
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldLinkToExistingRecord_AndRemoveProvisional()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
+            _patient.IsProvisional = true;
+            var real = new Patient { Id = 900, PatientCode = "BN-200101-000900", FullName = "Nguyen Van A" };
+            _appointmentRepoMock.Setup(r => r.GetPatientByIdAsync(900)).ReturnsAsync(real);
+
+            await _service.CheckInAppointmentAsync(Id, new CheckInRequest { LinkPatientId = 900 });
+
+            appointment.PatientId.Should().Be(900);
+            appointment.Patient.Should().BeSameAs(real);
+            _patient.DeletedAt.Should().NotBeNull();
+            appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+        }
+
+        // UTCID13 (A): the existing record already has another open visit
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldThrow_WhenLinkedRecordHasOpenVisit()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
+            _patient.IsProvisional = true;
+            _appointmentRepoMock.Setup(r => r.GetPatientByIdAsync(900)).ReturnsAsync(new Patient { Id = 900, PatientCode = "BN-1" });
+            _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(900, Id)).ReturnsAsync(true);
+
+            var act = () => _service.CheckInAppointmentAsync(Id, new CheckInRequest { LinkPatientId = 900 });
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            _patient.IsProvisional.Should().BeTrue();
+        }
+
+        // UTCID14 (A): a visit of a real record cannot be moved to another record at check-in
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldThrow_WhenLinkingRealRecord()
+        {
+            Existing(AppointmentConstants.ConfirmedStatus, Today, Passed);
+
+            var act = () => _service.CheckInAppointmentAsync(Id, new CheckInRequest { LinkPatientId = 900 });
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientNotProvisional);
         }
 
         // UTCID02 (N): an urgent patient with a reason

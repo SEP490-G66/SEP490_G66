@@ -14,5 +14,9 @@ namespace OZE.Common.Models
 
         // Another doctor working today, when the booked one cannot see the patient; null keeps the booked doctor
         public int? DoctorId { get; set; }
+
+        // Only for a booking made without an account (provisional record): the existing record the visit belongs to.
+        // Null makes the provisional record a real one.
+        public int? LinkPatientId { get; set; }
     }
 }

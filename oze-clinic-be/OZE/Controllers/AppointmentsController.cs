@@ -281,6 +281,19 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Existing patient records with the phone of a booking made without an account, to link at check-in.
+        /// </summary>
+        [HttpGet("{id:long}/link-candidates")]
+        [Authorize(Roles = $"{RoleConstants.ReceptionistRole},{RoleConstants.ClinicManagerRole}")]
+        public async Task<ActionResult<ApiResponse<List<PatientLinkCandidateResponse>>>> GetLinkCandidatesAsync(
+            [FromRoute] long id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _appointmentService.GetLinkCandidatesAsync(id, cancellationToken);
+            return Ok(ApiResponse<List<PatientLinkCandidateResponse>>.SuccessResult(result, "Link candidates retrieved successfully"));
+        }
+
+        /// <summary>
         /// Changes the waiting-list priority of a patient who is checked in and still waiting.
         /// </summary>
         [HttpPost("{id:long}/priority")]

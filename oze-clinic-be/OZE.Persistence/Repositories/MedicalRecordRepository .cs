@@ -77,7 +77,7 @@ namespace OZE.Persistence.Repositories
             var statuses = MedicalRecordConstants.AccessAppointmentStatuses;
             var query = _context.Patients
                 .AsNoTracking()
-                .Where(p => p.DeletedAt == null
+                .Where(p => p.DeletedAt == null && !p.IsProvisional
                     && (_context.Examinations.Any(e => e.PatientId == p.Id && e.DoctorId == doctorId)
                         || _context.Appointments.Any(a => a.PatientId == p.Id && a.DoctorId == doctorId && statuses.Contains(a.Status))));
 

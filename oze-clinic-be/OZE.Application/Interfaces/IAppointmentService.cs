@@ -41,6 +41,7 @@ namespace OZE.Application.Interfaces
         Task<AppointmentResponse> ConfirmAppointmentAsync(long id, CancellationToken cancellationToken = default);
         // request is optional: without it the patient is checked in with normal priority
         Task<AppointmentResponse> CheckInAppointmentAsync(long id, CheckInRequest? request, CancellationToken cancellationToken = default);
+        Task<List<PatientLinkCandidateResponse>> GetLinkCandidatesAsync(long appointmentId, CancellationToken cancellationToken = default);
 
         // Today's patients the front desk has to deal with because their doctor ended the shift: the ones waiting in the clinic
         // and the ones booked for a time that is still to come

@@ -16,6 +16,8 @@ namespace OZE.Common.Models
         public DateOnly? PatientDateOfBirth { get; set; }
         public string? PatientAddress { get; set; }
         public string? PatientEmail { get; set; }
+        // Booked without an account: the record is provisional until check-in
+        public bool PatientProvisional { get; set; }
         public int? DoctorId { get; set; }
         public string? DoctorName { get; set; }
         // The kind of room the services need (RoomTypeConstants); only a doctor with a shift in such a room can take the patient

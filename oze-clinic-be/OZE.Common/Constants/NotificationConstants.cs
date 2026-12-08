@@ -35,7 +35,7 @@ namespace OZE.Common.Constants
         {
             // Patient
             public const string AppointmentExpiredTitle = "Lịch hẹn đã bị hủy do quá hạn xác nhận";
-            public const string AppointmentExpiredMessage = "Lịch hẹn lúc {0} ngày {1} chưa được phòng khám xác nhận trước giờ khám 1 tiếng nên đã bị hủy. Vui lòng đặt lịch khác hoặc liên hệ phòng khám.";
+            public const string AppointmentExpiredMessage = "Lịch hẹn lúc {0} ngày {1} chưa được phòng khám xác nhận trước giờ khám {2} tiếng nên đã bị hủy. Vui lòng đặt lịch khác hoặc liên hệ phòng khám.";
             public const string AppointmentConfirmedTitle = "Lịch hẹn đã được xác nhận";
             public const string AppointmentConfirmedMessage = "Lịch hẹn của bạn lúc {0} ngày {1} đã được phòng khám xác nhận.";
             public const string AppointmentBookedByClinicTitle = "Phòng khám đã đặt lịch cho bạn";

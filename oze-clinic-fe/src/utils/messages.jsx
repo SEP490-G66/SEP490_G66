@@ -1428,9 +1428,11 @@ export const FOLLOW_UP_TEXT = {
 export const APPOINTMENT_ERROR_TEXT = [
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
-    ["confirmed at least 1 hour before", "Đã quá hạn xác nhận (trước giờ khám 1 tiếng). Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
+    ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
     ["too far in advance", "Ngày hẹn vượt quá thời gian mở lịch."],
     ["date cannot be in the past", "Ngày hẹn đã qua."],
+    ["already belongs to a patient record", "Lượt khám này đã có hồ sơ bệnh nhân, không gắn sang hồ sơ khác được."],
+    ["already has an appointment at this time", "Bệnh nhân đã có lịch hẹn khác trùng giờ này. Vui lòng chọn giờ khác."],
     ["not finished", "Bệnh nhân đang có một lịch hẹn chưa xong nên không đặt thêm được."],
     ["undergoing a treatment plan", "Bệnh nhân đang thực hiện kế hoạch điều trị. Đặt lịch cho buổi tiếp theo của kế hoạch, hoặc huỷ kế hoạch trước khi đặt lịch khám mới."],
     ["follow-up appointment has already been scheduled", "Lượt khám này đã có lịch tái khám. Vui lòng tải lại danh sách."],
@@ -1527,6 +1529,23 @@ export const SCHEDULE_TEXT = {
     LOAD_ERROR: "Không tải được lịch hẹn của tuần này.",
     RETRY: "Thử lại",
     BOOKED: (name, day, time, room) => `Đã đặt lịch cho ${name}: ${day} ${time}${room ? `, ${room}` : ""}`,
+};
+
+export const PATIENT_LINK_TEXT = {
+    TITLE: "Xác định hồ sơ bệnh nhân",
+    DESCRIPTION: (name, phone) => `${name} đặt lịch không có tài khoản${phone ? ` (SĐT ${phone})` : ""}. Chọn hồ sơ của lượt khám này.`,
+    LOADING: "Đang tìm hồ sơ cùng số điện thoại…",
+    LOAD_ERROR: "Không tải được danh sách hồ sơ cùng số điện thoại.",
+    PICK: "Hồ sơ cùng số điện thoại",
+    NONE_FOUND: "Chưa có hồ sơ nào cùng số điện thoại",
+    SAME_NAME: "Cùng tên",
+    BORN: (date) => `Sinh ${date}`,
+    HAS_ACCOUNT: "Có tài khoản",
+    CREATE_NEW: (name) => `Tạo hồ sơ mới cho ${name}`,
+    CREATE_NEW_HINT: "Bệnh nhân mới đến lần đầu; hồ sơ được lập từ thông tin lúc đặt lịch.",
+    SUBMIT: "Tiếp tục check-in",
+    CLOSE: "Đóng",
+    PROVISIONAL: "Hồ sơ tạm",
 };
 
 export const CHECK_IN_TEXT = {

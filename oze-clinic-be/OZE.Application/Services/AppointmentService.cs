@@ -158,36 +158,17 @@ namespace OZE.Application.Services
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 request.DoctorId, request.Note, null, async () =>
                 {
-                    // AC6: reuse the walk-in record of this phone, or create a new one
-                    var patients = await _registrationRepository.FindUnlinkedPatientsByPhoneAsync(phoneVariants);
-                    ConditionGuard.ThrowIf(patients.Count > 1, ErrorConstants.AuthMessage.MultiplePatientRecords);
-
-                    var patient = patients.FirstOrDefault();
-                    if (patient == null)
+                    // No account: the booking gets a provisional record of its own (nothing is merged by phone, which
+                    // relatives may share); the receptionist links it or makes it a real record at check-in
+                    return await CreateProvisionalPatientAsync(phoneVariants, new Patient
                     {
-                        patient = new Patient
-                        {
-                            PatientCode = PatientCodeHelper.Generate(),
-                            FullName = request.FullName.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-                    else
-                    {
-                        // A walk-in record of this phone: what it is missing is filled in, what it has is kept
-                        patient.Email ??= email;
-                        patient.Gender ??= gender;
-                        patient.DateOfBirth ??= request.DateOfBirth;
-                        patient.Address ??= address;
-                    }
-
-                    return patient;
+                        FullName = request.FullName.Trim(),
+                        PhoneNumber = phone,
+                        Email = email,
+                        Gender = gender,
+                        DateOfBirth = request.DateOfBirth,
+                        Address = address
+                    });
                 });
 
             await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: false);
@@ -279,26 +260,17 @@ namespace OZE.Application.Services
                         return linked!;
                     }
 
-                    var patients = await _registrationRepository.FindUnlinkedPatientsByPhoneAsync(variants);
-                    ConditionGuard.ThrowIf(patients.Count > 1, ErrorConstants.AuthMessage.MultiplePatientRecords);
-                    var patient = patients.FirstOrDefault();
-                    if (patient == null)
+                    // No account and no record picked: a provisional record, made real at check-in like an online booking
+                    // (a known patient is booked by picking the record, PatientId)
+                    return await CreateProvisionalPatientAsync(variants, new Patient
                     {
-                        patient = new Patient
-                        {
-                            PatientCode = PatientCodeHelper.Generate(),
-                            FullName = request.FullName!.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-
-                    return patient;
+                        FullName = request.FullName!.Trim(),
+                        PhoneNumber = phone,
+                        Email = email,
+                        Gender = gender,
+                        DateOfBirth = request.DateOfBirth,
+                        Address = address
+                    });
                 }, initialStatus: AppointmentConstants.ConfirmedStatus, treatmentPlanStageId: stage?.Id);
 
             await SendBookingEmailAsync(appointment, patient.Email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
@@ -310,6 +282,25 @@ namespace OZE.Application.Services
             return response;
         }
 
+
+        // A booking without an account gets its own provisional record. The same person (same phone, same name) cannot
+        // hold two open bookings: one still unfinished on a provisional or walk-in record of the phone blocks a new one.
+        private async Task<Patient> CreateProvisionalPatientAsync(IReadOnlyCollection<string> phoneVariants, Patient details)
+        {
+            var samePhone = (await _registrationRepository.FindProvisionalPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>())
+                .Concat(await _registrationRepository.FindUnlinkedPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>());
+            foreach (var same in samePhone.Where(p => StringHelper.SameName(p.FullName, details.FullName)))
+            {
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(same.Id),
+                    ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+            }
+
+            details.PatientCode = PatientCodeHelper.GenerateProvisional();
+            details.IsProvisional = true;
+            details.CreatedAt = ClinicClock.UtcNow;
+            await _appointmentRepository.AddPatientAsync(details);
+            return details;
+        }
 
         // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen);
         // the front desk cannot give it to another doctor. Any other booking keeps the doctor that was asked for.
@@ -731,6 +722,12 @@ namespace OZE.Application.Services
             return value;
         }
 
+        // Admin setting; a missing or bad value falls back to the old fixed 1 hour
+        public static int ConfirmCutoffHoursOf(string? value)
+        {
+            return int.TryParse(value, out var hours) && hours >= 0 ? hours : AppointmentConstants.DefaultConfirmCutoffHours;
+        }
+
         private async Task<string> GetStringConfigAsync(string configKey)
         {
             var value = await GetConfigValueAsync(configKey);
@@ -757,6 +754,7 @@ namespace OZE.Application.Services
                 Id = appointment.Id,
                 PatientId = patient.Id,
                 PatientCode = patient.PatientCode,
+                PatientProvisional = patient.IsProvisional,
                 PatientName = patient.FullName,
                 PatientPhoneNumber = PhoneNumberHelper.Mask(patient.PhoneNumber ?? string.Empty),
                 DoctorId = slot.DoctorId,
@@ -1007,6 +1005,11 @@ namespace OZE.Application.Services
                     : candidates.FirstOrDefault(c => c.DoctorId == appointment.DoctorId)
                         ?? await PickLeastBusyAsync(candidates, date);
 
+                // The patient cannot be in two places at once: the new time must not overlap another of their own
+                // appointments (a session of their plan included); relatives are separate patients and are not counted
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasPatientOverlapAsync(appointment.PatientId, date, slot.SlotStart, slot.SlotEnd, appointment.Id),
+                    ErrorConstants.AppointmentMessage.PatientTimeOverlap);
+
                 appointment.AppointmentDate = date;
                 appointment.TimeSlotStart = slot.SlotStart;
                 appointment.TimeSlotEnd = slot.SlotEnd;
@@ -1102,9 +1105,11 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
 
             ConditionGuard.ThrowIf(appointment!.Status != AppointmentConstants.PendingStatus, ErrorConstants.AppointmentMessage.OnlyPendingCanBeConfirmed);
-            // The desk confirms an online booking at least 1 hour before its time; later ones are cancelled by PendingExpiryBackgroundService
+            // The desk confirms an online booking at least ConfirmCutoffHours before its time; later ones are cancelled by PendingExpiryBackgroundService
             var visitAt = appointment.AppointmentDate.ToDateTime(appointment.TimeSlotStart ?? TimeOnly.MinValue);
-            ConditionGuard.ThrowIf(ClinicClock.Now > visitAt.AddHours(-AppointmentConstants.ConfirmCutoffHours), ErrorConstants.AppointmentMessage.ConfirmTooLate);
+            var cutoffHours = ConfirmCutoffHoursOf(await GetConfigValueAsync(ConfigKeyConstants.BookingConfirmCutoffHours));
+            ConditionGuard.ThrowIf(ClinicClock.Now > visitAt.AddHours(-cutoffHours),
+                string.Format(ErrorConstants.AppointmentMessage.ConfirmTooLate, cutoffHours));
 
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.ConfirmedStatus;
@@ -1163,6 +1168,9 @@ namespace OZE.Application.Services
                 room = await FindDoctorRoomAsync(appointment);
             }
 
+            // Booked without an account: the receptionist decides whose record this visit is
+            var provisionalChange = await ResolveProvisionalPatientAsync(appointment, request?.LinkPatientId);
+
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.CheckedInStatus;
             appointment.Priority = priority;
@@ -1179,6 +1187,11 @@ namespace OZE.Application.Services
 
             await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 new { Status = oldStatus }, new { appointment.Status, appointment.Priority }, request?.Reason?.Trim());
+            if (provisionalChange != null)
+            {
+                await _auditLogService.LogAsync(AuditConstants.AppointmentPatientResolved, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                    provisionalChange.Value.Before, provisionalChange.Value.After);
+            }
             if (doctorChanged)
             {
                 await _auditLogService.LogAsync(AuditConstants.AppointmentDoctorReassigned, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
@@ -1201,6 +1214,74 @@ namespace OZE.Application.Services
             response.QueueNumber = entry?.QueueNumber;
             response.AwaitingPayment = awaitingPayment;
             return response;
+        }
+
+        // A provisional record at check-in: linked to the existing record the receptionist picked (the provisional one is
+        // removed), or made a real record with a real code. Null when the record was already real.
+        private async Task<(object Before, object After)?> ResolveProvisionalPatientAsync(Appointment appointment, int? linkPatientId)
+        {
+            var provisional = appointment.Patient;
+            if (provisional == null || !provisional.IsProvisional)
+            {
+                ConditionGuard.ThrowIf(linkPatientId.HasValue && linkPatientId != appointment.PatientId,
+                    ErrorConstants.AppointmentMessage.PatientNotProvisional);
+                return null;
+            }
+
+            var before = new { appointment.PatientId, provisional.PatientCode };
+            if (linkPatientId.HasValue)
+            {
+                var target = await _appointmentRepository.GetPatientByIdAsync(linkPatientId.Value);
+                ConditionGuard.Ensure<NotFoundException>(target != null && !target.IsProvisional, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
+                // The existing patient keeps the one-open-visit rule and the treatment-plan rule of any booking
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(target!.Id, appointment.Id),
+                    ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+                if (!appointment.TreatmentPlanStageId.HasValue && !appointment.ParentAppointmentId.HasValue)
+                {
+                    await EnsureNoActiveTreatmentPlanAsync(target.Id);
+                }
+
+                appointment.PatientId = target.Id;
+                appointment.Patient = target;
+                provisional.DeletedAt = ClinicClock.UtcNow;
+                provisional.UpdatedAt = ClinicClock.UtcNow;
+                return (before, new { appointment.PatientId, target.PatientCode, Linked = true });
+            }
+
+            provisional.IsProvisional = false;
+            provisional.PatientCode = PatientCodeHelper.Generate();
+            provisional.UpdatedAt = ClinicClock.UtcNow;
+            return (before, new { appointment.PatientId, provisional.PatientCode, Linked = false });
+        }
+
+        // Existing real records with the phone of a provisional booking, for the receptionist to link at check-in
+        public async Task<List<PatientLinkCandidateResponse>> GetLinkCandidatesAsync(long appointmentId, CancellationToken cancellationToken = default)
+        {
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            var phone = appointment!.Patient?.PhoneNumber;
+            if (appointment.Patient?.IsProvisional != true || string.IsNullOrWhiteSpace(phone))
+            {
+                return new List<PatientLinkCandidateResponse>();
+            }
+
+            var variants = PhoneNumberHelper.TryNormalize(phone, out var e164) ? PhoneNumberHelper.GetLookupVariants(e164) : new[] { phone };
+            var name = appointment.Patient.FullName;
+            return (await _registrationRepository.FindPatientsByPhoneAsync(variants) ?? new List<Patient>())
+                .OrderByDescending(p => StringHelper.SameName(p.FullName, name))
+                .ThenBy(p => p.FullName)
+                .Select(p => new PatientLinkCandidateResponse
+                {
+                    PatientId = p.Id,
+                    PatientCode = p.PatientCode,
+                    FullName = p.FullName,
+                    PhoneNumber = p.PhoneNumber,
+                    DateOfBirth = p.DateOfBirth,
+                    Gender = p.Gender,
+                    HasAccount = p.UserId != null,
+                    SameName = StringHelper.SameName(p.FullName, name)
+                })
+                .ToList();
         }
 
         // The session booked on this visit is not paid yet (only a session not started counts)
@@ -1737,6 +1818,10 @@ namespace OZE.Application.Services
                     }
                 }
 
+                // The walk-in takes the doctor's nearest free slot (the one running now counts), so online booking cannot
+                // take that time any more; a fully booked shift leaves the walk-in without a time, waiting as before
+                var heldSlot = await FindWalkInSlotAsync(shift, today, slotMinutes);
+
                 var now = ClinicClock.UtcNow;
                 var appointment = new Appointment
                 {
@@ -1744,6 +1829,8 @@ namespace OZE.Application.Services
                     DoctorId = request.DoctorId,
                     AppointmentType = AppointmentConstants.WalkInType,
                     AppointmentDate = today,
+                    TimeSlotStart = heldSlot?.SlotStart,
+                    TimeSlotEnd = heldSlot?.SlotEnd,
                     // The patient is at the desk, so there is nothing to confirm
                     Status = AppointmentConstants.CheckedInStatus,
                     Priority = priority,
@@ -1779,21 +1866,35 @@ namespace OZE.Application.Services
                     new { Status = AppointmentConstants.PendingStatus }, new { Status = AppointmentConstants.CancelledStatus, WalkInAppointmentId = appointment.Id }, WalkInCancelReason);
             }
 
-            // A walk-in has no booked time, so the time fields stay empty
+            // The slot the walk-in took; empty when the shift had none left
             var response = ToResponse(appointment, patient, new AvailableSlotResponse
             {
                 DoctorId = shift.StaffProfileId,
                 DoctorName = shift.StaffProfile?.FullName ?? string.Empty,
-                Date = today
+                Date = today,
+                SlotStart = appointment.TimeSlotStart ?? default,
+                SlotEnd = appointment.TimeSlotEnd ?? default
             }, lines);
-            response.TimeSlotStart = null;
-            response.TimeSlotEnd = null;
+            response.TimeSlotStart = appointment.TimeSlotStart;
+            response.TimeSlotEnd = appointment.TimeSlotEnd;
             response.CheckInAt = appointment.CheckInAt;
             response.RoomId = room?.Id;
             response.RoomName = room?.RoomName;
             response.QueueNumber = entry?.QueueNumber;
             await NotifyCheckedInAsync(appointment, entry, shift.StaffProfile?.FullName, room, cancellationToken);
             return response;
+        }
+
+        // First free slot of the shift from the one running now on, one slot long like an exam visit (BR-SCH-02).
+        // Read inside the booking transaction so a booking made at the same moment cannot take it too.
+        private async Task<AvailableSlotResponse?> FindWalkInSlotAsync(StaffSchedule shift, DateOnly today, int slotMinutes)
+        {
+            var booked = await _appointmentRepository.GetActiveAppointmentsInRangeAsync(today, today, new[] { shift.StaffProfileId })
+                ?? new List<Appointment>();
+            // A slot counts while it has not ended: it started less than one slot ago
+            var rules = new SlotRules(today, today, slotMinutes, ClinicClock.Now.AddMinutes(-slotMinutes).AddTicks(1),
+                TimeSpan.FromMinutes(slotMinutes), shift.Room?.RoomType ?? string.Empty);
+            return BuildSlots(today, new List<StaffSchedule> { shift }, booked, rules).FirstOrDefault();
         }
 
         // The room of the doctor's shift: the one the booked slot belongs to, else the one running now, else the next one of the day.
@@ -2400,6 +2501,7 @@ namespace OZE.Application.Services
                 PatientDateOfBirth = appointment.Patient?.DateOfBirth,
                 PatientAddress = appointment.Patient?.Address,
                 PatientEmail = appointment.Patient?.Email,
+                PatientProvisional = appointment.Patient?.IsProvisional == true,
                 DoctorId = appointment.DoctorId,
                 DoctorName = appointment.Doctor?.FullName,
                 ServiceId = firstItem?.ServiceId ?? 0,

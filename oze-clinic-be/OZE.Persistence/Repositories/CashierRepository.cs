@@ -22,7 +22,7 @@ namespace OZE.Persistence.Repositories
         {
             return _context.Patients
                 .AsNoTracking()
-                .Where(p => p.DeletedAt == null
+                .Where(p => p.DeletedAt == null && !p.IsProvisional
                     && (_context.TreatmentPlans.Any(t => t.PatientId == p.Id && CashierConstants.PlanStatuses.Contains(t.Status))
                         || _context.Appointments.Any(a => a.PatientId == p.Id && a.Status == AppointmentConstants.CompletedStatus)
                         || _context.Invoices.Any(i => i.PatientId == p.Id && i.TreatmentPlanId == null && i.AppointmentId != null

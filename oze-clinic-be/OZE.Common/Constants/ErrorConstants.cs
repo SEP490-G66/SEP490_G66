@@ -384,6 +384,7 @@ namespace OZE.Common.Constants
             public const string PhoneHasAccount = "This phone number already has an account. Please sign in to book";
             public const string WalkInPatientInClinic = "The patient is already being seen today";
             public const string WalkInPatientHasConfirmedToday = "The patient has a confirmed appointment today. Check in that appointment instead";
+            public const string PatientNotProvisional = "This appointment already belongs to a patient record and cannot be linked to another";
             public const string PatientHasUnfinishedAppointment = "You already have an appointment that is not finished. Please finish or cancel it before booking a new one";
             // The patient has an approved or running treatment plan: only its sessions (and follow-ups) can be booked until it is cancelled
             public const string PatientHasActiveTreatmentPlan = "This patient is undergoing a treatment plan. Book the next session of the plan, or cancel the plan before booking a new appointment";
@@ -427,7 +428,7 @@ namespace OZE.Common.Constants
             public const string PriorityReasonRequired = "A reason is required when the priority is above normal";
             public const string PriorityOnlyForWaiting = "The priority can only be changed while the patient is checked in and waiting";
             public const string OnlyPendingCanBeConfirmed = "Only an appointment that is waiting for confirmation can be confirmed";
-            public const string ConfirmTooLate = "An appointment must be confirmed at least 1 hour before its time";
+            public const string ConfirmTooLate = "An appointment must be confirmed at least {0} hour(s) before its time";
             public const string OnlyCheckedInCanStartExamination = "Only a patient who is checked in can be examined";
             public const string ExaminationWrongDay = "An examination can only be started on the day of the appointment";
             public const string DoctorAlreadyExamining = "You are already examining another patient. Complete that examination first";

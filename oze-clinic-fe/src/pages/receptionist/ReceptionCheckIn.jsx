@@ -6,6 +6,7 @@ import LabeledSelect from "@/components/ui/LabeledSelect";
 import BookingDialog from "@/components/reception/BookingDialog";
 import RowActions from "@/components/reception-dashboard/RowActions";
 import CheckInDialog from "@/components/reception/CheckInDialog";
+import PatientLinkDialog from "@/components/reception/PatientLinkDialog";
 import ServiceCell from "@/components/reception/ServiceCell";
 import { Card, CancelDialog, RescheduleDialog, WalkInDialog } from "@/components/reception/shared";
 import { clinicClock, clockOf, phoneText, report, useDoctorsOnDuty, usePaging, weekdayDate } from "@/components/reception/receptionUtils";
@@ -34,7 +35,7 @@ import {
     sortCheckIn,
     stateOf,
 } from "@/utils/checkIn";
-import { CHECK_IN_TEXT as TEXT } from "@/utils/messages";
+import { CHECK_IN_TEXT as TEXT, PATIENT_LINK_TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
 import { serverNow } from "@/services/clinicTimeService";
 
@@ -133,9 +134,11 @@ const ReceptionCheckIn = () => {
         data.awaitingPayment
             ? `Đã check-in ${a.patientName}. Buổi điều trị chưa thanh toán: thu tiền buổi này tại quầy, trả xong bệnh nhân mới vào hàng chờ.`
             : TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
-    const startCheckIn = (a) => {
-        if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a });
-        else act(() => checkInAppointment(a.id), checkedInText(a), nextAfter(a.id));
+    // A booking without an account: the receptionist first says whose record it is, then the usual check-in follows
+    const startCheckIn = (a, linkPatientId) => {
+        if (a.patientProvisional && linkPatientId === undefined) setDialog({ type: "linkPatient", item: a });
+        else if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a, linkPatientId });
+        else act(() => checkInAppointment(a.id, { linkPatientId }), checkedInText(a), nextAfter(a.id));
     };
     // The next patient still to check in after this one, in the order on screen
     const nextAfter = (id) => {
@@ -220,12 +223,14 @@ const ReceptionCheckIn = () => {
                                     </td>
                                     <td data-label={TEXT.COLUMNS[1]} className="num whitespace-nowrap [overflow-wrap:normal]">
                                         <span className={done ? "text-muted" : "font-semibold text-ink"}>{slotOf(a) || TEXT.WALK_IN_SLOT}</span>
+                                        {a.appointmentType === "WALK_IN" && a.timeSlotStart && <small className="block font-normal text-caption text-muted">{TEXT.WALK_IN_SLOT}</small>}
                                         {isLate(a, now) && <small className="block font-normal text-caption text-warning">{TEXT.LATE}</small>}
                                     </td>
                                     <td data-primary>
                                         <span className={cx("cell-primary", done && "font-normal text-body", state === "cancelled" && "line-through")}>{a.patientName}</span>
                                         {session && <span className="badge badge-info ml-2 align-middle">{TEXT.PLAN_SESSION(session.stageNumber, session.totalStages)}</span>}
-                                        {a.patientCode && <small className="block text-caption text-muted">{a.patientCode}</small>}
+                                        {a.patientProvisional && <span className="badge badge-warning ml-2 align-middle">{PATIENT_LINK_TEXT.PROVISIONAL}</span>}
+                                        {a.patientCode && !a.patientProvisional && <small className="block text-caption text-muted">{a.patientCode}</small>}
                                     </td>
                                     <td data-label={TEXT.COLUMNS[3]} className="num whitespace-nowrap [overflow-wrap:normal]">
                                         {phoneText(a.patientPhoneNumber)}
@@ -357,8 +362,11 @@ const ReceptionCheckIn = () => {
                     onClose={() => setDialog(null)}
                     onReschedule={() => setDialog({ type: "reschedule", item: a })}
                     onCancel={() => setDialog({ type: "cancel", item: a })}
-                    onSubmit={(v) => act(() => checkInAppointment(a.id, v), checkedInText(a), nextAfter(a.id))}
+                    onSubmit={(v) => act(() => checkInAppointment(a.id, { ...v, linkPatientId: dialog.linkPatientId }), checkedInText(a), nextAfter(a.id))}
                 />
+            )}
+            {dialog?.type === "linkPatient" && (
+                <PatientLinkDialog appointment={a} onClose={() => setDialog(null)} onSubmit={({ linkPatientId }) => startCheckIn(a, linkPatientId)} />
             )}
             {dialog?.type === "reschedule" && (
                 <RescheduleDialog
