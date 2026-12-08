@@ -818,22 +818,28 @@ export const saveExamDraft = async (id, exam) => {
     return success({ savedAt: Date.now() });
 };
 
-// Sends an X-ray order to the imaging technician: one request per selected type.
-// request: { types: [ImagingType], area, purpose, needPrint }. Returns the new films.
+// Imaging services the doctor can order, kept in the database: [{ serviceId, serviceCode, serviceName, referencePrice, modality }]
+export const getImagingServices = async () => {
+    const response = translate(await call(() => api.get("/api/imaging-requests/services")));
+    return response.success ? { ...response, data: response.data ?? [] } : response;
+};
+
+// Sends an X-ray order to the imaging technician: one request per ordered service, each with its own area and request.
+// request: { items: [{ code (service code), area, note }], needPrint }. Returns the new films.
 // The patient then leaves the room for the imaging queue and comes back to the top of this queue once the film is done.
 export const requestXray = async (id, request) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
-    if (!request.types?.length || !request.area?.trim()) return failure("Chọn loại chụp và nhập vùng / răng cần chụp.");
-    const purpose = [request.purpose?.trim(), request.needPrint ? "Bệnh nhân cần in ảnh" : ""].filter(Boolean).join(" · ");
+    if (!request.items?.length || request.items.some((order) => !order.area?.trim())) return failure("Chọn loại chụp và vùng / răng cần chụp.");
 
     const films = [];
-    for (const type of request.types) {
+    for (const order of request.items) {
+        const purpose = [order.note?.trim(), request.needPrint ? "Bệnh nhân cần in ảnh" : ""].filter(Boolean).join(" · ");
         const response = translate(
             await call(() =>
                 api.post(`/api/examinations/${item.examinationId}/imaging-requests`, {
-                    imagingType: type,
-                    targetArea: request.area.trim(),
+                    imagingType: order.code,
+                    targetArea: order.area.trim(),
                     clinicalIndication: purpose || "Theo chỉ định của bác sĩ",
                 }),
             ),

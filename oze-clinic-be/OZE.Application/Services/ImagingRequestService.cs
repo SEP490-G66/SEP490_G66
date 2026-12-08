@@ -54,9 +54,12 @@ namespace OZE.Application.Services
             var targetArea = RequireValue(request.TargetArea, ErrorConstants.ImagingRequestMessage.TargetAreaRequired);
             var clinicalIndication = RequireValue(request.ClinicalIndication, ErrorConstants.ImagingRequestMessage.ClinicalIndicationRequired);
 
-            var canonicalType = ImagingRequestConstants.ImagingTypes
-                .FirstOrDefault(type => string.Equals(type, imagingType, StringComparison.OrdinalIgnoreCase));
-            ConditionGuard.Ensure(canonicalType != null, ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
+            // The doctor picks one of the imaging services kept in the database
+            var service = await _imagingRequestRepository.GetImagingServiceAsync(imagingType, cancellationToken);
+            ConditionGuard.Ensure(service != null, ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
+            var canonicalType = service!.ServiceName.Length <= ImagingRequestConstants.ImagingTypeMaxLength
+                ? service.ServiceName
+                : service.ServiceName[..ImagingRequestConstants.ImagingTypeMaxLength];
             ConditionGuard.Ensure(targetArea.Length <= ImagingRequestConstants.TargetAreaMaxLength, ErrorConstants.ImagingRequestMessage.TargetAreaInvalid);
             ConditionGuard.Ensure(
                 clinicalIndication.Length <= ImagingRequestConstants.ClinicalIndicationMaxLength,
@@ -67,7 +70,8 @@ namespace OZE.Application.Services
             {
                 ExaminationId = examination.Id,
                 RequestedByDoctorId = doctor.Id,
-                ImagingType = canonicalType!,
+                ImagingType = canonicalType,
+                ServiceId = service.Id,
                 TargetArea = targetArea,
                 ClinicalIndication = clinicalIndication,
                 RequestStatus = ImagingRequestConstants.Pending,
@@ -361,6 +365,24 @@ namespace OZE.Application.Services
             };
         }
 
+        public async Task<List<ImagingServiceResponse>> GetImagingServicesAsync(CancellationToken cancellationToken = default)
+        {
+            var services = await _imagingRequestRepository.GetImagingServicesAsync(cancellationToken);
+            return services
+                .Select(service => new ImagingServiceResponse
+                {
+                    ServiceId = service.Id,
+                    ServiceCode = service.ServiceCode,
+                    ServiceName = service.ServiceName,
+                    ReferencePrice = service.ReferencePrice,
+                    Modality = service.ImagingModality ?? string.Empty,
+                    AreaMode = service.ImagingAreaMode ?? ImagingServiceConstants.AreaFixed,
+                    DefaultArea = service.ImagingDefaultArea,
+                    AreaOptions = ImagingServiceConstants.SplitOptions(service.ImagingAreaOptions)
+                })
+                .ToList();
+        }
+
         private static ImagingRequestQueueResponse ToQueueResponse(ImagingRequest request)
         {
             return new ImagingRequestQueueResponse
@@ -370,6 +392,7 @@ namespace OZE.Application.Services
                 PatientName = request.Examination?.Patient?.FullName?.Trim() ?? string.Empty,
                 DoctorName = request.RequestedByDoctor?.FullName?.Trim() ?? string.Empty,
                 ImagingType = request.ImagingType,
+                Modality = ImagingCaptureConstants.ModalityOf(request.Service?.ImagingModality, request.ImagingType),
                 TargetArea = request.TargetArea ?? string.Empty,
                 ClinicalIndication = request.ClinicalIndication ?? string.Empty,
                 RequestStatus = request.RequestStatus,

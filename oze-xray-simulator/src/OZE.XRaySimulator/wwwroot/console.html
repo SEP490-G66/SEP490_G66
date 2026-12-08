@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OZE X-Ray Simulator</title>
+<style>
+  body { margin: 0; background: #0b1220; color: #e5e7eb; font-family: Segoe UI, Arial, sans-serif; }
+  .wrap { max-width: 680px; margin: 24px auto; background: #111a2b; border-radius: 12px; padding: 16px; }
+  .head { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #23304a; padding-bottom: 12px; }
+  .head h1 { font-size: 18px; margin: 0; }
+  .head h1 .icon { color: #60a5fa; }
+  .tag { font-size: 12px; background: #1e3a5f; color: #93c5fd; padding: 2px 8px; border-radius: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .card { background: #1a2438; border-radius: 8px; padding: 12px; }
+  .card h2 { font-size: 14px; margin: 0 0 8px; }
+  .label { font-size: 12px; color: #9ca3af; margin-top: 6px; }
+  .value { font-weight: 600; margin-top: 2px; }
+  .row { display: flex; justify-content: space-between; margin-top: 6px; }
+  .status { margin-top: 10px; padding-top: 10px; border-top: 1px solid #23304a; color: #4ade80; }
+  .status.failed { color: #f87171; }
+  .shot { margin-top: 12px; min-height: 200px; border: 1px solid #23304a; border-radius: 8px;
+          display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; color: #9ca3af; }
+  .shot img { max-width: 100%; max-height: 360px; }
+  .waiting { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .waiting .icon { width: 28px; height: 28px; margin: 0; }
+  .foot { font-size: 12px; margin-top: 10px; color: #9ca3af; }
+  .key { margin-top: 12px; display: flex; gap: 8px; }
+  .key input { flex: 1; padding: 6px; background: #0b1220; color: #e5e7eb; border: 1px solid #23304a; border-radius: 6px; }
+  .key button { padding: 6px 12px; }
+  .icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2;
+          stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; margin-right: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <h1><svg class="icon" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg>OZE X-Ray Simulator</h1>
+    <span class="tag">Simulation</span>
+  </div>
+
+  <div class="key" id="keyBox">
+    <input id="keyInput" type="password" placeholder="X-Api-Key">
+    <button id="keyButton">Connect</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Patient Information</h2>
+      <div class="label">Patient ID</div><div class="value" id="patientId">-</div>
+      <div class="label">Patient Name</div><div class="value" id="patientName">-</div>
+      <div class="label">Date of Birth</div><div class="value" id="birthDate">-</div>
+    </div>
+    <div class="card">
+      <h2>Imaging Order</h2>
+      <div class="label">Order Reference</div><div class="value" id="orderRef">-</div>
+      <div class="label">Modality</div><div class="value" id="modality">-</div>
+      <div class="label">Target Area</div><div class="value" id="bodyRegion">-</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h2>Device Information</h2>
+    <div class="row"><span class="label">Device ID</span><span class="value" id="deviceId">-</span></div>
+    <div class="row"><span class="label">Simulation ID</span><span class="value" id="simId">-</span></div>
+    <div class="row"><span class="label">Image Count</span><span class="value" id="imageCount">-</span></div>
+    <div class="status"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg><span id="status">Waiting for imaging request</span></div>
+  </div>
+
+  <div class="shot" id="shot"></div>
+  <div class="foot">SIMULATION ONLY — NOT FOR DIAGNOSTIC USE</div>
+</div>
+
+<script>
+  const keyName = "oze-sim-key";
+  let shownImagesOf = null;
+
+  const keyBox = document.getElementById("keyBox");
+  keyBox.style.display = sessionStorage.getItem(keyName) ? "none" : "flex";
+  document.getElementById("keyButton").onclick = () => {
+    sessionStorage.setItem(keyName, document.getElementById("keyInput").value.trim());
+    keyBox.style.display = "none";
+    shownImagesOf = null;
+  };
+
+  const text = (id, value) => { document.getElementById(id).textContent = value ?? "-"; };
+
+  const showWaiting = () => {
+    document.getElementById("shot").innerHTML =
+      '<div class="waiting"><svg class="icon" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/></svg>Waiting for simulated capture</div>';
+  };
+
+  // yyyy-MM-dd → dd/MM/yyyy
+  const formatDate = (value) => {
+    if (!value) return "-";
+    const [y, m, d] = value.split("-");
+    return d && m && y ? `${d}/${m}/${y}` : value;
+  };
+
+  const statusText = (c) => {
+    switch (c.status) {
+      case "ACCEPTED": return "Imaging request received";
+      case "CAPTURING": return `Capturing… ${c.progress}%`;
+      case "PROCESSING": return `Processing image… ${c.progress}%`;
+      case "COMPLETED": return "Capture completed";
+      case "FAILED": return `Capture failed: ${c.failureMessage ?? c.failureCode ?? ""}`;
+      case "CANCELLED": return "Capture cancelled";
+      default: return c.status;
+    }
+  };
+
+  async function call(path) {
+    const key = sessionStorage.getItem(keyName);
+    if (!key) return null;
+    const response = await fetch(path, { headers: { "X-Api-Key": key } });
+    if (response.status === 401) {
+      sessionStorage.removeItem(keyName);   // wrong key: ask again
+      keyBox.style.display = "flex";
+      return null;
+    }
+    return response.ok ? response : null;
+  }
+
+  // An <img> cannot send the X-Api-Key header, so each picture is fetched and shown from memory
+  async function showImages(c) {
+    const shot = document.getElementById("shot");
+    shot.textContent = "";
+    for (const image of c.images) {
+      const response = await call(`/api/v1/captures/${c.simulationId}/images/${image.imageId}`);
+      if (!response) continue;
+      const img = document.createElement("img");
+      img.src = URL.createObjectURL(await response.blob());
+      img.alt = image.fileName;
+      shot.appendChild(img);
+    }
+  }
+
+  async function refresh() {
+    const response = await call("/api/v1/captures");
+    if (!response) return;
+    const list = await response.json();
+    const c = list[0];
+    if (!c) return;
+
+    text("patientId", c.patient?.patientId);
+    text("patientName", c.patient?.patientName);
+    text("birthDate", formatDate(c.patient?.birthDate));
+    text("orderRef", c.orderReference);
+    text("modality", c.modality);
+    text("bodyRegion", c.bodyRegion);
+    text("deviceId", c.deviceId);
+    text("simId", c.simulationId);
+    text("imageCount", c.imageCount);
+
+    document.getElementById("status").textContent = statusText(c);
+    document.getElementById("status").parentElement.className =
+      "status" + (c.status === "FAILED" || c.status === "CANCELLED" ? " failed" : "");
+
+    if (c.status === "COMPLETED" && shownImagesOf !== c.simulationId) {
+      shownImagesOf = c.simulationId;
+      await showImages(c);
+    } else if (c.status !== "COMPLETED" && shownImagesOf !== null) {
+      shownImagesOf = null;
+      showWaiting();
+    }
+  }
+
+  showWaiting();
+  setInterval(refresh, 1000);
+  refresh();
+</script>
+</body>
+</html>

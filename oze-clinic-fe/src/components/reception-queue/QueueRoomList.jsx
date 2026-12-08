@@ -4,7 +4,7 @@ import { cx } from "@/utils/cx";
 
 // groups: [{ kind, rooms: [{ key, name, staff, duty, waiting }] }]; selected: the key of the open room
 const QueueRoomList = ({ groups, selected, onSelect }) => (
-    <div role="listbox" aria-label={TEXT.ROOMS_LABEL} className="flex flex-col gap-1.5 lg:sticky lg:top-4">
+    <div role="listbox" aria-label={TEXT.ROOMS_LABEL} className="flex flex-col gap-1.5 lg:sticky lg:top-22 lg:-mx-1.5 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto lg:px-1.5 lg:pb-1.5">
         {groups.map((g, i) => (
             <div key={g.kind} role="group" aria-label={TEXT.TABS[g.kind]} className="flex flex-col gap-1.5">
                 <div className={cx("flex items-end justify-between px-1 pb-1.5 text-body-sm font-semibold text-muted", i > 0 && "pt-2")}>

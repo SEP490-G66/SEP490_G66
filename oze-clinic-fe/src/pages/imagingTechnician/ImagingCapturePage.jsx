@@ -39,6 +39,7 @@ const groupQueue = (rows, calledId, released) => {
         groups.get(key).orders.push({
             id: row.id,
             imagingType: row.imagingType,
+            modality: row.modality,
             targetArea: row.targetArea,
             clinicalIndication: row.clinicalIndication,
             doctorName: row.doctorName,
@@ -63,7 +64,7 @@ const groupQueue = (rows, calledId, released) => {
 // Exposure starts from the suggested values of the order type (EXPOSURE_PRESETS); the technician can change them.
 const initialCapture = (order) => ({
     state: CAPTURE_STATES.READY,
-    setup: { deviceId: "", imageCount: 1, ...suggestedExposure(order.imagingType) },
+    setup: { deviceId: "", imageCount: 1, ...suggestedExposure(order.imagingType, order.modality) },
     session: {},
     images: [],
     message: null,
@@ -153,7 +154,7 @@ const ImagingCapturePage = () => {
     // type first), the device used (the technician's choice, else the first one that takes the type) and the state.
     const viewOf = (order) => {
         const capture = captures[order.id] ?? initialCapture(order);
-        const orderDevices = devicesForImagingType(devices, order.imagingType);
+        const orderDevices = devicesForImagingType(devices, order.imagingType, order.modality);
         const chosen = orderDevices.find((device) => device.supported && device.id === capture.setup.deviceId) ?? orderDevices.find((device) => device.supported);
         const setup = { ...capture.setup, deviceId: chosen?.id ?? "" };
         // Before a shot, the device list decides: no device service → unavailable, no device of this type → manual upload only
@@ -335,6 +336,7 @@ const ImagingCapturePage = () => {
                             embedded
                             state={view.state}
                             imagingType={order.imagingType}
+                            modality={order.modality}
                             devices={view.devices}
                             setup={view.setup}
                             onSetupChange={(changes) => updateCapture(order, { setup: { ...view.setup, ...changes } })}

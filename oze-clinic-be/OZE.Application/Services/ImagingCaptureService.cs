@@ -66,8 +66,9 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 ImagingRequestConstants.QueueStatuses.Contains(imagingRequest!.RequestStatus),
                 string.Format(ErrorConstants.ImagingCaptureMessage.RequestNotOpen, imagingRequest.RequestStatus));
+            var modality = ImagingCaptureConstants.ModalityOf(imagingRequest.Service?.ImagingModality, imagingRequest.ImagingType);
             ConditionGuard.Ensure(
-                ImagingCaptureConstants.ModalityByImagingType.TryGetValue(imagingRequest.ImagingType, out var modality),
+                modality != null,
                 string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, imagingRequest.ImagingType));
             ConditionGuard.Ensure(
                 !await _captureRepository.HasRunningCaptureAsync(imagingRequestId, cancellationToken),
@@ -80,6 +81,7 @@ namespace OZE.Application.Services
                 DeviceId = deviceId,
                 Modality = modality!,
                 BodyRegion = imagingRequest.TargetArea,
+                ServiceCode = imagingRequest.Service?.ServiceCode,
                 ImageCount = request.ImageCount,
                 Exposure = new SimulatorExposure { KV = request.Kv, MA = request.Ma, Seconds = request.ExposureSeconds }
             }, cancellationToken);

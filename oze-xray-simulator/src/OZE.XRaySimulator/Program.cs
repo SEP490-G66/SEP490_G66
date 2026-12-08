@@ -79,6 +79,7 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = "swagger";
 });
 
+app.UseStaticFiles();
 app.UseMiddleware<ApiKeyMiddleware>();
 
 app.MapControllers();

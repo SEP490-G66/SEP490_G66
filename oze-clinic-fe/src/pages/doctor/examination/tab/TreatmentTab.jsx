@@ -186,7 +186,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                         </button>
                     </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-4">
+                <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
                     <TreatmentProgressCard plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
                     <SessionInvoiceCard estimated={Number.isFinite(session.cost) ? session.cost : null} items={draft.items} />
                     {/* @container: in this narrow column the day strip scrolls sideways, as on a phone */}

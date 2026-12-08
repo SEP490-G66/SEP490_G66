@@ -296,7 +296,7 @@ namespace OZE.Application.Services
             }
             else
             {
-                user.Patient = CreatePatient(pending);
+                user.Patient = await CreatePatientAsync(pending);
             }
 
             user.PhoneNumberConfirmed = true;
@@ -314,11 +314,11 @@ namespace OZE.Application.Services
             return ApiResponse.SuccessResult(ErrorConstants.AuthMessage.AccountCreated);
         }
 
-        private static Patient CreatePatient(PendingRegistration pending)   
+        private async Task<Patient> CreatePatientAsync(PendingRegistration pending)
         {
             return new Patient
             {
-                PatientCode = PatientCodeHelper.Generate(),
+                PatientCode = await _registrationRepository.NextPatientCodeAsync(),
                 FullName = pending.FullName,
                 DateOfBirth = pending.DateOfBirth,
                 Gender = pending.Gender,
@@ -611,7 +611,7 @@ namespace OZE.Application.Services
 
             user.Patient = new Patient
             {
-                PatientCode = PatientCodeHelper.Generate(),
+                PatientCode = await _registrationRepository.NextPatientCodeAsync(),
                 FullName = fullName,
                 Email = email,
                 PhoneNumber = null,

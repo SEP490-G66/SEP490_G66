@@ -14,6 +14,9 @@ namespace OZE.Persistence.Repositories
             _context = context;
         }
 
+        public Task<string> NextPatientCodeAsync(CancellationToken cancellationToken = default) =>
+            PatientCodeSequence.NextAsync(_context, cancellationToken);
+
         public async Task<ApplicationUser?> FindUserByPhoneAsync(IReadOnlyCollection<string> phoneNumbers)
         {
             return await _context.Users

@@ -521,7 +521,7 @@ const ProfileSummary = ({ profile, isPatient }) => {
                     {showDetails && isPatient && profile.code ? (
                         <span className="chip-queue num">Mã BN: {profile.code}</span>
                     ) : (
-                        <span className="chip-queue">{ROLE_LABELS[profile.role]}</span>
+                        <span className="chip-queue border border-primary bg-primary-soft font-semibold text-primary">{ROLE_LABELS[profile.role]}</span>
                     )}
                     {showDetails && profile.status === "active" && <span className="badge badge-success">Đang hoạt động</span>}
                 </div>

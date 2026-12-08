@@ -72,6 +72,8 @@ namespace OZE.Common.Models
         [JsonPropertyName("deviceId")] public string DeviceId { get; set; } = string.Empty;
         [JsonPropertyName("modality")] public string Modality { get; set; } = string.Empty;
         [JsonPropertyName("bodyRegion")] public string? BodyRegion { get; set; }
+        // Service code of the order; the simulator returns the sample image of that service
+        [JsonPropertyName("serviceCode")] public string? ServiceCode { get; set; }
         [JsonPropertyName("imageCount")] public int? ImageCount { get; set; }
         [JsonPropertyName("exposure")] public SimulatorExposure? Exposure { get; set; }
     }

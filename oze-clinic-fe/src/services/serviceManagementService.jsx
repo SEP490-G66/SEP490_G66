@@ -20,6 +20,11 @@ const MESSAGES = {
     "Estimated minutes must be greater than 0": ["durationMinutes", "Thời gian phải lớn hơn 0."],
     "Deposit policy must be one of: NONE, ALLOWED, REQUIRED": "Chính sách đặt cọc không hợp lệ.",
     "Deposit percent must be between 0 and 100 when a deposit is allowed or required": ["depositPercent", "Tỷ lệ cọc phải lớn hơn 0 và không quá 100%."],
+    "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT": ["imagingModality", "Máy chụp không hợp lệ."],
+    "Imaging area mode must be one of: TEETH, SIDES, FIXED": ["imagingAreaMode", "Chọn cách chọn vùng."],
+    "Please enter the area of the imaging service.": ["imagingDefaultArea", "Nhập vùng mặc định."],
+    "Please enter at least one area choice.": ["imagingAreaOptions", "Nhập ít nhất một vùng."],
+    "The jaws of a dental chart must be UPPER and/or LOWER.": "Hàm trên sơ đồ không hợp lệ.",
     "This service is in appointments that are not finished yet; it cannot be turned off now":
         "Dịch vụ đang có lịch hẹn chưa hoàn thành nên chưa thể ngưng hoạt động.",
     "Service variant not found in system": "Loại dịch vụ không còn tồn tại.",
@@ -69,6 +74,10 @@ const toService = (item, types = []) => {
         name: item.serviceName,
         description: item.description ?? "",
         roomType: item.requiredRoomType ?? "",
+        imagingModality: item.imagingModality ?? "",
+        imagingAreaMode: item.imagingAreaMode ?? "",
+        imagingDefaultArea: item.imagingDefaultArea ?? "",
+        imagingAreaOptions: item.imagingAreaOptions ?? "",
         basePrice,
         price: activePrices.length ? Math.min(...activePrices) : basePrice,
         priceFrom: activePrices.length > 0,
@@ -129,7 +138,8 @@ export const getNextServiceCode = async () => {
     return result.success && result.data ? result.data : `${CODE_PREFIX}001`;
 };
 
-// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths, depositPolicy, depositPercent, depositPurpose }.
+// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths, depositPolicy, depositPercent, depositPurpose,
+// imagingModality, imagingAreaMode, imagingDefaultArea, imagingAreaOptions }.
 const toServiceBody = (request, isActive) => ({
     serviceCode: request.code.trim(),
     serviceName: request.name.trim(),
@@ -138,6 +148,10 @@ const toServiceBody = (request, isActive) => ({
     estimatedMinutes: request.durationMinutes ?? null,
     recallIntervalMonths: request.recallIntervalMonths ?? null,
     requiredRoomType: request.roomType || null,
+    imagingModality: request.imagingModality || null,
+    imagingAreaMode: request.imagingAreaMode || null,
+    imagingDefaultArea: request.imagingDefaultArea || null,
+    imagingAreaOptions: request.imagingAreaOptions || null,
     depositPolicy: request.depositPolicy ?? "NONE",
     depositPercent: request.depositPercent ?? null,
     depositPurpose: request.depositPurpose ?? null,

@@ -106,7 +106,7 @@ const ImagingReviewPage = () => {
 
             <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
                 {loading ? (
-                    <div className="flex w-full flex-col gap-3 lg:w-90 lg:shrink-0" aria-hidden="true">
+                    <div className="flex w-full flex-col gap-3 lg:w-80 lg:shrink-0 xl:w-90" aria-hidden="true">
                         <div className="skeleton h-10 w-full" />
                         <div className="skeleton h-9 w-64" />
                         <div className="skeleton h-21 w-full" />

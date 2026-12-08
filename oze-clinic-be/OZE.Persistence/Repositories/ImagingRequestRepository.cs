@@ -47,6 +47,7 @@ namespace OZE.Persistence.Repositories
         {
             return _context.ImagingRequests
                 .Include(x => x.Examination)
+                .Include(x => x.Service)
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
 
@@ -57,11 +58,35 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Examination)
                     .ThenInclude(x => x.Patient)
                 .Include(x => x.RequestedByDoctor)
+                .Include(x => x.Service)
                 .Where(x => x.RequestStatus == ImagingRequestConstants.Pending
                     || x.RequestStatus == ImagingRequestConstants.InProgress)
                 .OrderBy(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
                 .ToListAsync(cancellationToken);
+        }
+
+        public Task<List<Service>> GetImagingServicesAsync(CancellationToken cancellationToken = default)
+        {
+            return ImagingServices()
+                .AsNoTracking()
+                .OrderBy(x => x.ServiceName)
+                .ToListAsync(cancellationToken);
+        }
+
+        public Task<Service?> GetImagingServiceAsync(string serviceCode, CancellationToken cancellationToken = default)
+        {
+            return ImagingServices()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.ServiceCode == serviceCode, cancellationToken);
+        }
+
+        private IQueryable<Service> ImagingServices()
+        {
+            return _context.Services
+                .Where(x => x.IsActive && !x.IsArchived
+                    && x.RequiredRoomType == RoomTypeConstants.XRay
+                    && x.ImagingModality != null);
         }
 
         public async Task<PagedResult<ImagingRequest>> GetHistoryAsync(

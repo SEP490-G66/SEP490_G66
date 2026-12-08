@@ -202,6 +202,11 @@ namespace OZE.Common.Constants
         public static class ServiceMessage
         {
             public const string HasOpenAppointments = "This service is in appointments that are not finished yet; it cannot be turned off now";
+            public const string ImagingModalityInvalid = "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT";
+            public const string ImagingAreaModeInvalid = "Imaging area mode must be one of: TEETH, SIDES, FIXED";
+            public const string ImagingDefaultAreaRequired = "Please enter the area of the imaging service.";
+            public const string ImagingAreaOptionsRequired = "Please enter at least one area choice.";
+            public const string ImagingJawsInvalid = "The jaws of a dental chart must be UPPER and/or LOWER.";
             public const string ServiceNotFound = "Service not found in system";
             public const string ServiceCodeExist = "Service code already exists in system";
             public const string ServiceNameExist = "Service name already exists in system";

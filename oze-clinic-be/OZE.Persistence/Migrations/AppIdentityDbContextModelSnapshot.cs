@@ -22,6 +22,8 @@ namespace OZE.Persistence.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("PatientCodeNumbers");
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.Property<int>("Id")
@@ -1518,6 +1520,9 @@ namespace OZE.Persistence.Migrations
                     b.Property<int>("RequestedByDoctorId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("int");
+
                     b.Property<string>("TargetArea")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -2803,6 +2808,22 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("EstimatedMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("ImagingAreaMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("ImagingAreaOptions")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("ImagingDefaultArea")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ImagingModality")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
@@ -3947,9 +3968,17 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_ImagingRequests_Doctors");
 
+                    b.HasOne("OZE.Domain.Entities.Service", "Service")
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ImagingRequests_Services");
+
                     b.Navigation("Examination");
 
                     b.Navigation("RequestedByDoctor");
+
+                    b.Navigation("Service");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.ImagingResult", b =>

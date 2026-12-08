@@ -19,6 +19,10 @@ namespace OZE.Application.Interfaces
         Task<List<ImagingRequest>> GetForReviewAsync(int doctorId, int limit, CancellationToken cancellationToken = default);
         // A request with its examination and pictures, tracked for changes
         Task<ImagingRequest?> GetTrackedWithResultsAsync(long id, CancellationToken cancellationToken = default);
+        // Active imaging services the doctor can order (a device modality is set), by name
+        Task<List<Service>> GetImagingServicesAsync(CancellationToken cancellationToken = default);
+        // One active imaging service by its service code
+        Task<Service?> GetImagingServiceAsync(string serviceCode, CancellationToken cancellationToken = default);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);
         Task AddAsync(ImagingRequest request, CancellationToken cancellationToken = default);
     }

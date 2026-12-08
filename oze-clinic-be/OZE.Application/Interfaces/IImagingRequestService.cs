@@ -28,6 +28,9 @@ namespace OZE.Application.Interfaces
 
         Task<List<ImagingRequestQueueResponse>> GetQueueAsync(CancellationToken cancellationToken = default);
 
+        // Imaging services the doctor can order
+        Task<List<ImagingServiceResponse>> GetImagingServicesAsync(CancellationToken cancellationToken = default);
+
         Task<ImagingRequestResponse> CompleteAsync(
             long id,
             string? technicianUserId = null,

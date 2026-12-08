@@ -41,6 +41,7 @@ public sealed class AcquisitionService : IAcquisitionService
                 session.BodyRegion,
                 session.SimulationId,
                 i,
+                session.ServiceCode,
                 cancellationToken);
 
             var imageId = $"IMG-{session.SimulationId}-{i}";
@@ -49,7 +50,13 @@ public sealed class AcquisitionService : IAcquisitionService
             // DICOM-aligned simulated tag metadata
             var metadata = new Dictionary<string, object?>
             {
-                ["Modality"] = session.Modality == Domain.Enums.ImagingModality.PANORAMIC ? "PX" : "IO",
+                ["Modality"] = session.Modality switch
+                {
+                    Domain.Enums.ImagingModality.PANORAMIC => "PX",
+                    Domain.Enums.ImagingModality.CEPHALOMETRIC => "DX",
+                    Domain.Enums.ImagingModality.CBCT => "CT",
+                    _ => "IO"
+                },
                 ["BodyPartExamined"] = session.BodyRegion ?? "JAW",
                 ["KVP"] = session.Exposure.KV ?? 70.0,
                 ["XRayTubeCurrent"] = session.Exposure.MA ?? 10.0,
@@ -63,7 +70,12 @@ public sealed class AcquisitionService : IAcquisitionService
                 ["IsSimulated"] = true,
                 ["SimulationNotice"] = "DEMO ACQUISITION ONLY - NOT FOR DIAGNOSTIC USE",
                 ["OrderReference"] = session.OrderReference,
-                ["SimulationId"] = session.SimulationId
+                ["SimulationId"] = session.SimulationId,
+                ["PatientID"] = session.Patient?.PatientId,
+                ["PatientName"] = session.Patient?.PatientName,
+                ["PatientBirthDate"] = session.Patient?.BirthDate?.Replace("-", ""),
+                ["PatientSex"] = session.Patient?.Sex,
+                ["AccessionNumber"] = session.OrderReference
             };
 
             var captureImage = new CaptureImage

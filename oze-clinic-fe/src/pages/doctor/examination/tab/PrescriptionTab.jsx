@@ -106,7 +106,7 @@ const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, 
                         </button>
                     </div>
                 </fieldset>
-                <div className="lg:sticky lg:top-4">
+                <div className="lg:sticky lg:top-22">
                     <PrescriptionContextCards allergies={record.history.allergies} />
                 </div>
             </div>

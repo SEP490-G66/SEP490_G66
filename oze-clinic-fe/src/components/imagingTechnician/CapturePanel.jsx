@@ -9,7 +9,7 @@ import {
     CAPTURE_STATES,
     CAPTURE_STATE_LABELS,
     DEVICE_READY,
-    EXPOSURE_PRESETS,
+    exposurePreset,
     deviceStateLabel,
     imagingTypeLabel,
     modalitiesText,
@@ -62,12 +62,12 @@ const ExposureField = ({ id, label, unit, value, range, onChange }) => {
 // Settings before the shot: device, number of images, exposure (suggested for the order type, empty: the device uses
 // its own values). devices: every device (GET api/imaging-devices), each with supported = takes this order type; only a
 // supported, READY one takes the order. setup: { deviceId, imageCount, kv, ma, seconds }; onSetupChange receives the changed fields.
-const SetupForm = ({ imagingType, devices, setup, onSetupChange, onStart, busy }) => {
+const SetupForm = ({ imagingType, modality, devices, setup, onSetupChange, onStart, busy }) => {
     const id = useId();
     const selected = devices.find((device) => device.id === setup.deviceId);
     const ready = Boolean(selected?.supported && selected.state === DEVICE_READY);
     const number = (key) => (event) => onSetupChange({ [key]: event.target.value });
-    const preset = EXPOSURE_PRESETS[imagingType];
+    const preset = exposurePreset(imagingType, modality);
     const anyOutOfRange = preset && ["kv", "ma", "seconds"].some((key) => outOfRange(setup[key], preset[key]));
 
     return (
@@ -105,7 +105,7 @@ const SetupForm = ({ imagingType, devices, setup, onSetupChange, onStart, busy }
                         : "Chưa có thông số gợi ý cho loại chụp này. Để trống thì máy dùng thông số mặc định của nó."}
                 </p>
                 {preset && (
-                    <button type="button" className="btn btn-secondary" onClick={() => onSetupChange(suggestedExposure(imagingType))}>
+                    <button type="button" className="btn btn-secondary" onClick={() => onSetupChange(suggestedExposure(imagingType, modality))}>
                         Dùng thông số gợi ý
                     </button>
                 )}
@@ -163,13 +163,14 @@ const ManualUploadButton = ({ onManualUpload }) =>
 
 // "Máy chụp" block of the capture screen, one look per CAPTURE_STATES value:
 // ready (SetupForm) → capturing (wait, Huỷ chụp) → completed (thumbnails) or failed (Chụp lại / Tải ảnh thủ công);
-// unsupported: the order type has no device (CBCT, Cephalometric…); unavailable: the device is off or busy.
+// unsupported: no device takes the order (it is uploaded by hand); unavailable: the device is off or busy.
 // devices: every device, marked supported for this order type; session: { deviceId, imageCount, sentAt, finishedAt };
 // message: the device error or reason. embedded: drawn inside the order card (a band, not a card of its own).
 const CapturePanel = ({
     embedded = false,
     state,
     imagingType,
+    modality,
     devices = [],
     setup = {},
     onSetupChange,
@@ -193,7 +194,7 @@ const CapturePanel = ({
             </div>
             <div className="flex flex-col gap-4 px-5 py-4" aria-live="polite">
                 {state === CAPTURE_STATES.READY && (
-                    <SetupForm imagingType={imagingType} devices={devices} setup={setup} onSetupChange={onSetupChange} onStart={onStart} busy={busy} />
+                    <SetupForm imagingType={imagingType} modality={modality} devices={devices} setup={setup} onSetupChange={onSetupChange} onStart={onStart} busy={busy} />
                 )}
 
                 {state === CAPTURE_STATES.CAPTURING && (

@@ -17,6 +17,8 @@ public sealed class CaptureSession
     public string? BodyRegion { get; init; }
     public int ImageCount { get; init; } = 1;
     public ExposureSettings Exposure { get; init; } = new();
+    public PatientInfo? Patient { get; init; }
+    public string? ServiceCode { get; init; }
     public CaptureState State { get; private set; } = CaptureState.ACCEPTED;
     public int Progress { get; private set; } = 0;
     public string? FailureCode { get; private set; }
@@ -40,7 +42,9 @@ public sealed class CaptureSession
         ImagingModality modality,
         string? bodyRegion,
         int imageCount,
-        ExposureSettings exposure)
+        ExposureSettings exposure,
+        PatientInfo? patient = null,
+        string? serviceCode = null)
     {
         SimulationId = simulationId;
         CaptureRequestId = captureRequestId;
@@ -50,6 +54,8 @@ public sealed class CaptureSession
         BodyRegion = bodyRegion;
         ImageCount = Math.Max(1, imageCount);
         Exposure = exposure;
+        Patient = patient;
+        ServiceCode = serviceCode;
     }
 
     public void SetProgress(int progress)

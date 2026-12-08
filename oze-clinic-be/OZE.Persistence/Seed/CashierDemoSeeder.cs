@@ -5,15 +5,15 @@ using OZE.Application.Helpers;
 using OZE.Common.Constants;
 using OZE.Domain.Entities;
 using OZE.Persistence.DbContexts;
+using OZE.Persistence.Repositories;
 
 namespace OZE.Persistence.Seed
 {
     // TEMPORARY demo data for the cashier pages (Development only): the 9 patients of the FE mock (utils/data/mockCashier.jsx)
     // with their plans, sessions, walk-in visits and receipts, so every status of the pages can be seen on a real database.
-    // Only adds rows (patients BNTN01..BNTN09); runs once. Dates count from the day it runs.
+    // Only adds rows (9 patients, codes from the patient code sequence); runs once. Dates count from the day it runs.
     public static class CashierDemoSeeder
     {
-        private const string CodePrefix = "BNTN";
 
         private record PatientRow(int Key, string Name, string Phone, string Gender);
         private record StageRow(string Name, int Day, decimal Plan, decimal Extra, bool Finished);
@@ -118,7 +118,7 @@ namespace OZE.Persistence.Seed
             var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("CashierDemoSeeder");
             var db = serviceProvider.GetRequiredService<AppIdentityDbContext>();
 
-            if (await db.Patients.AnyAsync(p => p.PatientCode.StartsWith(CodePrefix)))
+            if (await db.Patients.AnyAsync(p => p.PhoneNumber == Patients[0].Phone))
             {
                 logger.LogInformation("Cashier demo data already seeded, skipped.");
                 return;
@@ -167,7 +167,7 @@ namespace OZE.Persistence.Seed
             {
                 var patient = new Patient
                 {
-                    PatientCode = $"{CodePrefix}{row.Key:D2}",
+                    PatientCode = await PatientCodeSequence.NextAsync(db),
                     FullName = row.Name,
                     Gender = row.Gender,
                     PhoneNumber = row.Phone,

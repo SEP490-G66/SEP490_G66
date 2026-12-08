@@ -101,50 +101,58 @@ const logoMaskStyle = (size, position) => ({
     WebkitMaskPosition: position,
 });
 
-// Logo.png is 2170×725; the tooth icon takes its left ~650px.
+// Logo.png is 2170×725; the "Z" icon takes its left ~330px.
 // Expanded: the whole logo, 56px high (≈168px wide) to fit the 64px top row of the 256px sidebar.
 // Collapsed (72px): only the tooth icon, cropped from the same file.
 const Brand = ({ collapsed }) => (
     <span
         role="img"
         aria-label={GUEST_HEADER_TEXT.LOGO_ALT}
-        className={cx("block shrink-0 bg-primary", collapsed ? "aspect-650/725 h-12" : "aspect-2170/725 h-14")}
+        className={cx("block shrink-0 bg-primary", collapsed ? "aspect-330/725 h-14" : "aspect-2170/725 h-14")}
         style={collapsed ? logoMaskStyle("auto 100%", "left center") : logoMaskStyle("contain", "center")}
     />
 );
 
-// Icon link: a top-level link, or a whole group when the sidebar is collapsed (active = the page is inside it).
-// count: the link's badge (0 shows nothing); collapsed, it sits on the icon's corner.
-const SidebarLink = ({ item, collapsed, drawer, active = false, count = 0 }) => {
+// Name of an icon on the collapsed strip, shown on hover / keyboard focus.
+const RailTooltip = ({ label }) => (
+    <span
+        aria-hidden="true"
+        className="pointer-events-none invisible absolute left-full top-1/2 z-40 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-surface-navy px-2 py-1 text-caption text-on-navy shadow-sm group-hover:visible group-focus-visible:visible"
+    >
+        {label}
+    </span>
+);
+
+// Count on the corner of an icon of the collapsed strip.
+const RailCount = ({ count }) => (
+    <span className="sidebar-count absolute top-0.5 right-1 px-1.5 text-[10px] leading-4">
+        {count}
+        <span className="sr-only"> đang chờ</span>
+    </span>
+);
+
+// Top-level link. count: the link's badge (0 shows nothing); collapsed, it sits on the icon's corner.
+const SidebarLink = ({ item, collapsed, count = 0 }) => {
     const Icon = item.icon;
 
     return (
         <NavLink
             to={item.to}
             end={item.end}
-            className={cx(
-                "sidebar-item group relative",
-                active && "sidebar-item-active",
-                drawer && "h-11",
-                collapsed && "justify-center px-0",
-            )}
+            className={cx("sidebar-item group", collapsed && "justify-center px-0")}
         >
             <Icon aria-hidden="true" />
             <span className={cx("truncate", collapsed ? "sr-only" : "flex-1")}>{item.label}</span>
-            {count > 0 && (
-                <span className={cx("sidebar-count", collapsed && "absolute top-0.5 right-1 px-1.5 text-[10px] leading-4")}>
-                    {count}
-                    <span className="sr-only"> đang chờ</span>
-                </span>
-            )}
-            {collapsed && (
-                <span
-                    aria-hidden="true"
-                    className="pointer-events-none invisible absolute left-full top-1/2 z-40 ml-3 -translate-y-1/2 whitespace-nowrap rounded-md bg-surface-navy px-2 py-1 text-caption text-on-navy shadow-sm group-hover:visible group-focus-visible:visible"
-                >
-                    {item.label}
-                </span>
-            )}
+            {count > 0 &&
+                (collapsed ? (
+                    <RailCount count={count} />
+                ) : (
+                    <span className="sidebar-count">
+                        {count}
+                        <span className="sr-only"> đang chờ</span>
+                    </span>
+                ))}
+            {collapsed && <RailTooltip label={item.label} />}
         </NavLink>
     );
 };
@@ -158,7 +166,7 @@ const SidebarGroup = ({ group, open, onToggle, badges, drawer }) => {
         <>
             <button
                 type="button"
-                className={cx("sidebar-item sidebar-group", drawer && "h-11")}
+                className="sidebar-item sidebar-group"
                 aria-expanded={open}
                 aria-controls={listId}
                 onClick={onToggle}
@@ -194,6 +202,78 @@ const SidebarGroup = ({ group, open, onToggle, badges, drawer }) => {
     );
 };
 
+// A group on the collapsed strip: its icon opens a small menu beside the strip with all its children.
+const CollapsedGroup = ({ group, active, badges }) => {
+    const [open, setOpen] = useState(false);
+    const boxRef = useRef(null);
+    const menuId = useId();
+    const { pathname } = useLocation();
+    const [seenPath, setSeenPath] = useState(pathname);
+    if (seenPath !== pathname) {
+        setSeenPath(pathname);
+        setOpen(false);
+    }
+
+    useEffect(() => {
+        if (!open) return undefined;
+        const closeOutside = (event) => {
+            if (!boxRef.current?.contains(event.target)) setOpen(false);
+        };
+        const closeOnEscape = (event) => {
+            if (event.key === "Escape") setOpen(false);
+        };
+        document.addEventListener("mousedown", closeOutside);
+        document.addEventListener("keydown", closeOnEscape);
+        return () => {
+            document.removeEventListener("mousedown", closeOutside);
+            document.removeEventListener("keydown", closeOnEscape);
+        };
+    }, [open]);
+
+    const Icon = group.icon;
+    const total = group.children.reduce((sum, child) => sum + (child.badge ? (badges[child.badge] ?? 0) : 0), 0);
+
+    return (
+        <div ref={boxRef} className="relative">
+            <button
+                type="button"
+                className={cx("sidebar-item group w-full justify-center px-0", active && "sidebar-item-active")}
+                aria-label={group.label}
+                aria-expanded={open}
+                aria-controls={menuId}
+                onClick={() => setOpen((current) => !current)}
+            >
+                <Icon aria-hidden="true" />
+                {total > 0 && <RailCount count={total} />}
+                {!open && <RailTooltip label={group.label} />}
+            </button>
+            {open && (
+                <div id={menuId} className="absolute left-full top-0 z-40 ml-4 min-w-52 rounded-lg border border-border bg-canvas p-2 shadow-lg">
+                    <p className="px-3 pb-1.5 pt-1 text-caption font-semibold text-muted">{group.label}</p>
+                    <ul className="flex flex-col gap-0.5">
+                        {group.children.map((child) => {
+                            const count = child.badge ? badges[child.badge] : 0;
+                            return (
+                                <li key={child.key}>
+                                    <NavLink to={child.to} className="sidebar-subitem whitespace-nowrap">
+                                        <span className="flex-1">{child.label}</span>
+                                        {count > 0 && (
+                                            <span className="sidebar-count">
+                                                {count}
+                                                <span className="sr-only"> đang chờ</span>
+                                            </span>
+                                        )}
+                                    </NavLink>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            )}
+        </div>
+    );
+};
+
 const SidebarNav = ({ menu, collapsed = false, drawer = false }) => {
     const { role } = useSession();
     const badges = useSidebarBadges(role);
@@ -207,14 +287,8 @@ const SidebarNav = ({ menu, collapsed = false, drawer = false }) => {
             <ul className="flex flex-col gap-1">
                 {menu.map((node) => (
                     <li key={node.key} className={cx(node.children && !collapsed && "pt-2")}>
-                        {!node.children && <SidebarLink item={node} collapsed={collapsed} drawer={drawer} count={node.badge ? badges[node.badge] : 0} />}
-                        {node.children && collapsed && (
-                            <SidebarLink
-                                item={{ label: node.label, icon: node.icon, to: node.children[0].to }}
-                                collapsed
-                                active={containsPath(node, pathname)}
-                            />
-                        )}
+                        {!node.children && <SidebarLink item={node} collapsed={collapsed} count={node.badge ? badges[node.badge] : 0} />}
+                        {node.children && collapsed && <CollapsedGroup group={node} active={containsPath(node, pathname)} badges={badges} />}
                         {node.children && !collapsed && (
                             <SidebarGroup
                                 group={node}

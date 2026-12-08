@@ -34,8 +34,8 @@ namespace OZE.UnitTest.Services.Patients
                 .ReturnsAsync(false);
 
             _patientRepositoryMock
-                .Setup(r => r.ExistsByCodeAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
+                .Setup(r => r.NextPatientCodeAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync("BN000124");
 
             _patientRepositoryMock
                 .Setup(r => r.AddAsync(It.IsAny<Patient>(), It.IsAny<CancellationToken>()))
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Patients
             result.Data!.FullName.Should().Be("Tran Thi C");
             result.Data.Gender.Should().Be("Female"); // normalized
             result.Data.BloodType.Should().Be("O+"); // normalized
-            result.Data.PatientCode.Should().StartWith("BN-");
+            result.Data.PatientCode.Should().Be("BN000124");
 
             _patientRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Patient>(), It.IsAny<CancellationToken>()), Times.Once);
         }

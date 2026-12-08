@@ -22,7 +22,7 @@ const ImagingOrderCard = ({ order, index = 0, total = 1, children }) => (
             <StatusBadge status={order.requestStatus} labels={IMAGING_REQUEST_STATUS_LABELS} />
         </div>
         <div className="px-5 py-4">
-            <dl className="rounded-md bg-surface-tint px-4 py-3 text-body-sm">
+            <dl className="grid gap-x-8 rounded-md bg-surface-tint px-4 py-3 text-body-sm xl:grid-cols-2">
                 <Row label="Loại chụp">{imagingTypeLabel(order.imagingType)}</Row>
                 <Row label="Vùng chụp">{order.targetArea}</Row>
                 <Row label="Mục đích chụp">{order.clinicalIndication}</Row>

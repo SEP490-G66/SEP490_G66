@@ -110,13 +110,7 @@ namespace OZE.Application.Services
                 }
             }
 
-            // Generate unique PatientCode
-            string patientCode;
-            do
-            {
-                patientCode = PatientCodeHelper.Generate();
-            }
-            while (await _patientRepository.ExistsByCodeAsync(patientCode, cancellationToken));
+            var patientCode = await _patientRepository.NextPatientCodeAsync(cancellationToken);
 
             var patient = _mapper.Map<Patient>(request);
             patient.PatientCode = patientCode;
