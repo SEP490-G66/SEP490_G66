@@ -37,6 +37,9 @@ namespace OZE.UnitTest.Services.Appointments
             return new TimeOnly(held / 60 % 24, held % 60);
         }
 
+        // Pins the clinic time to 10:00 today: near midnight now + the added minutes would pass the end of the day
+        private static IDisposable FixedMorning() => ClinicClock.Use(Today.ToDateTime(new TimeOnly(10, 0)));
+
         private static ExtendAppointmentRequest Request(int extra = 10, string reason = "Cao voi phat sinh") => new() { ExtraMinutes = extra, Reason = reason };
 
         // UTCID01 (N): TC10 - the visit still ends in time: nothing to extend
@@ -56,6 +59,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task ExtendAppointmentAsync_ShouldHoldLonger_WhenAddedTimeIsFree()
         {
+            using var clock = FixedMorning();
             var visit = Visit();
 
             await _service.ExtendAppointmentAsync(Id, Request(), DoctorUser);
@@ -70,6 +74,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task ExtendAppointmentAsync_ShouldThrow_WhenNextBookingIsInTheWay()
         {
+            using var clock = FixedMorning();
             var visit = Visit();
             var next = new Appointment
             {
