@@ -519,9 +519,6 @@ namespace OZE.Common.Constants
             public const string CannotRemoveLastService = "An appointment must keep at least one service";
             public const string VariantMismatch = "This variant does not belong to the selected service";
             public const string ToothNumberInvalid = "The tooth number is not valid. Use the FDI number, for example 46";
-            public const string ToothConditionInvalid = "The tooth condition must be one of: Healthy, Caries, Filled, Crown, Missing, Denture, Implant";
-            public const string ToothSurfaceTooLong = "The tooth surface is too long";
-            public const string ToothSeverityTooLong = "The severity is too long";
             public const string ToothNotesTooLong = "The tooth notes are too long";
             public const string ToothFindingNotFound = "Tooth finding not found";
             public const string ToothFindingConditionRequired = "Please enter the tooth condition";
@@ -529,7 +526,6 @@ namespace OZE.Common.Constants
             public const string ToothFindingSurfaceInvalid = "Tooth surfaces must be M, O, D, B or L";
             public const string SymptomsInvalid = "Too many symptoms, or a symptom is too long";
             public const string DiagnosisTeethInvalid = "Too many teeth for one diagnosis";
-            public const string ToothNotRecorded = "No change was recorded for this tooth in this examination";
             public const string MedicationNameRequired = "Please enter the medication name";
             public const string MedicationNameTooLong = "The medication name is too long";
             public const string DosageTooLong = "The dosage is too long";

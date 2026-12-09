@@ -8,9 +8,6 @@ namespace OZE.Application.Interfaces
     {
         // Tracked, with the appointment's services and the diagnoses, so changes are saved together
         Task<Examination?> GetForWorkAsync(long examinationId, CancellationToken cancellationToken = default);
-        // The chart entries the patient got in earlier examinations (before the given time), to know how each tooth was before this one
-        Task<List<DentalChartEntry>> GetEarlierChartEntriesAsync(int patientId, DateTimeOffset before, long excludeExaminationId, CancellationToken cancellationToken = default);
-        void RemoveChartEntry(DentalChartEntry entry);
         Task<Service?> GetServiceAsync(int serviceId, CancellationToken cancellationToken = default);
         Task<ServiceVariant?> GetVariantAsync(int variantId, CancellationToken cancellationToken = default);
         Task<string?> GetConfigValueAsync(string configKey);

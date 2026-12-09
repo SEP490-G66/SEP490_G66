@@ -170,8 +170,6 @@ namespace OZE.UnitTest.Services.Examinations
         {
             _exam = CreateTestExamination();
             _examinationRepoMock.Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>())).ReturnsAsync(_exam);
-            _examinationRepoMock.Setup(r => r.GetEarlierChartEntriesAsync(It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<DentalChartEntry>());
             _examinationRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.SlotDurationMinutes)).ReturnsAsync("30");
         }
     }
@@ -187,7 +185,6 @@ namespace OZE.UnitTest.Services.Examinations
             var result = await _service.GetAsync(DoctorUserId, ExaminationId);
 
             result.Should().NotBeNull();
-            result.DentalChart.Should().BeEmpty();
         }
 
         // UTCID02 (A): the examination does not exist

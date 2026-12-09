@@ -211,17 +211,6 @@ namespace OZE.Application.Services
                         })))
                     .OrderByDescending(f => f.CreatedAt)
                     .ToList(),
-                Chart = examinations
-                    .SelectMany(x => x.DentalChartEntries.Select(c => new PatientBookToothResponse
-                    {
-                        ExaminationId = x.Id,
-                        Date = x.Appointment.AppointmentDate,
-                        ToothNumber = c.ToothNumber,
-                        Condition = c.Condition,
-                        Surface = c.Surface,
-                        Notes = c.Notes
-                    }))
-                    .ToList(),
                 ToothFindings = examinations
                     .SelectMany(x => x.ToothFindings.Where(f => !f.IsReplaced).Select(f => new PatientBookToothFindingResponse
                     {

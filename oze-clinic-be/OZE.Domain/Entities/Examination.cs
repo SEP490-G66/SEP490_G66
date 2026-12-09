@@ -31,7 +31,6 @@ namespace OZE.Domain.Entities
         public virtual Patient Patient { get; set; } = null!;
         public virtual StaffProfile Doctor { get; set; } = null!;
         public virtual Appointment? FollowUpAppointment { get; set; }
-        public virtual ICollection<DentalChartEntry> DentalChartEntries { get; set; } = new List<DentalChartEntry>();
         public virtual ICollection<ClinicalDiagnosis> Diagnoses { get; set; } = new List<ClinicalDiagnosis>();
         public virtual ICollection<ExaminationToothFinding> ToothFindings { get; set; } = new List<ExaminationToothFinding>();
         public virtual ICollection<ImagingRequest> ImagingRequests { get; set; } = new List<ImagingRequest>();

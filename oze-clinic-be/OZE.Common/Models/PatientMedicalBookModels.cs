@@ -15,7 +15,6 @@ namespace OZE.Common.Models
         public List<PatientBookExaminationResponse> Examinations { get; set; } = new();
         public List<PatientBookPlanResponse> TreatmentPlans { get; set; } = new();
         public List<PatientBookFilmResponse> Films { get; set; } = new();
-        public List<PatientBookToothResponse> Chart { get; set; } = new();
         public List<PatientBookToothFindingResponse> ToothFindings { get; set; } = new();
         public List<PatientBookHistoryResponse> History { get; set; } = new();
     }
@@ -112,16 +111,6 @@ namespace OZE.Common.Models
         public DateTimeOffset CreatedAt { get; set; }
         public string? DoctorName { get; set; }
         public string? DoctorNotes { get; set; }
-    }
-
-    public class PatientBookToothResponse
-    {
-        public long ExaminationId { get; set; }
-        public DateOnly Date { get; set; }
-        public string ToothNumber { get; set; } = string.Empty;
-        public string Condition { get; set; } = string.Empty;
-        public string? Surface { get; set; }
-        public string? Notes { get; set; }
     }
 
     public class PatientBookToothFindingResponse

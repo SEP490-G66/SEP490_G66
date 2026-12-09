@@ -21,7 +21,5 @@ namespace OZE.Common.Models
         public List<ExaminationServiceResponse> Services { get; set; } = new();
         public List<DiagnosisResponse> Diagnoses { get; set; } = new();
         public PrescriptionResponse Prescription { get; set; } = new();
-        // The dental chart at the end of this examination
-        public List<DentalChartToothResponse> DentalChart { get; set; } = new();
     }
 }
