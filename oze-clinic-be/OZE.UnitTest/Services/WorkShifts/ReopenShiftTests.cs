@@ -20,7 +20,7 @@ namespace OZE.UnitTest.Services.WorkShifts
         private readonly Mock<IWorkShiftRepository> _shiftRepo = new();
         private readonly Mock<IAppointmentRepository> _appointmentRepo = new();
         private readonly Mock<IStaffRepository> _staffRepo = new();
-        private readonly Mock<IRoomUnitRepository> _roomUnitRepo = new();
+        private readonly Mock<IRoomRepository> _roomRepo = new();
         private readonly Mock<IQueueService> _queueService = new();
         private readonly Mock<IAuditLogService> _auditLogService = new();
         private readonly Mock<IAuditLogRepository> _auditLogRepo = new();
@@ -28,9 +28,10 @@ namespace OZE.UnitTest.Services.WorkShifts
 
         public ReopenShiftTests()
         {
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _roomRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int id, CancellationToken _) => new Room { Id = id, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
             _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object,
-                _roomUnitRepo.Object, _queueService.Object, _auditLogService.Object, _auditLogRepo.Object);
+                _roomRepo.Object, _queueService.Object, _auditLogService.Object, _auditLogRepo.Object);
             _shiftRepo.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
         }
 
@@ -168,7 +169,8 @@ namespace OZE.UnitTest.Services.WorkShifts
         public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenRoomIsUsedByAnotherShift()
         {
             var shift = EndedShift();
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(RoomId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
             _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(RoomId, shift.ScheduleDate, ShiftId)).ReturnsAsync(1);
 
             var act = () => _service.ReopenShiftAsync(ShiftId);

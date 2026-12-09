@@ -164,7 +164,8 @@ namespace OZE.UnitTest.Services.Schedules
         public async Task StartShiftAsync_ShouldThrow_WhenRoomInUse()
         {
             Shift();
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(RoomId, It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
             _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(RoomId, Today, ShiftId)).ReturnsAsync(1);
 
             var act = () => _service.StartShiftAsync(DoctorUserId, ShiftId);

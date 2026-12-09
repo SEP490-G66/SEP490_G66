@@ -16,7 +16,6 @@ namespace OZE.UnitTest.Services.WorkShifts
         protected readonly Mock<IWorkShiftRepository> _workShiftRepositoryMock;
         protected readonly Mock<IStaffRepository> _staffRepositoryMock;
         protected readonly Mock<IRoomRepository> _roomRepositoryMock;
-        protected readonly Mock<IRoomUnitRepository> _roomUnitRepositoryMock;
         protected readonly Mock<IAuditLogService> _auditLogServiceMock;
         protected readonly WorkShiftService _service;
 
@@ -30,18 +29,12 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock = new Mock<IWorkShiftRepository>();
             _staffRepositoryMock = new Mock<IStaffRepository>();
             _roomRepositoryMock = new Mock<IRoomRepository>();
-            _roomUnitRepositoryMock = new Mock<IRoomUnitRepository>();
             _auditLogServiceMock = new Mock<IAuditLogService>();
-
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(0);
 
             _service = new WorkShiftService(
                 _workShiftRepositoryMock.Object,
                 _staffRepositoryMock.Object,
                 _roomRepositoryMock.Object,
-                _roomUnitRepositoryMock.Object,
                 notifications: null,
                 auditLogService: _auditLogServiceMock.Object);
         }
@@ -77,7 +70,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             };
         }
 
-        protected Room CreateSampleRoom(bool isActive = true)
+        protected Room CreateSampleRoom(bool isActive = true, int slotCount = RoomConstants.DefaultSlotCount)
         {
             return new Room
             {
@@ -85,6 +78,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 RoomName = ValidRoomName,
                 RoomType = "GeneralTreatment",
                 Status = isActive ? RoomConstants.ActiveStatus : "Inactive",
+                SlotCount = slotCount,
                 CreatedAt = DateTimeOffset.UtcNow
             };
         }

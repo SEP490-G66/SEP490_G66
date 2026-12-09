@@ -42,7 +42,6 @@ namespace OZE.Application.Interfaces
         Task<QueueEntryResponse> CallAsync(
             long queueEntryId,
             int? roomId = null,
-            int? unitId = null,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default);
 
@@ -86,7 +85,6 @@ namespace OZE.Application.Interfaces
         Task<QueueEntryResponse?> CallNextAsync(
             string queueType,
             int? roomId = null,
-            int? unitId = null,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default);
     }

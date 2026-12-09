@@ -18,15 +18,17 @@ namespace OZE.UnitTest.Services.Examinations
         protected const string DoctorUserId = "doctor-user-1";
         protected const int DoctorId = 10;
         protected readonly Mock<IQueueRepository> _queueRepo = new();
-        protected readonly Mock<IRoomUnitRepository> _roomUnitRepo = new();
+        protected readonly Mock<IRoomRepository> _roomRepo = new();
         protected readonly QueueService _service;
 
         protected QueueEntryTestBase()
         {
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
-            _service = new QueueService(_queueRepo.Object, _roomUnitRepo.Object, new Mock<ILogger<QueueService>>().Object);
+            _roomRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int id, CancellationToken _) => new Room { Id = id, RoomName = "Room", SlotCount = 2, Status = RoomConstants.ActiveStatus });
+            _roomRepo.Setup(r => r.CountOccupiedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _service = new QueueService(_queueRepo.Object, _roomRepo.Object, new Mock<ILogger<QueueService>>().Object);
             _queueRepo.Setup(r => r.GetStaffProfileIdByUserIdAsync(DoctorUserId, It.IsAny<CancellationToken>())).ReturnsAsync(DoctorId);
-            _queueRepo.Setup(r => r.TryMarkCalledAsync(EntryId, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMarkCalledAsync(EntryId, It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
             _queueRepo.Setup(r => r.TryMoveBackAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         }
 

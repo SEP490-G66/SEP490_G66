@@ -1,13 +1,12 @@
 import { useState } from "react";
-import { CheckCircle2, ChevronLeft } from "lucide-react";
+import { CheckCircle2, ChevronLeft, Pencil } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
-import RoomUnitFormPopup from "@/components/popup/room/RoomUnitFormPopup";
-import RoomUnitsPanel from "@/components/room/RoomUnitsPanel";
+import RoomFormPopup from "@/components/popup/room/RoomFormPopup";
 import useAsync from "@/hooks/useAsync";
-import { getRoomById, getRoomUnits } from "@/services/roomService";
+import { getRoomById } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import { roomSlotLabel, roomStatusOption, roomTypeLabel, roomUnitNoun } from "@/utils/constants/room";
+import { roomStatusOption, roomTypeLabel } from "@/utils/constants/room";
 import { ROUTES } from "@/utils/routes";
 
 const StatusBadge = ({ status }) => {
@@ -15,23 +14,20 @@ const StatusBadge = ({ status }) => {
     return option ? <span className={cx("badge", option.badge)}>{option.label}</span> : null;
 };
 
-// Free / total Active units; tone follows whether any slot is free (demo roomSlotsLine).
 const FreeSlotsPill = ({ room }) => {
-    const free = room.freeUnitCount;
-    const total = room.activeUnitCount;
-    const noun = roomUnitNoun(room.type);
-    const label = roomSlotLabel(room.type);
+    const free = room.freeSlotCount;
+    const total = room.slotCount;
     const tone = free > 0 ? "bg-success-soft text-success" : "bg-neutral-soft text-neutral";
 
     return (
         <span
             className={cx("inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-caption", tone)}
-            title={`Số ${noun} trống / tổng ${noun} đang hoạt động`}
+            title="Slot trống / tổng slot của phòng"
         >
             <span className="num font-semibold">{free}</span>
             <span>/</span>
             <span className="num">{total}</span>
-            <span>{label}</span>
+            <span>slot trống</span>
         </span>
     );
 };
@@ -39,19 +35,16 @@ const FreeSlotsPill = ({ room }) => {
 // Keyed by roomId so notice / dialog reset when navigating between rooms (no setState-in-effect).
 const RoomDetailView = ({ roomId }) => {
     const [reloadKey, setReloadKey] = useState(0);
-    const [dialog, setDialog] = useState(null);
+    const [dialog, setDialog] = useState(false);
     const [notice, setNotice] = useState(null);
 
     const { loading: roomLoading, value: roomResult } = useAsync(() => getRoomById(roomId), [roomId, reloadKey]);
-    const { loading: unitsLoading, value: unitsResult } = useAsync(() => getRoomUnits(roomId), [roomId, reloadKey]);
 
     const room = roomResult?.success ? roomResult.data : null;
-    const units = unitsResult?.success ? unitsResult.data : [];
     const roomError = roomResult && !roomResult.success ? roomResult.errors?.form ?? roomResult.message : null;
-    const unitsError = unitsResult && !unitsResult.success ? unitsResult.errors?.form ?? unitsResult.message : null;
 
     const handleSaved = (message) => {
-        setDialog(null);
+        setDialog(false);
         setNotice(message);
         setReloadKey((current) => current + 1);
     };
@@ -122,6 +115,16 @@ const RoomDetailView = ({ roomId }) => {
                             )
                         )}
                     </div>
+                    {room && (
+                        <button
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => setDialog(true)}
+                        >
+                            <Pencil className="size-4" aria-hidden="true" />
+                            Chỉnh sửa
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -135,30 +138,30 @@ const RoomDetailView = ({ roomId }) => {
                         </button>
                     </p>
                 )}
-                {unitsError && (
-                    <p className="alert alert-danger" role="alert">
-                        {unitsError}
-                    </p>
-                )}
             </div>
 
             {room && (
-                <RoomUnitsPanel
-                    room={room}
-                    units={units}
-                    loading={unitsLoading}
-                    onAdd={() => setDialog({ unit: null })}
-                    onEdit={(unit) => setDialog({ unit })}
-                />
+                <section className="rounded-xl border border-border bg-surface p-5">
+                    <h2 className="text-label font-semibold text-ink">Thông tin phòng</h2>
+                    <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                        <div>
+                            <dt className="text-caption text-muted">Số slot</dt>
+                            <dd className="mt-1 num text-body text-ink">{room.slotCount}</dd>
+                        </div>
+                        <div>
+                            <dt className="text-caption text-muted">Slot trống</dt>
+                            <dd className="mt-1 num text-body text-ink">{room.freeSlotCount}</dd>
+                        </div>
+                        <div className="sm:col-span-2">
+                            <dt className="text-caption text-muted">Mô tả</dt>
+                            <dd className="mt-1 text-body text-ink">{room.description || "—"}</dd>
+                        </div>
+                    </dl>
+                </section>
             )}
 
             {dialog && room && (
-                <RoomUnitFormPopup
-                    room={room}
-                    unit={dialog.unit}
-                    onClose={() => setDialog(null)}
-                    onSaved={handleSaved}
-                />
+                <RoomFormPopup room={room} onClose={() => setDialog(false)} onSaved={handleSaved} />
             )}
         </div>
     );

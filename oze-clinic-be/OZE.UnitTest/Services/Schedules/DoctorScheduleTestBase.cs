@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Schedules
         protected readonly Mock<IWorkShiftRepository> _shiftRepo = new();
         protected readonly Mock<IAppointmentRepository> _appointmentRepo = new();
         protected readonly Mock<IStaffRepository> _staffRepo = new();
-        protected readonly Mock<IRoomUnitRepository> _roomUnitRepo = new();
+        protected readonly Mock<IRoomRepository> _roomRepo = new();
         protected readonly Mock<IQueueService> _queueService = new();
         protected readonly Mock<IAuditLogService> _auditLogService = new();
         protected readonly DoctorScheduleService _service;
@@ -27,9 +27,10 @@ namespace OZE.UnitTest.Services.Schedules
 
         protected DoctorScheduleTestBase()
         {
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
+            _roomRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int id, CancellationToken _) => new Room { Id = id, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
             _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object,
-                _roomUnitRepo.Object, _queueService.Object, _auditLogService.Object);
+                _roomRepo.Object, _queueService.Object, _auditLogService.Object);
             _staffRepo.Setup(r => r.GetByUserIdAsync(DoctorUserId))
                 .ReturnsAsync(new StaffProfile { Id = DoctorId, UserId = DoctorUserId, FullName = "BS. Le Thu Ha" });
             _shiftRepo.Setup(r => r.SaveChangesAsync()).Returns(Task.CompletedTask);
@@ -57,7 +58,7 @@ namespace OZE.UnitTest.Services.Schedules
                 Id = ShiftId,
                 StaffProfileId = staffId,
                 RoomId = RoomId,
-                Room = new Room { Id = RoomId, RoomName = "Phong kham 1" },
+                Room = new Room { Id = RoomId, RoomName = "Phong kham 1", SlotCount = 1 },
                 ScheduleDate = date ?? Today,
                 ShiftStart = start ?? TimeOnly.MinValue,
                 ShiftEnd = end ?? TimeOnly.MaxValue,

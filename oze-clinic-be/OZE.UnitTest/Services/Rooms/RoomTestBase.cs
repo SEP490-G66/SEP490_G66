@@ -12,7 +12,6 @@ namespace OZE.UnitTest.Services.Rooms
     public abstract class RoomTestBase
     {
         protected readonly Mock<IRoomRepository> _roomRepositoryMock;
-        protected readonly Mock<IRoomUnitRepository> _roomUnitRepositoryMock;
         protected readonly IMapper _mapper;
         protected readonly RoomService _service;
 
@@ -22,7 +21,6 @@ namespace OZE.UnitTest.Services.Rooms
         protected RoomTestBase()
         {
             _roomRepositoryMock = new Mock<IRoomRepository>();
-            _roomUnitRepositoryMock = new Mock<IRoomUnitRepository>();
 
             var config = new MapperConfiguration(cfg =>
             {
@@ -30,26 +28,14 @@ namespace OZE.UnitTest.Services.Rooms
             });
             _mapper = config.CreateMapper();
 
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveByRoomIdsAsync(It.IsAny<IEnumerable<int>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new Dictionary<int, int>());
-            _roomUnitRepositoryMock
+            _roomRepositoryMock
                 .Setup(r => r.CountOccupiedByRoomIdsAsync(It.IsAny<IEnumerable<int>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Dictionary<int, int>());
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            _roomRepositoryMock
+                .Setup(r => r.CountOccupiedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(0);
-            _roomUnitRepositoryMock
-                .Setup(r => r.HasUnitsOfKindAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
-            _roomUnitRepositoryMock
-                .Setup(r => r.AddRangeAsync(It.IsAny<IEnumerable<RoomUnit>>(), It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
-            _roomUnitRepositoryMock
-                .Setup(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()))
-                .Returns(Task.CompletedTask);
 
-            _service = new RoomService(_roomRepositoryMock.Object, _roomUnitRepositoryMock.Object, _mapper);
+            _service = new RoomService(_roomRepositoryMock.Object, _mapper);
         }
 
         protected Room CreateSampleRoom(
@@ -58,7 +44,8 @@ namespace OZE.UnitTest.Services.Rooms
             string roomType = RoomTypeConstants.GeneralTreatment,
             string status = RoomConstants.ActiveStatus,
             string? floor = "1",
-            string? description = "Ghe so 1")
+            string? description = "Ghe so 1",
+            int slotCount = RoomConstants.DefaultSlotCount)
         {
             return new Room
             {
@@ -68,6 +55,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Status = status,
                 Floor = floor,
                 Description = description,
+                SlotCount = slotCount,
                 CreatedAt = DateTimeOffset.Parse("2026-11-01T00:00:00Z"),
                 UpdatedAt = null
             };

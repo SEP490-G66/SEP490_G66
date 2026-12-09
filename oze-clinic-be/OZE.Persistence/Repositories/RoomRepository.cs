@@ -1,4 +1,4 @@
-    using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using OZE.Application.Interfaces;
 using OZE.Common.Constants;
@@ -11,6 +11,8 @@ namespace OZE.Persistence.Repositories
 {
     public class RoomRepository : IRoomRepository
     {
+        private static readonly string[] OccupyingStatuses = { QueueConstants.Called, QueueConstants.InProgress };
+
         private readonly AppIdentityDbContext _context;
 
         public RoomRepository(AppIdentityDbContext context)
@@ -65,6 +67,31 @@ namespace OZE.Persistence.Repositories
             return _context.Rooms.AnyAsync(r => r.Id == id
                 && (_context.StaffSchedules.Any(x => x.RoomId == id) || _context.QueueEntries.Any(x => x.RoomId == id)),
                 cancellationToken);
+        }
+
+        public Task<int> CountOccupiedAsync(int roomId, CancellationToken cancellationToken = default)
+        {
+            return _context.QueueEntries.CountAsync(
+                x => x.RoomId == roomId && OccupyingStatuses.Contains(x.Status),
+                cancellationToken);
+        }
+
+        public async Task<Dictionary<int, int>> CountOccupiedByRoomIdsAsync(
+            IEnumerable<int> roomIds,
+            CancellationToken cancellationToken = default)
+        {
+            var ids = roomIds.Distinct().ToList();
+            if (ids.Count == 0)
+            {
+                return new Dictionary<int, int>();
+            }
+
+            return await _context.QueueEntries
+                .AsNoTracking()
+                .Where(x => x.RoomId != null && ids.Contains(x.RoomId.Value) && OccupyingStatuses.Contains(x.Status))
+                .GroupBy(x => x.RoomId!.Value)
+                .Select(g => new { RoomId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.RoomId, x => x.Count, cancellationToken);
         }
 
         public async Task AddAsync(Room room, CancellationToken cancellationToken = default)

@@ -591,38 +591,26 @@ namespace OZE.Persistence.Seed
                     var room = existingRooms.FirstOrDefault(r => r.RoomName == row.Name);
                     if (room == null)
                     {
-                        room = new Room { RoomName = row.Name, RoomType = row.Type, Floor = row.Floor, Description = row.Description, Status = row.Status, CreatedAt = now };
+                        room = new Room
+                        {
+                            RoomName = row.Name,
+                            RoomType = row.Type,
+                            Floor = row.Floor,
+                            Description = row.Description,
+                            Status = row.Status,
+                            SlotCount = 2,
+                            CreatedAt = now
+                        };
                         _db.Rooms.Add(room);
+                    }
+                    else if (room.SlotCount < 1)
+                    {
+                        room.SlotCount = 2;
                     }
                     _rooms[row.Key] = room;
                 }
 
-                // Room ids are needed for unit codes (R{id}-G/M{n}); sample rooms get two active units each
                 await _db.SaveChangesAsync();
-                var roomsWithUnits = await _db.RoomUnits.Select(u => u.RoomId).Distinct().ToListAsync();
-                foreach (var room in _rooms.Values)
-                {
-                    if (roomsWithUnits.Contains(room.Id))
-                    {
-                        continue;
-                    }
-
-                    var kind = RoomUnitConstants.ExpectedKindForRoomType(room.RoomType);
-                    var suffix = RoomUnitConstants.CodeSuffixForKind(kind);
-                    var label = kind == RoomUnitConstants.MachineKind ? "Máy" : "Ghế";
-                    for (var n = 1; n <= 2; n++)
-                    {
-                        _db.RoomUnits.Add(new RoomUnit
-                        {
-                            RoomId = room.Id,
-                            Code = $"R{room.Id}-{suffix}{n}",
-                            Name = $"{label} {n}",
-                            UnitKind = kind,
-                            Status = RoomUnitConstants.ActiveStatus,
-                            CreatedAt = now
-                        });
-                    }
-                }
 
                 var existingServices = await _db.Services.Include(s => s.Variants).ToListAsync();
                 foreach (var row in ServiceRows)

@@ -12,6 +12,7 @@ namespace OZE.Persistence.Configurations
             {
                 t.HasCheckConstraint("CK_Rooms_RoomType", "[RoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
                 t.HasCheckConstraint("CK_Rooms_Status", "[Status] IN ('Active', 'Inactive')");
+                t.HasCheckConstraint("CK_Rooms_SlotCount", "[SlotCount] >= 1 AND [SlotCount] <= 20");
             });
             builder.HasKey(x => x.Id);
 
@@ -20,6 +21,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.Status).HasMaxLength(20).HasDefaultValue("Active");
             builder.Property(x => x.Floor).HasMaxLength(20);
             builder.Property(x => x.Description).HasMaxLength(500);
+            builder.Property(x => x.SlotCount).HasDefaultValue(1);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
             builder.HasIndex(x => x.RoomName).HasDatabaseName("IX_Rooms_RoomName").IsUnique();

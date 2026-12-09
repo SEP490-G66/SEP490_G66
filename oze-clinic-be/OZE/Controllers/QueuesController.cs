@@ -53,10 +53,9 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> CallNextAsync(
             [FromQuery] string queueType,
             [FromQuery] int? roomId,
-            [FromQuery] int? unitId,
             CancellationToken cancellationToken)
         {
-            var result = await _queueService.CallNextAsync(queueType, roomId, unitId, LimitedDoctorUserId, cancellationToken);
+            var result = await _queueService.CallNextAsync(queueType, roomId, LimitedDoctorUserId, cancellationToken);
             if (result == null)
             {
                 return Ok(ApiResponse<QueueEntryResponse?>.SuccessResult(null, "No patient is waiting in the queue."));
@@ -74,10 +73,9 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> CallAsync(
             long id,
             [FromQuery] int? roomId,
-            [FromQuery] int? unitId,
             CancellationToken cancellationToken)
         {
-            var result = await _queueService.CallAsync(id, roomId, unitId, LimitedDoctorUserId, cancellationToken);
+            var result = await _queueService.CallAsync(id, roomId, LimitedDoctorUserId, cancellationToken);
             return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, $"Number {result.QueueNumber} called successfully."));
         }
 

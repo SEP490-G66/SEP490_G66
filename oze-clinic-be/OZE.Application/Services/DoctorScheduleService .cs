@@ -20,7 +20,7 @@ namespace OZE.Application.Services
         private readonly IWorkShiftRepository _workShiftRepository;
         private readonly IAppointmentRepository _appointmentRepository;
         private readonly IStaffRepository _staffRepository;
-        private readonly IRoomUnitRepository _roomUnitRepository;
+        private readonly IRoomRepository _roomRepository;
         private readonly IQueueService? _queueService;
         private readonly IAuditLogService? _auditLogService;
         private readonly IAuditLogRepository? _auditLogRepository;
@@ -32,7 +32,7 @@ namespace OZE.Application.Services
         public DoctorScheduleService(IWorkShiftRepository workShiftRepository,
             IAppointmentRepository appointmentRepository,
             IStaffRepository staffRepository,
-            IRoomUnitRepository roomUnitRepository,
+            IRoomRepository roomRepository,
             IQueueService? queueService = null,
             IAuditLogService? auditLogService = null,
             IAuditLogRepository? auditLogRepository = null,
@@ -49,7 +49,7 @@ namespace OZE.Application.Services
             _workShiftRepository = workShiftRepository;
             _appointmentRepository = appointmentRepository;
             _staffRepository = staffRepository;
-            _roomUnitRepository = roomUnitRepository;
+            _roomRepository = roomRepository;
             _queueService = queueService;
             _auditLogService = auditLogService;
         }
@@ -390,11 +390,10 @@ namespace OZE.Application.Services
             };
         }
 
-        // Rooms with no units keep capacity 1 so existing single-doctor rooms behave as before
         private async Task EnsureRoomHasRunningCapacityAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
         {
-            var activeUnits = await _roomUnitRepository.CountActiveAsync(roomId);
-            var capacity = Math.Max(1, activeUnits);
+            var room = await _roomRepository.GetByIdAsync(roomId);
+            var capacity = Math.Max(RoomConstants.DefaultSlotCount, room?.SlotCount ?? RoomConstants.DefaultSlotCount);
             var running = await _workShiftRepository.CountRunningShiftsInRoomAsync(roomId, scheduleDate, excludeShiftId);
             ConditionGuard.ThrowIf(running >= capacity, ErrorConstants.DoctorScheduleMessage.RoomInUse);
         }

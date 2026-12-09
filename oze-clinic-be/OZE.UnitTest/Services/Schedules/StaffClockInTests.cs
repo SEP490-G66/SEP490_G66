@@ -3,6 +3,7 @@ using Moq;
 using OZE.Application.Helpers;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
+using OZE.Common.Constants;
 using OZE.Common.Exceptions;
 using OZE.Domain.Entities;
 using Xunit;
@@ -16,14 +17,15 @@ namespace OZE.UnitTest.Services.Schedules
         private readonly Mock<IWorkShiftRepository> _shiftRepo = new();
         private readonly Mock<IAppointmentRepository> _appointmentRepo = new();
         private readonly Mock<IStaffRepository> _staffRepo = new();
-        private readonly Mock<IRoomUnitRepository> _roomUnitRepo = new();
+        private readonly Mock<IRoomRepository> _roomRepo = new();
         private readonly DoctorScheduleService _service;
         private readonly StaffProfile _receptionist = new() { Id = 7, UserId = "le-tan", FullName = "Le Tan" };
 
         public StaffClockInTests()
         {
-            _roomUnitRepo.Setup(r => r.CountActiveAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
-            _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object, _roomUnitRepo.Object);
+            _roomRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((int id, CancellationToken _) => new Room { Id = id, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
+            _service = new DoctorScheduleService(_shiftRepo.Object, _appointmentRepo.Object, _staffRepo.Object, _roomRepo.Object);
             _staffRepo.Setup(r => r.GetByUserIdAsync("le-tan")).ReturnsAsync(_receptionist);
             // A receptionist has no appointments of their own
             _appointmentRepo.Setup(r => r.GetDoctorAppointmentsAsync(7, It.IsAny<DateOnly>(), It.IsAny<DateOnly>())).ReturnsAsync(new List<Appointment>());
