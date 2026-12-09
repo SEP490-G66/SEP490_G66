@@ -28,12 +28,10 @@ namespace OZE.Common.Models
         public DateTimeOffset CreatedAt { get; set; }
     }
 
-    // ----- patient debts and payment reminders -----
+    // ----- patient debts -----
 
     public class DebtQuery : PagedRequestBase
     {
-        // Only invoices with an installment past its due date
-        public bool OverdueOnly { get; set; }
     }
 
     public class DebtItemResponse
@@ -50,13 +48,6 @@ namespace OZE.Common.Models
         public decimal PaidAmount { get; set; }
         public decimal RemainingAmount { get; set; }
         public string PaymentStatus { get; set; } = string.Empty;
-        public bool HasInstallmentPlan { get; set; }
-        public DateOnly? NextDueDate { get; set; }
-        public decimal? NextDueAmount { get; set; }
-        public int OverdueCount { get; set; }
-        public decimal OverdueAmount { get; set; }
-        public DateTimeOffset? LastRemindedAt { get; set; }
-        public int ReminderCount { get; set; }
     }
 
     public class DebtListResponse
@@ -68,41 +59,6 @@ namespace OZE.Common.Models
         public int TotalPages => PageSize > 0 ? (int)Math.Ceiling((double)TotalCount / PageSize) : 0;
         // Across every open invoice, not only this page
         public decimal TotalRemaining { get; set; }
-        public int OverdueInvoiceCount { get; set; }
-    }
-
-    public class RemindPaymentRequest
-    {
-        // Send again even if a reminder went out in the last hours
-        public bool Force { get; set; }
-    }
-
-    public class PaymentReminderResponse
-    {
-        public long Id { get; set; }
-        public long InvoiceId { get; set; }
-        public long? InstallmentPeriodId { get; set; }
-        public string Channels { get; set; } = string.Empty;
-        public string Message { get; set; } = string.Empty;
-        public bool IsAutomatic { get; set; }
-        public string? SentByName { get; set; }
-        public DateTimeOffset SentAt { get; set; }
-    }
-
-    public class BatchPaymentReminderResponse
-    {
-        public int TotalTargeted { get; set; }
-        public int RemindedCount { get; set; }
-        public int FailedCount { get; set; }
-    }
-
-    public class PaymentReminderSettings
-    {
-        public bool Enabled { get; set; } = true;
-        public int RunHour { get; set; } = 8;
-        // Installments due this many days ahead are reminded (1 = tomorrow)
-        public int DaysAhead { get; set; } = 1;
-        public int CheckIntervalMinutes { get; set; } = 30;
     }
 
     // ----- end-of-day reconciliation -----

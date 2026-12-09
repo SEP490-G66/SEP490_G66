@@ -55,7 +55,7 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Every invoice still owing money: remaining amount, next or overdue installment, reminders sent. Overdue first.
+        /// Every invoice still owing money with its remaining amount, oldest first.
         /// </summary>
         [HttpGet]
         [Authorize(Roles = $"{RoleConstants.ReceptionistRole},{RoleConstants.ClinicManagerRole}")]
@@ -63,28 +63,6 @@ namespace OZE.Controllers
         {
             var debts = await _debtService.GetDebtsAsync(query, cancellationToken);
             return Ok(ApiResponse<DebtListResponse>.SuccessResult(debts));
-        }
-
-        /// <summary>
-        /// Send a payment reminder by SMS and email. Refused within 4 hours of the last one unless force = true.
-        /// </summary>
-        [HttpPost("{invoiceId:long}/remind")]
-        [Authorize(Roles = RoleConstants.ReceptionistRole)]
-        public async Task<ActionResult<ApiResponse<PaymentReminderResponse>>> RemindAsync(
-            long invoiceId,
-            [FromBody] RemindPaymentRequest? request,
-            CancellationToken cancellationToken)
-        {
-            var reminder = await _debtService.RemindAsync(invoiceId, CurrentUserId!, request ?? new RemindPaymentRequest(), cancellationToken);
-            return Ok(ApiResponse<PaymentReminderResponse>.SuccessResult(reminder, ErrorConstants.CareMessage.PaymentReminded));
-        }
-
-        [HttpGet("{invoiceId:long}/reminders")]
-        [Authorize(Roles = $"{RoleConstants.ReceptionistRole},{RoleConstants.ClinicManagerRole}")]
-        public async Task<ActionResult<ApiResponse<List<PaymentReminderResponse>>>> GetRemindersAsync(long invoiceId, CancellationToken cancellationToken)
-        {
-            var reminders = await _debtService.GetRemindersAsync(invoiceId, cancellationToken);
-            return Ok(ApiResponse<List<PaymentReminderResponse>>.SuccessResult(reminders));
         }
     }
 

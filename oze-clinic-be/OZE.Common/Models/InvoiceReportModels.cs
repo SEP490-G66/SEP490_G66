@@ -63,14 +63,12 @@ namespace OZE.Common.Models
     {
         public DateOnly FromDate { get; set; }
         public DateOnly ToDate { get; set; }
-        /// <summary>Clinic day used for point-in-time outstanding/due/overdue metrics.</summary>
+        /// <summary>Clinic day used for the point-in-time outstanding metrics.</summary>
         public DateOnly AsOfDate { get; set; }
         public int NewInvoiceCount { get; set; }
         public decimal ConfirmedCollectionsTotal { get; set; }
         public IReadOnlyList<PaymentMethodTotal> TotalsByMethod { get; set; } = Array.Empty<PaymentMethodTotal>();
         public int OpenOutstandingInvoiceCount { get; set; }
         public decimal OpenOutstandingAmount { get; set; }
-        public int InstallmentDueCount { get; set; }
-        public int InstallmentOverdueCount { get; set; }
     }
 }

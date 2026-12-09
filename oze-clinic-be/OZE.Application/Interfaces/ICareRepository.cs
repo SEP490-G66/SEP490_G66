@@ -3,7 +3,7 @@ using OZE.Domain.Entities;
 
 namespace OZE.Application.Interfaces
 {
-    // Data access for customer care (follow-up calls), patient debts and payment reminders, and end-of-day reconciliation
+    // Data access for customer care (follow-up calls), patient debts and end-of-day reconciliation
     public interface ICareRepository
     {
         // ----- follow-up calls -----
@@ -11,15 +11,8 @@ namespace OZE.Application.Interfaces
         Task<List<FollowUpContact>> GetContactsAsync(long examinationId, CancellationToken cancellationToken = default);
 
         // ----- debts -----
-        // Invoices still owing money (UNPAID, PARTIALLY_PAID, PENDING_CONFIRMATION), with patient and installment periods
+        // Invoices still owing money (UNPAID, PARTIALLY_PAID, PENDING_CONFIRMATION), with the patient
         Task<List<Invoice>> GetOpenInvoicesAsync(string? keyword, CancellationToken cancellationToken = default);
-        Task<Invoice?> GetInvoiceWithPatientAsync(long invoiceId, CancellationToken cancellationToken = default);
-        Task<Dictionary<long, (int Count, DateTimeOffset Last)>> GetReminderStatsAsync(IEnumerable<long> invoiceIds, CancellationToken cancellationToken = default);
-        Task<List<PaymentReminder>> GetRemindersAsync(long invoiceId, CancellationToken cancellationToken = default);
-        Task AddReminderAsync(PaymentReminder reminder, CancellationToken cancellationToken = default);
-        // Pending periods due on targetDate, and periods already overdue at today, of invoices still owing money
-        Task<List<InstallmentPeriod>> GetPeriodsToRemindAsync(DateOnly targetDate, DateOnly today, CancellationToken cancellationToken = default);
-        Task<Dictionary<long, DateTimeOffset>> GetLastReminderByPeriodAsync(IEnumerable<long> periodIds, CancellationToken cancellationToken = default);
 
         // ----- reconciliation -----
         Task<List<CashSession>> GetSessionsOpenedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);

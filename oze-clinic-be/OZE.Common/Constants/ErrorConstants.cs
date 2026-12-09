@@ -766,7 +766,7 @@ namespace OZE.Common.Constants
             public const string AmountInvalid = "Payment amount must be greater than 0.";
             public const string AmountExceedsRemaining = "Payment amount exceeds the remaining balance.";
             public const string MethodInvalid = "Payment method must be one of: CASH, BANK_TRANSFER, QR_TRANSFER.";
-            public const string PurposeInvalid = "Payment purpose must be one of: Deposit, Regular, Installment.";
+            public const string PurposeInvalid = "Payment purpose must be one of: Deposit, Regular.";
             public const string StatusInvalid = "Payment status must be one of: PENDING, CONFIRMED, FAILED, REFUNDED.";
             public const string PaymentNotFound = "Payment not found.";
             public const string PaymentNotPending = "Only pending payments can be confirmed.";
@@ -776,8 +776,6 @@ namespace OZE.Common.Constants
             public const string PaymentRecorded = "Payment has been recorded.";
             public const string PaymentConfirmed = "Payment has been confirmed.";
             public const string PaymentVoided = "Payment has been voided.";
-            public const string InstallmentPeriodRequired = "Installment period is required for installment payments.";
-            public const string InstallmentPeriodInvalid = "Installment period is invalid for this invoice.";
             public const string AccessDenied = "You do not have access to this payment.";
             public const string ConcurrencyConflict = "Payment data was modified by another user. Please reload and try again.";
             public const string ConfirmAtCashier = "This payment belongs to a cashier receipt. Confirm it on the cashier screen.";
@@ -809,22 +807,6 @@ namespace OZE.Common.Constants
             public const string WorkDoneUpdated = "Work-done amount has been updated.";
             public const string NoConfirmedPayments = "There are no confirmed payments to refund.";
             public const string ConcurrencyConflict = "Refund request was modified by another user. Please reload and try again.";
-        }
-
-        public static class InstallmentMessage
-        {
-            public const string InvoiceNotFound = "Invoice not found.";
-            public const string PlanNotFound = "Installment plan not found.";
-            public const string PlanAlreadyExists = "An active installment plan already exists for this invoice.";
-            public const string PeriodsRequired = "Please add at least one installment period.";
-            public const string PeriodAmountInvalid = "Period amount must be greater than 0.";
-            public const string PeriodDueDateInvalid = "Period due date is invalid.";
-            public const string PeriodSequenceInvalid = "Period sequence must be unique and greater than 0.";
-            public const string PeriodsExceedRemaining = "Sum of installment periods cannot exceed the remaining balance.";
-
-            public const string PeriodNotFound = "Installment period not found.";
-            public const string PeriodNotPayable = "Installment period cannot be paid.";
-            public const string PlanCreated = "Installment plan has been created.";
         }
 
         public static class ReportMessage
@@ -886,12 +868,6 @@ namespace OZE.Common.Constants
             public const string OutcomeInvalid = "Outcome must be Booked, CallBack, Unreachable or Declined.";
             public const string CallBackDateRequired = "Please choose the day to call the patient back (today or later).";
             public const string ContactRecorded = "Call result has been recorded.";
-            public const string InvoiceNotFound = "Invoice not found.";
-            public const string NothingOwed = "This invoice has nothing left to pay.";
-            public const string NoContact = "The patient has no email to send a reminder to.";
-            public const string RemindedRecently = "A payment reminder was sent less than 4 hours ago. Send again only if needed.";
-            public const string PaymentReminded = "Payment reminder has been sent.";
-            public const string SendFailed = "The reminder could not be sent by SMS or email. Try again later or call the patient.";
             public const string ReconciliationFutureDate = "A day can be reconciled only once it has started.";
             public const string ReconciliationDone = "This day has already been reconciled.";
             public const string ReconciliationOpenSessions = "Some cash drawers of this day are still open. Close them before reconciling.";
@@ -975,7 +951,6 @@ namespace OZE.Common.Constants
         public static class PaymentWarningMessage
         {
             public const string OutstandingBalance = "Patient has outstanding invoice balance.";
-            public const string OverdueInstallment = "Patient has overdue installment period(s).";
             public const string ExaminationCompleted = "Examination completed successfully.";
             public const string ExaminationCompletedWithWarnings =
                 "Examination completed successfully with payment warnings.";

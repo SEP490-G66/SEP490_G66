@@ -7,6 +7,5 @@ namespace OZE.Common.Models
         public long? InvoiceId { get; set; }
         public string? InvoiceNumber { get; set; }
         public decimal? RemainingAmount { get; set; }
-        public int? OverduePeriodCount { get; set; }
     }
 }

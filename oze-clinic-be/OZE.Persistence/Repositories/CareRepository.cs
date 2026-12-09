@@ -44,7 +44,6 @@ namespace OZE.Persistence.Repositories
             var query = _context.Invoices
                 .AsNoTracking()
                 .Include(x => x.Patient)
-                .Include(x => x.InstallmentPlans).ThenInclude(x => x.Periods)
                 .Where(x => OpenInvoiceStatuses.Contains(x.PaymentStatus) && x.FinalAmount > x.PaidAmount);
 
             if (!string.IsNullOrWhiteSpace(keyword))
@@ -57,67 +56,6 @@ namespace OZE.Persistence.Repositories
             }
 
             return query.ToListAsync(cancellationToken);
-        }
-
-        public Task<Invoice?> GetInvoiceWithPatientAsync(long invoiceId, CancellationToken cancellationToken = default)
-        {
-            return _context.Invoices
-                .AsNoTracking()
-                .Include(x => x.Patient)
-                .Include(x => x.InstallmentPlans).ThenInclude(x => x.Periods)
-                .FirstOrDefaultAsync(x => x.Id == invoiceId, cancellationToken);
-        }
-
-        public async Task<Dictionary<long, (int Count, DateTimeOffset Last)>> GetReminderStatsAsync(
-            IEnumerable<long> invoiceIds,
-            CancellationToken cancellationToken = default)
-        {
-            var ids = invoiceIds.Distinct().ToList();
-            var rows = await _context.PaymentReminders
-                .AsNoTracking()
-                .Where(x => ids.Contains(x.InvoiceId))
-                .GroupBy(x => x.InvoiceId)
-                .Select(g => new { InvoiceId = g.Key, Count = g.Count(), Last = g.Max(x => x.SentAt) })
-                .ToListAsync(cancellationToken);
-            return rows.ToDictionary(x => x.InvoiceId, x => (x.Count, x.Last));
-        }
-
-        public Task<List<PaymentReminder>> GetRemindersAsync(long invoiceId, CancellationToken cancellationToken = default)
-        {
-            return _context.PaymentReminders
-                .AsNoTracking()
-                .Where(x => x.InvoiceId == invoiceId)
-                .OrderByDescending(x => x.SentAt)
-                .ToListAsync(cancellationToken);
-        }
-
-        public async Task AddReminderAsync(PaymentReminder reminder, CancellationToken cancellationToken = default)
-        {
-            await _context.PaymentReminders.AddAsync(reminder, cancellationToken);
-        }
-
-        public Task<List<InstallmentPeriod>> GetPeriodsToRemindAsync(DateOnly targetDate, DateOnly today, CancellationToken cancellationToken = default)
-        {
-            return _context.InstallmentPeriods
-                .AsNoTracking()
-                .Include(x => x.InstallmentPlan).ThenInclude(x => x.Invoice).ThenInclude(x => x.Patient)
-                .Where(x => OpenInvoiceStatuses.Contains(x.InstallmentPlan.Invoice.PaymentStatus)
-                    && ((x.Status == InstallmentConstants.PeriodPending && x.DueDate == targetDate)
-                        || ((x.Status == InstallmentConstants.PeriodPending || x.Status == InstallmentConstants.PeriodOverdue) && x.DueDate < today)))
-                .OrderBy(x => x.DueDate)
-                .ToListAsync(cancellationToken);
-        }
-
-        public async Task<Dictionary<long, DateTimeOffset>> GetLastReminderByPeriodAsync(IEnumerable<long> periodIds, CancellationToken cancellationToken = default)
-        {
-            var ids = periodIds.Distinct().ToList();
-            var rows = await _context.PaymentReminders
-                .AsNoTracking()
-                .Where(x => x.InstallmentPeriodId != null && ids.Contains(x.InstallmentPeriodId.Value))
-                .GroupBy(x => x.InstallmentPeriodId!.Value)
-                .Select(g => new { PeriodId = g.Key, Last = g.Max(x => x.SentAt) })
-                .ToListAsync(cancellationToken);
-            return rows.ToDictionary(x => x.PeriodId, x => x.Last);
         }
 
         public Task<List<CashSession>> GetSessionsOpenedBetweenAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default)
