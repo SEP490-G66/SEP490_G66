@@ -46,6 +46,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task CheckExtensionAsync_ShouldNotNeedExtension_WhenVisitEndsInTime()
         {
+            using var clock = FixedMorning();
             var visit = Visit();
             visit.TimeSlotEnd = TimeOnly.MaxValue;
 

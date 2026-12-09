@@ -314,6 +314,8 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldThrow_WhenTooEarly()
         {
+            // At 10:00 clinic time, so 23:59 is still ahead even when the suite runs in the last minute of the day
+            using var clock = ClinicClock.Use(Today.ToDateTime(new TimeOnly(10, 0)));
             _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInEarlyMinutes)).ReturnsAsync("0");
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, new TimeOnly(23, 59));
 
