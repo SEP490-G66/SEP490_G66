@@ -959,65 +959,6 @@ namespace OZE.Persistence.Migrations
                         });
                 });
 
-            modelBuilder.Entity("OZE.Domain.Entities.ConsultationRequest", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
-                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)");
-
-                    b.Property<string>("FullName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<string>("HandleNote")
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
-
-                    b.Property<DateTimeOffset?>("HandledAt")
-                        .HasColumnType("datetimeoffset");
-
-                    b.Property<string>("HandledByUserId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Note")
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
-                    b.Property<string>("PhoneNumber")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)")
-                        .HasDefaultValue("New");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Status", "CreatedAt")
-                        .HasDatabaseName("IX_ConsultationRequests_Status_Created");
-
-                    b.ToTable("ConsultationRequests", null, t =>
-                        {
-                            t.HasCheckConstraint("CK_ConsultationRequests_Status", "[Status] IN ('New', 'Contacted', 'Booked', 'Closed')");
-                        });
-                });
-
             modelBuilder.Entity("OZE.Domain.Entities.DailyReconciliation", b =>
                 {
                     b.Property<long>("Id")
@@ -3650,15 +3591,6 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("CreatedByDoctor");
 
                     b.Navigation("Examination");
-                });
-
-            modelBuilder.Entity("OZE.Domain.Entities.ConsultationRequest", b =>
-                {
-                    b.HasOne("OZE.Domain.Entities.ApplicationUser", null)
-                        .WithMany()
-                        .HasForeignKey("HandledByUserId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .HasConstraintName("FK_ConsultationRequests_HandledBy");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.DailyReconciliation", b =>

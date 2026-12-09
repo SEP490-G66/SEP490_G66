@@ -81,8 +81,6 @@ namespace OZE.Common.Constants
         public const string FollowUpContactRecorded = "FOLLOW_UP_CONTACT_RECORDED";
         public const string DailyReconciled = "DAILY_RECONCILED";
         public const string ReconciliationEntity = "DailyReconciliation";
-        public const string ConsultationHandled = "CONSULTATION_HANDLED";
-        public const string ConsultationEntity = "ConsultationRequest";
         public const string SystemConfigUpdated = "SYSTEM_CONFIG_UPDATED";
         public const string ClinicClockChanged = "CLINIC_CLOCK_CHANGED";
         public const string SystemConfigEntity = "SystemConfiguration";

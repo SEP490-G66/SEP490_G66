@@ -49,7 +49,6 @@ export const AUDIT_ACTION_LABELS = {
     CASH_EXPENSE_REMOVED: { label: "Xoá khoản chi", variant: "danger" },
     CASH_SESSION_CLOSED: { label: "Đóng ca thu ngân", variant: "info" },
     DAILY_RECONCILED: { label: "Chốt đối soát ngày", variant: "success" },
-    CONSULTATION_HANDLED: { label: "Xử lý yêu cầu tư vấn", variant: "info" },
     SYSTEM_CONFIG_UPDATED: { label: "Sửa cấu hình hệ thống", variant: "warning" },
 };
 
@@ -71,7 +70,6 @@ export const AUDIT_ENTITY_OPTIONS = [
     { value: "RefundAdjustmentRequest", label: "Yêu cầu hoàn tiền" },
     { value: "CashSession", label: "Ca thu ngân" },
     { value: "DailyReconciliation", label: "Đối soát ngày" },
-    { value: "ConsultationRequest", label: "Yêu cầu tư vấn" },
     { value: "SystemConfiguration", label: "Cấu hình hệ thống" },
 ];
 

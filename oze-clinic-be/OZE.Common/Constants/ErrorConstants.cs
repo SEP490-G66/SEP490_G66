@@ -835,15 +835,6 @@ namespace OZE.Common.Constants
             public const string Rejected = "Leave request has been rejected.";
         }
 
-        public static class ConsultationMessage
-        {
-            public const string Created = "Your request has been sent. The clinic will call you back soon.";
-            public const string AlreadySent = "A request from this phone number was sent a few minutes ago. The clinic will call you back.";
-            public const string NotFound = "Consultation request not found.";
-            public const string StatusInvalid = "Status must be Contacted, Booked or Closed.";
-            public const string Handled = "Consultation request has been updated.";
-        }
-
         public static class CareMessage
         {
             public const string ExaminationNotFound = "Examination not found.";

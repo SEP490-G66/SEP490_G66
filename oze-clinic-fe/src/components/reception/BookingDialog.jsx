@@ -16,7 +16,7 @@ import { isValidPhone, phoneDisplay, subscriberDigits } from "@/utils/patientRec
 // The same service / doctor / day / slot picker as the booking page; the booking is CONFIRMED at once.
 //
 // patient: an existing record to book for (the patient's own page)
-// initial: { phoneNumber, fullName } to start the lookup from (a consultation request),
+// initial: { phoneNumber, fullName } to start the lookup from,
 //          { date, slotStart, doctorId } from a free cell of the week grid. Without a slot the form opens on the earliest free slot.
 // onBooked: gets the appointment as the API returns it
 
@@ -55,7 +55,7 @@ const samePhone = (patient, subscriber) => subscriberDigits(patient.phoneNumber)
 
 const BookingDialog = ({ patient: givenPatient = null, initial = {}, onClose, onBooked, onPatientGone }) => {
     const [phone, setPhone] = useState(initial.phoneNumber ? phoneDisplay(initial.phoneNumber) : "");
-    // idle | searching | found | new | many | error. A consultation request comes with a phone: it is looked up at once
+    // idle | searching | found | new | many | error. A phone given up front is looked up at once
     const [lookup, setLookup] = useState(() => {
         if (givenPatient) return { status: "found", patient: givenPatient, subscriber: null };
         const start = isValidPhone(initial.phoneNumber ?? "") ? subscriberDigits(initial.phoneNumber) : null;

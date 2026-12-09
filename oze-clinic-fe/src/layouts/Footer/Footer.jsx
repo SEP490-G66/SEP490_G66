@@ -2,7 +2,6 @@ import { MapPin, Phone, Clock, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { FaFacebookF, FaTiktok, FaYoutube } from "react-icons/fa";
 import LogoOze from "@/assets/logo/Logo.png";
-import FooterConsultationForm from "@/components/contact/FooterConsultationForm";
 import { getFooterServices } from "@/services/dentalService";
 import { ROUTES, getServiceDetailRoute } from "@/utils/routes";
 
@@ -81,7 +80,6 @@ const Footer = () => {
                 </nav>
 
                 <div className="flex flex-col gap-8 @2xl:col-span-2 @2xl:grid @2xl:grid-cols-2 @2xl:gap-10 @5xl:col-span-3 @5xl:flex @5xl:gap-10">
-                    <FooterConsultationForm headingClassName={HEADING} />
 
                     <div className="flex flex-col gap-4 sm:gap-5">
                         <h3 className={HEADING}>Theo dõi chúng tôi tại</h3>

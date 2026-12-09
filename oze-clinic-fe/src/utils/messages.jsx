@@ -94,75 +94,6 @@ export const CLINIC_OPENING_HOURS = "Thứ 2 - Chủ nhật";
 // TODO: replace with the clinic's "Share > Embed a map" URL to pin the exact place.
 export const CLINIC_MAP_EMBED_URL = `https://www.google.com/maps?q=${encodeURIComponent(`Nha khoa OZE, ${CLINIC_ADDRESS}`)}&output=embed`;
 
-export const CONSULTATION_NOTE_MAX_LENGTH = 500;
-
-// TODO(spec): no system message is defined for a consultation request yet.
-export const CONSULTATION_TEXT = {
-    SUCCESS: "Đăng ký tư vấn thành công! Chúng tôi sẽ liên hệ với bạn sớm.",
-    ALREADY_SENT: "Số điện thoại này vừa gửi yêu cầu cách đây ít phút. Phòng khám sẽ sớm gọi lại cho bạn.",
-    SEND_FAILED: "Không gửi được yêu cầu. Vui lòng thử lại hoặc gọi phòng khám.",
-};
-
-export const CONSULTATION_HANDLE_NOTE_MAX_LENGTH = 500;
-
-export const CONSULTATION_RECEPTION_TEXT = {
-    TITLE: "Yêu cầu tư vấn",
-    CRUMB: "Chăm sóc khách hàng",
-    DOC_TITLE: "Yêu cầu tư vấn – OZE",
-    DESCRIPTION: "Khách để lại số điện thoại trên trang web. Gọi lại tư vấn, rồi đặt lịch cho khách.",
-    SEARCH: "Tìm",
-    SEARCH_PLACEHOLDER: "Tên hoặc số điện thoại",
-    STATUS_FILTER: "Trạng thái",
-    STATUS_ALL: "Tất cả",
-    STATUS: { New: "Chưa tư vấn", Contacted: "Đã tư vấn", Booked: "Đã đặt lịch", Closed: "Không liên lạc được" },
-    COLUMNS: { NO: "STT", SENDER: "Người gửi", SENT_AT: "Thời gian gửi", PHONE: "SĐT", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
-    ACTION_CONTACTED: "Đã tư vấn",
-    ACTION_BOOK: "Đặt lịch",
-    MORE: (name) => `Thao tác khác với yêu cầu của ${name}`,
-    MENU_DETAIL: "Xem chi tiết",
-    MENU_CLOSED: "Không liên lạc được",
-    CONTACTED_TITLE: "Xác nhận đã tư vấn",
-    CLOSED_TITLE: "Đánh dấu không liên lạc được",
-    DIALOG_SUBTITLE: (name, phone) => `${name} · ${phone}`,
-    NOTE: "Ghi chú",
-    OPTIONAL: "(không bắt buộc)",
-    CLOSED_NOTE_PLACEHOLDER: "Ví dụ: gọi 3 lần không bắt máy",
-    CLOSED_NOTE_REQUIRED: "Vui lòng nhập ghi chú cho lần gọi này.",
-    CANCEL: "Hủy",
-    CONFIRM: "Xác nhận",
-    CLOSE: "Đóng",
-    DETAIL_TITLE: "Chi tiết yêu cầu tư vấn",
-    DETAIL: {
-        NAME: "Họ tên",
-        PHONE: "Số điện thoại",
-        EMAIL: "Email",
-        NOTE: "Nội dung cần tư vấn",
-        SENT_AT: "Thời gian gửi",
-        STATUS: "Trạng thái",
-        HANDLED: "Xử lý gần nhất",
-        HANDLED_BY: "Người xử lý",
-        HANDLED_AT: "Thời điểm xử lý",
-        HANDLE_NOTE: "Ghi chú của lễ tân",
-    },
-    EMPTY_VALUE: "—",
-    EMPTY_TITLE: "Chưa có yêu cầu tư vấn nào",
-    EMPTY_TEXT: "Khách gửi form \"Đăng ký tư vấn\" ở trang Liên hệ thì yêu cầu hiện ở đây.",
-    EMPTY_FILTERED: "Không có yêu cầu nào khớp bộ lọc.",
-    LOAD_ERROR: "Không tải được danh sách yêu cầu tư vấn.",
-    RETRY: "Thử lại",
-    RANGE: (from, to, total) => `Hiển thị ${from}–${to} trên ${total} yêu cầu`,
-    PAGINATION_LABEL: "Phân trang yêu cầu tư vấn",
-    CONTACTED_DONE: (name) => `Đã ghi nhận đã tư vấn cho ${name}.`,
-    CLOSED_DONE: (name) => `Đã đánh dấu không liên lạc được với ${name}.`,
-    BOOKED_NOTE: (slot, date) => `Đặt lịch ${slot} ngày ${date}`,
-    BOOKED_DONE: (name, time, date) => `Đã đặt lịch cho ${name} lúc ${time} ngày ${date}.`,
-    BOOKED_NOT_SAVED_TITLE: "Chưa cập nhật trạng thái",
-    BOOKED_NOT_SAVED: (name, time, date) => `Đã đặt lịch cho ${name} lúc ${time} ngày ${date}, nhưng chưa cập nhật được trạng thái yêu cầu tư vấn.`,
-    BOOKED_RETRY: "Cập nhật lại",
-    NOT_FOUND: "Không tìm thấy yêu cầu tư vấn này. Danh sách đã được tải lại.",
-    SAVE_FAILED: "Chưa lưu được. Vui lòng thử lại.",
-};
-
 export const CANCEL_REASON_MAX_LENGTH = 500;
 
 export const RESCHEDULE_REASON_MAX_LENGTH = 500;
@@ -2035,10 +1966,8 @@ export const DASHBOARD_TEXT = {
     KPI_TOTAL: "Tổng lịch hẹn hôm nay",
     KPI_PENDING: "Lịch hẹn cần xác nhận",
     KPI_REVENUE: "Doanh thu trong ca làm việc",
-    KPI_CONSULT: "Yêu cầu tư vấn đang chờ xử lý",
     UNIT_APPOINTMENT: "lịch",
     UNIT_MONEY: "đ",
-    UNIT_REQUEST: "yêu cầu",
     WEEK_TITLE: "Lịch hẹn trong tuần",
     HOUR_TITLE: (day) => `Lịch hẹn theo giờ · ${day}`,
     WEEK_HINT: "Bấm vào một cột để xem lịch hẹn của ngày đó theo giờ",
@@ -2062,7 +1991,6 @@ export const DASHBOARD_TEXT = {
         refund: ["Hoàn tiền chờ chi cho bệnh nhân", "", "Hoàn tiền"],
         pending: ["Lịch chờ xác nhận", "7 ngày tới", "Xác nhận lịch hẹn"],
         change: ["Yêu cầu đổi / huỷ lịch", "", "Yêu cầu đổi / huỷ lịch"],
-        consult: ["Yêu cầu tư vấn mới", "", "Yêu cầu tư vấn"],
         followUp: ["Đến hạn tái khám, chưa có lịch", "trong tuần", "Nhắc tái khám"],
     },
 };

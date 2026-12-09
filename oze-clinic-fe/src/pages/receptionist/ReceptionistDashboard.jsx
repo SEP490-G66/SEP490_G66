@@ -16,7 +16,6 @@ import {
     createWalkIn,
     getAppointmentsInRange,
     getCashierRefunds,
-    getConsultations,
     getFollowUpList,
     getQueueEntries,
     getTodayAppointments,
@@ -39,7 +38,7 @@ const later = (a, b) => (a > b ? a : b);
 const loadOverview = async (today, signal) => {
     const config = { ...READ, signal };
     const monday = mondayOf(today);
-    const [todayList, range, waiting, entries, followUps, myShifts, cash, consults, changes, refunds] = await Promise.all([
+    const [todayList, range, waiting, entries, followUps, myShifts, cash, changes, refunds] = await Promise.all([
         getTodayAppointments(),
         // The week on the chart, and the next 7 days for appointments to confirm
         getAppointmentsInRange({ fromDate: monday, toDate: later(addDays(monday, 6), addDays(today, 7)) }, config),
@@ -48,7 +47,6 @@ const loadOverview = async (today, signal) => {
         getFollowUpList({ fromDate: today, toDate: addDays(today, 6), hasAppointment: false, pageSize: 1 }, config),
         getMyShifts({ fromDate: today, toDate: today }),
         getCurrentCashSession(config),
-        getConsultations({ status: "New", pageSize: 1 }),
         getChangeRequests(CHANGE_REQUEST_STATUS.PENDING),
         getCashierRefunds({ status: "Approved" }, config),
     ]);
@@ -65,7 +63,6 @@ const loadOverview = async (today, signal) => {
         myShifts: list(myShifts).sort((a, b) => String(a.shiftStart).localeCompare(String(b.shiftStart))),
         cashOpen: Boolean(session),
         revenue: receipts ? receipts.cash + receipts.transfer : 0,
-        consults: Number(consults.data?.totalCount ?? list(consults).length),
         changes: list(changes).length,
         refunds: list(refunds).length,
     };
@@ -132,7 +129,6 @@ const ReceptionistDashboard = () => {
         {
             key: "care",
             items: [
-                { key: "consult", count: data?.consults ?? 0, to: ROUTES.RECEPTION_CONSULTATIONS },
                 { key: "followUp", count: data?.followUps ?? 0, to: ROUTES.RECEPTION_FOLLOW_UPS },
             ],
         },
@@ -197,7 +193,6 @@ const ReceptionistDashboard = () => {
                 ) : (
                     <KpiTile to={ROUTES.RECEPTION_CASH_HANDOVER} label={TEXT.KPI_REVENUE} value="—" off />
                 )}
-                <KpiTile to={ROUTES.RECEPTION_CONSULTATIONS} label={TEXT.KPI_CONSULT} value={data?.consults ?? 0} unit={TEXT.UNIT_REQUEST} />
             </div>
 
             <div className="grid items-stretch gap-4 lg:grid-cols-2">
