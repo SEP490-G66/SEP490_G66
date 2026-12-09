@@ -1083,58 +1083,6 @@ namespace OZE.Persistence.Migrations
                     b.ToTable("DailyReconciliations", (string)null);
                 });
 
-            modelBuilder.Entity("OZE.Domain.Entities.DentalChartEntry", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bigint");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
-
-                    b.Property<string>("Condition")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
-                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
-
-                    b.Property<long>("ExaminationId")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("PatientId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Severity")
-                        .HasMaxLength(20)
-                        .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("Surface")
-                        .HasMaxLength(10)
-                        .HasColumnType("nvarchar(10)");
-
-                    b.Property<string>("ToothNumber")
-                        .IsRequired()
-                        .HasMaxLength(5)
-                        .HasColumnType("nvarchar(5)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ExaminationId")
-                        .HasDatabaseName("IX_DentalChartEntries_ExaminationId");
-
-                    b.HasIndex("PatientId", "ToothNumber", "CreatedAt")
-                        .IsDescending(false, false, true)
-                        .HasDatabaseName("IX_DentalChartEntries_PatientId_Tooth");
-
-                    b.ToTable("DentalChartEntries", (string)null);
-                });
-
             modelBuilder.Entity("OZE.Domain.Entities.DocumentRequest", b =>
                 {
                     b.Property<long>("Id")
@@ -3930,27 +3878,6 @@ namespace OZE.Persistence.Migrations
                         .HasConstraintName("FK_DailyReconciliations_ConfirmedBy");
                 });
 
-            modelBuilder.Entity("OZE.Domain.Entities.DentalChartEntry", b =>
-                {
-                    b.HasOne("OZE.Domain.Entities.Examination", "Examination")
-                        .WithMany("DentalChartEntries")
-                        .HasForeignKey("ExaminationId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_DentalChartEntries_Examinations");
-
-                    b.HasOne("OZE.Domain.Entities.Patient", "Patient")
-                        .WithMany()
-                        .HasForeignKey("PatientId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired()
-                        .HasConstraintName("FK_DentalChartEntries_Patients");
-
-                    b.Navigation("Examination");
-
-                    b.Navigation("Patient");
-                });
-
             modelBuilder.Entity("OZE.Domain.Entities.DocumentRequest", b =>
                 {
                     b.HasOne("OZE.Domain.Entities.Examination", "Examination")
@@ -4738,8 +4665,6 @@ namespace OZE.Persistence.Migrations
             modelBuilder.Entity("OZE.Domain.Entities.Examination", b =>
                 {
                     b.Navigation("Addenda");
-
-                    b.Navigation("DentalChartEntries");
 
                     b.Navigation("Diagnoses");
 

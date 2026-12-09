@@ -23,9 +23,6 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock
                 .Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(exam);
-            _examinationRepoMock
-                .Setup(r => r.GetEarlierChartEntriesAsync(It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<DentalChartEntry>());
 
             var futureDate = DateOnly.FromDateTime(ClinicClock.Today.AddDays(7));
             var request = new SaveFollowUpRequest
@@ -124,9 +121,6 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock
                 .Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(exam);
-            _examinationRepoMock
-                .Setup(r => r.GetEarlierChartEntriesAsync(It.IsAny<int>(), It.IsAny<DateTimeOffset>(), It.IsAny<long>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<DentalChartEntry>());
 
             var futureDate = DateOnly.FromDateTime(ClinicClock.Today.AddDays(5));
             var request = new SaveFollowUpRequest { FollowUpDate = futureDate, FollowUpNotes = "Tái khám sau điều trị" };

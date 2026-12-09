@@ -556,10 +556,14 @@ namespace OZE.UnitTest.Services.Appointments
             DoctorId = DoctorId
         };
 
+        // Pins the clinic time to 10:00 today: after 23:30 the slot after the current one would run past midnight
+        private static IDisposable FixedMorning() => ClinicClock.Use(Today.ToDateTime(new TimeOnly(10, 0)));
+
         // UTCID01 (N): a new person is registered and checked in at once
         [Fact]
         public async Task CreateWalkInAsync_ShouldCreatePatientAndCheckIn()
         {
+            using var clock = FixedMorning();
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
 
@@ -579,6 +583,7 @@ namespace OZE.UnitTest.Services.Appointments
         [Fact]
         public async Task CreateWalkInAsync_ShouldHoldNextFreeSlot_WhenCurrentIsBooked()
         {
+            using var clock = FixedMorning();
             var now = TimeOnly.FromDateTime(ClinicClock.Now);
             var current = new TimeOnly(now.Hour, now.Minute < 30 ? 0 : 30);
             SetupDoctorShift(Today, current, current.AddMinutes(60) < current ? TimeOnly.MaxValue : current.AddMinutes(60));

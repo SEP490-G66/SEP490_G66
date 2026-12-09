@@ -1,7 +1,7 @@
 namespace OZE.Domain.Entities
 {
     // What the doctor found on one tooth during one examination ("Khám & Chẩn đoán"). A tooth may have several findings,
-    // written in the doctor's own words. Unlike DentalChartEntries it is not the lasting state of the tooth.
+    // written in the doctor's own words.
     public class ExaminationToothFinding
     {
         public long Id { get; set; }

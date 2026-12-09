@@ -152,7 +152,6 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Diagnoses)
                 .Include(x => x.Addenda)
                 .Include(x => x.Prescriptions).ThenInclude(p => p.Items)
-                .Include(x => x.DentalChartEntries)
                 .Include(x => x.ToothFindings)
                 .Include(x => x.ImagingRequests).ThenInclude(r => r.Results).ThenInclude(i => i.ReviewedByDoctor)
                 .Where(x => x.PatientId == patientId
