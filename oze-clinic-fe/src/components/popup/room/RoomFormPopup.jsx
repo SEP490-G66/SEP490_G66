@@ -2,20 +2,21 @@ import { useState } from "react";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import Toggle from "@/components/ui/Toggle";
-import { createRoom, ROOM_UNIT_INITIAL_MAX, updateRoom } from "@/services/roomService";
+import { createRoom, ROOM_SLOT_MAX, ROOM_SLOT_MIN, updateRoom } from "@/services/roomService";
 import { cx } from "@/utils/cx";
-import {
-    ROOM_STATUSES,
-    ROOM_TYPE_OPTIONS,
-    ROOM_TYPES,
-    normalizeRoomStatus,
-    roomUnitNoun,
-} from "@/utils/constants/room";
+import { ROOM_STATUSES, ROOM_TYPE_OPTIONS, normalizeRoomStatus } from "@/utils/constants/room";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 const ROOM_LIMITS = { NAME_MAX: 100, FLOOR_MAX: 20, DESCRIPTION_MAX: 500 };
 
-const EMPTY_FORM = { name: "", type: "", floor: "", status: ROOM_STATUSES.ACTIVE, description: "", initialUnitCount: "0" };
+const EMPTY_FORM = {
+    name: "",
+    type: "",
+    floor: "",
+    status: ROOM_STATUSES.ACTIVE,
+    description: "",
+    slotCount: String(ROOM_SLOT_MIN),
+};
 
 const validateRoom = (form, editing) => {
     const errors = {};
@@ -23,13 +24,10 @@ const validateRoom = (form, editing) => {
     else if (form.name.trim().length > ROOM_LIMITS.NAME_MAX) errors.name = `Tên phòng không được vượt quá ${ROOM_LIMITS.NAME_MAX} ký tự.`;
     if (!form.type) errors.type = "Vui lòng chọn loại phòng.";
     if (editing && !form.status) errors.status = "Vui lòng chọn trạng thái.";
-    if (!editing) {
-        const raw = String(form.initialUnitCount ?? "").trim();
-        const count = raw === "" ? NaN : Number(raw);
-        const noun = roomUnitNoun(form.type || ROOM_TYPES.GENERAL_TREATMENT);
-        if (!Number.isInteger(count) || count < 0 || count > ROOM_UNIT_INITIAL_MAX) {
-            errors.initialUnitCount = `Số ${noun} phải là số nguyên từ 0 đến ${ROOM_UNIT_INITIAL_MAX}.`;
-        }
+    const raw = String(form.slotCount ?? "").trim();
+    const count = raw === "" ? NaN : Number(raw);
+    if (!Number.isInteger(count) || count < ROOM_SLOT_MIN || count > ROOM_SLOT_MAX) {
+        errors.slotCount = `Số slot phải là số nguyên từ ${ROOM_SLOT_MIN} đến ${ROOM_SLOT_MAX}.`;
     }
     return errors;
 };
@@ -40,7 +38,7 @@ const toRoomForm = (room) => ({
     floor: room.floor ?? "",
     status: normalizeRoomStatus(room.status),
     description: room.description ?? "",
-    initialUnitCount: "0",
+    slotCount: String(room.slotCount ?? ROOM_SLOT_MIN),
 });
 
 // Add (room = null) or update a room. onSaved(message) runs after a successful save.
@@ -49,8 +47,6 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
     const [form, setForm] = useState(() => (editing ? toRoomForm(room) : EMPTY_FORM));
     const [errors, setErrors] = useState({});
     const [saving, setSaving] = useState(false);
-
-    const unitNoun = roomUnitNoun(form.type || ROOM_TYPES.GENERAL_TREATMENT);
 
     const fieldProps = (name) => ({
         id: `room-${name}`,
@@ -74,9 +70,7 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
         }
 
         setSaving(true);
-        const payload = editing
-            ? form
-            : { ...form, initialUnitCount: Number(String(form.initialUnitCount).trim() || 0) };
+        const payload = { ...form, slotCount: Number(String(form.slotCount).trim()) };
         const result = editing ? await updateRoom(room.id, payload) : await createRoom(payload);
         setSaving(false);
 
@@ -141,21 +135,19 @@ const RoomFormPopup = ({ room, onClose, onSaved }) => {
                         </div>
                     </FormField>
                 )}
+                <FormField id="room-slotCount" label="Số slot" required error={errors.slotCount}>
+                    <input
+                        {...fieldProps("slotCount")}
+                        type="number"
+                        min={ROOM_SLOT_MIN}
+                        max={ROOM_SLOT_MAX}
+                        step={1}
+                        className="input"
+                    />
+                </FormField>
                 <FormField id="room-description" label="Mô tả">
                     <textarea {...fieldProps("description")} className="input" rows={3} maxLength={ROOM_LIMITS.DESCRIPTION_MAX} />
                 </FormField>
-                {!editing && (
-                    <FormField id="room-initialUnitCount" label={`Số ${unitNoun}`} error={errors.initialUnitCount}>
-                        <input
-                            {...fieldProps("initialUnitCount")}
-                            type="number"
-                            min={0}
-                            max={ROOM_UNIT_INITIAL_MAX}
-                            step={1}
-                            className="input"
-                        />
-                    </FormField>
-                )}
                 <div className="modal-actions -mx-6 mt-2 border-t border-border px-6 pt-4">
                     <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
                         Huỷ

@@ -168,7 +168,7 @@ const toStaff = (item) => {
 
 // capacity: how many people can be on shift in the room at once, one per active chair/machine (a room without any keeps 1),
 // the same limit the backend checks
-const toRoom = (item) => ({ id: item.id, name: item.roomName, type: item.roomType, floor: item.floor ?? "", capacity: Math.max(1, Number(item.activeUnitCount ?? 0)) });
+const toRoom = (item) => ({ id: item.id, name: item.roomName, type: item.roomType, floor: item.floor ?? "", capacity: Math.max(1, Number(item.slotCount ?? 1)) });
 
 const loadRooms = async () => {
     const result = await call(() => api.get("/api/Rooms"));

@@ -18,7 +18,6 @@ namespace OZE.Application.Services
         private readonly IWorkShiftRepository _workShipRepository;
         private readonly IStaffRepository _staffRepository;
         private readonly IRoomRepository _roomRepository;
-        private readonly IRoomUnitRepository _roomUnitRepository;
         private readonly INotificationService? _notifications;
         private readonly IAuditLogService? _auditLogService;
 
@@ -26,14 +25,12 @@ namespace OZE.Application.Services
             IWorkShiftRepository workShipRepository,
             IStaffRepository staffRepository,
             IRoomRepository roomRepository,
-            IRoomUnitRepository roomUnitRepository,
             INotificationService? notifications = null,
             IAuditLogService? auditLogService = null)
         {
             _workShipRepository = workShipRepository;
             _staffRepository = staffRepository;
             _roomRepository = roomRepository;
-            _roomUnitRepository = roomUnitRepository;
             _notifications = notifications;
             _auditLogService = auditLogService;
         }
@@ -347,11 +344,10 @@ namespace OZE.Application.Services
             return false;
         }
 
-        // Rooms with no units keep capacity 1 so existing single-doctor rooms behave as before
         private async Task<int> GetRoomCapacityAsync(int roomId, CancellationToken cancellationToken = default)
         {
-            var activeUnits = await _roomUnitRepository.CountActiveAsync(roomId, cancellationToken);
-            return Math.Max(1, activeUnits);
+            var room = await _roomRepository.GetByIdAsync(roomId, cancellationToken);
+            return Math.Max(RoomConstants.DefaultSlotCount, room?.SlotCount ?? RoomConstants.DefaultSlotCount);
         }
 
         private async Task<bool> IsRoomAtCapacityAsync(

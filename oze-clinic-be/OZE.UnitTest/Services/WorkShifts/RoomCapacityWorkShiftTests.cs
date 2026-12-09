@@ -7,17 +7,18 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.WorkShifts
 {
-    // Overlapping shifts are allowed up to Active unit count (0 units → capacity 1)
-    [Trait("Tab", "OZ-WS-ROOM-CAP")]
+    // Overlapping shifts are allowed up to Room.SlotCount
+    // OZ-WS-09 RoomCapacity
+    [Trait("Tab", "OZ-WS-09")]
     public class RoomCapacityWorkShiftTests : WorkShiftTestBase
     {
         [Fact]
-        public async Task CreateWorkShiftAsync_ShouldAllowSecondOverlap_WhenRoomHasTwoActiveUnits()
+        public async Task CreateWorkShiftAsync_ShouldAllowSecondOverlap_WhenRoomHasTwoSlots()
         {
             SetupValidStaffAndRoom();
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveAsync(ValidRoomId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(2);
+            _roomRepositoryMock
+                .Setup(r => r.GetByIdAsync(ValidRoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(CreateSampleRoom(slotCount: 2));
             _workShiftRepositoryMock
                 .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), null))
                 .ReturnsAsync(1);
@@ -29,12 +30,12 @@ namespace OZE.UnitTest.Services.WorkShifts
         }
 
         [Fact]
-        public async Task CreateWorkShiftAsync_ShouldReject_WhenOverlapsReachActiveUnitCount()
+        public async Task CreateWorkShiftAsync_ShouldReject_WhenOverlapsReachSlotCount()
         {
             SetupValidStaffAndRoom();
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveAsync(ValidRoomId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(2);
+            _roomRepositoryMock
+                .Setup(r => r.GetByIdAsync(ValidRoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(CreateSampleRoom(slotCount: 2));
             _workShiftRepositoryMock
                 .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), null))
                 .ReturnsAsync(2);
@@ -46,12 +47,12 @@ namespace OZE.UnitTest.Services.WorkShifts
         }
 
         [Fact]
-        public async Task CreateWorkShiftAsync_ShouldTreatZeroUnitsAsCapacityOne()
+        public async Task CreateWorkShiftAsync_ShouldRejectSecondOverlap_WhenRoomHasOneSlot()
         {
             SetupValidStaffAndRoom();
-            _roomUnitRepositoryMock
-                .Setup(r => r.CountActiveAsync(ValidRoomId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(0);
+            _roomRepositoryMock
+                .Setup(r => r.GetByIdAsync(ValidRoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(CreateSampleRoom(slotCount: 1));
             _workShiftRepositoryMock
                 .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, It.IsAny<DateOnly>(), It.IsAny<TimeOnly>(), It.IsAny<TimeOnly>(), null))
                 .ReturnsAsync(1);

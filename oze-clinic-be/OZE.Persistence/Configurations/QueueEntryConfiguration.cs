@@ -33,11 +33,6 @@ namespace OZE.Persistence.Configurations
                    .HasForeignKey(x => x.RoomId)
                    .HasConstraintName("FK_QueueEntries_Rooms")
                    .OnDelete(DeleteBehavior.NoAction);
-            builder.HasOne(x => x.RoomUnit)
-                   .WithMany()
-                   .HasForeignKey(x => x.RoomUnitId)
-                   .HasConstraintName("FK_QueueEntries_RoomUnits")
-                   .OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(x => x.AssignedStaff)
                    .WithMany()
                    .HasForeignKey(x => x.AssignedStaffId)
@@ -46,8 +41,6 @@ namespace OZE.Persistence.Configurations
 
             builder.HasIndex(x => new { x.RoomId, x.Status, x.QueueNumber })
                    .HasDatabaseName("IX_QueueEntries_RoomId_Status");
-            builder.HasIndex(x => new { x.RoomUnitId, x.Status })
-                   .HasDatabaseName("IX_QueueEntries_RoomUnitId_Status");
             builder.HasIndex(x => x.AppointmentId).HasDatabaseName("IX_QueueEntries_AppointmentId");
         }
     }

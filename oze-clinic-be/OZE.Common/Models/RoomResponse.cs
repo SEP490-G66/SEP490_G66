@@ -8,10 +8,9 @@
         public string Status { get; set; } = string.Empty;
         public string? Floor { get; set; }
         public string? Description { get; set; }
-        // Active units in the room (Inactive excluded)
-        public int ActiveUnitCount { get; set; }
-        // Active units with no QueueEntry in CALLED or IN_PROGRESS
-        public int FreeUnitCount { get; set; }
+        public int SlotCount { get; set; }
+        // SlotCount minus queue entries currently CALLED or IN_PROGRESS in this room
+        public int FreeSlotCount { get; set; }
         public DateTimeOffset? CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
     }

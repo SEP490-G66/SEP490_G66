@@ -9,9 +9,6 @@ namespace OZE.Common.Models
         public string QueueType { get; set; } = string.Empty;
         public int? RoomId { get; set; }
         public string? RoomName { get; set; }
-        public int? RoomUnitId { get; set; }
-        public string? RoomUnitCode { get; set; }
-        public string? RoomUnitName { get; set; }
         public int? AssignedStaffId { get; set; }
         public string? StaffName { get; set; }
         public string PatientName { get; set; } = string.Empty;
