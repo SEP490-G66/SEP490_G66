@@ -66,7 +66,6 @@ namespace OZE.Persistence.DbContexts
         public DbSet<CashExpense> CashExpenses => Set<CashExpense>();
         public DbSet<FollowUpContact> FollowUpContacts => Set<FollowUpContact>();
         public DbSet<DailyReconciliation> DailyReconciliations => Set<DailyReconciliation>();
-        public DbSet<ConsultationRequest> ConsultationRequests => Set<ConsultationRequest>();
 
         // Communication & Audit
         public DbSet<Notification> Notifications => Set<Notification>();

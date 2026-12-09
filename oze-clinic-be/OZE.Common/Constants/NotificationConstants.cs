@@ -23,7 +23,6 @@ namespace OZE.Common.Constants
             public const string Payment = "Payment";
             public const string RefundRequest = "RefundRequest";
             public const string LeaveRequest = "LeaveRequest";
-            public const string ConsultationRequest = "ConsultationRequest";
             public const string CashSession = "CashSession";
             public const string WorkShift = "WorkShift";
             // ReferenceId is the patient id: the desk opens Thu tiền of that patient
@@ -112,8 +111,6 @@ namespace OZE.Common.Constants
             public const string DoctorDecidedMessage = "{0}: bác sĩ quyết định {1}. {2}";
             public const string PatientCancelledTitle = "Bệnh nhân tự hủy lịch";
             public const string PatientCancelledMessage = "{0} đã hủy lịch lúc {1} ngày {2}. Lý do: {3}";
-            public const string NewConsultationTitle = "Có yêu cầu tư vấn mới";
-            public const string NewConsultationMessage = "{0} ({1}) gửi yêu cầu tư vấn. Gọi lại cho khách.";
             public const string CashHandoverTitle = "Bạn được chọn nhận bàn giao ca";
             public const string CashHandoverMessage = "{0} đã đóng ca và bàn giao cho bạn. Tiền mặt đếm được: {1}.";
             public const string ShiftEndedReceptionTitle = "Bác sĩ kết thúc ca, còn bệnh nhân cần xử lý";

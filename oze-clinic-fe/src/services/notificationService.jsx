@@ -67,9 +67,6 @@ const REFERENCE_PAGES = {
         [RECEPTIONIST]: ROUTES.RECEPTION_CHANGE_REQUESTS,
         [DOCTOR]: ROUTES.DOCTOR_STOP_REQUESTS,
     },
-    ConsultationRequest: {
-        [RECEPTIONIST]: ROUTES.RECEPTION_CONSULTATIONS,
-    },
     // A patient sent to the desk to pay: the list, where the patient is on top with only the urgent lines to tick
     CashierPatient: {
         [RECEPTIONIST]: ROUTES.RECEPTION_PAYMENTS,

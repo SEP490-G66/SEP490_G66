@@ -66,7 +66,6 @@ namespace OZE.Persistence
             services.AddScoped<ICashSessionRepository, CashSessionRepository>();
             services.AddScoped<ICashierRepository, CashierRepository>();
             services.AddScoped<ICareRepository, CareRepository>();
-            services.AddScoped<IConsultationRepository, ConsultationRepository>();
 
             return services;
         }

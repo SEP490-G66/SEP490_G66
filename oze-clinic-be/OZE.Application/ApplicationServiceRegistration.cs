@@ -123,7 +123,6 @@ namespace OZE.Application
             services.AddScoped<IFollowUpCareService, FollowUpCareService>();
             services.AddScoped<IDebtService, DebtService>();
             services.AddScoped<IReconciliationService, ReconciliationService>();
-            services.AddScoped<IConsultationService, ConsultationService>();
             // The audit log reads the signed-in user, IP address and browser from the current request
             services.AddHttpContextAccessor();
             services.AddScoped<IAuditLogService, AuditLogService>();

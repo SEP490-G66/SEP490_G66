@@ -322,12 +322,6 @@ export const getBookablePlanSessions = async (patientId, config = {}) => {
 //    stageName, serviceId, serviceName, requiredRoomType, doctorId, doctorName, scheduledDate }]
 export const getPendingPlanSessions = (config = {}) => call(() => api.get("/api/treatmentplans/pending-sessions", config));
 
-// ----- consultation requests from the public site -----
-export const getConsultations = ({ status, keyword, page = 1, pageSize = 10 } = {}) =>
-    call(() => api.get("/api/consultation-requests", { params: { status: status || undefined, searchKeyword: keyword || undefined, pageNumber: page, pageSize } }));
-
-export const handleConsultation = (id, { status, note }) => call(() => api.post(`/api/consultation-requests/${id}/handle`, { status, note: note || null }));
-
 // ----- invoice list and payment history (search by day) -----
 export const searchInvoices = async ({ keyword, status, collection, fromDate, toDate, page = 1, pageSize = 15 } = {}, config = {}) => {
     const result = await call(() =>

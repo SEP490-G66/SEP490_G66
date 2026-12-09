@@ -30,7 +30,6 @@ import ReceptionPatients from "../pages/receptionist/ReceptionPatients";
 import ReceptionSchedule from "../pages/receptionist/ReceptionSchedule";
 import ReceptionPatientDetail from "../pages/receptionist/ReceptionPatientDetail";
 import ReceptionPatientForm from "../pages/receptionist/ReceptionPatientForm";
-import ReceptionConsultations from "../pages/receptionist/ReceptionConsultations";
 import DailyReconciliation from "../pages/admin/DailyReconciliation";
 import ReceptionConfirm from "../pages/receptionist/ReceptionConfirm";
 import ReceptionFollowUps from "../pages/receptionist/ReceptionFollowUps";
@@ -217,7 +216,6 @@ const ROLE_PAGES = {
             <Route path="*" element={NOT_FOUND} />
         </Routes>
     ),
-    [ROUTES.RECEPTION_CONSULTATIONS]: <ReceptionConsultations />,
     [ROUTES.RECEPTION_CASH_HANDOVER]: (
         <Routes>
             <Route index element={<CashHandover />} />
