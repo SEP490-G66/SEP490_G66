@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using OZE.Application.Helpers;
@@ -26,6 +27,8 @@ namespace OZE.Application.Services
         private readonly IInvoiceRepository? _invoiceRepository;
         private readonly IInstallmentRepository? _installmentRepository;
         private readonly INotificationService? _notifications;
+        // Reads whether a treatment session is paid (check-in of a session waits for its payment). Optional for unit tests.
+        private readonly ICashierRepository? _cashierRepository;
 
         public AppointmentService(
             IAppointmentRepository appointmentRepository,
@@ -39,8 +42,10 @@ namespace OZE.Application.Services
             IQueueService? queueService = null,
             IInvoiceRepository? invoiceRepository = null,
             IInstallmentRepository? installmentRepository = null,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            ICashierRepository? cashierRepository = null)
         {
+            _cashierRepository = cashierRepository;
             _appointmentRepository = appointmentRepository;
             _registrationRepository = registrationRepository;
             _serviceRepository = serviceRepository;
@@ -133,6 +138,8 @@ namespace OZE.Application.Services
 
         public async Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request)
         {
+            // An online booking must say why the patient is coming (the front desk reads it when it calls to confirm)
+            ConditionGuard.ThrowIf(string.IsNullOrWhiteSpace(request.Note), ErrorConstants.AppointmentMessage.VisitReasonRequired);
             ConditionGuard.Ensure(PhoneNumberHelper.TryNormalize(request.PhoneNumber, out var phone),
                 ErrorConstants.AuthMessage.InvalidPhone);
 
@@ -147,68 +154,64 @@ namespace OZE.Application.Services
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
 
-            // AC4: a phone that belongs to an account must sign in instead
+            // A phone the clinic already knows (an account with a verified phone, or a patient record) needs no call back:
+            // the booking is CONFIRMED at once. Still a provisional record of its own: the receptionist links it at check-in.
             var user = await _registrationRepository.FindUserByPhoneAsync(phoneVariants);
-            ConditionGuard.ThrowIf(user != null, ErrorConstants.AppointmentMessage.PhoneHasAccount);
+            var knownPhone = user?.PhoneNumberConfirmed == true
+                || (await _registrationRepository.FindPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>()).Count > 0;
 
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 request.DoctorId, request.Note, null, async () =>
                 {
-                    // AC6: reuse the walk-in record of this phone, or create a new one
-                    var patients = await _registrationRepository.FindUnlinkedPatientsByPhoneAsync(phoneVariants);
-                    ConditionGuard.ThrowIf(patients.Count > 1, ErrorConstants.AuthMessage.MultiplePatientRecords);
-
-                    var patient = patients.FirstOrDefault();
-                    if (patient == null)
+                    // No account: the booking gets a provisional record of its own (nothing is merged by phone, which
+                    // relatives may share); the receptionist links it or makes it a real record at check-in
+                    return await CreateProvisionalPatientAsync(phoneVariants, new Patient
                     {
-                        patient = new Patient
-                        {
-                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
-                            FullName = request.FullName.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-                    else
-                    {
-                        // A walk-in record of this phone: what it is missing is filled in, what it has is kept
-                        patient.Email ??= email;
-                        patient.Gender ??= gender;
-                        patient.DateOfBirth ??= request.DateOfBirth;
-                        patient.Address ??= address;
-                    }
+                        FullName = request.FullName.Trim(),
+                        PhoneNumber = phone,
+                        Email = email,
+                        Gender = gender,
+                        DateOfBirth = request.DateOfBirth,
+                        Address = address
+                    });
+                }, initialStatus: knownPhone ? AppointmentConstants.ConfirmedStatus : AppointmentConstants.PendingStatus);
 
-                    return patient;
-                });
-
-            await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: false);
-            await NotifyNewOnlineBookingAsync(appointment, patient);
+            await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: knownPhone);
+            if (knownPhone)
+            {
+                await NotifyDoctorOfNewAppointmentAsync(appointment, patient.FullName);
+            }
+            else
+            {
+                await NotifyNewOnlineBookingAsync(appointment, patient);
+            }
             await LogCreatedAsync(appointment, lines);
             return ToResponse(appointment, patient, slot, lines);
         }
 
         public async Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId)
         {
+            ConditionGuard.ThrowIf(string.IsNullOrWhiteSpace(request.Note), ErrorConstants.AppointmentMessage.VisitReasonRequired);
+            // The account's phone is verified (OTP), so the booking is real: it is CONFIRMED at once, with no call back.
+            // A guest's phone is not verified and the guest booking stays PENDING until the front desk calls.
             await EnsurePatientPhoneVerifiedAsync(userId);
 
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
 
-            // The patient comes from the token, never from the request
-            var existing = await _appointmentRepository.GetPatientByUserIdAsync(userId);
+            // The account comes from the token: its own profile, or one of its family members when PatientId is sent
+            var existing = await _appointmentRepository.GetAccessiblePatientAsync(userId, request.PatientId);
             ConditionGuard.Ensure<NotFoundException>(existing != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
 
-            // Every online booking, new or returning patient, stays PENDING until the front desk calls and confirms it
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 request.DoctorId, request.Note, userId, () => Task.FromResult(existing!),
-                initialStatus: AppointmentConstants.PendingStatus);
+                initialStatus: AppointmentConstants.ConfirmedStatus);
 
-            await SendBookingEmailAsync(appointment, patient.Email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: false);
-            await NotifyNewOnlineBookingAsync(appointment, patient);
+            // A family member has no email of its own: the account holder gets it
+            var email = patient.Email ?? (patient.ManagedByUserId != null ? (await _userManager.FindByIdAsync(userId))?.Email : null);
+            await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
+            await NotifyAsync(n => n.NotifyPatientAsync(patient.Id,
+                Content(NotificationConstants.Text.AppointmentConfirmedTitle, NotificationConstants.Text.AppointmentConfirmedMessage, appointment)));
+            await NotifyDoctorOfNewAppointmentAsync(appointment, patient.FullName);
             await LogCreatedAsync(appointment, lines);
             return ToResponse(appointment, patient, slot, lines);
         }
@@ -275,26 +278,17 @@ namespace OZE.Application.Services
                         return linked!;
                     }
 
-                    var patients = await _registrationRepository.FindUnlinkedPatientsByPhoneAsync(variants);
-                    ConditionGuard.ThrowIf(patients.Count > 1, ErrorConstants.AuthMessage.MultiplePatientRecords);
-                    var patient = patients.FirstOrDefault();
-                    if (patient == null)
+                    // No account and no record picked: a provisional record, made real at check-in like an online booking
+                    // (a known patient is booked by picking the record, PatientId)
+                    return await CreateProvisionalPatientAsync(variants, new Patient
                     {
-                        patient = new Patient
-                        {
-                            PatientCode = await _registrationRepository.NextPatientCodeAsync(),
-                            FullName = request.FullName!.Trim(),
-                            PhoneNumber = phone,
-                            Email = email,
-                            Gender = gender,
-                            DateOfBirth = request.DateOfBirth,
-                            Address = address,
-                            CreatedAt = ClinicClock.UtcNow
-                        };
-                        await _appointmentRepository.AddPatientAsync(patient);
-                    }
-
-                    return patient;
+                        FullName = request.FullName!.Trim(),
+                        PhoneNumber = phone,
+                        Email = email,
+                        Gender = gender,
+                        DateOfBirth = request.DateOfBirth,
+                        Address = address
+                    });
                 }, initialStatus: AppointmentConstants.ConfirmedStatus, treatmentPlanStageId: stage?.Id);
 
             await SendBookingEmailAsync(appointment, patient.Email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
@@ -306,6 +300,26 @@ namespace OZE.Application.Services
             return response;
         }
 
+
+        // A booking without an account gets its own provisional record. The same person (same phone, same name) cannot
+        // hold two open bookings: one still unfinished on a provisional record or a real record of the phone (with an
+        // account or not) blocks a new one, so signing out does not get round the one-open-booking rule.
+        private async Task<Patient> CreateProvisionalPatientAsync(IReadOnlyCollection<string> phoneVariants, Patient details)
+        {
+            var samePhone = (await _registrationRepository.FindProvisionalPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>())
+                .Concat(await _registrationRepository.FindPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>());
+            foreach (var same in samePhone.Where(p => StringHelper.SameName(p.FullName, details.FullName)))
+            {
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(same.Id),
+                    ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+            }
+
+            details.PatientCode = PatientCodeHelper.GenerateProvisional();
+            details.IsProvisional = true;
+            details.CreatedAt = ClinicClock.UtcNow;
+            await _appointmentRepository.AddPatientAsync(details);
+            return details;
+        }
 
         // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen);
         // the front desk cannot give it to another doctor. Any other booking keeps the doctor that was asked for.
@@ -727,6 +741,12 @@ namespace OZE.Application.Services
             return value;
         }
 
+        // Admin setting; a missing or bad value falls back to the old fixed 1 hour
+        public static int ConfirmCutoffHoursOf(string? value)
+        {
+            return int.TryParse(value, out var hours) && hours >= 0 ? hours : AppointmentConstants.DefaultConfirmCutoffHours;
+        }
+
         private async Task<string> GetStringConfigAsync(string configKey)
         {
             var value = await GetConfigValueAsync(configKey);
@@ -753,6 +773,7 @@ namespace OZE.Application.Services
                 Id = appointment.Id,
                 PatientId = patient.Id,
                 PatientCode = patient.PatientCode,
+                PatientProvisional = patient.IsProvisional,
                 PatientName = patient.FullName,
                 PatientPhoneNumber = PhoneNumberHelper.Mask(patient.PhoneNumber ?? string.Empty),
                 DoctorId = slot.DoctorId,
@@ -853,10 +874,10 @@ namespace OZE.Application.Services
 
         public async Task<PagedResult<AppointmentResponse>> GetMyAppointmentsAsync(AppointmentQueryParameters query, string userId, CancellationToken cancellationToken = default)
         {
-            var patient = await _appointmentRepository.GetPatientByUserIdAsync(userId);
+            // The account's own profile, or one of its family members when PatientId is sent; anyone else's is "not found"
+            var patient = await _appointmentRepository.GetAccessiblePatientAsync(userId, query.PatientId);
             ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
 
-            // Always the signed-in patient's own id; a PatientId sent by the client is overwritten
             query.PatientId = patient!.Id;
             return await GetAppointmentsAsync(query, cancellationToken);
         }
@@ -919,6 +940,8 @@ namespace OZE.Application.Services
             }
 
             await _appointmentRepository.UpdateAsync(appointment);
+            // Came to pay the exam fee and then cancelled: the unpaid invoice goes too
+            await ExamFee.CloseUnpaidAsync(_cashierRepository, appointment.Id, cancellationToken);
             await _auditLogService.LogAsync(AuditConstants.AppointmentCancelled, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 new { Status = oldStatus }, new { appointment.Status }, appointment.CancellationReason);
 
@@ -1003,10 +1026,17 @@ namespace OZE.Application.Services
                     : candidates.FirstOrDefault(c => c.DoctorId == appointment.DoctorId)
                         ?? await PickLeastBusyAsync(candidates, date);
 
+                // The patient cannot be in two places at once: the new time must not overlap another of their own
+                // appointments (a session of their plan included); relatives are separate patients and are not counted
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasPatientOverlapAsync(appointment.PatientId, date, slot.SlotStart, slot.SlotEnd, appointment.Id),
+                    ErrorConstants.AppointmentMessage.PatientTimeOverlap);
+
                 appointment.AppointmentDate = date;
                 appointment.TimeSlotStart = slot.SlotStart;
                 appointment.TimeSlotEnd = slot.SlotEnd;
                 appointment.DoctorId = slot.DoctorId;
+                // Came to the desk to pay and then moved the visit: no longer waiting at the desk
+                appointment.CheckInAt = null;
                 if (changeServices)
                 {
                     // Price and time copied now, like a new booking
@@ -1098,9 +1128,11 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
 
             ConditionGuard.ThrowIf(appointment!.Status != AppointmentConstants.PendingStatus, ErrorConstants.AppointmentMessage.OnlyPendingCanBeConfirmed);
-            // The desk confirms an online booking at least 1 hour before its time; later ones are cancelled by PendingExpiryBackgroundService
+            // The desk confirms an online booking at least ConfirmCutoffHours before its time; later ones are cancelled by PendingExpiryBackgroundService
             var visitAt = appointment.AppointmentDate.ToDateTime(appointment.TimeSlotStart ?? TimeOnly.MinValue);
-            ConditionGuard.ThrowIf(ClinicClock.Now > visitAt.AddHours(-AppointmentConstants.ConfirmCutoffHours), ErrorConstants.AppointmentMessage.ConfirmTooLate);
+            var cutoffHours = ConfirmCutoffHoursOf(await GetConfigValueAsync(ConfigKeyConstants.BookingConfirmCutoffHours));
+            ConditionGuard.ThrowIf(ClinicClock.Now > visitAt.AddHours(-cutoffHours),
+                string.Format(ErrorConstants.AppointmentMessage.ConfirmTooLate, cutoffHours));
 
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.ConfirmedStatus;
@@ -1159,19 +1191,45 @@ namespace OZE.Application.Services
                 room = await FindDoctorRoomAsync(appointment);
             }
 
+            // Booked without an account: the receptionist decides whose record this visit is
+            var provisionalChange = await ResolveProvisionalPatientAsync(appointment, request?.LinkPatientId);
+
+            // The choices of the desk are kept now; the arrival time counts for lateness even when the patient pays first
             var oldStatus = appointment.Status;
-            appointment.Status = AppointmentConstants.CheckedInStatus;
             appointment.Priority = priority;
             appointment.PriorityReason = PriorityReasonOf(priority, request?.Reason);
-            appointment.CheckInAt = ClinicClock.UtcNow;
+            appointment.CheckInAt ??= ClinicClock.UtcNow;
             appointment.UpdatedAt = ClinicClock.UtcNow;
 
+            // Money first: a treatment session not paid yet, or the exam fee of any other visit, is collected before
+            // check-in. The appointment stays CONFIRMED (arrived, waiting at the desk) and is checked in and queued by
+            // EnterQueueAfterPaymentAsync once the money is confirmed.
+            string? awaitingPaymentFor = null;
+            if (await IsSessionUnpaidAsync(appointment, cancellationToken))
+            {
+                awaitingPaymentFor = CashierConstants.UrgentReason.Session;
+            }
+            else if (await OpenExamFeeAsync(appointment, cancellationToken))
+            {
+                awaitingPaymentFor = CashierConstants.UrgentReason.ExamFee;
+            }
+            var awaitingPayment = awaitingPaymentFor != null;
+            if (!awaitingPayment)
+            {
+                appointment.Status = AppointmentConstants.CheckedInStatus;
+            }
+
             await _appointmentRepository.UpdateAsync(appointment);
+            var entry = awaitingPayment ? null : await EnterExaminationQueueAsync(appointment, room, request?.Reason, cancellationToken);
 
-            var entry = await EnterExaminationQueueAsync(appointment, room, request?.Reason, cancellationToken);
-
-            await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
-                new { Status = oldStatus }, new { appointment.Status, appointment.Priority }, request?.Reason?.Trim());
+            await _auditLogService.LogAsync(awaitingPayment ? AuditConstants.AppointmentAwaitingFee : AuditConstants.AppointmentCheckedIn,
+                AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                new { Status = oldStatus }, new { appointment.Status, appointment.Priority, AwaitingPaymentFor = awaitingPaymentFor }, request?.Reason?.Trim());
+            if (provisionalChange != null)
+            {
+                await _auditLogService.LogAsync(AuditConstants.AppointmentPatientResolved, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                    provisionalChange.Value.Before, provisionalChange.Value.After);
+            }
             if (doctorChanged)
             {
                 await _auditLogService.LogAsync(AuditConstants.AppointmentDoctorReassigned, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
@@ -1181,6 +1239,10 @@ namespace OZE.Application.Services
                         NotificationConstants.Reference.Appointment, appointment.Id.ToString()), cancellationToken));
             }
             await NotifyCheckedInAsync(appointment, entry, doctorName, room, cancellationToken);
+            if (awaitingPayment)
+            {
+                await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
+            }
 
             var response = MapToResponse(appointment);
             response.DoctorId = appointment.DoctorId;
@@ -1188,8 +1250,288 @@ namespace OZE.Application.Services
             response.RoomId = room?.Id;
             response.RoomName = room?.RoomName;
             response.QueueNumber = entry?.QueueNumber;
+            response.AwaitingPayment = awaitingPayment;
+            response.AwaitingPaymentFor = awaitingPaymentFor;
             return response;
         }
+
+        // A visit with these lines has an exam fee to pay before check-in
+        private async Task<bool> IsExamFeeDueAsync(IEnumerable<(int ServiceId, decimal Price)> lines)
+        {
+            if (_cashierRepository == null)
+            {
+                return false;
+            }
+
+            var exam = await _serviceRepository.GetByCodeAsync(await GetStringConfigAsync(ConfigKeyConstants.GeneralExamServiceCode));
+            return exam != null && lines.Any(l => l.ServiceId == exam.Id && l.Price > 0);
+        }
+
+        // Opens the exam fee of a visit at check-in. True when the patient pays it before entering the doctor's queue.
+        private async Task<bool> OpenExamFeeAsync(Appointment appointment, CancellationToken cancellationToken)
+        {
+            if (_cashierRepository == null)
+            {
+                return false;
+            }
+
+            var exam = await _serviceRepository.GetByCodeAsync(await GetStringConfigAsync(ConfigKeyConstants.GeneralExamServiceCode));
+            return exam != null && await ExamFee.OpenAsync(_cashierRepository, appointment, exam, null, cancellationToken);
+        }
+
+        // A provisional record at check-in: linked to the existing record the receptionist picked (the provisional one is
+        // removed), or made a real record with a real code. Null when the record was already real.
+        private async Task<(object Before, object After)?> ResolveProvisionalPatientAsync(Appointment appointment, int? linkPatientId)
+        {
+            var provisional = appointment.Patient;
+            if (provisional == null || !provisional.IsProvisional)
+            {
+                ConditionGuard.ThrowIf(linkPatientId.HasValue && linkPatientId != appointment.PatientId,
+                    ErrorConstants.AppointmentMessage.PatientNotProvisional);
+                return null;
+            }
+
+            var before = new { appointment.PatientId, provisional.PatientCode };
+            if (linkPatientId.HasValue)
+            {
+                var target = await _appointmentRepository.GetPatientByIdAsync(linkPatientId.Value);
+                ConditionGuard.Ensure<NotFoundException>(target != null && !target.IsProvisional, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
+                // A family member of an account is only linked to a record with no account of its own and no other holder
+                var holder = provisional.ManagedByUserId;
+                ConditionGuard.ThrowIf(holder != null && (target!.UserId != null || (target.ManagedByUserId != null && target.ManagedByUserId != holder)),
+                    ErrorConstants.AppointmentMessage.DependentLinkInvalid);
+                // The existing patient keeps the one-open-visit rule and the treatment-plan rule of any booking
+                ConditionGuard.ThrowIf(await _appointmentRepository.HasUnfinishedAppointmentAsync(target!.Id, appointment.Id),
+                    ErrorConstants.AppointmentMessage.PatientHasUnfinishedAppointment);
+                if (!appointment.TreatmentPlanStageId.HasValue && !appointment.ParentAppointmentId.HasValue)
+                {
+                    await EnsureNoActiveTreatmentPlanAsync(target.Id);
+                }
+
+                appointment.PatientId = target.Id;
+                appointment.Patient = target;
+                if (holder != null)
+                {
+                    // The holder now books and follows the existing record
+                    target.ManagedByUserId = holder;
+                    target.Relationship = provisional.Relationship;
+                    target.UpdatedAt = ClinicClock.UtcNow;
+                    await _appointmentRepository.MovePatientAppointmentsAsync(provisional.Id, target.Id);
+                }
+                provisional.DeletedAt = ClinicClock.UtcNow;
+                provisional.UpdatedAt = ClinicClock.UtcNow;
+                return (before, new { appointment.PatientId, target.PatientCode, Linked = true });
+            }
+
+            provisional.IsProvisional = false;
+            provisional.PatientCode = await _registrationRepository.NextPatientCodeAsync();
+            provisional.UpdatedAt = ClinicClock.UtcNow;
+            return (before, new { appointment.PatientId, provisional.PatientCode, Linked = false });
+        }
+
+        // Existing real records with the phone of a provisional booking, for the receptionist to link at check-in
+        public async Task<List<PatientLinkCandidateResponse>> GetLinkCandidatesAsync(long appointmentId, CancellationToken cancellationToken = default)
+        {
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            var phone = appointment!.Patient?.PhoneNumber;
+            if (appointment.Patient?.IsProvisional != true || string.IsNullOrWhiteSpace(phone))
+            {
+                return new List<PatientLinkCandidateResponse>();
+            }
+
+            var variants = PhoneNumberHelper.TryNormalize(phone, out var e164) ? PhoneNumberHelper.GetLookupVariants(e164) : new[] { phone };
+            var name = appointment.Patient.FullName;
+            var dependent = appointment.Patient.ManagedByUserId != null;
+            return (await _registrationRepository.FindPatientsByPhoneAsync(variants) ?? new List<Patient>())
+                .Where(p => !dependent || p.UserId == null)
+                .OrderByDescending(p => StringHelper.SameName(p.FullName, name))
+                .ThenBy(p => p.FullName)
+                .Select(p => new PatientLinkCandidateResponse
+                {
+                    PatientId = p.Id,
+                    PatientCode = p.PatientCode,
+                    FullName = p.FullName,
+                    PhoneNumber = p.PhoneNumber,
+                    DateOfBirth = p.DateOfBirth,
+                    Gender = p.Gender,
+                    HasAccount = p.UserId != null,
+                    SameName = StringHelper.SameName(p.FullName, name)
+                })
+                .ToList();
+        }
+
+        // The session booked on this visit is not paid yet (only a session not started counts)
+        private async Task<bool> IsSessionUnpaidAsync(Appointment appointment, CancellationToken cancellationToken)
+        {
+            if (_cashierRepository == null || !appointment.TreatmentPlanStageId.HasValue)
+            {
+                return false;
+            }
+
+            var stage = await _appointmentRepository.GetTreatmentStageAsync(appointment.TreatmentPlanStageId.Value);
+            if (stage == null || stage.StageStatus != TreatmentPlanConstants.StageStatus.Scheduled)
+            {
+                return false;
+            }
+
+            var patient = await _cashierRepository.GetPatientAsync(appointment.PatientId, cancellationToken);
+            if (patient == null)
+            {
+                return false;
+            }
+
+            var account = (await _cashierRepository.GetAccountsAsync(new[] { patient }, cancellationToken)).FirstOrDefault();
+            return account == null || !CashierCalculator.IsSessionPaid(account, stage.TreatmentPlanId, stage.Id);
+        }
+
+        // The money asked for at the desk is paid. A patient who arrived today and paid before check-in (CONFIRMED with an
+        // arrival time) is checked in now with the doctor and priority chosen at the desk. A checked-in patient sent back
+        // to the desk for a session decided in the room returns to the queue without priority. Nothing happens when the
+        // patient is already queued.
+        public async Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default, bool keepPriority = false)
+        {
+            if (_queueService == null)
+            {
+                return;
+            }
+
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId, cancellationToken);
+            if (appointment == null
+                || (appointment.Status != AppointmentConstants.CheckedInStatus && !IsWaitingAtDeskToday(appointment))
+                || await _queueService.GetActiveEntryAsync(appointment.Id, QueueConstants.ExaminationType, cancellationToken) != null)
+            {
+                return;
+            }
+
+            if (appointment.Status == AppointmentConstants.ConfirmedStatus)
+            {
+                appointment.Status = AppointmentConstants.CheckedInStatus;
+                appointment.UpdatedAt = ClinicClock.UtcNow;
+                await _appointmentRepository.UpdateAsync(appointment);
+                await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                    new { Status = AppointmentConstants.ConfirmedStatus }, new { appointment.Status, appointment.Priority }, appointment.PriorityReason);
+                var arrivedRoom = await FindDoctorRoomAsync(appointment);
+                var arrivedEntry = await EnterExaminationQueueAsync(appointment, arrivedRoom, appointment.PriorityReason, cancellationToken);
+                await NotifyCheckedInAsync(appointment, arrivedEntry, appointment.Doctor?.FullName, arrivedRoom, cancellationToken);
+                return;
+            }
+
+            // A paid session joins without priority; an exam keeps the priority set at check-in
+            if (!keepPriority && appointment.Priority != PriorityConstants.Normal)
+            {
+                appointment.Priority = PriorityConstants.Normal;
+                appointment.PriorityReason = null;
+                appointment.UpdatedAt = ClinicClock.UtcNow;
+                await _appointmentRepository.UpdateAsync(appointment);
+            }
+
+            var room = await FindDoctorRoomAsync(appointment);
+            var entry = await EnterExaminationQueueAsync(appointment, room, null, cancellationToken);
+            await NotifyCheckedInAsync(appointment, entry, appointment.Doctor?.FullName, room, cancellationToken);
+        }
+
+        public async Task<List<long>> GetVisitsToCloseAsync(CancellationToken cancellationToken = default)
+        {
+            var value = await GetConfigValueAsync(ConfigKeyConstants.ClinicEndOfDayTime);
+            if (!TimeOnly.TryParseExact(value?.Trim(), "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var closeAt))
+            {
+                closeAt = TimeOnly.ParseExact(AppointmentConstants.DefaultEndOfDayTime, "HH:mm", CultureInfo.InvariantCulture);
+            }
+
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
+            var lastDate = TimeOnly.FromDateTime(ClinicClock.Now) >= closeAt ? today : today.AddDays(-1);
+            return await _appointmentRepository.GetOpenAppointmentIdsUntilAsync(lastDate, cancellationToken);
+        }
+
+        // End of day, for a visit no doctor started:
+        //   PENDING                          → cancelled (never confirmed)
+        //   CONFIRMED, never came            → NO_SHOW
+        //   CONFIRMED, came but did not pay  → cancelled, the unpaid exam fee invoice too
+        //   CHECKED_IN, paid but not seen    → cancelled, out of the queue; the desk refunds what was paid
+        // The patient is told in the app.
+        public async Task<bool> CloseAtEndOfDayAsync(long appointmentId, CancellationToken cancellationToken = default)
+        {
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(appointmentId, cancellationToken);
+            if (appointment == null || appointment.Examination != null)
+            {
+                return false;
+            }
+
+            var oldStatus = appointment.Status;
+            string? reason;
+            if (oldStatus == AppointmentConstants.PendingStatus)
+            {
+                reason = AppointmentConstants.EndOfDayPendingReason;
+            }
+            else if (oldStatus == AppointmentConstants.ConfirmedStatus)
+            {
+                reason = appointment.CheckInAt.HasValue ? AppointmentConstants.EndOfDayUnpaidReason : null;
+            }
+            else if (oldStatus == AppointmentConstants.CheckedInStatus)
+            {
+                reason = AppointmentConstants.EndOfDayNotSeenReason;
+            }
+            else
+            {
+                return false;
+            }
+
+            var now = ClinicClock.UtcNow;
+            if (reason == null)
+            {
+                appointment.Status = AppointmentConstants.NoShowStatus;
+            }
+            else
+            {
+                appointment.Status = AppointmentConstants.CancelledStatus;
+                appointment.CancellationReason = reason;
+                appointment.CancelledAt = now;
+                // A follow-up that is cancelled frees the examination that booked it
+                if (appointment.ParentAppointment?.Examination != null && appointment.ParentAppointment.Examination.FollowUpAppointmentId == appointment.Id)
+                {
+                    appointment.ParentAppointment.Examination.FollowUpAppointmentId = null;
+                    appointment.ParentAppointment.Examination.UpdatedAt = now;
+                }
+            }
+            appointment.UpdatedAt = now;
+            await _appointmentRepository.UpdateAsync(appointment);
+
+            if (oldStatus == AppointmentConstants.CheckedInStatus && _queueService != null)
+            {
+                await _queueService.UpdateStatusAsync(appointment.Id, QueueConstants.ExaminationType, QueueConstants.Cancelled, cancellationToken);
+            }
+            var paid = await ExamFee.CloseUnpaidAsync(_cashierRepository, appointment.Id, cancellationToken);
+
+            await _auditLogService.LogAsync(AuditConstants.AppointmentClosedEndOfDay, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                new { Status = oldStatus }, new { appointment.Status, Paid = paid }, reason ?? AppointmentConstants.NoShowStatus);
+
+            var content = reason == null
+                ? new NotificationContent(NotificationConstants.Text.EndOfDayNoShowTitle,
+                    string.Format(NotificationConstants.Text.EndOfDayNoShowMessage, Hm(appointment.TimeSlotStart), Dmy(appointment.AppointmentDate)),
+                    NotificationConstants.Reference.Appointment, appointment.Id.ToString())
+                : new NotificationContent(NotificationConstants.Text.EndOfDayCancelledTitle,
+                    string.Format(NotificationConstants.Text.EndOfDayCancelledMessage, Hm(appointment.TimeSlotStart), Dmy(appointment.AppointmentDate), reason),
+                    NotificationConstants.Reference.Appointment, appointment.Id.ToString());
+            await NotifyAsync(n => n.NotifyPatientAsync(appointment.PatientId, content, cancellationToken));
+
+            // Money taken for a visit that did not happen: the desk decides how to give it back
+            if (paid > 0)
+            {
+                await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
+                    new NotificationContent(NotificationConstants.Text.EndOfDayRefundTitle,
+                        string.Format(NotificationConstants.Text.EndOfDayRefundMessage, appointment.Patient?.FullName, appointment.Patient?.PatientCode,
+                            Dmy(appointment.AppointmentDate), paid.ToString("N0", CultureInfo.GetCultureInfo("vi-VN"))),
+                        NotificationConstants.Reference.CashierPatient, appointment.PatientId.ToString()), cancellationToken: cancellationToken));
+            }
+            return true;
+        }
+
+        // Arrived today and sent to the desk to pay before check-in
+        public static bool IsWaitingAtDeskToday(Appointment appointment) =>
+            appointment.Status == AppointmentConstants.ConfirmedStatus
+            && appointment.CheckInAt.HasValue
+            && appointment.AppointmentDate == DateOnly.FromDateTime(ClinicClock.Today);
 
         public async Task<List<NeedsAttentionResponse>> GetNeedsAttentionAsync(CancellationToken cancellationToken = default)
         {
@@ -1616,6 +1958,8 @@ namespace OZE.Application.Services
             var slotMinutes = await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes);
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
             var replacedPending = new HashSet<long>();
+            // The exam fee is paid before check-in: until then the walk-in waits at the desk (CONFIRMED, arrived)
+            var feeDue = await IsExamFeeDueAsync(lines.Select(l => (l.Service.Id, l.Price)));
 
             var (appointment, patient) = await _appointmentRepository.ExecuteSerializableAsync(async () =>
             {
@@ -1671,6 +2015,10 @@ namespace OZE.Application.Services
                     }
                 }
 
+                // The walk-in takes the doctor's nearest free slot (the one running now counts), so online booking cannot
+                // take that time any more; a fully booked shift leaves the walk-in without a time, waiting as before
+                var heldSlot = await FindWalkInSlotAsync(shift, today, slotMinutes);
+
                 var now = ClinicClock.UtcNow;
                 var appointment = new Appointment
                 {
@@ -1678,8 +2026,10 @@ namespace OZE.Application.Services
                     DoctorId = request.DoctorId,
                     AppointmentType = AppointmentConstants.WalkInType,
                     AppointmentDate = today,
-                    // The patient is at the desk, so there is nothing to confirm
-                    Status = AppointmentConstants.CheckedInStatus,
+                    TimeSlotStart = heldSlot?.SlotStart,
+                    TimeSlotEnd = heldSlot?.SlotEnd,
+                    // The patient is at the desk, so there is nothing to confirm; checked in once the exam fee is paid
+                    Status = feeDue ? AppointmentConstants.ConfirmedStatus : AppointmentConstants.CheckedInStatus,
                     Priority = priority,
                     PriorityReason = PriorityReasonOf(priority, request.Reason),
                     CheckInAt = now,
@@ -1701,11 +2051,19 @@ namespace OZE.Application.Services
                 return (appointment, patient);
             });
 
-            // After the transaction: the queue gives out its numbers in a transaction of its own
-            var entry = await EnterExaminationQueueAsync(appointment, room, request.Reason?.Trim(), cancellationToken);
+            // After the transaction: the queue gives out its numbers in a transaction of its own. A walk-in pays the exam fee
+            // at the desk first, like a booked visit.
+            var awaitingExamFee = feeDue && await OpenExamFeeAsync(appointment, cancellationToken);
+            if (!awaitingExamFee && appointment.Status != AppointmentConstants.CheckedInStatus)
+            {
+                appointment.Status = AppointmentConstants.CheckedInStatus;
+                await _appointmentRepository.UpdateAsync(appointment);
+            }
+            var entry = awaitingExamFee ? null : await EnterExaminationQueueAsync(appointment, room, request.Reason?.Trim(), cancellationToken);
 
             await LogCreatedAsync(appointment, lines);
-            await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+            await _auditLogService.LogAsync(awaitingExamFee ? AuditConstants.AppointmentAwaitingFee : AuditConstants.AppointmentCheckedIn,
+                AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 null, new { appointment.Status, appointment.Priority }, request.Reason?.Trim());
             foreach (var id in replacedPending)
             {
@@ -1713,21 +2071,41 @@ namespace OZE.Application.Services
                     new { Status = AppointmentConstants.PendingStatus }, new { Status = AppointmentConstants.CancelledStatus, WalkInAppointmentId = appointment.Id }, WalkInCancelReason);
             }
 
-            // A walk-in has no booked time, so the time fields stay empty
+            // The slot the walk-in took; empty when the shift had none left
             var response = ToResponse(appointment, patient, new AvailableSlotResponse
             {
                 DoctorId = shift.StaffProfileId,
                 DoctorName = shift.StaffProfile?.FullName ?? string.Empty,
-                Date = today
+                Date = today,
+                SlotStart = appointment.TimeSlotStart ?? default,
+                SlotEnd = appointment.TimeSlotEnd ?? default
             }, lines);
-            response.TimeSlotStart = null;
-            response.TimeSlotEnd = null;
+            response.TimeSlotStart = appointment.TimeSlotStart;
+            response.TimeSlotEnd = appointment.TimeSlotEnd;
             response.CheckInAt = appointment.CheckInAt;
             response.RoomId = room?.Id;
             response.RoomName = room?.RoomName;
             response.QueueNumber = entry?.QueueNumber;
+            response.AwaitingPayment = awaitingExamFee;
+            response.AwaitingPaymentFor = awaitingExamFee ? CashierConstants.UrgentReason.ExamFee : null;
             await NotifyCheckedInAsync(appointment, entry, shift.StaffProfile?.FullName, room, cancellationToken);
+            if (awaitingExamFee)
+            {
+                await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
+            }
             return response;
+        }
+
+        // First free slot of the shift from the one running now on, one slot long like an exam visit (BR-SCH-02).
+        // Read inside the booking transaction so a booking made at the same moment cannot take it too.
+        private async Task<AvailableSlotResponse?> FindWalkInSlotAsync(StaffSchedule shift, DateOnly today, int slotMinutes)
+        {
+            var booked = await _appointmentRepository.GetActiveAppointmentsInRangeAsync(today, today, new[] { shift.StaffProfileId })
+                ?? new List<Appointment>();
+            // A slot counts while it has not ended: it started less than one slot ago
+            var rules = new SlotRules(today, today, slotMinutes, ClinicClock.Now.AddMinutes(-slotMinutes).AddTicks(1),
+                TimeSpan.FromMinutes(slotMinutes), shift.Room?.RoomType ?? string.Empty);
+            return BuildSlots(today, new List<StaffSchedule> { shift }, booked, rules).FirstOrDefault();
         }
 
         // The room of the doctor's shift: the one the booked slot belongs to, else the one running now, else the next one of the day.
@@ -2007,6 +2385,8 @@ namespace OZE.Application.Services
 
             await _auditLogService.LogAsync(AuditConstants.AppointmentCompleted, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 new { Status = oldStatus }, new { appointment.Status, ExaminationId = examination.Id, examination.ExaminationStatus });
+            // Money left on the visit (or a session done in it): the desk collects it before the patient leaves
+            await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
 
             await NotifyAsync(n => n.NotifyPatientAsync(appointment.PatientId,
                 new NotificationContent(NotificationConstants.Text.ExaminationCompletedTitle,
@@ -2202,7 +2582,8 @@ namespace OZE.Application.Services
         private static bool IsOpen(Appointment appointment) =>
             appointment.Status == AppointmentConstants.PendingStatus || appointment.Status == AppointmentConstants.ConfirmedStatus;
 
-        // A null owner means staff access. A patient only reaches their own appointments; anyone else's looks like "not found"
+        // A null owner means staff access. A patient only reaches their own appointments and their family members';
+        // anyone else's looks like "not found"
         private static void EnsureOwnedBy(Appointment appointment, string? ownerUserId)
         {
             if (ownerUserId == null)
@@ -2210,7 +2591,9 @@ namespace OZE.Application.Services
                 return;
             }
 
-            ConditionGuard.Ensure<NotFoundException>(appointment.Patient?.UserId == ownerUserId, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            ConditionGuard.Ensure<NotFoundException>(
+                appointment.Patient != null && (appointment.Patient.UserId == ownerUserId || appointment.Patient.ManagedByUserId == ownerUserId),
+                ErrorConstants.AppointmentMessage.AppointmentNotFound);
         }
 
         private async Task EnsurePatientPhoneVerifiedAsync(string userId)
@@ -2327,11 +2710,14 @@ namespace OZE.Application.Services
                 PatientId = appointment.PatientId,
                 PatientCode = appointment.Patient?.PatientCode ?? string.Empty,
                 PatientName = appointment.Patient?.FullName ?? string.Empty,
-                PatientPhoneNumber = appointment.Patient?.PhoneNumber ?? string.Empty,
+                // A family member has no contact details of its own: the desk calls the account holder
+                PatientPhoneNumber = appointment.Patient?.PhoneNumber ?? appointment.Patient?.ManagedBy?.PhoneNumber ?? string.Empty,
                 PatientGender = appointment.Patient?.Gender,
                 PatientDateOfBirth = appointment.Patient?.DateOfBirth,
                 PatientAddress = appointment.Patient?.Address,
-                PatientEmail = appointment.Patient?.Email,
+                PatientEmail = appointment.Patient?.Email ?? appointment.Patient?.ManagedBy?.Email,
+                PatientProvisional = appointment.Patient?.IsProvisional == true,
+                ManagedByName = appointment.Patient?.ManagedBy?.Patient?.FullName,
                 DoctorId = appointment.DoctorId,
                 DoctorName = appointment.Doctor?.FullName,
                 ServiceId = firstItem?.ServiceId ?? 0,

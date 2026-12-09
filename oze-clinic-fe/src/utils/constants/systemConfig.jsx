@@ -29,12 +29,14 @@ export const CONFIG_FIELDS = {
     "Booking.CancelCutoffHours": { group: "booking", label: "Hạn tự huỷ lịch hẹn", dataType: INT, unit: "giờ", min: 0, max: 168 },
     "Booking.GeneralExamServiceCode": { group: "booking", label: "Mã dịch vụ khám tổng quát", dataType: TEXT, maxLength: 20 },
     "Booking.PendingConfirmHours": { group: "reception", label: "Hạn xác nhận lịch hẹn", dataType: INT, unit: "giờ", min: 0, max: 168 },
+    "Booking.ConfirmCutoffHours": { group: "reception", label: "Hạn chót xác nhận trước giờ khám", dataType: INT, unit: "giờ", min: 0, max: 24 },
     "Booking.PendingVisitSoonHours": { group: "reception", label: "Cảnh báo lịch sắp đến giờ khám", dataType: INT, unit: "giờ", min: 0, max: 168 },
     "CheckIn.EarlyMinutes": { group: "checkIn", label: "Thời gian check-in sớm", dataType: INT, unit: "phút", min: 0, max: 240 },
     "CheckIn.LateMinutes": { group: "checkIn", label: "Thời gian trễ hẹn tối đa", dataType: INT, unit: "phút", min: 0, max: 240 },
     "Queue.AutoExpireMinutes": { group: "queue", label: "Thời gian chờ tối đa", dataType: INT, unit: "phút", min: 5, max: 480 },
     "Clinic.WorkStartTime": { group: "clinic", label: "Giờ mở cửa", dataType: TIME },
     "Clinic.WorkEndTime": { group: "clinic", label: "Giờ đóng cửa", dataType: TIME },
+    "Clinic.EndOfDayTime": { group: "clinic", label: "Giờ chốt ngày", dataType: TIME },
     "Clinic.SlotDurationMinutes": { group: "clinic", label: "Độ dài khung giờ hẹn", dataType: INT, unit: "phút", min: 5, max: 240 },
 };
 

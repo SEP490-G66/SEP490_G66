@@ -4,13 +4,17 @@ import { DASHBOARD_TEXT } from "./messages";
 
 export const EMPTY_CHECK_IN_FILTERS = { keyword: "", slot: "", doctor: "", status: "" };
 
-export const STATE_ORDER = ["notyet", "checkedin", "serving", "done", "noshow", "cancelled"];
+export const STATE_ORDER = ["notyet", "paying", "checkedin", "serving", "done", "noshow", "cancelled"];
 
 const STATE_OF = { PENDING: "notyet", CONFIRMED: "notyet", CHECKED_IN: "checkedin", IN_SERVICE: "serving", COMPLETED: "done", NO_SHOW: "noshow", CANCELLED: "cancelled" };
 
 const UNAVAILABLE = ["Ended", "OnLeave"];
 
-export const stateOf = (appointment) => STATE_OF[appointment.status] ?? "notyet";
+// "paying": arrived and sent to the desk; checked in by the system once the exam fee (or the session) is paid
+export const stateOf = (appointment) => (appointment.status === "CONFIRMED" && appointment.checkInAt ? "paying" : (STATE_OF[appointment.status] ?? "notyet"));
+
+// A visit that is not a plan session pays its exam fee before check-in
+export const paysExamFeeFirst = (appointment) => !appointment.planSession;
 
 export const isDoctorAway = (appointment, doctors, loaded) => {
     if (!appointment.doctorId) return true;

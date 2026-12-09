@@ -33,7 +33,7 @@ const BookingSuccess = ({ result, guest = false }) => (
             </div>
         }
     >
-        <p>{guest ? GUEST_BOOKING_TEXT.SUCCESS_TEXT : BOOKING_TEXT.SUCCESS_TEXT}</p>
+        <p>{(guest ? GUEST_BOOKING_TEXT : BOOKING_TEXT)[result.status === "CONFIRMED" ? "SUCCESS_CONFIRMED_TEXT" : "SUCCESS_TEXT"]}</p>
         <dl className="mt-4.5 grid gap-x-4 gap-y-2 rounded-lg border border-border p-4 text-left sm:grid-cols-4">
             <Row label={BOOKING_TEXT.SUCCESS_CODE}>
                 <span className="inline-flex flex-wrap items-center gap-2">

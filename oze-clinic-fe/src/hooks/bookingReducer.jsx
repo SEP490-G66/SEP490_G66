@@ -67,6 +67,7 @@ export const createInitialState = (today, { preset = null, embedded = false } = 
     submitting: false,
     done: null,
     note: "",
+    noteError: null,
     updatedAt: null,
     focusRequest: null,
     focusSeq: 0,
@@ -293,7 +294,7 @@ export const bookingReducer = (state, action) => {
         case "REMOVE_SERVICE":
             return removeService(state, action.item);
         case "NOTE":
-            return { ...state, note: action.value, submitError: null };
+            return { ...state, note: action.value, noteError: action.value.trim() ? null : state.noteError, submitError: null };
         case "DOCTOR":
             return {
                 ...state,
@@ -336,7 +337,7 @@ export const bookingReducer = (state, action) => {
         case "RELOAD":
             return reload(state, action);
         case "VALIDATE":
-            return requestFocus({ ...state, serviceError: action.serviceError, slotError: action.slotError, submitError: null, slotWarning: null, goneMessages: [] }, action.focus);
+            return requestFocus({ ...state, serviceError: action.serviceError, slotError: action.slotError, noteError: action.noteError ?? null, submitError: null, slotWarning: null, goneMessages: [] }, action.focus);
         case "SUBMIT_START":
             return { ...state, submitting: true, submitError: null, slotWarning: null, goneMessages: [], serviceError: null, slotError: null };
         case "SUBMIT_DONE":

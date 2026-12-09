@@ -31,6 +31,7 @@ export const ROUTES = {
     PAYMENT_DEBTS: "/payments/debts",
     PAYMENT_HISTORY: "/payments/history",
     REFUND_REQUESTS: "/payments/refunds",
+    DEPENDENTS: "/dependents",
     // Staff pages use a prefix per role so they never clash with the patient pages above.
     // Shared by doctors, receptionists and imaging technicians (pages/common/WorkSchedule).
     WORK_SCHEDULE: "/common/work-schedule",
@@ -82,7 +83,7 @@ export const ROUTES = {
 export const ROLE_ROUTES = [
     {
         roles: [USER_ROLES.PATIENT],
-        paths: [ROUTES.APPOINTMENTS, ROUTES.BOOK_APPOINTMENT, ROUTES.MEDICAL_RECORD, ROUTES.TREATMENT_PLANS, ROUTES.DOCUMENTS, ROUTES.PAYMENT_DEBTS, ROUTES.PAYMENT_HISTORY, ROUTES.REFUND_REQUESTS]
+        paths: [ROUTES.APPOINTMENTS, ROUTES.BOOK_APPOINTMENT, ROUTES.MEDICAL_RECORD, ROUTES.TREATMENT_PLANS, ROUTES.DOCUMENTS, ROUTES.PAYMENT_DEBTS, ROUTES.PAYMENT_HISTORY, ROUTES.REFUND_REQUESTS, ROUTES.DEPENDENTS]
     },
     {
         roles: [USER_ROLES.DOCTOR],
@@ -202,11 +203,10 @@ export const getReceptionPatientEditRoute = (patientId) => generatePath(RECEPTIO
 // Cashier pages: the patient's payment record and the payment option of one plan are nested under Thanh toán;
 // the other pages keep the patient / plan / lines to add in the query string.
 const CASHIER_ACCOUNT = `${ROUTES.RECEPTION_PAYMENTS}/:patientId`;
-const CASHIER_OPTION = `${ROUTES.RECEPTION_PAYMENTS}/:patientId/plans/:planId/option`;
 
-export const getCashierAccountRoute = (patientId) => generatePath(CASHIER_ACCOUNT, { patientId: String(patientId) });
+export const getCashierAccountRoute = (patientId, add) =>
+    generatePath(CASHIER_ACCOUNT, { patientId: String(patientId) }) + (add ? `?${new URLSearchParams({ add })}` : "");
 
-export const getCashierOptionRoute = (patientId, planId) => generatePath(CASHIER_OPTION, { patientId: String(patientId), planId: String(planId) });
 
 export const getCashierRoute = (path, { patient, plan, add } = {}) => {
     const query = new URLSearchParams();

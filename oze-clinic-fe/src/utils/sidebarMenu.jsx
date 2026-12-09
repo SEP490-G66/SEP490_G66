@@ -104,7 +104,7 @@ const SIDEBAR_MENU = {
                 { key: "prescription", label: "Kê đơn thuốc", to: getDoctorExamStepRoute(4) },
             ],
         },
-        { ...ACCOUNT_GROUP, label: "Tài khoản" },
+        { ...ACCOUNT_GROUP, label: "Tài khoản", children: [...ACCOUNT_GROUP.children, { key: "dependents", label: "Người thân", to: ROUTES.DEPENDENTS }] },
     ],
     // No overview page: the technician works from the imaging queue (also where /dashboard leads, see DashboardPage)
     [USER_ROLES.DENTAL_IMAGING_TECHNICIAN]: [

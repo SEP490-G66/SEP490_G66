@@ -20,13 +20,21 @@ namespace OZE.Application.Services
         private readonly ICashSessionRepository _cashSessionRepository;
         private readonly IAuditLogService _auditLogService;
         private readonly INotificationService? _notifications;
+        private readonly IQueueService? _queueService;
+        private readonly IAppointmentService? _appointmentService;
 
+        // queueService / appointmentService put a patient in a queue once the money is confirmed (imaging queue for a paid
+        // X-ray order, doctor's queue for a paid treatment session). Optional so unit tests can skip them.
         public CashierService(
             ICashierRepository cashierRepository,
             ICashSessionRepository cashSessionRepository,
             IAuditLogService auditLogService,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            IQueueService? queueService = null,
+            IAppointmentService? appointmentService = null)
         {
+            _queueService = queueService;
+            _appointmentService = appointmentService;
             _cashierRepository = cashierRepository;
             _cashSessionRepository = cashSessionRepository;
             _auditLogService = auditLogService;
@@ -49,17 +57,33 @@ namespace OZE.Application.Services
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
             var today = DateOnly.FromDateTime(ClinicClock.Today);
 
-            // A typed search looks at every day; otherwise only patients with a session or visit on that day
+            var waitingStageIds = ((await _cashierRepository.GetAllSessionsWaitingAtDeskAsync(today, cancellationToken))
+                ?? new List<CashierWaitingSession>()).Select(w => w.StageId).ToHashSet();
+
+            // Cần thu ngay rows come first whatever the day picked; a typed search looks at every day; otherwise only
+            // patients with a session or visit on that day
             var rows = accounts
-                .Select(a => (Account: a, View: CashierCalculator.ComputePatient(a, today)))
-                .Where(x => search != null || !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
+                .Select(a =>
+                {
+                    var view = CashierCalculator.ComputePatient(a, today);
+                    return (Account: a, View: view, Urgent: CashierCalculator.Urgent(view, waitingStageIds, today));
+                })
+                .Where(x => x.Urgent != null || search != null || !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
                 .Where(x => status == null || x.View.Statuses.Contains(status))
                 .Select(x =>
                 {
                     var summary = CashierCalculator.ToSummary(x.Account.Patient, x.View);
                     summary.SetupPlanId = x.Account.Plans.Where(p => p.Option == null).OrderBy(p => p.Id).Select(p => (long?)p.Id).FirstOrDefault();
+                    if (x.Urgent != null)
+                    {
+                        summary.Urgent = true;
+                        summary.UrgentAmount = x.Urgent.Amount;
+                        summary.UrgentReasons = x.Urgent.Reasons.ToList();
+                        summary.UrgentAdd = string.Join(",", x.Urgent.Keys);
+                    }
                     return summary;
                 })
+                .OrderBy(r => r.Urgent ? UrgentRank(r.UrgentReasons) : 9)
                 .ToList();
 
             var items = rows
@@ -110,6 +134,10 @@ namespace OZE.Application.Services
             };
         }
 
+        // Patients held up at the desk (imaging, a session to start) before those who just finished; the rest keep their order
+        private static int UrgentRank(List<string> reasons) =>
+            reasons.Contains(CashierConstants.UrgentReason.Imaging) || reasons.Contains(CashierConstants.UrgentReason.Session) ? 0 : 1;
+
         private static bool InAge(int days, string age) => age switch
         {
             CashierConstants.DebtAge.Under7 => days < 7,
@@ -141,65 +169,24 @@ namespace OZE.Application.Services
 
         // ---------- Writes ----------
 
-        public Task<CashierPlanData> ChoosePaymentOptionAsync(
-            long planId,
-            ChoosePaymentOptionRequest request,
-            string userId,
-            CancellationToken cancellationToken = default)
-        {
-            return _cashierRepository.ExecuteInTransactionAsync(async () =>
-            {
-                await EnsureOpenSessionAsync(userId, cancellationToken);
-
-                var plan = await _cashierRepository.GetTrackedPlanAsync(planId, cancellationToken);
-                ConditionGuard.Ensure<NotFoundException>(plan != null, ErrorConstants.CashierMessage.PlanNotFound);
-                ConditionGuard.Ensure(plan!.PatientId == request.PatientId, ErrorConstants.CashierMessage.WrongPatient);
-                ConditionGuard.Ensure(CashierConstants.PlanStatuses.Contains(plan.Status), ErrorConstants.CashierMessage.PlanNotOpen);
-                // Changing the option is not allowed for now
-                ConditionGuard.Ensure(plan.PaymentOption == null, ErrorConstants.CashierMessage.OptionLocked);
-
-                var option = request.Option?.Trim().ToUpperInvariant() ?? string.Empty;
-                ConditionGuard.Ensure(CashierConstants.Option.All.Contains(option), ErrorConstants.CashierMessage.OptionInvalid);
-
-                // The deposit follows the deposit policy of the plan's services and variants
-                var stages = plan.Stages.Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled).ToList();
-                var services = await _cashierRepository.GetServicesWithVariantsAsync(
-                    stages.Where(s => s.ServiceId.HasValue).Select(s => s.ServiceId!.Value), cancellationToken);
-                var deposit = DepositPolicyCalculator.Of(stages, services);
-                ConditionGuard.Ensure(deposit.Policy != DepositPolicyConstants.Required || option == CashierConstants.Option.Deposit,
-                    ErrorConstants.CashierMessage.DepositRequiredByService);
-                ConditionGuard.Ensure(option != CashierConstants.Option.Deposit || (deposit.Policy != DepositPolicyConstants.None && deposit.Amount > 0),
-                    ErrorConstants.CashierMessage.DepositNotAllowed);
-                var planPrice = stages.Count > 0 ? stages.Sum(s => s.EstimatedCost) : plan.EstimatedTotalCost;
-
-                var now = ClinicClock.UtcNow;
-                plan.PaymentOption = option;
-                plan.DepositAmount = option == CashierConstants.Option.Deposit ? deposit.Amount : null;
-                // Kept for reports: the share of the plan price the deposit is
-                plan.DepositRate = option == CashierConstants.Option.Deposit && planPrice > 0
-                    ? Math.Min(100m, Math.Round(deposit.Amount * 100m / planPrice, 2))
-                    : null;
-                plan.PaymentOptionChosenAt = now;
-                plan.PaymentOptionChosenByUserId = NullIfEmpty(userId);
-                plan.UpdatedAt = now;
-
-                var invoice = await _cashierRepository.GetTrackedPlanInvoiceAsync(plan.Id, cancellationToken)
-                    ?? await CreatePlanInvoiceAsync(plan, userId, now, cancellationToken);
-                SyncPlanInvoice(invoice, plan, now);
-
-                await _cashierRepository.SaveChangesAsync(cancellationToken);
-                await SafeAuditAsync(AuditConstants.PaymentOptionChosen, AuditConstants.TreatmentPlanEntity, plan.Id.ToString(),
-                    new { plan.Id, Option = option, plan.DepositRate, plan.DepositAmount, InvoiceId = invoice.Id, userId });
-
-                var account = await GetAccountAsync(plan.PatientId, cancellationToken);
-                return account.Plans.First(p => p.Id == plan.Id);
-            }, cancellationToken);
-        }
-
-        public Task<CashierReceiptData> CreateReceiptAsync(
+        public async Task<CashierReceiptData> CreateReceiptAsync(
             CreateReceiptRequest request,
             string userId,
             CancellationToken cancellationToken = default)
+        {
+            var receipt = await SaveReceiptAsync(request, userId, cancellationToken);
+            // Cash is confirmed at once: what it paid for goes ahead now
+            if (receipt.Status == CashierConstants.ReceiptStatus.Confirmed)
+            {
+                await ReleasePaidAsync(request.PatientId, cancellationToken);
+            }
+            return receipt;
+        }
+
+        private Task<CashierReceiptData> SaveReceiptAsync(
+            CreateReceiptRequest request,
+            string userId,
+            CancellationToken cancellationToken)
         {
             return _cashierRepository.ExecuteInTransactionAsync(async () =>
             {
@@ -272,7 +259,9 @@ namespace OZE.Application.Services
             var reference = transactionReference?.Trim() ?? string.Empty;
             ConditionGuard.Ensure(reference.Length > 0, ErrorConstants.CashierMessage.ReferenceRequired);
             ConditionGuard.ThrowIf(await _cashierRepository.TransactionReferenceExistsAsync(reference, cancellationToken), ErrorConstants.CashierMessage.ReferenceUsed);
-            return await DecideReceiptAsync(patientId, receiptId, userId, confirm: true, reference, cancellationToken);
+            var receipt = await DecideReceiptAsync(patientId, receiptId, userId, confirm: true, reference, cancellationToken);
+            await ReleasePaidAsync(patientId, cancellationToken);
+            return receipt;
         }
 
         // BR-TT-08: a rejected transfer keeps why
@@ -367,12 +356,19 @@ namespace OZE.Application.Services
 
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
             var sessions = await _cashierRepository.GetOpenSessionStartsAsync(cancellationToken);
+            var visitInvoiceIds = accounts.SelectMany(a => a.Visits).Where(v => v.InvoiceId.HasValue).Select(v => v.InvoiceId!.Value).Distinct().ToList();
+            var imagingInvoices = await _cashierRepository.GetInvoicesWithImagingChargesAsync(visitInvoiceIds, cancellationToken) ?? new HashSet<long>();
 
             return accounts
                 .SelectMany(account => account.Receipts
                     .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
                     .Where(r => status == null || r.Status == status)
-                    .Select(r => ToListItem(account, r, sessions)))
+                    .Select(r =>
+                    {
+                        var item = ToListItem(account, r, sessions);
+                        item.Locked = IsLocked(account, r, imagingInvoices);
+                        return item;
+                    }))
                 .Where(r => search == null || MatchesSearch(new CashierPatientInfo { Code = r.PatientCode, Name = r.PatientName }, search) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(r => r.CreatedAt)
                 .ToList();
@@ -399,6 +395,7 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
                 ConditionGuard.Ensure(payments.All(p => p.PaymentStatus == PaymentConstants.Confirmed), ErrorConstants.CashierMessage.ReceiptNotVoidable);
                 ConditionGuard.ThrowIf(payments.Any(p => p.Purpose == PaymentConstants.PurposeInstallment), ErrorConstants.CashierMessage.KindInvalid);
+                await EnsureNotLockedAsync(payments, cancellationToken);
 
                 if (!byManager)
                 {
@@ -443,6 +440,7 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
                 ConditionGuard.Ensure(payments.All(p => p.PaymentStatus == PaymentConstants.Confirmed), ErrorConstants.CashierMessage.ReceiptNotVoidable);
                 ConditionGuard.ThrowIf(payments[0].ReportNote != null, ErrorConstants.CashierMessage.AlreadyReported);
+                await EnsureNotLockedAsync(payments, cancellationToken);
                 var sessions = await _cashierRepository.GetOpenSessionStartsAsync(cancellationToken);
                 ConditionGuard.ThrowIf(ShiftOpen(payments[0].ConfirmedByUserId, payments[0].PaidAt, sessions), ErrorConstants.CashierMessage.ShiftStillOpen);
 
@@ -473,9 +471,24 @@ namespace OZE.Application.Services
             }, cancellationToken);
         }
 
+        // A receipt paying a treatment session, or a visit with imaging charges, let the patient through: never voided nor
+        // reported (a mistake is set right by a refund)
+        private async Task EnsureNotLockedAsync(List<Payment> payments, CancellationToken cancellationToken)
+        {
+            var locked = payments.Any(p => p.TreatmentPlanStageId != null)
+                || (await _cashierRepository.GetInvoicesWithImagingChargesAsync(payments.Select(p => p.InvoiceId).Distinct().ToList(), cancellationToken))?.Count > 0;
+            ConditionGuard.ThrowIf(locked, ErrorConstants.CashierMessage.ReceiptLocked);
+        }
+
         // The shift that took the money is still open: the one who confirmed it has an open session started before it was paid
         private static bool ShiftOpen(string? confirmedBy, DateTimeOffset? paidAt, IReadOnlyDictionary<string, DateTimeOffset> sessions) =>
             confirmedBy != null && paidAt.HasValue && sessions.TryGetValue(confirmedBy, out var openedAt) && paidAt.Value >= openedAt;
+
+        // Pays a treatment session, or a visit with imaging charges
+        private static bool IsLocked(CashierAccountResponse account, CashierReceiptData receipt, ISet<long> imagingInvoices) =>
+            receipt.Lines.Any(l => l.Kind == CashierConstants.LineKind.Period)
+            || receipt.Lines.Any(l => l.VisitId.HasValue && account.Visits.Any(v => v.Id == l.VisitId
+                && v.InvoiceId.HasValue && imagingInvoices.Contains(v.InvoiceId.Value)));
 
         // What each line of a receipt pays, in words
         private static CashierReceiptListItem ToListItem(CashierAccountResponse account, CashierReceiptData receipt, IReadOnlyDictionary<string, DateTimeOffset> sessions)
@@ -525,7 +538,17 @@ namespace OZE.Application.Services
         // A bank transfer reported by the gateway (SePay webhook): kept once per gateway id. When its content names a
         // waiting transfer receipt and the amount is exactly the receipt total, the receipt is confirmed as if the
         // receptionist who made it had confirmed it (so it counts in their cash session); otherwise it stays waiting.
-        public Task<TransferMatchResult?> ApplyBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default)
+        public async Task<TransferMatchResult?> ApplyBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default)
+        {
+            var result = await MatchBankTransactionAsync(transaction, cancellationToken);
+            if (result?.Status == SePayConstants.Status.Matched && result.PatientId.HasValue)
+            {
+                await ReleasePaidAsync(result.PatientId.Value, cancellationToken);
+            }
+            return result;
+        }
+
+        private Task<TransferMatchResult?> MatchBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken)
         {
             return _cashierRepository.ExecuteInTransactionAsync<TransferMatchResult?>(async () =>
             {
@@ -633,13 +656,11 @@ namespace OZE.Application.Services
                     }
                 }
 
-                if (plan.PaymentOption != null)
+                // The plan invoice exists from the first session paid
+                var invoice = await _cashierRepository.GetTrackedPlanInvoiceAsync(plan.Id, cancellationToken);
+                if (invoice != null)
                 {
-                    var invoice = await _cashierRepository.GetTrackedPlanInvoiceAsync(plan.Id, cancellationToken);
-                    if (invoice != null)
-                    {
-                        SyncPlanInvoice(invoice, plan, ClinicClock.UtcNow);
-                    }
+                    SyncPlanInvoice(invoice, plan, ClinicClock.UtcNow);
                 }
 
                 await _cashierRepository.SaveChangesAsync(cancellationToken);
@@ -655,7 +676,7 @@ namespace OZE.Application.Services
             try
             {
                 var plan = await _cashierRepository.GetTrackedPlanAsync(planId, cancellationToken);
-                if (plan?.PaymentOption == null)
+                if (plan == null)
                 {
                     return;
                 }
@@ -706,8 +727,15 @@ namespace OZE.Application.Services
                 return cached;
             }
 
-            var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(appointmentId, cancellationToken)
-                ?? await CreateVisitInvoiceAsync(patientId, appointmentId, userId, now, cancellationToken);
+            var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(appointmentId, cancellationToken);
+            if (invoice == null)
+            {
+                invoice = await CreateVisitInvoiceAsync(patientId, appointmentId, userId, now, cancellationToken);
+            }
+            else
+            {
+                await AddBookedLinesAsync(invoice, patientId, appointmentId, now, cancellationToken);
+            }
             cache[key] = invoice;
             return invoice;
         }
@@ -766,6 +794,244 @@ namespace OZE.Application.Services
             };
             await _cashierRepository.AddInvoiceAsync(invoice, cancellationToken);
             return invoice;
+        }
+
+        // An invoice opened for imaging during the visit: once the visit is over its booked services join it
+        private async Task AddBookedLinesAsync(Invoice invoice, int patientId, long appointmentId, DateTimeOffset now, CancellationToken cancellationToken)
+        {
+            if (!invoice.Items.Any(i => i.ImagingRequestId != null) && !ExamFee.IsExamFeeInvoice(invoice))
+            {
+                return;
+            }
+
+            var appointment = await _cashierRepository.GetVisitAsync(patientId, appointmentId, cancellationToken);
+            if (appointment == null || appointment.Status != AppointmentConstants.CompletedStatus)
+            {
+                return;
+            }
+
+            var sessions = await _cashierRepository.GetSessionServicesByAppointmentAsync(new[] { appointmentId }, cancellationToken);
+            var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessions.GetValueOrDefault(appointmentId));
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            var order = invoice.Items.Count == 0 ? 0 : invoice.Items.Max(i => i.SortOrder) + 1;
+            foreach (var s in missing)
+            {
+                invoice.Items.Add(new InvoiceItem
+                {
+                    ServiceId = s.ServiceId,
+                    ServiceName = s.Service?.ServiceName ?? string.Empty,
+                    UnitPrice = s.PriceAtBooking,
+                    Quantity = 1,
+                    Amount = s.PriceAtBooking,
+                    SortOrder = order++
+                });
+            }
+            SetVisitTotals(invoice, now);
+        }
+
+        private static void SetVisitTotals(Invoice invoice, DateTimeOffset now)
+        {
+            invoice.TotalAmount = MoneyHelper.Round(invoice.Items.Sum(i => i.Amount));
+            invoice.DiscountAmount = Math.Min(invoice.DiscountAmount, invoice.TotalAmount);
+            invoice.FinalAmount = invoice.TotalAmount - invoice.DiscountAmount;
+            InvoiceMoneyHelper.Recalculate(invoice);
+            invoice.UpdatedAt = now;
+        }
+
+        // ---------- Thu trước: tiền chụp và buổi điều trị ----------
+
+        public async Task AddImagingChargeAsync(long imagingRequestId, string userId, CancellationToken cancellationToken = default)
+        {
+            var request = await _cashierRepository.GetTrackedImagingRequestAsync(imagingRequestId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(request != null, ErrorConstants.ImagingRequestMessage.RequestNotFound);
+            var examination = request!.Examination;
+            var now = ClinicClock.UtcNow;
+
+            var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(examination.AppointmentId, cancellationToken);
+            if (invoice == null)
+            {
+                invoice = new Invoice
+                {
+                    InvoiceNumber = await NewInvoiceNumberAsync(cancellationToken),
+                    PatientId = examination.PatientId,
+                    AppointmentId = examination.AppointmentId,
+                    PaymentStatus = InvoiceConstants.Unpaid,
+                    Notes = "Hóa đơn lượt khám, mở khi bác sĩ chỉ định chụp",
+                    CreatedAt = now,
+                    CreatedByUserId = NullIfEmpty(userId)
+                };
+                await _cashierRepository.AddInvoiceAsync(invoice, cancellationToken);
+            }
+
+            invoice.Items.Add(new InvoiceItem
+            {
+                ServiceId = request.ServiceId,
+                ServiceName = request.ImagingType,
+                Description = request.TargetArea,
+                UnitPrice = request.Service?.ReferencePrice ?? 0m,
+                Quantity = 1,
+                Amount = request.Service?.ReferencePrice ?? 0m,
+                ImagingRequestId = request.Id,
+                SortOrder = invoice.Items.Count == 0 ? 0 : invoice.Items.Max(i => i.SortOrder) + 1
+            });
+            SetVisitTotals(invoice, now);
+            await _cashierRepository.SaveChangesAsync(cancellationToken);
+        }
+
+        public async Task RemoveImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default)
+        {
+            var item = await _cashierRepository.GetTrackedImagingChargeAsync(imagingRequestId, cancellationToken);
+            if (item == null)
+            {
+                return;
+            }
+
+            // Money taken (or waiting to be confirmed) must still fit the invoice without this line
+            var invoice = item.Invoice;
+            var held = MoneyHelper.Round(invoice.Payments
+                .Where(p => p.PaymentStatus == PaymentConstants.Confirmed || p.PaymentStatus == PaymentConstants.Pending)
+                .Sum(p => p.Amount) - InvoiceMoneyHelper.GetRefundedSum(invoice));
+            ConditionGuard.ThrowIf(held > invoice.FinalAmount - item.Amount, ErrorConstants.ImagingRequestMessage.ChargeAlreadyPaid);
+
+            invoice.Items.Remove(item);
+            SetVisitTotals(invoice, ClinicClock.UtcNow);
+            await _cashierRepository.SaveChangesAsync(cancellationToken);
+        }
+
+        public Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default) =>
+            DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, patientId, cancellationToken);
+
+        public async Task<bool> IsSessionPaidAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default)
+        {
+            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
+            if (patient == null)
+            {
+                return false;
+            }
+
+            var account = await LoadAccountAsync(patient, cancellationToken);
+            return CashierCalculator.IsSessionPaid(account, planId, stageId);
+        }
+
+        // After money of the patient is confirmed: imaging orders now paid go to the technician, and visits waiting at the
+        // desk for a session now paid go to the doctor's queue. The money is already saved; a failure here leaves the
+        // order / visit waiting, and the next confirmation tries again.
+        private async Task ReleasePaidAsync(int patientId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await ReleasePaidExamFeesAsync(patientId, cancellationToken);
+                await ReleasePaidImagingAsync(patientId, cancellationToken);
+                await ReleasePaidSessionsAsync(patientId, cancellationToken);
+            }
+            catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Money stays recorded; the order or visit waits for the next confirmation
+            }
+        }
+
+        // The confirmed money of a visit pays its imaging lines first, in the order they were made
+        private async Task ReleasePaidImagingAsync(int patientId, CancellationToken cancellationToken)
+        {
+            var waiting = await _cashierRepository.GetTrackedAwaitingImagingAsync(patientId, cancellationToken);
+            foreach (var visit in waiting.GroupBy(r => r.Examination.AppointmentId))
+            {
+                var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(visit.Key, cancellationToken);
+                if (invoice == null)
+                {
+                    continue;
+                }
+
+                var paid = InvoiceMoneyHelper.GetConfirmedSum(invoice);
+                var covered = new HashSet<long>();
+                // The exam fee taken at check-in is paid first; what is left pays the films
+                var sum = invoice.Items.Where(i => i.ImagingRequestId == null).Sum(i => i.Amount);
+                foreach (var line in invoice.Items.Where(i => i.ImagingRequestId != null).OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
+                {
+                    sum += line.Amount;
+                    if (sum <= paid)
+                    {
+                        covered.Add(line.ImagingRequestId!.Value);
+                    }
+                }
+
+                var now = ClinicClock.UtcNow;
+                foreach (var request in visit.Where(r => covered.Contains(r.Id)))
+                {
+                    request.RequestStatus = ImagingRequestConstants.Pending;
+                    request.UpdatedAt = now;
+                    await _cashierRepository.SaveChangesAsync(cancellationToken);
+                    await SendToTechnicianAsync(request, cancellationToken);
+                }
+            }
+        }
+
+        // BR-IMG-02: every active technician is told there is a film to take, and the patient enters the imaging queue
+        private async Task SendToTechnicianAsync(ImagingRequest request, CancellationToken cancellationToken)
+        {
+            var examination = request.Examination;
+            if (_notifications != null)
+            {
+                await _notifications.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
+                    new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
+                        string.Format(NotificationConstants.Text.NewImagingRequestMessage, request.ImagingType, examination.Patient?.FullName?.Trim() ?? string.Empty),
+                        NotificationConstants.Reference.ImagingRequest, request.Id.ToString()), cancellationToken: cancellationToken);
+            }
+
+            if (_queueService != null)
+            {
+                await _queueService.EnqueueAsync(examination.AppointmentId, QueueConstants.ImagingType, null, null, 1,
+                    $"Imaging: {request.ImagingType} - {request.TargetArea}", cancellationToken);
+            }
+        }
+
+        // Checked in today and waiting at the desk for the exam fee: paid now, the patient enters the doctor's queue
+        private async Task ReleasePaidExamFeesAsync(int patientId, CancellationToken cancellationToken)
+        {
+            if (_appointmentService == null)
+            {
+                return;
+            }
+
+            var waiting = await _cashierRepository.GetExamFeesWaitingAtDeskAsync(patientId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
+            foreach (var appointmentId in waiting)
+            {
+                var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(appointmentId, cancellationToken);
+                if (invoice != null && ExamFee.IsPaid(invoice))
+                {
+                    await _appointmentService.EnterQueueAfterPaymentAsync(appointmentId, cancellationToken, keepPriority: true);
+                }
+            }
+        }
+
+        private async Task ReleasePaidSessionsAsync(int patientId, CancellationToken cancellationToken)
+        {
+            if (_appointmentService == null)
+            {
+                return;
+            }
+
+            var waiting = await _cashierRepository.GetSessionsWaitingAtDeskAsync(patientId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
+            if (waiting.Count == 0)
+            {
+                return;
+            }
+
+            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
+            if (patient == null)
+            {
+                return;
+            }
+
+            var account = await LoadAccountAsync(patient, cancellationToken);
+            foreach (var visit in waiting.Where(w => CashierCalculator.IsSessionPaid(account, w.PlanId, w.StageId)))
+            {
+                await _appointmentService.EnterQueueAfterPaymentAsync(visit.AppointmentId, cancellationToken);
+            }
         }
 
         // One line per session not cancelled: estimate + phát sinh. Invoices made by hand with other lines are left as they are.

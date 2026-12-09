@@ -1500,7 +1500,7 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("ImagingRequests", null, t =>
                         {
-                            t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('Pending', 'InProgress', 'Completed', 'Cancelled')");
+                            t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('AwaitingPayment', 'Pending', 'InProgress', 'Completed', 'Cancelled')");
                         });
                 });
 
@@ -1818,6 +1818,9 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<long?>("ImagingRequestId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("InvoiceId")
                         .HasColumnType("bigint");
 
@@ -1847,6 +1850,10 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ImagingRequestId")
+                        .HasDatabaseName("IX_InvoiceItems_ImagingRequestId")
+                        .HasFilter("[ImagingRequestId] IS NOT NULL");
 
                     b.HasIndex("InvoiceId", "SortOrder")
                         .HasDatabaseName("IX_InvoiceItems_InvoiceId");
@@ -2062,6 +2069,14 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("nvarchar(50)");
 
+                    b.Property<bool>("IsProvisional")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("ManagedByUserId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
@@ -2071,6 +2086,10 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("nvarchar(20)");
 
                     b.Property<string>("PhoneNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Relationship")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -2085,6 +2104,10 @@ namespace OZE.Persistence.Migrations
                     b.HasIndex("FullName")
                         .HasDatabaseName("IX_Patients_FullName")
                         .HasFilter("[DeletedAt] IS NULL");
+
+                    b.HasIndex("ManagedByUserId")
+                        .HasDatabaseName("IX_Patients_ManagedByUserId")
+                        .HasFilter("[ManagedByUserId] IS NOT NULL AND [DeletedAt] IS NULL");
 
                     b.HasIndex("PatientCode")
                         .IsUnique()
@@ -4130,6 +4153,12 @@ namespace OZE.Persistence.Migrations
 
             modelBuilder.Entity("OZE.Domain.Entities.InvoiceItem", b =>
                 {
+                    b.HasOne("OZE.Domain.Entities.ImagingRequest", "ImagingRequest")
+                        .WithMany()
+                        .HasForeignKey("ImagingRequestId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_InvoiceItems_ImagingRequests");
+
                     b.HasOne("OZE.Domain.Entities.Invoice", "Invoice")
                         .WithMany("Items")
                         .HasForeignKey("InvoiceId")
@@ -4148,6 +4177,8 @@ namespace OZE.Persistence.Migrations
                         .HasForeignKey("TreatmentPlanStageId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .HasConstraintName("FK_InvoiceItems_Stages");
+
+                    b.Navigation("ImagingRequest");
 
                     b.Navigation("Invoice");
 
@@ -4194,11 +4225,19 @@ namespace OZE.Persistence.Migrations
 
             modelBuilder.Entity("OZE.Domain.Entities.Patient", b =>
                 {
+                    b.HasOne("OZE.Domain.Entities.ApplicationUser", "ManagedBy")
+                        .WithMany("ManagedPatients")
+                        .HasForeignKey("ManagedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Patients_ManagedByUser");
+
                     b.HasOne("OZE.Domain.Entities.ApplicationUser", "User")
                         .WithOne("Patient")
                         .HasForeignKey("OZE.Domain.Entities.Patient", "UserId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("FK_Patients_Users");
+
+                    b.Navigation("ManagedBy");
 
                     b.Navigation("User");
                 });
@@ -4597,6 +4636,8 @@ namespace OZE.Persistence.Migrations
 
             modelBuilder.Entity("OZE.Domain.Entities.ApplicationUser", b =>
                 {
+                    b.Navigation("ManagedPatients");
+
                     b.Navigation("Patient");
 
                     b.Navigation("StaffProfile");

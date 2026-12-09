@@ -22,17 +22,6 @@ namespace OZE.Common.Models
         public DateOnly? ToDate { get; set; }
     }
 
-    /// <summary>Yêu cầu chọn hình thức thanh toán cho kế hoạch điều trị.</summary>
-    public class ChoosePaymentOptionRequest
-    {
-        [Required]
-        public int PatientId { get; set; }
-
-        [Required]
-        [MaxLength(20)]
-        public string Option { get; set; } = string.Empty;
-    }
-
     /// <summary>Yêu cầu tạo biên lai thu tiền / đặt cọc dịch vụ.</summary>
     public class CreateReceiptRequest
     {
@@ -106,6 +95,14 @@ namespace OZE.Common.Models
         public List<CashierPeriodData> Periods { get; set; } = new();
     }
 
+    // A visit checked in that waits at the desk for its treatment session to be paid
+    public class CashierWaitingSession
+    {
+        public long AppointmentId { get; set; }
+        public long PlanId { get; set; }
+        public long StageId { get; set; }
+    }
+
     // One treatment session (đợt) of a plan
     public class CashierPeriodData
     {
@@ -119,9 +116,12 @@ namespace OZE.Common.Models
         public bool Finished { get; set; }
     }
 
-    // A finished visit with services outside the plans (lượt lẻ); money is counted for the whole visit
+    // A visit with services outside the plans (lượt lẻ); money is counted for the whole visit. A visit still going on
+    // shows only when imaging was ordered in it (paid before the film is taken).
     public class CashierVisitData
     {
+        // The visit is over (its booked services are on it); false while the patient is still being examined
+        public bool Finished { get; set; } = true;
         // Id of the appointment
         public long Id { get; set; }
         public int PatientId { get; set; }
@@ -129,6 +129,8 @@ namespace OZE.Common.Models
         // Clinic local time, yyyy-MM-ddTHH:mm
         public string StartAt { get; set; } = string.Empty;
         public long? InvoiceId { get; set; }
+        // Imaging was ordered in the visit (a visit still going on without it waits for the exam fee)
+        public bool HasImaging { get; set; }
         // What the visit costs: final amount of its invoice, or the sum of its services when it has none yet
         public decimal Amount { get; set; }
         public List<CashierVisitServiceData> Services { get; set; } = new();
@@ -176,6 +178,8 @@ namespace OZE.Common.Models
         public List<string> Items { get; set; } = new();
         // The shift of whoever took the money is still open: the receptionist may void it; otherwise only report it
         public bool ShiftOpen { get; set; }
+        // Pays a treatment session or a visit with imaging charges: never voided nor reported
+        public bool Locked { get; set; }
     }
 
     public class CashierReceiptQuery
@@ -243,6 +247,14 @@ namespace OZE.Common.Models
         public List<CashierOpenItem> Open { get; set; } = new();
         // The first plan still waiting for its payment option (button "Thiết lập" on the list)
         public long? SetupPlanId { get; set; }
+        // Cần thu ngay: the patient is at the desk now (imaging ordered, a session to pay before it starts, or a visit
+        // finished today with money left). These rows come first on Thanh toán.
+        public bool Urgent { get; set; }
+        public decimal UrgentAmount { get; set; }
+        // Why: CashierConstants.UrgentReason values
+        public List<string> UrgentReasons { get; set; } = new();
+        // The lines to tick on Thu tiền, as its ?add= value ("visit:12,period:5")
+        public string? UrgentAdd { get; set; }
     }
 
     // One row of Công nợ: the Thanh toán row plus since when the patient owes

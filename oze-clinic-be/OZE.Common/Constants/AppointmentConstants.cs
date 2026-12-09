@@ -19,8 +19,15 @@ namespace OZE.Common.Constants
         public const int AvailableDaysMaxRange = 62;
 
         // An online booking must be confirmed by the desk at least this long before its time; after that it is cancelled
-        public const int ConfirmCutoffHours = 1;
+        // Used when Booking.ConfirmCutoffHours is missing from the settings
+        public const int DefaultConfirmCutoffHours = 1;
         public const string ExpiredReason = "Quá hạn xác nhận";
+
+        // End of day (Clinic.EndOfDayTime): the visits of the day still open are closed
+        public const string DefaultEndOfDayTime = "21:00";
+        public const string EndOfDayPendingReason = "Hết ngày khám, lịch chưa được xác nhận";
+        public const string EndOfDayUnpaidReason = "Không thanh toán phí khám trong ngày";
+        public const string EndOfDayNotSeenReason = "Hết giờ làm việc, chưa được khám";
 
         // Groups of the list of patients the front desk has to deal with after a doctor ended the shift
         public const string AttentionWaiting = "WAITING";

@@ -70,7 +70,13 @@ export const confirmAppointment = async (id) => {
     return result.success ? result : { ...result, message: appointmentErrorText(result) };
 };
 
-export const checkInAppointment = (id, { doctorId } = {}) => call(() => api.post(`/api/appointments/${id}/check-in`, { doctorId: doctorId || null }));
+export const checkInAppointment = async (id, { doctorId, linkPatientId } = {}) => {
+    const result = await call(() => api.post(`/api/appointments/${id}/check-in`, { doctorId: doctorId || null, linkPatientId: linkPatientId || null }));
+    return result.success ? result : { ...result, message: appointmentErrorText(result) };
+};
+
+// Existing records with the phone of a booking made without an account (to link at check-in)
+export const getLinkCandidates = (id) => call(() => api.get(`/api/appointments/${id}/link-candidates`));
 
 export const cancelAppointment = (id, reason) => call(() => api.post(`/api/appointments/${id}/cancel`, { reason }));
 

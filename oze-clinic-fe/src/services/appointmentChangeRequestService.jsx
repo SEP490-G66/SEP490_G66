@@ -59,7 +59,15 @@ const listOf = (response) => (response.success ? { ...response, data: response.d
 
 // ---- Patient ----
 
-export const getMyChangeRequests = async () => listOf(translate(await call(() => api.get("/api/appointment-change-requests/my", PATIENT_CALL))));
+// patientId: null = the account holder, otherwise one of their dependents
+export const getMyChangeRequests = async (patientId = null) =>
+    listOf(
+        translate(
+            await call(() =>
+                api.get("/api/appointment-change-requests/my", patientId === null ? PATIENT_CALL : { ...PATIENT_CALL, params: { PatientId: patientId } }),
+            ),
+        ),
+    );
 
 // target: { appointmentId } or { treatmentPlanStageId }. type: CHANGE_REQUEST_TYPE. preferredTimes: ["07/12 · Sáng"].
 // stopTreatment: cancelling a treatment session the patient does not want any more (not just this date).

@@ -27,6 +27,18 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Patients
                 .Where(x => x.DeletedAt == null
+                    && x.ManagedByUserId == null
+                    && !x.IsProvisional
+                    && x.PhoneNumber != null
+                    && phoneNumbers.Contains(x.PhoneNumber))
+                .ToListAsync();
+        }
+
+        public async Task<List<Patient>> FindProvisionalPatientsByPhoneAsync(IReadOnlyCollection<string> phoneNumbers)
+        {
+            return await _context.Patients
+                .Where(x => x.IsProvisional
+                    && x.DeletedAt == null
                     && x.PhoneNumber != null
                     && phoneNumbers.Contains(x.PhoneNumber))
                 .ToListAsync();
@@ -36,7 +48,9 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Patients
                 .Where(x => x.UserId == null
+                    && x.ManagedByUserId == null
                     && x.DeletedAt == null
+                    && !x.IsProvisional
                     && x.PhoneNumber != null
                     && phoneNumbers.Contains(x.PhoneNumber))
                 .ToListAsync();

@@ -26,6 +26,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.EmergencyContactPhone).HasMaxLength(20);
             builder.Property(x => x.BloodType).HasMaxLength(5);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
+            builder.Property(x => x.IsProvisional).HasDefaultValue(false);
 
             builder.HasOne(x => x.User)
                    .WithOne(x => x.Patient)
@@ -33,11 +34,23 @@ namespace OZE.Persistence.Configurations
                    .HasConstraintName("FK_Patients_Users")
                    .OnDelete(DeleteBehavior.SetNull);
 
+            // NoAction: SQL Server allows only one cascading path from Users to Patients (FK_Patients_Users above)
+            builder.Property(x => x.Relationship).HasMaxLength(20);
+
+            builder.HasOne(x => x.ManagedBy)
+                   .WithMany(x => x.ManagedPatients)
+                   .HasForeignKey(x => x.ManagedByUserId)
+                   .HasConstraintName("FK_Patients_ManagedByUser")
+                   .OnDelete(DeleteBehavior.NoAction);
+
             builder.HasIndex(x => x.PatientCode).HasDatabaseName("IX_Patients_PatientCode").IsUnique();
             builder.HasIndex(x => x.UserId)
                    .HasDatabaseName("IX_Patients_UserId")
                    .IsUnique()
                    .HasFilter("[UserId] IS NOT NULL");
+            builder.HasIndex(x => x.ManagedByUserId)
+                   .HasDatabaseName("IX_Patients_ManagedByUserId")
+                   .HasFilter("[ManagedByUserId] IS NOT NULL AND [DeletedAt] IS NULL");
             builder.HasIndex(x => x.PhoneNumber)
                    .HasDatabaseName("IX_Patients_PhoneNumber")
                    .HasFilter("[DeletedAt] IS NULL");

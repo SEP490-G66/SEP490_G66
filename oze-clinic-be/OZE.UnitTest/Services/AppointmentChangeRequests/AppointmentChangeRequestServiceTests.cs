@@ -32,6 +32,8 @@ namespace OZE.UnitTest.Services.AppointmentChangeRequests
             _service = new AppointmentChangeRequestService(_repository.Object, _patientRepository.Object, _appointments.Object, _treatmentPlans.Object, _staffRepository.Object, _notifications.Object);
             _staffRepository.Setup(r => r.GetByUserIdAsync(DoctorUserId)).ReturnsAsync(new StaffProfile { Id = DoctorId, FullName = "BS. Trần Minh Khoa" });
             _patientRepository.Setup(r => r.GetByUserIdAsync(PatientUserId)).ReturnsAsync(_patient);
+            _patientRepository.Setup(r => r.GetAccessibleAsync(PatientUserId, null, It.IsAny<CancellationToken>())).ReturnsAsync(_patient);
+            _patientRepository.Setup(r => r.GetAccessibleAsync(PatientUserId, _patient.Id, It.IsAny<CancellationToken>())).ReturnsAsync(_patient);
         }
 
         private Appointment Appointment(long id = 50, string? createdBy = "receptionist", string status = AppointmentConstants.ConfirmedStatus, long? stageId = null, long? parentId = 40) => new()

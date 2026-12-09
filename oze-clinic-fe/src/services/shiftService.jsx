@@ -68,7 +68,7 @@ const MESSAGES = {
     "Shift start time must fall on a booking slot boundary": "Giờ bắt đầu ca phải đúng mốc ô lịch hẹn (ví dụ 08:00, 08:30).",
     "Shift date cannot be in the past": "Không thể phân ca cho ngày đã qua.",
     "This staff member already has a shift that overlaps this time": "Nhân viên này đã có ca khác trùng giờ.",
-    "This room is already used by another shift at that time": "Phòng này đã có người trực trong ca.",
+    "This room is already used by another shift at that time": "Phòng này đã đủ người trực trong ca (mỗi ghế một người).",
     "Work shift not found": "Ca này không còn tồn tại.",
     "Cannot delete a work shift that has already started or passed": "Ca này đã bắt đầu, không thể xoá.",
     "Cannot delete this work shift because it has booked appointments. Please move the appointments first":
@@ -166,7 +166,9 @@ const toStaff = (item) => {
     };
 };
 
-const toRoom = (item) => ({ id: item.id, name: item.roomName, type: item.roomType, floor: item.floor ?? "" });
+// capacity: how many people can be on shift in the room at once, one per active chair/machine (a room without any keeps 1),
+// the same limit the backend checks
+const toRoom = (item) => ({ id: item.id, name: item.roomName, type: item.roomType, floor: item.floor ?? "", capacity: Math.max(1, Number(item.activeUnitCount ?? 0)) });
 
 const loadRooms = async () => {
     const result = await call(() => api.get("/api/Rooms"));
@@ -220,10 +222,10 @@ const shiftsAt = (shifts, date, slot) => shifts.filter((shift) => shift.schedule
 
 // ----- week schedule -----
 
-const emptyCell = (date, slotValue, room) => {
+const emptyCell = (date, slotValue, room, seat = 0) => {
     const slot = slotOf(slotValue);
     return {
-        key: `${date}|${slotValue}|${room.id}`,
+        key: `${date}|${slotValue}|${room.id}|${seat}`,
         shiftId: null,
         date,
         slot: slotValue,
@@ -261,10 +263,15 @@ const buildCell = (shift, room, staffById, leaves) => {
     return { ...cell, status: SHIFT_STATUSES.PENDING };
 };
 
-// One card per shift of a room and slot; an empty card when nobody is on it.
+// One card per shift of a room and slot, plus an empty card for each free chair (a room with 2 chairs takes 2 doctors).
+// The reception desk has no chairs: one empty card only when nobody is on it.
 const cellsOfSlot = (date, slotValue, room, shifts, staffById, leaves) => {
     const inRoom = shiftsAt(shifts, date, slotValue).filter((shift) => String(roomIdOf(shift)) === String(room.id));
-    return inRoom.length ? inRoom.map((shift) => buildCell(shift, room, staffById, leaves)) : [emptyCell(date, slotValue, room)];
+    const free = Math.max(0, (room.capacity ?? 1) - inRoom.length);
+    return [
+        ...inRoom.map((shift) => buildCell(shift, room, staffById, leaves)),
+        ...Array.from({ length: free }, (_, seat) => emptyCell(date, slotValue, room, seat)),
+    ];
 };
 
 const weekLabel = (from, to) => `${pad(from.getDate())}/${pad(from.getMonth() + 1)} – ${formatDate(toDateOnly(to))}`;
@@ -395,6 +402,7 @@ export const copyPreviousWeek = async ({ weekStart }) => {
     if (failed) return failed;
     const [previousShifts, currentShifts, leaves, rooms] = data;
     const activeRoomIds = new Set(rooms.active.map((room) => String(room.id)));
+    const capacityOf = (roomKey) => rooms.active.find((room) => String(room.id) === roomKey)?.capacity ?? 1;
 
     const bodies = [];
     const taken = [...currentShifts];
@@ -404,8 +412,8 @@ export const copyPreviousWeek = async ({ weekStart }) => {
         const roomKey = String(roomIdOf(shift));
         if (!activeRoomIds.has(roomKey) || !isFuture(date, hhmm(shift.shiftStart))) continue;
         const sameSlot = shiftsAt(taken, date, slot);
-        // The room already has someone (the reception desk can have several people), or the person already works then
-        if (roomKey !== RECEPTION_DESK.id && sameSlot.some((other) => String(roomIdOf(other)) === roomKey)) continue;
+        // The room is full (one person per chair; the reception desk can have several people), or the person already works then
+        if (roomKey !== RECEPTION_DESK.id && sameSlot.filter((other) => String(roomIdOf(other)) === roomKey).length >= capacityOf(roomKey)) continue;
         if (sameSlot.some((other) => other.staffUserId === shift.staffUserId)) continue;
         if (leaveOf(leaves, shift.staffUserId, date, slot)) continue;
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import LabeledSelect from "@/components/ui/LabeledSelect";
 import BookingDialog from "@/components/reception/BookingDialog";
 import RowActions from "@/components/reception-dashboard/RowActions";
 import CheckInDialog from "@/components/reception/CheckInDialog";
+import PatientLinkDialog from "@/components/reception/PatientLinkDialog";
 import ServiceCell from "@/components/reception/ServiceCell";
 import { Card, CancelDialog, RescheduleDialog, WalkInDialog } from "@/components/reception/shared";
 import { clinicClock, clockOf, phoneText, report, useDoctorsOnDuty, usePaging, weekdayDate } from "@/components/reception/receptionUtils";
@@ -29,14 +30,16 @@ import {
     isFilteredCheckIn,
     isLate,
     matchesKeyword,
+    paysExamFeeFirst,
     serviceNames,
     slotOf,
     sortCheckIn,
     stateOf,
 } from "@/utils/checkIn";
-import { CHECK_IN_TEXT as TEXT } from "@/utils/messages";
+import { CHECK_IN_TEXT as TEXT, PATIENT_LINK_TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
 import { serverNow } from "@/services/clinicTimeService";
+import { getCashierAccountRoute } from "@/utils/routes";
 
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.TITLE }];
 const READ = { skipErrorPage: true };
@@ -100,8 +103,13 @@ const ReceptionCheckIn = () => {
         const timer = setInterval(reload, REFRESH_MS);
         return () => clearInterval(timer);
     }, [dialog, reload]);
+    const navigate = useNavigate();
+    // The payment screen of the patient, with the exam fee ticked (a session is picked there by the receptionist)
+    const collectRoute = (patientId, appointmentId, examFee) => getCashierAccountRoute(patientId, examFee ? `visit:${appointmentId}` : undefined);
+    // Money first: a patient who still has to pay goes straight to the collect screen
+    const toDesk = (data) => data?.awaitingPayment && navigate(collectRoute(data.patientId, data.id, data.awaitingPaymentFor === "EXAM_FEE"));
     // request: a function, so a second click while one is running sends nothing
-    const act = async (request, successText, next) => {
+    const act = async (request, successText, next, then) => {
         if (acting.current) return;
         acting.current = true;
         try {
@@ -110,6 +118,7 @@ const ReceptionCheckIn = () => {
                 setDialog(null);
                 focusAfter.current = next ?? "heading";
                 reload();
+                then?.(result.data);
             }
         } finally {
             acting.current = false;
@@ -128,10 +137,16 @@ const ReceptionCheckIn = () => {
     const appointments = (result?.items ?? []).filter((a) => a.status !== "PENDING");
     const pendingCount = appointments.filter((a) => stateOf(a) === "notyet").length;
     const now = clinicClock();
-    const checkedInText = (a) => (data) => TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
-    const startCheckIn = (a) => {
-        if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a });
-        else act(() => checkInAppointment(a.id), checkedInText(a), nextAfter(a.id));
+    // The exam fee or a treatment session not paid yet: checked in, but queued only once it is paid at the desk
+    const checkedInText = (a) => (data) => {
+        if (!data.awaitingPayment) return TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
+        return data.awaitingPaymentFor === "SESSION" ? TEXT.SESSION_DUE(a.patientName) : TEXT.EXAM_FEE_DUE(a.patientName);
+    };
+    // A booking without an account: the receptionist first says whose record it is, then the usual check-in follows
+    const startCheckIn = (a, linkPatientId) => {
+        if (a.patientProvisional && linkPatientId === undefined) setDialog({ type: "linkPatient", item: a });
+        else if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a, linkPatientId });
+        else act(() => checkInAppointment(a.id, { linkPatientId }), checkedInText(a), nextAfter(a.id), toDesk);
     };
     // The next patient still to check in after this one, in the order on screen
     const nextAfter = (id) => {
@@ -216,12 +231,14 @@ const ReceptionCheckIn = () => {
                                     </td>
                                     <td data-label={TEXT.COLUMNS[1]} className="num whitespace-nowrap [overflow-wrap:normal]">
                                         <span className={done ? "text-muted" : "font-semibold text-ink"}>{slotOf(a) || TEXT.WALK_IN_SLOT}</span>
+                                        {a.appointmentType === "WALK_IN" && a.timeSlotStart && <small className="block font-normal text-caption text-muted">{TEXT.WALK_IN_SLOT}</small>}
                                         {isLate(a, now) && <small className="block font-normal text-caption text-warning">{TEXT.LATE}</small>}
                                     </td>
                                     <td data-primary>
                                         <span className={cx("cell-primary", done && "font-normal text-body", state === "cancelled" && "line-through")}>{a.patientName}</span>
                                         {session && <span className="badge badge-info ml-2 align-middle">{TEXT.PLAN_SESSION(session.stageNumber, session.totalStages)}</span>}
-                                        {a.patientCode && <small className="block text-caption text-muted">{a.patientCode}</small>}
+                                        {a.patientProvisional && <span className="badge badge-warning ml-2 align-middle">{PATIENT_LINK_TEXT.PROVISIONAL}</span>}
+                                        {a.patientCode && !a.patientProvisional && <small className="block text-caption text-muted">{a.patientCode}</small>}
                                     </td>
                                     <td data-label={TEXT.COLUMNS[3]} className="num whitespace-nowrap [overflow-wrap:normal]">
                                         {phoneText(a.patientPhoneNumber)}
@@ -251,10 +268,22 @@ const ReceptionCheckIn = () => {
                                             <RowActions
                                                 name={a.patientName}
                                                 primary={{
-                                                    label: TEXT.CHECK_IN,
-                                                    ariaLabel: TEXT.CHECK_IN_FOR(a.patientName),
+                                                    label: paysExamFeeFirst(a) ? TEXT.COLLECT_FEE : TEXT.CHECK_IN,
+                                                    ariaLabel: paysExamFeeFirst(a) ? TEXT.COLLECT_FEE_FOR(a.patientName) : TEXT.CHECK_IN_FOR(a.patientName),
                                                     id: `checkin-${a.id}`,
                                                     onClick: () => startCheckIn(a),
+                                                }}
+                                                items={appointmentMenu(a, { open: (type) => () => setDialog({ type, item: a }) })}
+                                            />
+                                        )}
+                                        {state === "paying" && (
+                                            <RowActions
+                                                name={a.patientName}
+                                                primary={{
+                                                    label: TEXT.COLLECT,
+                                                    ariaLabel: TEXT.COLLECT_FOR(a.patientName),
+                                                    id: `checkin-${a.id}`,
+                                                    onClick: () => navigate(collectRoute(a.patientId, a.id, paysExamFeeFirst(a))),
                                                 }}
                                                 items={appointmentMenu(a, { open: (type) => () => setDialog({ type, item: a }) })}
                                             />
@@ -353,8 +382,11 @@ const ReceptionCheckIn = () => {
                     onClose={() => setDialog(null)}
                     onReschedule={() => setDialog({ type: "reschedule", item: a })}
                     onCancel={() => setDialog({ type: "cancel", item: a })}
-                    onSubmit={(v) => act(() => checkInAppointment(a.id, v), checkedInText(a), nextAfter(a.id))}
+                    onSubmit={(v) => act(() => checkInAppointment(a.id, { ...v, linkPatientId: dialog.linkPatientId }), checkedInText(a), nextAfter(a.id), toDesk)}
                 />
+            )}
+            {dialog?.type === "linkPatient" && (
+                <PatientLinkDialog appointment={a} onClose={() => setDialog(null)} onSubmit={({ linkPatientId }) => startCheckIn(a, linkPatientId)} />
             )}
             {dialog?.type === "reschedule" && (
                 <RescheduleDialog
@@ -371,7 +403,7 @@ const ReceptionCheckIn = () => {
                 <CancelDialog appointment={a} onClose={() => setDialog(null)} onSubmit={(reason) => act(() => cancelAppointment(a.id, reason), TEXT.CANCELLED(a.patientName), nextAfter(a.id))} />
             )}
             {dialog?.type === "walkIn" && (
-                <WalkInDialog doctors={available} waiting={waiting} onClose={() => setDialog(null)} onSubmit={(request) => act(() => createWalkIn(request), TEXT.WALKED_IN(request.fullName))} />
+                <WalkInDialog doctors={available} waiting={waiting} onClose={() => setDialog(null)} onSubmit={(request) => act(() => createWalkIn(request), TEXT.WALKED_IN(request.fullName), undefined, toDesk)} />
             )}
             {dialog?.type === "book" && (
                 <BookingDialog

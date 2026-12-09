@@ -43,11 +43,35 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.UserId == userId && x.DeletedAt == null);
         }
 
+        public async Task<List<Patient>> GetDependentsAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients.AsNoTracking()
+                .Where(x => x.ManagedByUserId == userId && x.DeletedAt == null)
+                .OrderBy(x => x.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<Patient?> GetDependentAsync(string userId, int id, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients
+                .FirstOrDefaultAsync(x => x.Id == id && x.ManagedByUserId == userId && x.DeletedAt == null, cancellationToken);
+        }
+
+        public async Task<Patient?> GetAccessibleAsync(string userId, int? patientId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients
+                .FirstOrDefaultAsync(x => x.DeletedAt == null && (patientId == null
+                    ? x.UserId == userId
+                    : x.Id == patientId && (x.UserId == userId || x.ManagedByUserId == userId)), cancellationToken);
+        }
+
         public async Task<bool> IsPhoneInUseAsync(IReadOnlyCollection<string> phoneNumbers, int excludedPatientId)
         {
             return await _context.Patients
                 .AnyAsync(x => x.Id != excludedPatientId
                     && x.DeletedAt == null
+                    && x.ManagedByUserId == null
+                    && !x.IsProvisional
                     && x.PhoneNumber != null
                     && phoneNumbers.Contains(x.PhoneNumber));
         }
@@ -87,7 +111,7 @@ namespace OZE.Persistence.Repositories
 
         public async Task<PagedResult<Patient>> GetAllAsync(PatientQueryParameters parameters, CancellationToken cancellationToken = default)
         {
-            var query = _context.Patients.AsNoTracking().Where(p => p.DeletedAt == null);
+            var query = _context.Patients.AsNoTracking().Where(p => p.DeletedAt == null && !p.IsProvisional);
 
             if (!string.IsNullOrWhiteSpace(parameters.SearchKeyword))
             {
@@ -144,7 +168,7 @@ namespace OZE.Persistence.Repositories
             var trimmed = phone.Trim();
             // The same number may be stored as +84..., 84... or 0..., so every form is looked for
             var variants = PhoneNumberHelper.TryNormalize(trimmed, out var e164) ? PhoneNumberHelper.GetLookupVariants(e164) : new[] { trimmed };
-            var query = _context.Patients.AsNoTracking().Where(p => p.PhoneNumber != null && variants.Contains(p.PhoneNumber) && p.DeletedAt == null);
+            var query = _context.Patients.AsNoTracking().Where(p => p.PhoneNumber != null && variants.Contains(p.PhoneNumber) && p.DeletedAt == null && !p.IsProvisional);
             if (excludeId.HasValue)
             {
                 query = query.Where(p => p.Id != excludeId.Value);

@@ -31,6 +31,28 @@ namespace OZE.Common.Constants
             }
         }
 
+        // A family member booked for by an account holder ("người thân")
+        public static class Relationship
+        {
+            public const string Child = "CHILD";
+            public const string Father = "FATHER";
+            public const string Mother = "MOTHER";
+            public const string Spouse = "SPOUSE";
+            public const string Sibling = "SIBLING";
+            public const string Other = "OTHER";
+
+            public static readonly string[] All = { Child, Father, Mother, Spouse, Sibling, Other };
+
+            public static bool TryNormalize(string? value, out string normalized)
+            {
+                normalized = All.FirstOrDefault(r => string.Equals(r, value?.Trim(), StringComparison.OrdinalIgnoreCase)) ?? string.Empty;
+                return normalized.Length > 0;
+            }
+        }
+
+        // An account holder keeps at most this many family members
+        public const int MaxDependents = 10;
+
         public static class BloodType
         {
             public const string APositive = "A+";

@@ -41,7 +41,6 @@ import CashHandoverDetail from "../pages/receptionist/CashHandoverDetail";
 import CashierPayments from "../pages/receptionist/CashierPayments";
 import CashierPos from "../pages/receptionist/CashierPos";
 import CashierReceipts from "../pages/receptionist/CashierReceipts";
-import CashierPaymentOption from "../pages/receptionist/CashierPaymentOption";
 import WorkSchedule from "../pages/common/WorkSchedule";
 import MyAppointments from "../pages/patient/MyAppointments";
 import AppointmentDetail from "../pages/patient/AppointmentDetail";
@@ -51,6 +50,7 @@ import TreatmentPlans from "../pages/patient/TreatmentPlans";
 import TreatmentPlanDetail from "../pages/patient/TreatmentPlanDetail";
 import PatientDocuments from "../pages/patient/PatientDocuments";
 import BookAppointment from "../pages/patient/BookAppointment";
+import Dependents from "../pages/patient/Dependents";
 import InstallmentDetail from "../pages/patient/InstallmentDetail";
 import InvoiceDetailPage from "../pages/patient/InvoiceDetailPage";
 import PaymentHistory from "../pages/patient/PaymentHistory";
@@ -201,7 +201,6 @@ const ROLE_PAGES = {
         <Routes>
             <Route index element={<CashierPayments />} />
             <Route path=":patientId" element={<CashierPos />} />
-            <Route path=":patientId/plans/:planId/option" element={<CashierPaymentOption />} />
             <Route path="*" element={NOT_FOUND} />
         </Routes>
     ),
@@ -255,6 +254,7 @@ const ROLE_PAGES = {
         </Routes>
     ),
     [ROUTES.DOCUMENTS]: <PatientDocuments />,
+    [ROUTES.DEPENDENTS]: <Dependents />,
     // Plans paid in instalments now live in the "Trả theo đợt" tab of Lịch sử thanh toán; the detail keeps this path.
     [ROUTES.PAYMENT_DEBTS]: (
         <Routes>

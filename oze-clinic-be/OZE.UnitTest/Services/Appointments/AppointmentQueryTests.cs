@@ -14,19 +14,43 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-07")]
     public class GetMyAppointmentsTests : AppointmentFollowUpTestBase
     {
-        // UTCID01 (N): the list is always the signed-in patient's own, whatever patient id was sent
+        // UTCID01 (N): no patient id sent: the signed-in patient's own list
         [Fact]
         public async Task GetMyAppointmentsAsync_ShouldUseOwnPatientId()
         {
-            _appointmentRepoMock.Setup(r => r.GetPatientByUserIdAsync(_patient.UserId!)).ReturnsAsync(_patient);
+            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(_patient.UserId!, null)).ReturnsAsync(_patient);
             _appointmentRepoMock.Setup(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new PagedResult<Appointment>(new List<Appointment>(), 0, 1, 10));
-            var query = new AppointmentQueryParameters { PatientId = 999 };
+            var query = new AppointmentQueryParameters();
 
             await _service.GetMyAppointmentsAsync(query, _patient.UserId!);
 
             query.PatientId.Should().Be(_patient.Id);
             _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.Is<AppointmentQueryParameters>(q => q.PatientId == _patient.Id), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID03 (N): the id of one of the account's family members: that member's list
+        [Fact]
+        public async Task GetMyAppointmentsAsync_ShouldUseDependentPatientId_WhenTheAccountManagesIt()
+        {
+            var dependent = new Patient { Id = 77, FullName = "Nguyen Minh An", ManagedByUserId = _patient.UserId };
+            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(_patient.UserId!, 77)).ReturnsAsync(dependent);
+            _appointmentRepoMock.Setup(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new PagedResult<Appointment>(new List<Appointment>(), 0, 1, 10));
+
+            await _service.GetMyAppointmentsAsync(new AppointmentQueryParameters { PatientId = 77 }, _patient.UserId!);
+
+            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.Is<AppointmentQueryParameters>(q => q.PatientId == 77), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID04 (A): someone else's patient id: looks like "not found"
+        [Fact]
+        public async Task GetMyAppointmentsAsync_ShouldThrow_WhenPatientIsNotTheAccountsOrItsFamily()
+        {
+            var act = () => _service.GetMyAppointmentsAsync(new AppointmentQueryParameters { PatientId = 999 }, _patient.UserId!);
+
+            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientProfileNotFound);
+            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID02 (A): the account has no patient record
@@ -87,6 +111,24 @@ namespace OZE.UnitTest.Services.Appointments
             var act = () => _service.GetAppointmentByIdAsync(500, "other-patient-user");
 
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.AppointmentNotFound);
+        }
+
+        // UTCID05 (N): the account holder opens a family member's appointment they booked; it counts as their own booking,
+        // and the desk sees the holder's phone and name
+        [Fact]
+        public async Task GetAppointmentByIdAsync_ShouldReturnDependentsAppointment_ForAccountHolder()
+        {
+            var holder = new ApplicationUser { Id = "holder-user", PhoneNumber = "0901234567", Patient = new Patient { FullName = "Nguyen Van Bo" } };
+            var dependent = new Patient { Id = 77, FullName = "Nguyen Minh An", ManagedByUserId = holder.Id, ManagedBy = holder };
+            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(501, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Appointment { Id = 501, PatientId = 77, Patient = dependent, CreatedByUserId = holder.Id, Status = AppointmentConstants.PendingStatus });
+
+            var result = await _service.GetAppointmentByIdAsync(501, holder.Id);
+
+            result.PatientName.Should().Be("Nguyen Minh An");
+            result.BookedByPatient.Should().BeTrue();
+            result.PatientPhoneNumber.Should().Be("0901234567");
+            result.ManagedByName.Should().Be("Nguyen Van Bo");
         }
     }
 

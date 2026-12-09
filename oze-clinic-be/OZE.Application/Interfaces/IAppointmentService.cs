@@ -41,6 +41,7 @@ namespace OZE.Application.Interfaces
         Task<AppointmentResponse> ConfirmAppointmentAsync(long id, CancellationToken cancellationToken = default);
         // request is optional: without it the patient is checked in with normal priority
         Task<AppointmentResponse> CheckInAppointmentAsync(long id, CheckInRequest? request, CancellationToken cancellationToken = default);
+        Task<List<PatientLinkCandidateResponse>> GetLinkCandidatesAsync(long appointmentId, CancellationToken cancellationToken = default);
 
         // Today's patients the front desk has to deal with because their doctor ended the shift: the ones waiting in the clinic
         // and the ones booked for a time that is still to come
@@ -66,6 +67,12 @@ namespace OZE.Application.Interfaces
         // Changes the waiting-list priority of a patient who is checked in and still waiting
         Task<AppointmentResponse> SetPriorityAsync(long id, SetPriorityRequest request, CancellationToken cancellationToken = default);
         // The signed-in doctor opens the visit for one of their checked-in appointments
+        // The treatment session of a checked-in visit was paid: the patient enters the doctor's queue (no priority)
+        Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default, bool keepPriority = false);
+        // The visits to close now: days before today, and today once Clinic.EndOfDayTime has passed
+        Task<List<long>> GetVisitsToCloseAsync(CancellationToken cancellationToken = default);
+        // Closes one open visit at the end of its day. False when there was nothing to close.
+        Task<bool> CloseAtEndOfDayAsync(long appointmentId, CancellationToken cancellationToken = default);
         Task<StartExaminationResponse> StartExaminationAsync(long id, string doctorUserId, CancellationToken cancellationToken = default);
         // The doctor completes the visit, locking the examination and marking the appointment completed
         Task<AppointmentResponse> CompleteExaminationAsync(long id, string doctorUserId, CancellationToken cancellationToken = default);

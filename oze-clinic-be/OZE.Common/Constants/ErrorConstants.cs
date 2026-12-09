@@ -301,6 +301,9 @@ namespace OZE.Common.Constants
             public const string PlanNotApproved = "Cannot start treatment because the plan is not approved.";
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
+            public const string SessionNotPaid = "This treatment session has not been paid yet. The patient pays for it at the desk before it is done.";
+            public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
+            public const string SessionNotNext = "Only the next session of the plan can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
             public const string PlanNotInProgress = "Cannot complete this stage because the plan is not in progress.";
             // MSG07 / BR-187
@@ -383,9 +386,11 @@ namespace OZE.Common.Constants
             public const string DateRangeInvalid = "From date must be on or before To date.";
             public const string DateRangeTooLong = "The date range must be at most 62 days.";
             public const string SlotNotAvailable = "This time slot is no longer available. Please choose another time";
-            public const string PhoneHasAccount = "This phone number already has an account. Please sign in to book";
+            public const string DependentLinkInvalid = "A family member can only be linked to a record without an account";
+            public const string VisitReasonRequired = "Please enter the reason for the visit";
             public const string WalkInPatientInClinic = "The patient is already being seen today";
             public const string WalkInPatientHasConfirmedToday = "The patient has a confirmed appointment today. Check in that appointment instead";
+            public const string PatientNotProvisional = "This appointment already belongs to a patient record and cannot be linked to another";
             public const string PatientHasUnfinishedAppointment = "You already have an appointment that is not finished. Please finish or cancel it before booking a new one";
             // The patient has an approved or running treatment plan: only its sessions (and follow-ups) can be booked until it is cancelled
             public const string PatientHasActiveTreatmentPlan = "This patient is undergoing a treatment plan. Book the next session of the plan, or cancel the plan before booking a new appointment";
@@ -429,7 +434,7 @@ namespace OZE.Common.Constants
             public const string PriorityReasonRequired = "A reason is required when the priority is above normal";
             public const string PriorityOnlyForWaiting = "The priority can only be changed while the patient is checked in and waiting";
             public const string OnlyPendingCanBeConfirmed = "Only an appointment that is waiting for confirmation can be confirmed";
-            public const string ConfirmTooLate = "An appointment must be confirmed at least 1 hour before its time";
+            public const string ConfirmTooLate = "An appointment must be confirmed at least {0} hour(s) before its time";
             public const string OnlyCheckedInCanStartExamination = "Only a patient who is checked in can be examined";
             public const string ExaminationWrongDay = "An examination can only be started on the day of the appointment";
             public const string DoctorAlreadyExamining = "You are already examining another patient. Complete that examination first";
@@ -460,6 +465,22 @@ namespace OZE.Common.Constants
             public const string InvalidStatus = "Status must be one of: Active, Resolved, Discontinued";
             public const string InvalidDateOfBirth = "Date of birth cannot be in the future";
             public const string ContactManagedByAccount = "This patient has an account; only the patient can change the phone number or email in the app";
+        }
+        // Family members a patient account books for (shown as is on the "Người thân" page)
+        public static class DependentMessage
+        {
+            public const string NotFound = "Không tìm thấy hồ sơ người thân.";
+            public const string FullNameRequired = "Vui lòng nhập họ và tên.";
+            public const string FullNameTooLong = "Họ và tên tối đa 100 ký tự.";
+            public const string DateOfBirthRequired = "Vui lòng nhập ngày sinh.";
+            public const string DateOfBirthInFuture = "Ngày sinh không được sau ngày hôm nay.";
+            public const string GenderRequired = "Vui lòng chọn giới tính.";
+            public const string RelationshipInvalid = "Vui lòng chọn quan hệ với người thân.";
+            public const string TooMany = "Mỗi tài khoản chỉ thêm được tối đa 10 người thân.";
+            public const string HasOpenAppointment = "Người thân còn lịch hẹn chưa hoàn tất nên chưa xoá được.";
+            public const string Created = "Đã thêm người thân.";
+            public const string Updated = "Đã cập nhật thông tin người thân.";
+            public const string Deleted = "Đã xoá hồ sơ người thân.";
         }
         public static class DoctorScheduleMessage
         {
@@ -561,6 +582,9 @@ namespace OZE.Common.Constants
         {
             // MSG07
             public const string ImagingTypeRequired = "Please enter imaging type.";
+            public const string ServiceRequired = "Please choose an imaging service.";
+            public const string ServiceInvalid = "The imaging service is not available. Please choose another one.";
+            public const string ChargeAlreadyPaid = "Money was already taken for this imaging order. Cancel it after the money is refunded.";
             public const string TargetAreaRequired = "Please enter target area.";
             public const string ClinicalIndicationRequired = "Please enter clinical indication.";
             // MSG66
@@ -908,6 +932,7 @@ namespace OZE.Common.Constants
         // Cashier pages (Thanh toán, Đặt cọc, Theo đợt, Ghi nhận thu tiền)
         public static class CashierMessage
         {
+            public const string ReceiptLocked = "This receipt pays a treatment session or an X-ray and cannot be voided or reported.";
             public const string PatientNotFound = "Patient not found.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";

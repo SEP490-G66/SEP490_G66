@@ -35,7 +35,9 @@ namespace OZE.Application.Helpers
 
         public static int GetGroup(Appointment appointment, int lateMinutes)
         {
-            if (appointment.Examination != null)
+            // Back from the X-ray. A patient back from the desk after paying the treatment session done in the visit
+            // has an examination too, but waits like any other patient (no priority).
+            if (appointment.Examination != null && appointment.TreatmentPlanStageId == null)
             {
                 return PriorityReturnGroup;
             }

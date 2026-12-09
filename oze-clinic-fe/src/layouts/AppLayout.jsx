@@ -4,8 +4,10 @@ import Header from "./Header/Header.jsx";
 import Sidebar from "./Sidebar/Sidebar.jsx";
 import Footer from "./Footer/Footer.jsx";
 import ErrorBoundary from "../components/error/ErrorBoundary.jsx";
+import PatientProfileSwitcher from "../components/patient/PatientProfileSwitcher.jsx";
 import useSession from "../hooks/useSession";
 import { USER_ROLES } from "../utils/messages";
+import { ROUTES } from "../utils/routes";
 
 const SIDEBAR_ID = "app-sidebar";
 // < 1024px: the sidebar is a drawer. 1024–1279px: it starts as an icon strip. 1280px+: it starts full.
@@ -41,6 +43,12 @@ const saveSidebarChoice = (collapsed) => {
     }
 };
 
+// Pages that act for the chosen family profile (phase 1 of dependents: booking and the appointment list)
+// The booking page has its own "Đặt lịch cho" picker
+const PROFILE_PAGES = new Set([ROUTES.APPOINTMENTS]);
+
+const normalizePath = (pathname) => pathname.replace(/\/+$/, "") || "/";
+
 const getPageGroupKey = (pathname) => `/${pathname.split("/")[1] ?? ""}`.toLowerCase();
 
 // publicPage: a public page (home, services...) opened by a signed-in patient. Keeps the sidebar, drops the app padding, adds the footer.
@@ -60,6 +68,7 @@ const AppLayout = ({ publicPage = false }) => {
         setDrawerOpen(false);
     }
 
+    const showProfileSwitcher = role === USER_ROLES.PATIENT && !publicPage && PROFILE_PAGES.has(normalizePath(location.pathname));
     const sidebarOpen = isDesktop ? !collapsed : drawerOpen;
     const sidebarInDom = isDesktop || drawerOpen;
 
@@ -86,6 +95,7 @@ const AppLayout = ({ publicPage = false }) => {
         <>
             <main className={publicPage ? "flex-1" : "app-content flex-1"}>
                 <ErrorBoundary key={getPageGroupKey(location.pathname)}>
+                    {showProfileSwitcher && <PatientProfileSwitcher />}
                     {publicPage ? (
                         <Outlet />
                     ) : (

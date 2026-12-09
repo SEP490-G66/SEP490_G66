@@ -1,6 +1,7 @@
 import { CalendarDays, CircleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import BookingDayStrip from "@/components/booking/BookingDayStrip";
+import BookingReasonField from "@/components/booking/BookingReasonField";
 import BookingServicePicker from "@/components/booking/BookingServicePicker";
 import BookingSlotGrid from "@/components/booking/BookingSlotGrid";
 import BookingSummaryBar from "@/components/booking/BookingSummaryBar";
@@ -242,6 +243,7 @@ const BookingSchedule = ({ form, staff = false, doctorLocked = false, serviceFil
                             onSelect={actions.selectSlot}
                             onRetry={actions.retrySlots}
                         />
+                        {!staff && <BookingReasonField value={state.note} error={state.noteError} onChange={actions.changeNote} />}
                         <div id="booking-submit-error" role="alert">
                             {state.submitError && (
                                 <p className="alert alert-danger mt-3 block">

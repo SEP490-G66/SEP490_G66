@@ -11,10 +11,13 @@ namespace OZE.Domain.Entities
         public int Quantity { get; set; } = 1;
         public decimal Amount { get; set; }
         public long? TreatmentPlanStageId { get; set; }
+        // The imaging order this line charges (paid before the film is taken)
+        public long? ImagingRequestId { get; set; }
         public int SortOrder { get; set; }
 
         public virtual Invoice Invoice { get; set; } = null!;
         public virtual Service? Service { get; set; }
         public virtual TreatmentPlanStage? TreatmentPlanStage { get; set; }
+        public virtual ImagingRequest? ImagingRequest { get; set; }
     }
 }

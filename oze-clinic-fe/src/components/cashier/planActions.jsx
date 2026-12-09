@@ -1,5 +1,5 @@
 import { ACTION } from "@/utils/cashier";
-import { ROUTES, getCashierOptionRoute, getCashierRoute } from "@/utils/routes";
+import { ROUTES, getCashierRoute } from "@/utils/routes";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { money, dmy } from "@/components/reception/receptionUtils";
 
@@ -7,8 +7,6 @@ import { money, dmy } from "@/components/reception/receptionUtils";
 export const actionOf = (patientId, plan) => {
     const periods = getCashierRoute(ROUTES.RECEPTION_PERIODS, { patient: patientId, plan: plan.id });
     switch (plan.action) {
-        case ACTION.CHOOSE:
-            return { label: TEXT.ACTIONS.CHOOSE, to: getCashierOptionRoute(patientId, plan.id), line: TEXT.ACTION_LINE.CHOOSE };
         case ACTION.DEPOSIT:
             return {
                 label: TEXT.ACTIONS.DEPOSIT,

@@ -289,7 +289,7 @@ namespace OZE.Persistence.Seed
 
         private static readonly ServiceRow[] ServiceRows =
         {
-            new("DV001", "Khám tổng quát & tư vấn", "Khám, tư vấn, lập kế hoạch điều trị", 0, 30, null, 6),
+            new("DV001", "Khám tổng quát & tư vấn", "Khám, tư vấn, lập kế hoạch điều trị", 150000, 30, null, 6),
             new("DV006", "Niềng răng thẩm mỹ", "Chỉnh nha răng hô, móm, thưa, khấp khểnh bằng mắc cài hoặc khay trong", 18000000, 60, RoomTypeConstants.GeneralTreatment, 1),
             new("DV005", "Trồng răng Implant", "Cấy ghép trụ Implant và phục hình răng mất", 18000000, 90, RoomTypeConstants.MinorSurgery, 6),
             new("DV012", "Bọc răng sứ", "Phục hình bằng mão răng sứ hoặc mặt dán sứ Veneer", 2500000, 90, RoomTypeConstants.GeneralTreatment, 6),
@@ -379,12 +379,14 @@ namespace OZE.Persistence.Seed
             (ConfigKeyConstants.BookingMinHoursAhead, "2", "Int", "Đặt trước giờ hẹn ít nhất (giờ)"),
             (ConfigKeyConstants.BookingCancelCutoffHours, "24", "Int", "Bệnh nhân tự huỷ trước giờ hẹn ít nhất (giờ)"),
             (ConfigKeyConstants.BookingPendingConfirmHours, "4", "Int", "Lịch chờ xác nhận quá số giờ này thì cảnh báo lễ tân (giờ)"),
+            (ConfigKeyConstants.BookingConfirmCutoffHours, "1", "Int", "Lễ tân phải xác nhận lịch đặt online trước giờ khám ít nhất (giờ); quá hạn thì lịch tự hủy"),
             (ConfigKeyConstants.BookingPendingVisitSoonHours, "24", "Int", "Lịch chờ xác nhận sắp tới giờ khám trong số giờ này thì cảnh báo lễ tân (giờ)"),
             ("CheckIn.EarlyMinutes", "30", "Int", "Cho check-in sớm tối đa (phút)"),
             (ConfigKeyConstants.CheckInLateMinutes, "15", "Int", "Đến trễ quá số phút này thì vẫn check-in, xếp sau người đến đúng giờ (phút)"),
             ("Queue.AutoExpireMinutes", "60", "Int", "Chờ quá thì tự huỷ khỏi hàng chờ (phút)"),
             ("Clinic.WorkStartTime", "08:00", "String", "Giờ mở cửa"),
             ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
+            (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),
             (ConfigKeyConstants.SlotDurationMinutes, "30", "Int", "Độ dài một khung giờ hẹn (phút)"),
             (ConfigKeyConstants.PaymentDepositRate, "30", "Decimal", "Tỉ lệ đặt cọc khi chọn phương án đặt cọc (%)"),
         };

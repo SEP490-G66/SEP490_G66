@@ -58,6 +58,7 @@ const toQueueRow = (item) => ({
     checkInAt: item.checkInAt ? formatClock(item.checkInAt) : "",
     status: item.status,
     atImaging: item.atImaging,
+    payingForImaging: Boolean(item.payingForImaging),
     services: item.services?.map((service) => service.name).filter(Boolean).join(", ") || item.reason || "",
     reason: item.reason || item.services?.map((service) => service.name).join(", ") || "",
 });

@@ -323,7 +323,8 @@ export const GUEST_BOOKING_TEXT = {
     ERR_BIRTHDATE: "Vui lòng nhập ngày sinh.",
     ERR_BIRTHDATE_FUTURE: "Ngày sinh không được sau ngày hôm nay.",
     SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ báo cho bạn qua SMS hoặc email khi lịch được xác nhận. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
-    ERROR_PHONE_HAS_ACCOUNT: "Số điện thoại này đã có tài khoản nên hệ thống chưa nhận đặt lịch không cần đăng nhập. Bạn có thể đăng nhập để đặt lịch, hoặc gọi",
+    // The phone is already known to the clinic (an account or a patient record): confirmed at once
+    SUCCESS_CONFIRMED_TEXT: "Lịch hẹn đã được xác nhận. Vui lòng đến đúng giờ và check-in tại quầy lễ tân; phí khám được thu khi check-in. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
     ERROR_HAS_UNFINISHED: "Số điện thoại này đang có một lịch hẹn chưa hoàn tất. Để đổi hoặc hủy lịch đó, vui lòng gọi",
     ERROR_ACTIVE_PLAN: "Số điện thoại này đang có kế hoạch điều trị chưa hoàn tất nên chưa đặt được lịch khám mới. Để hẹn buổi điều trị tiếp theo, vui lòng gọi",
     ERROR_MULTIPLE_RECORDS: "Số điện thoại này gắn với nhiều hồ sơ bệnh nhân. Để đặt lịch, vui lòng gọi",
@@ -351,6 +352,7 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
     [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
     // Display only (still waiting): sent for an X-ray, or back from it with the visit still open
+    PAYING_IMAGING: { label: "Chờ thanh toán chụp", badge: "badge-warning" },
     AT_IMAGING: { label: "Chờ chụp chiếu", badge: "badge-warning" },
     RETURNED: { label: "Chụp xong · khám tiếp", badge: "badge-info" },
 };
@@ -451,6 +453,7 @@ export const EXAM_TOOTH_SURFACES = [
 
 // X-ray order statuses: sent to the technician, image taken, image reviewed by the doctor.
 export const XRAY_STATUS = {
+    awaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     requested: { label: "Chờ chụp", badge: "badge-neutral" },
     captured: { label: "Chờ đọc kết quả", badge: "badge-info" },
     reviewed: { label: "Đã xem", badge: "badge-success" },
@@ -847,6 +850,9 @@ export const BOOKING_TEXT = {
     NOTE: "Ghi chú",
     OPTIONAL: "(không bắt buộc)",
     NOTE_PLACEHOLDER: "Mô tả triệu chứng hoặc lý do khám",
+    REASON: "Lý do khám",
+    REASON_PLACEHOLDER: "Mô tả triệu chứng hoặc lý do bạn muốn khám, ví dụ: đau răng hàm dưới bên trái khoảng 1 tuần.",
+    REASON_REQUIRED: "Vui lòng nhập lý do khám.",
     SERVICE: "Dịch vụ",
     SERVICE_HELP: "Chọn dịch vụ; dịch vụ có nhiều loại thì chọn đúng một loại, rồi bấm Thêm dịch vụ. Có thể thêm nhiều dịch vụ khác nhau. Mọi lịch hẹn đã gồm khám tổng quát và tư vấn.",
     SERVICE_SELECT: "Dịch vụ cần khám",
@@ -941,11 +947,13 @@ export const BOOKING_TEXT = {
     ALL_DOCTORS: "Xem với mọi bác sĩ",
     SUCCESS_TITLE: "Đặt lịch khám thành công",
     SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ báo cho bạn qua SMS hoặc email khi lịch được xác nhận. Muốn đổi hoặc hủy, vào \"Lịch hẹn sắp tới\".",
+    // Booked from an account (phone already verified): confirmed at once
+    SUCCESS_CONFIRMED_TEXT: "Lịch hẹn đã được xác nhận. Vui lòng đến đúng giờ và check-in tại quầy lễ tân; phí khám được thu khi check-in. Muốn đổi hoặc hủy, vào \"Lịch hẹn sắp tới\".",
     SUCCESS_CODE: "Mã lịch hẹn",
     SUCCESS_TIME: "Thời gian",
     SUCCESS_DOCTOR: "Bác sĩ",
     SUCCESS_SERVICES: "Dịch vụ",
-    SUCCESS_NOTE: "Ghi chú",
+    SUCCESS_NOTE: "Lý do khám",
     MY_APPOINTMENTS: "Xem lịch hẹn sắp tới",
     HOME: "Về trang chủ",
     GENDER: { male: "Nam", female: "Nữ" },
@@ -1202,7 +1210,7 @@ export const PATIENT_RECORD_TEXT = {
     CHOOSE_DOCTOR: "Chọn bác sĩ",
     DOCTOR_LABEL: "Bác sĩ khám",
     DOCTOR_REQUIRED: "Vui lòng chọn bác sĩ.",
-    WALK_IN_DONE: (name) => `Đã tiếp nhận ${name}.`,
+    WALK_IN_DONE: (name, examFeeDue) => (examFeeDue ? `Đã tiếp nhận ${name}. Thu đủ phí khám thì bệnh nhân tự được check-in và vào hàng chờ khám.` : `Đã tiếp nhận ${name}.`),
     WALK_IN_NOT_SENT: " Chưa gửi lượt tiếp nhận.",
     WALK_IN_PHONE_CHANGED: "Số điện thoại của hồ sơ vừa thay đổi. Vui lòng kiểm tra lại trước khi tiếp nhận.",
     WALK_IN_FOUND_NO_RESPONSE: (time) => `Mất kết nối khi tiếp nhận, nhưng hồ sơ đã có lượt vãng lai lúc ${time}. Không tiếp nhận lại; kiểm tra ở Hàng chờ.`,
@@ -1426,9 +1434,11 @@ export const FOLLOW_UP_TEXT = {
 export const APPOINTMENT_ERROR_TEXT = [
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
-    ["confirmed at least 1 hour before", "Đã quá hạn xác nhận (trước giờ khám 1 tiếng). Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
+    ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
     ["too far in advance", "Ngày hẹn vượt quá thời gian mở lịch."],
     ["date cannot be in the past", "Ngày hẹn đã qua."],
+    ["already belongs to a patient record", "Lượt khám này đã có hồ sơ bệnh nhân, không gắn sang hồ sơ khác được."],
+    ["already has an appointment at this time", "Bệnh nhân đã có lịch hẹn khác trùng giờ này. Vui lòng chọn giờ khác."],
     ["not finished", "Bệnh nhân đang có một lịch hẹn chưa xong nên không đặt thêm được."],
     ["undergoing a treatment plan", "Bệnh nhân đang thực hiện kế hoạch điều trị. Đặt lịch cho buổi tiếp theo của kế hoạch, hoặc huỷ kế hoạch trước khi đặt lịch khám mới."],
     ["follow-up appointment has already been scheduled", "Lượt khám này đã có lịch tái khám. Vui lòng tải lại danh sách."],
@@ -1527,6 +1537,23 @@ export const SCHEDULE_TEXT = {
     BOOKED: (name, day, time, room) => `Đã đặt lịch cho ${name}: ${day} ${time}${room ? `, ${room}` : ""}`,
 };
 
+export const PATIENT_LINK_TEXT = {
+    TITLE: "Xác định hồ sơ bệnh nhân",
+    DESCRIPTION: (name, phone) => `${name} đặt lịch không có tài khoản${phone ? ` (SĐT ${phone})` : ""}. Chọn hồ sơ của lượt khám này.`,
+    LOADING: "Đang tìm hồ sơ cùng số điện thoại…",
+    LOAD_ERROR: "Không tải được danh sách hồ sơ cùng số điện thoại.",
+    PICK: "Hồ sơ cùng số điện thoại",
+    NONE_FOUND: "Chưa có hồ sơ nào cùng số điện thoại",
+    SAME_NAME: "Cùng tên",
+    BORN: (date) => `Sinh ${date}`,
+    HAS_ACCOUNT: "Có tài khoản",
+    CREATE_NEW: (name) => `Tạo hồ sơ mới cho ${name}`,
+    CREATE_NEW_HINT: "Bệnh nhân mới đến lần đầu; hồ sơ được lập từ thông tin lúc đặt lịch.",
+    SUBMIT: "Tiếp tục check-in",
+    CLOSE: "Đóng",
+    PROVISIONAL: "Hồ sơ tạm",
+};
+
 export const CHECK_IN_TEXT = {
     TITLE: "Check-in hôm nay",
     CRUMB: "Lịch hẹn",
@@ -1558,6 +1585,7 @@ export const CHECK_IN_TEXT = {
     SERVICES_TITLE: "Dịch vụ đã đăng ký",
     STATES: {
         notyet: ["Đã xác nhận", "badge-success"],
+        paying: ["Chờ thu phí", "badge-warning"],
         checkedin: ["Đã check-in", "badge-info"],
         serving: ["Đang khám", "badge-info"],
         done: ["Đã khám xong", "badge-neutral"],
@@ -1566,6 +1594,10 @@ export const CHECK_IN_TEXT = {
     },
     CHECK_IN: "Check-in",
     CHECK_IN_FOR: (name) => `Check-in ${name}`,
+    COLLECT_FEE: "Thu phí khám",
+    COLLECT_FEE_FOR: (name) => `Thu phí khám của ${name}`,
+    COLLECT: "Thu tiền",
+    COLLECT_FOR: (name) => `Thu tiền của ${name}`,
     RESCHEDULE: "Đổi lịch",
     CANCEL: "Hủy lịch",
     LOADING: "Đang tải lịch hôm nay…",
@@ -1604,7 +1636,10 @@ export const CHECK_IN_TEXT = {
     PRIORITY: "Mức ưu tiên",
     CLOSE: "Đóng",
     CANCELLED: (name) => `Đã hủy lịch của ${name}`,
-    WALKED_IN: (name) => `Đã tiếp nhận ${name}`,
+    WALKED_IN: (name) => (data) => (data?.awaitingPayment ? `Đã tiếp nhận ${name}. Thu đủ phí khám thì bệnh nhân tự được check-in và vào hàng chờ khám.` : `Đã tiếp nhận ${name}`),
+    // Money first: the patient is checked in and queued by the system once the exam fee (or the session) is paid
+    EXAM_FEE_DUE: (name) => `Đã tạo phiếu thu phí khám cho ${name}. Thu đủ thì bệnh nhân tự được check-in và vào hàng chờ khám.`,
+    SESSION_DUE: (name) => `Buổi điều trị của ${name} chưa thanh toán. Thu đủ tiền buổi này thì bệnh nhân tự được check-in và vào hàng chờ.`,
     CHECKED_IN: (name, number, room) => [`Đã check-in ${name}`, number != null && `số ${String(number).padStart(2, "0")}`, room].filter(Boolean).join(" · "),
 };
 
@@ -2240,6 +2275,8 @@ export const CASHIER_POS_TEXT = {
     VOID: "Huỷ phiếu",
     REPORT: "Báo sai sót",
     WAIT_MANAGER: "Chờ quản lý xử lý",
+    // A receipt paying a treatment session or an X-ray let the patient through: set right by a refund, never voided
+    LOCKED: "Sai sót xử lý bằng hoàn tiền",
     CONFIRM_TITLE: (code) => `Xác nhận chuyển khoản ${code}`,
     MUST_MATCH: "Số tiền phải khớp",
     BANK_CODE: "Mã giao dịch ngân hàng",
@@ -2327,6 +2364,9 @@ export const CASHIER_TEXT = {
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
     ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết" },
+    // Patients at the desk now (CashierConstants.UrgentReason), always on top of the list
+    URGENT: "Cần thu ngay",
+    URGENT_REASON: { EXAM_FEE: "Phí khám", IMAGING: "Chỉ định chụp", SESSION: "Buổi điều trị", FINISHED: "Vừa khám xong" },
     PAGINATION: "Phân trang danh sách thanh toán",
     COUNT: (range, total) => ["Hiển thị ", range, " trên ", total, " bệnh nhân"],
     PAGE_SIZE_LABEL: "Số dòng mỗi trang",
@@ -2498,6 +2538,7 @@ export const CASHIER_TEXT = {
         SHIFT_OF_RECEIPT_CLOSED: "Ca thu phiếu này đã đóng. Hãy báo quản lý.",
         SHIFT_OF_RECEIPT_OPEN: "Ca thu phiếu này còn mở. Hãy huỷ phiếu.",
         ALREADY_REPORTED: "Phiếu này đã được báo quản lý.",
+        RECEIPT_LOCKED: "Phiếu thu tiền buổi điều trị hoặc tiền chụp không huỷ hay báo sai sót được. Sai sót xử lý bằng hoàn tiền.",
         NO_PATIENT: "Không tìm thấy bệnh nhân.",
         NO_PLAN: "Không tìm thấy kế hoạch điều trị.",
         NO_RECEIPT: "Không tìm thấy phiếu thu.",
@@ -2525,4 +2566,49 @@ export const CASHIER_TEXT = {
         NO_RESPONSE: "Không kết nối được máy chủ. Vui lòng thử lại.",
         OTHER: "Thao tác không thành công. Vui lòng thử lại.",
     },
+};
+
+// Family profiles a patient account manages and books for
+export const DEPENDENT_TEXT = {
+    PAGE_TITLE: "Người thân",
+    PAGE_DESCRIPTION: "Hồ sơ người thân bạn đặt lịch khám hộ. Lịch hẹn và thông báo của họ được gửi về tài khoản của bạn.",
+    ADD: "Thêm người thân",
+    EDIT: "Sửa",
+    DELETE: "Xoá",
+    EMPTY_TITLE: "Chưa có người thân",
+    EMPTY_TEXT: "Thêm hồ sơ người thân để đặt lịch khám cho họ.",
+    LOAD_ERROR: "Không tải được danh sách người thân. Vui lòng thử lại.",
+    RETRY: "Thử lại",
+    FORM_ADD_TITLE: "Thêm người thân",
+    FORM_EDIT_TITLE: "Sửa thông tin người thân",
+    FULL_NAME: "Họ và tên",
+    FULL_NAME_PLACEHOLDER: "Nhập họ và tên",
+    GENDER: "Giới tính",
+    MALE: "Nam",
+    FEMALE: "Nữ",
+    BIRTHDATE: "Ngày sinh",
+    CANCEL: "Huỷ",
+    SAVE: "Lưu",
+    SAVING: "Đang lưu...",
+    DELETE_TITLE: "Xoá người thân",
+    DELETE_CONFIRM: (name) => `Xoá hồ sơ của ${name}? Bạn sẽ không đặt lịch cho người này được nữa.`,
+    DELETE_ACTION: "Xoá hồ sơ",
+    DELETING: "Đang xoá...",
+    SWITCHER_LABEL: "Hồ sơ",
+    SWITCHER_SELF: "Bản thân",
+    SWITCHER_MANAGE: "Quản lý người thân",
+    ACTING_FOR: (name) => `Bạn đang thao tác cho người thân: ${name}`,
+    EDIT_DEPENDENT: "Sửa thông tin người thân",
+    RELATIONSHIP: "Quan hệ với bạn",
+    RELATIONSHIP_PLACEHOLDER: "Chọn quan hệ",
+    ERR_RELATIONSHIP: "Vui lòng chọn quan hệ với người thân.",
+    // Keys are PatientConstants.Relationship on the backend
+    RELATIONSHIPS: { CHILD: "Con", FATHER: "Bố", MOTHER: "Mẹ", SPOUSE: "Vợ/Chồng", SIBLING: "Anh/Chị/Em", OTHER: "Khác" },
+    PHONE: "Số điện thoại",
+    PHONE_HINT: "Không bắt buộc. Để trống thì phòng khám liên hệ qua số của bạn.",
+    MAX_REACHED: "Mỗi tài khoản thêm được tối đa 10 người thân.",
+    BOOK_FOR: "Đặt lịch cho",
+    BOOK_FOR_SELF: "Tôi",
+    BOOK_FOR_ADD: "+ Thêm người thân",
+    BOOK_FOR_HINT: (name) => `Lịch hẹn đứng tên ${name}; thông báo gửi về tài khoản của bạn.`,
 };

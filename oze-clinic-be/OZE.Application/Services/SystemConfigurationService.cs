@@ -122,6 +122,13 @@ namespace OZE.Application.Services
                 return time.ToString(TimeFormat, CultureInfo.InvariantCulture);
             }
 
+            if (config.ConfigKey == ConfigKeyConstants.ClinicEndOfDayTime)
+            {
+                ConditionGuard.Ensure(TimeOnly.TryParseExact(trimmed, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var closeAt),
+                    ErrorConstants.SystemConfigMessage.InvalidTime);
+                return closeAt.ToString(TimeFormat, CultureInfo.InvariantCulture);
+            }
+
             if (config.ConfigKey == ConfigKeyConstants.GeneralExamServiceCode)
             {
                 // Every booking starts with this service, so it must exist and be open

@@ -70,7 +70,7 @@ const GuestBookAppointment = () => {
         return (
             <section className="card-public">
                 <BookingSectionHeading number={1} title={BOOKING_TEXT.PATIENT_SECTION} />
-                <GuestPatientForm values={values} errors={errors} onChange={change} note={state.note} onNoteChange={actions.changeNote} today={today} />
+                <GuestPatientForm values={values} errors={errors} onChange={change} today={today} />
                 <hr className="my-7 border-border" />
                 <BookingSectionHeading number={2} title={BOOKING_TEXT.SCHEDULE_SECTION} />
                 <BookingSchedule form={form} />

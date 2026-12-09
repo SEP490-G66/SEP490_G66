@@ -9,6 +9,8 @@ namespace OZE.Application.Interfaces
         Task<TreatmentPlan?> GetByIdWithStagesAsync(long id, CancellationToken cancellationToken = default);
         Task<TreatmentPlan?> GetTrackedByIdWithStagesAsync(long id, CancellationToken cancellationToken = default);
         Task<Examination?> GetExaminationAsync(long examinationId, CancellationToken cancellationToken = default);
+        // An examination with its visit (appointment), tracked
+        Task<Examination?> GetExaminationWithVisitAsync(long examinationId, CancellationToken cancellationToken = default);
         Task<bool> HasOpenPlanAsync(long examinationId, CancellationToken cancellationToken = default);
         Task AddAsync(TreatmentPlan plan, CancellationToken cancellationToken = default);
         Task<bool> PatientExistsAsync(int patientId, CancellationToken cancellationToken = default);

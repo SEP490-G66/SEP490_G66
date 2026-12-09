@@ -5,8 +5,7 @@ namespace OZE.Common.Models
     // F-APT-09: the receptionist books for a patient on the phone or at the counter; the booking is confirmed at once
     public class ReceptionBookingRequest : BookingRequest
     {
-        // An existing patient record (with or without an account)
-        public int? PatientId { get; set; }
+        // PatientId (on BookingRequest): an existing patient record (with or without an account)
 
         // For a new patient, when PatientId is empty
         [MaxLength(100)]

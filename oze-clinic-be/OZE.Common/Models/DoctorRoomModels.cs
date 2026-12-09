@@ -22,6 +22,8 @@ namespace OZE.Common.Models
         public int SkipCount { get; set; }
         // Sent for an X-ray and not back yet: the doctor cannot call the patient until the film is done
         public bool AtImaging { get; set; }
+        // The X-ray ordered is not paid yet: the patient is at the desk (AtImaging is true too)
+        public bool PayingForImaging { get; set; }
         // Back from an X-ray with the examination still open: resuming continues the same examination
         public bool IsReturning { get; set; }
         public DateTimeOffset? CalledAt { get; set; }
