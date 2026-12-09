@@ -122,28 +122,6 @@ namespace OZE.Persistence.Repositories
                 decimal.Round(outstanding.Sum(), 2, MidpointRounding.AwayFromZero));
         }
 
-        public async Task<(int DueCount, int OverdueCount)> CountInstallmentDueOverdueAsync(
-            DateOnly asOfDate,
-            CancellationToken cancellationToken = default)
-        {
-            // Read-only snapshot: treat Pending with DueDate < asOf as overdue without persisting.
-            var baseQuery = _context.InstallmentPeriods
-                .AsNoTracking()
-                .Where(x => x.InstallmentPlan.Invoice.PaymentStatus != InvoiceConstants.Cancelled);
-
-            var dueCount = await baseQuery.CountAsync(
-                x => x.Status == InstallmentConstants.PeriodPending
-                     && x.DueDate == asOfDate,
-                cancellationToken);
-
-            var overdueCount = await baseQuery.CountAsync(
-                x => x.Status == InstallmentConstants.PeriodOverdue
-                     || (x.Status == InstallmentConstants.PeriodPending && x.DueDate < asOfDate),
-                cancellationToken);
-
-            return (dueCount, overdueCount);
-        }
-
         private static PaymentMethodTotal RoundTotal(string method, decimal amount, int count) =>
             new()
             {

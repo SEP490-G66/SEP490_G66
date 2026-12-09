@@ -20,7 +20,6 @@ namespace OZE.Application
             services.Configure<AuthSmsSenderOptions>(configuration.GetSection("AuthSmsSenderOptions"));
             services.Configure<RegisterOtpSettings>(configuration.GetSection("RegisterOtpSettings"));
             services.Configure<FollowUpReminderSettings>(configuration.GetSection("FollowUpReminderSettings"));
-            services.Configure<PaymentReminderSettings>(configuration.GetSection("PaymentReminderSettings"));
 
             services.AddMemoryCache();
 
@@ -115,7 +114,6 @@ namespace OZE.Application
             services.AddScoped<IPatientBillingService, PatientBillingService>();
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IRefundService, RefundService>();
-            services.AddScoped<IInstallmentService, InstallmentService>();
             services.AddScoped<IInvoiceReportService, InvoiceReportService>();
             services.AddScoped<IScheduleViewService, ScheduleViewService>();
             services.AddScoped<ILeaveRequestService, LeaveRequestService>();
@@ -133,7 +131,6 @@ namespace OZE.Application
             services.AddScoped<ISystemConfigurationService, SystemConfigurationService>();
             services.AddScoped<IClinicClockService, ClinicClockService>();
             services.AddHostedService<OZE.Application.BackgroundServices.FollowUpReminderBackgroundService>();
-            services.AddHostedService<OZE.Application.BackgroundServices.PaymentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.AppointmentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.PendingExpiryBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.EndOfDayBackgroundService>();

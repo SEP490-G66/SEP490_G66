@@ -17,7 +17,6 @@ namespace OZE.Application.Helpers
         public const string SubjectAppointmentRequest = "Nha khoa OZE - Đã nhận yêu cầu đặt lịch";
         public const string SubjectAppointmentConfirmed = "Nha khoa OZE - Xác nhận lịch hẹn";
         public const string SubjectFollowUpReminder = "Nha khoa OZE - Nhắc lịch tái khám";
-        public const string SubjectPaymentReminder = "Nha khoa OZE - Nhắc thanh toán";
 
         public static string AppointmentRequest(string? patientName, string serviceNames, DateOnly date, TimeOnly? time)
         {
@@ -59,17 +58,6 @@ namespace OZE.Application.Helpers
                 intro: $"{greeting}{WebUtility.HtmlEncode(plainMessage)}",
                 detailRowsHtml: null,
                 outro: "Quý khách vui lòng sắp xếp thời gian đến khám hoặc liên hệ phòng khám nếu cần điều chỉnh lịch.",
-                note: "Đây là email tự động từ hệ thống Nha khoa OZE. Vui lòng không trả lời email này.");
-        }
-
-        public static string PaymentReminder(string? patientName, string plainMessage)
-        {
-            var greeting = Greeting(patientName);
-            return Layout(
-                title: "Nhắc thanh toán",
-                intro: $"{greeting}{WebUtility.HtmlEncode(plainMessage)}",
-                detailRowsHtml: null,
-                outro: "Quý khách có thể thanh toán tại quầy lễ tân hoặc chuyển khoản theo hướng dẫn của phòng khám. Xin cảm ơn.",
                 note: "Đây là email tự động từ hệ thống Nha khoa OZE. Vui lòng không trả lời email này.");
         }
 

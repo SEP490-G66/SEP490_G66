@@ -31,16 +31,14 @@ namespace OZE.Common.Constants
             QrTransfer
         };
 
-        // Planned CK_Payments_Purpose (T1): Deposit | Regular | Installment — AD-2
+        // Must match CK_Payments_Purpose: Deposit | Regular
         public const string PurposeDeposit = "Deposit";
         public const string PurposeRegular = "Regular";
-        public const string PurposeInstallment = "Installment";
 
         public static readonly string[] Purposes =
         {
             PurposeDeposit,
-            PurposeRegular,
-            PurposeInstallment
+            PurposeRegular
         };
 
         // Must match CK_RefundAdjustments_Type
@@ -73,7 +71,6 @@ namespace OZE.Common.Constants
         public static class WarningCode
         {
             public const string OutstandingBalance = "OUTSTANDING_BALANCE";
-            public const string OverdueInstallment = "OVERDUE_INSTALLMENT";
         }
     }
 }

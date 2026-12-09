@@ -32,32 +32,6 @@ namespace OZE.Persistence.Configurations
         }
     }
 
-    public class PaymentReminderConfiguration : IEntityTypeConfiguration<PaymentReminder>
-    {
-        public void Configure(EntityTypeBuilder<PaymentReminder> builder)
-        {
-            builder.ToTable("PaymentReminders");
-            builder.HasKey(x => x.Id);
-
-            builder.Property(x => x.Channels).HasMaxLength(30).IsRequired();
-            builder.Property(x => x.Message).HasMaxLength(1000).IsRequired();
-            builder.Property(x => x.SentByUserId).HasMaxLength(450);
-
-            builder.HasOne(x => x.Invoice)
-                   .WithMany()
-                   .HasForeignKey(x => x.InvoiceId)
-                   .HasConstraintName("FK_PaymentReminders_Invoices")
-                   .OnDelete(DeleteBehavior.Cascade);
-            builder.HasOne(x => x.InstallmentPeriod)
-                   .WithMany()
-                   .HasForeignKey(x => x.InstallmentPeriodId)
-                   .HasConstraintName("FK_PaymentReminders_InstallmentPeriods")
-                   .OnDelete(DeleteBehavior.NoAction);
-
-            builder.HasIndex(x => new { x.InvoiceId, x.SentAt }).HasDatabaseName("IX_PaymentReminders_Invoice_Sent");
-        }
-    }
-
     public class DailyReconciliationConfiguration : IEntityTypeConfiguration<DailyReconciliation>
     {
         public void Configure(EntityTypeBuilder<DailyReconciliation> builder)

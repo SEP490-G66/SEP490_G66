@@ -48,20 +48,6 @@ namespace OZE.Application.Services
                 var amount = MoneyHelper.Round(request.Amount);
                 ConditionGuard.Ensure(amount > 0, ErrorConstants.PaymentMessage.AmountInvalid);
 
-                long? periodId = null;
-                if (purpose == PaymentConstants.PurposeInstallment)
-                {
-                    ConditionGuard.Ensure(request.InstallmentPeriodId.HasValue, ErrorConstants.PaymentMessage.InstallmentPeriodRequired);
-                    periodId = request.InstallmentPeriodId;
-                    EnsureInstallmentPeriodPayable(payableInvoice, periodId!.Value);
-                }
-                else
-                {
-                    ConditionGuard.ThrowIf(
-                        request.InstallmentPeriodId.HasValue,
-                        ErrorConstants.PaymentMessage.InstallmentPeriodInvalid);
-                }
-
                 // Open-P1: CASH → CONFIRMED ngay; BANK/QR → PENDING
                 var isCash = method == PaymentConstants.Cash;
                 var status = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending;
@@ -82,7 +68,6 @@ namespace OZE.Application.Services
                     TransactionReference = string.IsNullOrWhiteSpace(request.TransactionReference)
                         ? null
                         : request.TransactionReference.Trim(),
-                    InstallmentPeriodId = periodId,
                     Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim(),
                     CreatedAt = now,
                     PaidAt = isCash ? now : null,
@@ -96,11 +81,6 @@ namespace OZE.Application.Services
                 if (!payableInvoice.Payments.Contains(payment))
                 {
                     payableInvoice.Payments.Add(payment);
-                }
-
-                if (isCash)
-                {
-                    ApplyConfirmedPaymentEffects(payableInvoice, payment, now);
                 }
 
                 InvoiceMoneyHelper.Recalculate(payableInvoice);
@@ -154,7 +134,6 @@ namespace OZE.Application.Services
                 payment.PaidAt = now;
                 payment.ConfirmedByUserId = string.IsNullOrWhiteSpace(confirmedByUserId) ? null : confirmedByUserId;
 
-                ApplyConfirmedPaymentEffects(invoice, payment, now);
                 InvoiceMoneyHelper.Recalculate(invoice);
                 invoice.UpdatedAt = now;
                 _invoiceRepository.Update(invoice);
@@ -205,7 +184,6 @@ namespace OZE.Application.Services
                     ErrorConstants.CashierMessage.ReceiptLocked);
 
                 payment.PaymentStatus = PaymentConstants.Failed;
-                ClearInstallmentPeriodLink(invoice, payment);
 
                 InvoiceMoneyHelper.Recalculate(invoice);
                 invoice.UpdatedAt = ClinicClock.UtcNow;
@@ -233,7 +211,7 @@ namespace OZE.Application.Services
 
         private static string NormalizePurpose(string? purpose)
         {
-            // Purpose values are PascalCase (Deposit|Regular|Installment)
+            // Purpose values are PascalCase (Deposit|Regular)
             var trimmed = purpose?.Trim() ?? string.Empty;
             var match = PaymentConstants.Purposes.FirstOrDefault(p =>
                 string.Equals(p, trimmed, StringComparison.OrdinalIgnoreCase));
@@ -245,67 +223,6 @@ namespace OZE.Application.Services
         {
             var remaining = InvoiceMoneyHelper.GetRemaining(invoice);
             ConditionGuard.Ensure(amount <= remaining, ErrorConstants.PaymentMessage.AmountExceedsRemaining);
-        }
-
-        private static void EnsureInstallmentPeriodPayable(Invoice invoice, long periodId)
-        {
-            var period = invoice.InstallmentPlans
-                .SelectMany(p => p.Periods)
-                .FirstOrDefault(p => p.Id == periodId);
-            ConditionGuard.Ensure<NotFoundException>(period != null, ErrorConstants.PaymentMessage.InstallmentPeriodInvalid);
-            ConditionGuard.Ensure(
-                period!.Status == InstallmentConstants.PeriodPending
-                || period.Status == InstallmentConstants.PeriodOverdue,
-                ErrorConstants.PaymentMessage.InstallmentPeriodInvalid);
-            ConditionGuard.Ensure(period.PaymentId is null, ErrorConstants.PaymentMessage.InstallmentPeriodInvalid);
-        }
-
-        private static void ApplyConfirmedPaymentEffects(Invoice invoice, Payment payment, DateTimeOffset now)
-        {
-            if (payment.Purpose != PaymentConstants.PurposeInstallment || !payment.InstallmentPeriodId.HasValue)
-            {
-                return;
-            }
-
-            var period = invoice.InstallmentPlans
-                .SelectMany(p => p.Periods)
-                .FirstOrDefault(p => p.Id == payment.InstallmentPeriodId.Value);
-            if (period is null)
-            {
-                return;
-            }
-
-            period.Status = InstallmentConstants.PeriodPaid;
-            period.PaidAt = now;
-            period.Payment = payment;
-            payment.InstallmentPeriod = period;
-        }
-
-        private static void ClearInstallmentPeriodLink(Invoice invoice, Payment payment)
-        {
-            if (!payment.InstallmentPeriodId.HasValue)
-            {
-                return;
-            }
-
-            var period = invoice.InstallmentPlans
-                .SelectMany(p => p.Periods)
-                .FirstOrDefault(p => p.Id == payment.InstallmentPeriodId.Value)
-                ?? payment.InstallmentPeriod;
-
-            if (period is null)
-            {
-                return;
-            }
-
-            if (period.PaymentId == payment.Id || period.PaymentId is null)
-            {
-                period.PaymentId = null;
-                period.PaidAt = null;
-                period.Status = period.DueDate < ClinicClock.TodayDate
-                    ? InstallmentConstants.PeriodOverdue
-                    : InstallmentConstants.PeriodPending;
-            }
         }
 
         private async Task SafeAuditAsync(string action, string entityId, object? oldValues, object? newValues)
@@ -332,7 +249,6 @@ namespace OZE.Application.Services
                 PaymentStatus = payment.PaymentStatus,
                 Purpose = payment.Purpose,
                 TransactionReference = payment.TransactionReference,
-                InstallmentPeriodId = payment.InstallmentPeriodId,
                 Notes = payment.Notes,
                 CreatedAt = payment.CreatedAt,
                 PaidAt = payment.PaidAt,

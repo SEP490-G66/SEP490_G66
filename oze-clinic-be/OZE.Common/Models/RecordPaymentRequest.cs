@@ -18,8 +18,6 @@ namespace OZE.Common.Models
         [MaxLength(100)]
         public string? TransactionReference { get; set; }
 
-        public long? InstallmentPeriodId { get; set; }
-
         [MaxLength(500)]
         public string? Notes { get; set; }
     }
@@ -33,7 +31,6 @@ namespace OZE.Common.Models
         public string PaymentStatus { get; set; } = string.Empty;
         public string Purpose { get; set; } = string.Empty;
         public string? TransactionReference { get; set; }
-        public long? InstallmentPeriodId { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? PaidAt { get; set; }

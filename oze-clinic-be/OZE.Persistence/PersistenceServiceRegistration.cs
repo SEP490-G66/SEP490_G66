@@ -61,7 +61,6 @@ namespace OZE.Persistence
             services.AddScoped<IInvoiceRepository, InvoiceRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IRefundRepository, RefundRepository>();
-            services.AddScoped<IInstallmentRepository, InstallmentRepository>();
             services.AddScoped<IInvoiceReportRepository, InvoiceReportRepository>();
             services.AddScoped<ILeaveRequestRepository, LeaveRequestRepository>();
             services.AddScoped<ICashSessionRepository, CashSessionRepository>();

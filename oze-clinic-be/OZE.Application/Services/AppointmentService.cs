@@ -25,7 +25,6 @@ namespace OZE.Application.Services
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly IQueueService? _queueService;
         private readonly IInvoiceRepository? _invoiceRepository;
-        private readonly IInstallmentRepository? _installmentRepository;
         private readonly INotificationService? _notifications;
         // Reads whether a treatment session is paid (check-in of a session waits for its payment). Optional for unit tests.
         private readonly ICashierRepository? _cashierRepository;
@@ -41,7 +40,6 @@ namespace OZE.Application.Services
             UserManager<ApplicationUser> userManager,
             IQueueService? queueService = null,
             IInvoiceRepository? invoiceRepository = null,
-            IInstallmentRepository? installmentRepository = null,
             INotificationService? notifications = null,
             ICashierRepository? cashierRepository = null)
         {
@@ -56,7 +54,6 @@ namespace OZE.Application.Services
             _userManager = userManager;
             _queueService = queueService;
             _invoiceRepository = invoiceRepository;
-            _installmentRepository = installmentRepository;
             _notifications = notifications;
         }
 
@@ -2448,49 +2445,28 @@ namespace OZE.Application.Services
             CancellationToken cancellationToken)
         {
             var warnings = new List<PaymentWarning>();
-            if (_invoiceRepository is null && _installmentRepository is null)
+            if (_invoiceRepository is null)
             {
                 return warnings;
             }
 
-            if (_invoiceRepository is not null)
+            var outstanding = await _invoiceRepository.GetOutstandingForPatientAsync(patientId, cancellationToken);
+            foreach (var invoice in outstanding)
             {
-                var outstanding = await _invoiceRepository.GetOutstandingForPatientAsync(patientId, cancellationToken);
-                foreach (var invoice in outstanding)
+                var remaining = MoneyHelper.Round(Math.Max(0m, invoice.FinalAmount - invoice.PaidAmount));
+                if (remaining <= 0)
                 {
-                    var remaining = MoneyHelper.Round(Math.Max(0m, invoice.FinalAmount - invoice.PaidAmount));
-                    if (remaining <= 0)
-                    {
-                        continue;
-                    }
-
-                    warnings.Add(new PaymentWarning
-                    {
-                        Code = PaymentConstants.WarningCode.OutstandingBalance,
-                        Message = ErrorConstants.PaymentWarningMessage.OutstandingBalance,
-                        InvoiceId = invoice.Id,
-                        InvoiceNumber = invoice.InvoiceNumber,
-                        RemainingAmount = remaining
-                    });
+                    continue;
                 }
-            }
 
-            if (_installmentRepository is not null)
-            {
-                var asOf = DateOnly.FromDateTime(ClinicClock.Today);
-                var overdueCount = await _installmentRepository.CountOverdueForPatientAsync(
-                    patientId,
-                    asOf,
-                    cancellationToken);
-                if (overdueCount > 0)
+                warnings.Add(new PaymentWarning
                 {
-                    warnings.Add(new PaymentWarning
-                    {
-                        Code = PaymentConstants.WarningCode.OverdueInstallment,
-                        Message = ErrorConstants.PaymentWarningMessage.OverdueInstallment,
-                        OverduePeriodCount = overdueCount
-                    });
-                }
+                    Code = PaymentConstants.WarningCode.OutstandingBalance,
+                    Message = ErrorConstants.PaymentWarningMessage.OutstandingBalance,
+                    InvoiceId = invoice.Id,
+                    InvoiceNumber = invoice.InvoiceNumber,
+                    RemainingAmount = remaining
+                });
             }
 
             return warnings;

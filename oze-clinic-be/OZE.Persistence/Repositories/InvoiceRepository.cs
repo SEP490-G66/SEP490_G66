@@ -40,8 +40,6 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(x => x.TreatmentPlanStage)
                 .Include(x => x.Payments)
                 .Include(x => x.RefundAdjustmentRequests)
-                .Include(x => x.InstallmentPlans)
-                    .ThenInclude(x => x.Periods)
                 .Include(x => x.Appointment)
                     .ThenInclude(x => x!.Doctor)
                 .Include(x => x.Appointment)
@@ -64,8 +62,6 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Items)
                 .Include(x => x.Payments)
                 .Include(x => x.RefundAdjustmentRequests)
-                .Include(x => x.InstallmentPlans)
-                    .ThenInclude(x => x.Periods)
                 .Include(x => x.Patient)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);

@@ -287,8 +287,6 @@ namespace OZE.Application.Services
                 var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
                 ConditionGuard.Ensure(payments.All(p => p.PaymentStatus == PaymentConstants.Pending), ErrorConstants.CashierMessage.ReceiptNotPending);
-                // Installment payments of the old flow also mark their period; they are confirmed on the invoice screen
-                ConditionGuard.ThrowIf(payments.Any(p => p.Purpose == PaymentConstants.PurposeInstallment), ErrorConstants.CashierMessage.KindInvalid);
 
                 var now = ClinicClock.UtcNow;
                 foreach (var payment in payments)
@@ -394,7 +392,6 @@ namespace OZE.Application.Services
                 var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
                 ConditionGuard.Ensure(payments.All(p => p.PaymentStatus == PaymentConstants.Confirmed), ErrorConstants.CashierMessage.ReceiptNotVoidable);
-                ConditionGuard.ThrowIf(payments.Any(p => p.Purpose == PaymentConstants.PurposeInstallment), ErrorConstants.CashierMessage.KindInvalid);
                 await EnsureNotLockedAsync(payments, cancellationToken);
 
                 if (!byManager)
@@ -597,8 +594,7 @@ namespace OZE.Application.Services
             };
 
             var waiting = payments.All(p => p.PaymentStatus == PaymentConstants.Pending
-                && p.PaymentMethod != PaymentConstants.Cash
-                && p.Purpose != PaymentConstants.PurposeInstallment);
+                && p.PaymentMethod != PaymentConstants.Cash);
             if (!waiting)
             {
                 result.Status = SePayConstants.Status.ReceiptNotPending;

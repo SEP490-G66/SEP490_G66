@@ -28,10 +28,6 @@ namespace OZE.Persistence.Repositories
                     .ThenInclude(i => i.Payments)
                 .Include(x => x.Invoice)
                     .ThenInclude(i => i.RefundAdjustmentRequests)
-                .Include(x => x.Invoice)
-                    .ThenInclude(i => i.InstallmentPlans)
-                        .ThenInclude(p => p.Periods)
-                .Include(x => x.InstallmentPeriod)
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
         }
