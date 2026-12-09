@@ -13,10 +13,7 @@ namespace OZE.Persistence.Configurations
                 t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
                 t.HasCheckConstraint("CK_Payments_PaymentMethod", "[PaymentMethod] IN ('CASH', 'BANK_TRANSFER', 'QR_TRANSFER')");
                 t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED', 'VOIDED')");
-                t.HasCheckConstraint("CK_Payments_Purpose", "[Purpose] IN ('Deposit', 'Regular', 'Installment')");
-                t.HasCheckConstraint(
-                    "CK_Payments_InstallmentPeriod",
-                    "[Purpose] <> 'Installment' OR [InstallmentPeriodId] IS NOT NULL");
+                t.HasCheckConstraint("CK_Payments_Purpose", "[Purpose] IN ('Deposit', 'Regular')");
             });
             builder.HasKey(x => x.Id);
 
@@ -44,13 +41,6 @@ namespace OZE.Persistence.Configurations
                    .HasForeignKey(x => x.ConfirmedByUserId)
                    .HasConstraintName("FK_Payments_ConfirmedBy")
                    .OnDelete(DeleteBehavior.NoAction);
-            // Optional InstallmentPeriodId — independent of InstallmentPeriod.PaymentId (both nullable, NoAction)
-            builder.HasOne(x => x.InstallmentPeriod)
-                   .WithMany()
-                   .HasForeignKey(x => x.InstallmentPeriodId)
-                   .HasConstraintName("FK_Payments_InstallmentPeriods")
-                   .OnDelete(DeleteBehavior.NoAction)
-                   .IsRequired(false);
 
             builder.HasOne(x => x.TreatmentPlanStage)
                    .WithMany()
@@ -71,10 +61,6 @@ namespace OZE.Persistence.Configurations
             builder.HasIndex(x => x.TreatmentPlanStageId)
                    .HasDatabaseName("IX_Payments_TreatmentPlanStageId")
                    .HasFilter("[TreatmentPlanStageId] IS NOT NULL");
-            builder.HasIndex(x => x.InstallmentPeriodId)
-                   .HasDatabaseName("IX_Payments_InstallmentPeriodId")
-                   .IsUnique()
-                   .HasFilter("[InstallmentPeriodId] IS NOT NULL");
             builder.HasIndex(x => x.TransactionReference)
                    .HasDatabaseName("IX_Payments_TransactionReference")
                    .IsUnique()

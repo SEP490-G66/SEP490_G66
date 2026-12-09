@@ -20,9 +20,5 @@ namespace OZE.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         Task<(int Count, decimal Amount)> GetOpenOutstandingAsync(CancellationToken cancellationToken = default);
-
-        Task<(int DueCount, int OverdueCount)> CountInstallmentDueOverdueAsync(
-            DateOnly asOfDate,
-            CancellationToken cancellationToken = default);
     }
 }

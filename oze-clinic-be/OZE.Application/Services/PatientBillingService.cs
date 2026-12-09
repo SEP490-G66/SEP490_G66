@@ -10,14 +10,13 @@ namespace OZE.Application.Services
 {
     /// <summary>
     /// Service xử lý thông tin tài chính chỉ đọc cho bệnh nhân.
-    /// Tính toán các khoản "Đến hạn" (Due) dựa trên công việc đã thực hiện hoặc kỳ trả góp đã đến hạn,
+    /// Tính toán các khoản "Đến hạn" (Due) dựa trên công việc đã thực hiện,
     /// và "Dự kiến" (Planned) cho các giai đoạn điều trị chưa thực hiện nhằm minh bạch công nợ.
     /// </summary>
     public class PatientBillingService : IPatientBillingService
     {
         public const string ModeOnce = "ONCE";
         public const string ModeStep = "STEP";
-        public const string ModeInstallment = "INSTALLMENT";
 
         public const string StepDone = "DONE";
         public const string StepInProgress = "IN_PROGRESS";
@@ -40,8 +39,7 @@ namespace OZE.Application.Services
         public async Task<List<PatientPaymentAccountResponse>> GetMyAccountsAsync(string userId, CancellationToken cancellationToken = default)
         {
             var invoices = await LoadAsync(userId, cancellationToken);
-            var today = DateOnly.FromDateTime(ClinicClock.Today);
-            return invoices.Select(invoice => ToAccount(invoice, today)).ToList();
+            return invoices.Select(ToAccount).ToList();
         }
 
         /// <summary>
@@ -69,10 +67,9 @@ namespace OZE.Application.Services
                 ? 0m
                 : Math.Max(0m, invoice.FinalAmount - invoice.PaidAmount);
 
-        private static PatientPaymentAccountResponse ToAccount(Invoice invoice, DateOnly today)
+        private static PatientPaymentAccountResponse ToAccount(Invoice invoice)
         {
             var remaining = Remaining(invoice);
-            var periods = LatestPeriods(invoice);
             var plan = invoice.TreatmentPlan;
             var account = new PatientPaymentAccountResponse
             {
@@ -88,24 +85,7 @@ namespace OZE.Application.Services
                 Refunds = ToRefunds(invoice)
             };
 
-            if (periods.Count > 0)
-            {
-                var statuses = periods.Select(period => (period, status: PeriodStatus(period, today))).ToList();
-                var notYetDue = statuses
-                    .Where(x => x.status == InstallmentConstants.PeriodPending && x.period.DueDate > today)
-                    .Sum(x => x.period.Amount);
-                account.PaymentMode = ModeInstallment;
-                account.DueAmount = Math.Clamp(remaining - notYetDue, 0m, remaining);
-                account.HasOverdue = statuses.Any(x => x.status == InstallmentConstants.PeriodOverdue);
-                account.Steps = statuses.Select(x => new PatientPaymentStepResponse
-                {
-                    Number = x.period.Sequence,
-                    Amount = x.period.Amount,
-                    Status = x.status,
-                    Date = x.period.DueDate
-                }).ToList();
-            }
-            else if (plan != null)
+            if (plan != null)
             {
                 var stages = plan.Stages
                     .Where(stage => stage.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
@@ -182,17 +162,6 @@ namespace OZE.Application.Services
             };
         }
 
-        // An invoice normally has one installment plan; the newest one wins if there are more
-        private static List<InstallmentPeriod> LatestPeriods(Invoice invoice) =>
-            invoice.InstallmentPlans
-                .OrderByDescending(plan => plan.CreatedAt)
-                .FirstOrDefault()?.Periods
-                .OrderBy(period => period.Sequence)
-                .ToList() ?? new List<InstallmentPeriod>();
-
-        // Same rule as InstallmentService.MarkOverdueOnRead, without saving: a pending period past its due date is overdue
-        private static string PeriodStatus(InstallmentPeriod period, DateOnly today) =>
-            period.Status == InstallmentConstants.PeriodPending && period.DueDate < today ? InstallmentConstants.PeriodOverdue : period.Status;
 
         private static decimal StageCost(TreatmentPlanStage stage) => stage.ActualCost ?? stage.EstimatedCost;
 

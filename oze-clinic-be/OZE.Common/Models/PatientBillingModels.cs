@@ -9,30 +9,29 @@ namespace OZE.Common.Models
         public string Key { get; set; } = string.Empty;
         public long InvoiceId { get; set; }
         public string InvoiceNumber { get; set; } = string.Empty;
-        // ONCE | STEP | INSTALLMENT
+        // ONCE | STEP
         public string PaymentMode { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? DoctorName { get; set; }
         public DateOnly StartedOn { get; set; }
         public decimal FinalAmount { get; set; }
         public decimal PaidAmount { get; set; }
-        // Work done or periods already due, not paid yet
+        // Work done, not paid yet
         public decimal DueAmount { get; set; }
-        // Steps not done yet or periods not due yet
+        // Steps not done yet
         public decimal PlannedAmount { get; set; }
-        public bool HasOverdue { get; set; }
         public List<PatientPaymentStepResponse> Steps { get; set; } = new();
         public List<PatientPaymentRecordResponse> Payments { get; set; } = new();
         public List<PatientRefundRequestResponse> Refunds { get; set; } = new();
     }
 
-    // A plan stage (STEP), an installment period (INSTALLMENT) or a service line (ONCE)
+    // A plan stage (STEP) or a service line (ONCE)
     public class PatientPaymentStepResponse
     {
         public int Number { get; set; }
         public string Name { get; set; } = string.Empty;
         public decimal Amount { get; set; }
-        // Stage: DONE | IN_PROGRESS | NOT_STARTED; period: Paid | Pending | Overdue; service line: null
+        // Stage: DONE | IN_PROGRESS | NOT_STARTED; service line: null
         public string? Status { get; set; }
         public DateOnly? Date { get; set; }
     }

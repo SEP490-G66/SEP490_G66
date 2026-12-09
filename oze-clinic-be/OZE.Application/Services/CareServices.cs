@@ -80,82 +80,32 @@ namespace OZE.Application.Services
         };
     }
 
-    // Patient debts and payment reminders (email only). Overdue installments are only reminded, never fined (BR-PAY-08).
+    // Patient debts: what each open invoice still owes, view only
     public class DebtService : IDebtService
     {
         private readonly ICareRepository _careRepository;
-        private readonly IAuditLogService _auditLogService;
-        private readonly ISmsSender? _smsSender;
-        private readonly IEmailSender? _emailSender;
-        private readonly ILogger<DebtService>? _logger;
-        private readonly INotificationService? _notifications;
 
-        public DebtService(
-            ICareRepository careRepository,
-            IAuditLogService auditLogService,
-            ISmsSender? smsSender = null,
-            IEmailSender? emailSender = null,
-            ILogger<DebtService>? logger = null,
-            INotificationService? notifications = null)
+        public DebtService(ICareRepository careRepository)
         {
             _careRepository = careRepository;
-            _auditLogService = auditLogService;
-            _smsSender = smsSender;
-            _emailSender = emailSender;
-            _logger = logger;
-            _notifications = notifications;
         }
 
         public async Task<DebtListResponse> GetDebtsAsync(DebtQuery query, CancellationToken cancellationToken = default)
         {
             var invoices = await _careRepository.GetOpenInvoicesAsync(query.SearchKeyword, cancellationToken);
-            var stats = await _careRepository.GetReminderStatsAsync(invoices.Select(x => x.Id), cancellationToken);
             var today = DateOnly.FromDateTime(ClinicClock.Today);
 
-            var all = invoices.Select(x => ToDebt(x, stats, today)).ToList();
-            var shown = (query.OverdueOnly ? all.Where(x => x.OverdueCount > 0) : all)
-                // Overdue first, then the oldest debt
-                .OrderByDescending(x => x.OverdueCount > 0)
-                .ThenBy(x => x.CreatedAt)
-                .ToList();
+            // The oldest debt first
+            var all = invoices.Select(x => ToDebt(x, today)).OrderBy(x => x.CreatedAt).ToList();
 
             return new DebtListResponse
             {
-                Items = shown.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToList(),
-                TotalCount = shown.Count,
+                Items = all.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToList(),
+                TotalCount = all.Count,
                 PageNumber = query.PageNumber,
                 PageSize = query.PageSize,
-                TotalRemaining = all.Sum(x => x.RemainingAmount),
-                OverdueInvoiceCount = all.Count(x => x.OverdueCount > 0)
+                TotalRemaining = all.Sum(x => x.RemainingAmount)
             };
-        }
-
-        public async Task<PaymentReminderResponse> RemindAsync(long invoiceId, string userId, RemindPaymentRequest request, CancellationToken cancellationToken = default)
-        {
-            var invoice = await _careRepository.GetInvoiceWithPatientAsync(invoiceId, cancellationToken);
-            ConditionGuard.Ensure<NotFoundException>(invoice != null, ErrorConstants.CareMessage.InvoiceNotFound);
-            var today = DateOnly.FromDateTime(ClinicClock.Today);
-            var debt = ToDebt(invoice!, new Dictionary<long, (int, DateTimeOffset)>(), today);
-            ConditionGuard.Ensure(debt.RemainingAmount > 0, ErrorConstants.CareMessage.NothingOwed);
-            ConditionGuard.Ensure(HasContact(invoice!.Patient), ErrorConstants.CareMessage.NoContact);
-
-            var stats = await _careRepository.GetReminderStatsAsync(new[] { invoiceId }, cancellationToken);
-            if (!request.Force && stats.TryGetValue(invoiceId, out var last))
-            {
-                ConditionGuard.ThrowIf(last.Last > ClinicClock.UtcNow.AddHours(-CareConstants.PaymentReminderCooldownHours), ErrorConstants.CareMessage.RemindedRecently);
-            }
-
-            var period = NextOpenPeriod(invoice, today);
-            var message = BuildMessage(invoice, debt, period, today);
-            var reminder = await SendAndRecordAsync(invoice, period?.Id, message, isAutomatic: false, userId, cancellationToken);
-            await _careRepository.SaveChangesAsync(cancellationToken);
-            await NotifyReminderAsync(invoice, message, cancellationToken);
-
-            await _auditLogService.LogAsync(AuditConstants.PaymentReminded, AuditConstants.InvoiceEntity, invoiceId.ToString(),
-                newValues: new { reminder.Channels, reminder.InstallmentPeriodId });
-
-            var names = await _careRepository.GetStaffNamesAsync(new[] { userId }, cancellationToken);
-            return ToResponse(reminder, names);
         }
 
         // Every payment recorded, newest first: who took or confirmed it, with totals over all matching payments
@@ -180,178 +130,20 @@ namespace OZE.Application.Services
             };
         }
 
-        public async Task<List<PaymentReminderResponse>> GetRemindersAsync(long invoiceId, CancellationToken cancellationToken = default)
+        private static DebtItemResponse ToDebt(Invoice x, DateOnly today) => new()
         {
-            var reminders = await _careRepository.GetRemindersAsync(invoiceId, cancellationToken);
-            var names = await _careRepository.GetStaffNamesAsync(reminders.Select(x => x.SentByUserId), cancellationToken);
-            return reminders.Select(x => ToResponse(x, names)).ToList();
-        }
-
-        // Daily job: installments due on targetDate, and overdue ones not reminded in the last OverdueReminderEveryDays days
-        public async Task<BatchPaymentReminderResponse> RemindDueInstallmentsAsync(DateOnly targetDate, CancellationToken cancellationToken = default)
-        {
-            var today = DateOnly.FromDateTime(ClinicClock.Today);
-            var periods = await _careRepository.GetPeriodsToRemindAsync(targetDate, today, cancellationToken);
-            var lastByPeriod = await _careRepository.GetLastReminderByPeriodAsync(periods.Select(x => x.Id), cancellationToken);
-            var overdueCutoff = ClinicClock.UtcNow.AddDays(-CareConstants.OverdueReminderEveryDays);
-
-            var due = periods
-                .Where(p => p.DueDate == targetDate
-                    ? !lastByPeriod.ContainsKey(p.Id)
-                    : !lastByPeriod.TryGetValue(p.Id, out var last) || last < overdueCutoff)
-                .GroupBy(p => p.InstallmentPlan.InvoiceId)
-                .Select(g => g.OrderBy(p => p.DueDate).First())
-                .ToList();
-
-            var response = new BatchPaymentReminderResponse { TotalTargeted = due.Count };
-            var sent = new List<(Invoice Invoice, string Message)>();
-            foreach (var period in due)
-            {
-                var invoice = period.InstallmentPlan.Invoice;
-                if (!HasContact(invoice.Patient))
-                {
-                    response.FailedCount++;
-                    continue;
-                }
-
-                try
-                {
-                    var debt = ToDebt(invoice, new Dictionary<long, (int, DateTimeOffset)>(), today);
-                    var message = BuildMessage(invoice, debt, period, today);
-                    await SendAndRecordAsync(invoice, period.Id, message, isAutomatic: true, CareConstants.SystemUser, cancellationToken);
-                    sent.Add((invoice, message));
-                    response.RemindedCount++;
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogError(ex, "Payment reminder failed for invoice {InvoiceId}", invoice.Id);
-                    response.FailedCount++;
-                }
-            }
-
-            await _careRepository.SaveChangesAsync(cancellationToken);
-            foreach (var (invoice, message) in sent)
-            {
-                await NotifyReminderAsync(invoice, message, cancellationToken);
-            }
-            return response;
-        }
-
-        // In-app notifications are optional so unit tests can build the service without them
-        private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
-
-        // The same text as the email, also in the app for a patient with an account
-        private Task NotifyReminderAsync(Invoice invoice, string message, CancellationToken cancellationToken) =>
-            NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
-                new NotificationContent(NotificationConstants.Text.PaymentReminderTitle, message, NotificationConstants.Reference.Invoice, invoice.Id.ToString()), cancellationToken));
-
-        private async Task<PaymentReminder> SendAndRecordAsync(
-            Invoice invoice,
-            long? periodId,
-            string message,
-            bool isAutomatic,
-            string userId,
-            CancellationToken cancellationToken)
-        {
-            var channels = new List<string>();
-            if (_emailSender != null && !string.IsNullOrWhiteSpace(invoice.Patient.Email))
-            {
-                try
-                {
-                    await _emailSender.SendEmailAsync(
-                        invoice.Patient.Email,
-                        PatientEmailTemplates.SubjectPaymentReminder,
-                        PatientEmailTemplates.PaymentReminder(invoice.Patient.FullName, message));
-                    channels.Add(CareConstants.ChannelEmail);
-                }
-                catch (Exception ex)
-                {
-                    _logger?.LogWarning(ex, "Payment reminder email failed for invoice {InvoiceId}", invoice.Id);
-                }
-            }
-
-            // Nothing reached the patient: do not record it as reminded
-            ConditionGuard.ThrowIf(channels.Count == 0, ErrorConstants.CareMessage.SendFailed);
-
-            var reminder = new PaymentReminder
-            {
-                InvoiceId = invoice.Id,
-                InstallmentPeriodId = periodId,
-                Channels = string.Join(",", channels),
-                Message = message.Length <= 1000 ? message : message[..1000],
-                IsAutomatic = isAutomatic,
-                SentByUserId = isAutomatic ? null : userId,
-                SentAt = ClinicClock.UtcNow
-            };
-            await _careRepository.AddReminderAsync(reminder, cancellationToken);
-            return reminder;
-        }
-
-        private static bool HasContact(Patient? patient) =>
-            !string.IsNullOrWhiteSpace(patient?.Email);
-
-        private static InstallmentPeriod? NextOpenPeriod(Invoice invoice, DateOnly today) =>
-            invoice.InstallmentPlans
-                .SelectMany(x => x.Periods)
-                .Where(x => x.Status != InstallmentConstants.PeriodPaid)
-                .OrderBy(x => x.DueDate)
-                .FirstOrDefault();
-
-        private static string Money(decimal value) => $"{value:N0}".Replace(",", ".") + "đ";
-
-        private static string BuildMessage(Invoice invoice, DebtItemResponse debt, InstallmentPeriod? period, DateOnly today)
-        {
-            var text = $"Nha khoa OZE: hóa đơn {invoice.InvoiceNumber} của {invoice.Patient.FullName} còn {Money(debt.RemainingAmount)} chưa thanh toán.";
-            if (period != null)
-            {
-                text += period.DueDate < today
-                    ? $" Kỳ góp {period.Sequence} ({Money(period.Amount)}) đã quá hạn từ {period.DueDate:dd/MM/yyyy}."
-                    : $" Kỳ góp {period.Sequence} ({Money(period.Amount)}) đến hạn ngày {period.DueDate:dd/MM/yyyy}.";
-            }
-
-            return text + " Quý khách vui lòng thanh toán tại quầy hoặc chuyển khoản. Xin cảm ơn.";
-        }
-
-        private static DebtItemResponse ToDebt(Invoice x, IReadOnlyDictionary<long, (int Count, DateTimeOffset Last)> stats, DateOnly today)
-        {
-            var periods = x.InstallmentPlans.SelectMany(p => p.Periods).Where(p => p.Status != InstallmentConstants.PeriodPaid).OrderBy(p => p.DueDate).ToList();
-            var overdue = periods.Where(p => p.DueDate < today).ToList();
-            var next = periods.FirstOrDefault(p => p.DueDate >= today);
-            stats.TryGetValue(x.Id, out var stat);
-            return new DebtItemResponse
-            {
-                InvoiceId = x.Id,
-                InvoiceNumber = x.InvoiceNumber,
-                PatientId = x.PatientId,
-                PatientCode = x.Patient?.PatientCode ?? string.Empty,
-                PatientName = x.Patient?.FullName ?? string.Empty,
-                PatientPhoneNumber = x.Patient?.PhoneNumber,
-                CreatedAt = x.CreatedAt,
-                AgeDays = Math.Max(0, today.DayNumber - DateOnly.FromDateTime(ClinicClock.ToClinicTime(x.CreatedAt)).DayNumber),
-                FinalAmount = x.FinalAmount,
-                PaidAmount = x.PaidAmount,
-                RemainingAmount = Math.Max(0, x.FinalAmount - x.PaidAmount),
-                PaymentStatus = x.PaymentStatus,
-                HasInstallmentPlan = x.InstallmentPlans.Count > 0,
-                NextDueDate = next?.DueDate,
-                NextDueAmount = next?.Amount,
-                OverdueCount = overdue.Count,
-                OverdueAmount = overdue.Sum(p => p.Amount),
-                LastRemindedAt = stat.Count > 0 ? stat.Last : null,
-                ReminderCount = stat.Count
-            };
-        }
-
-        private static PaymentReminderResponse ToResponse(PaymentReminder x, IReadOnlyDictionary<string, string> names) => new()
-        {
-            Id = x.Id,
-            InvoiceId = x.InvoiceId,
-            InstallmentPeriodId = x.InstallmentPeriodId,
-            Channels = x.Channels,
-            Message = x.Message,
-            IsAutomatic = x.IsAutomatic,
-            SentByName = x.IsAutomatic ? "Hệ thống" : x.SentByUserId == null ? null : names.GetValueOrDefault(x.SentByUserId),
-            SentAt = x.SentAt
+            InvoiceId = x.Id,
+            InvoiceNumber = x.InvoiceNumber,
+            PatientId = x.PatientId,
+            PatientCode = x.Patient?.PatientCode ?? string.Empty,
+            PatientName = x.Patient?.FullName ?? string.Empty,
+            PatientPhoneNumber = x.Patient?.PhoneNumber,
+            CreatedAt = x.CreatedAt,
+            AgeDays = Math.Max(0, today.DayNumber - DateOnly.FromDateTime(ClinicClock.ToClinicTime(x.CreatedAt)).DayNumber),
+            FinalAmount = x.FinalAmount,
+            PaidAmount = x.PaidAmount,
+            RemainingAmount = Math.Max(0, x.FinalAmount - x.PaidAmount),
+            PaymentStatus = x.PaymentStatus
         };
     }
 

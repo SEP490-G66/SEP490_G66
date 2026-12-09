@@ -1,6 +1,6 @@
 namespace OZE.Common.Constants
 {
-    // Customer care (follow-up and periodic recall) and payment reminders
+    // Customer care (follow-up and periodic recall)
     public static class CareConstants
     {
         // Outcome of a follow-up call made by the receptionist
@@ -13,14 +13,5 @@ namespace OZE.Common.Constants
 
         public const int RecallMaxMonths = 60;
         public const int NoteMaxLength = 500;
-
-        // A payment reminder is not sent again within this many hours unless forced
-        public const int PaymentReminderCooldownHours = 4;
-        // An overdue installment is reminded automatically at most once in this many days
-        public const int OverdueReminderEveryDays = 7;
-
-        public const string ChannelSms = "SMS";
-        public const string ChannelEmail = "Email";
-        public const string SystemUser = "System_BackgroundService";
     }
 }

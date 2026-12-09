@@ -35,8 +35,6 @@ namespace OZE.Common.Constants
         public const string InvoiceEntity = "Invoice";
         public const string PaymentEntity = "Payment";
         public const string RefundRequestEntity = "RefundAdjustmentRequest";
-        public const string InstallmentPlanEntity = "InstallmentPlan";
-        public const string InstallmentPeriodEntity = "InstallmentPeriod";
 
         public const string InvoiceCreated = "INVOICE_CREATED";
         public const string InvoiceUpdated = "INVOICE_UPDATED";
@@ -62,8 +60,6 @@ namespace OZE.Common.Constants
         public const string RefundRejected = "REFUND_REJECTED";
         public const string RefundProcessed = "REFUND_PROCESSED";
 
-        public const string InstallmentPlanCreated = "INSTALLMENT_PLAN_CREATED";
-        public const string InstallmentPeriodPaid = "INSTALLMENT_PERIOD_PAID";
 
         public const string ExaminationFollowUpSet = "EXAMINATION_FOLLOW_UP_SET";
         public const string ExaminationAddendumAdded = "EXAMINATION_ADDENDUM_ADDED";
@@ -83,7 +79,6 @@ namespace OZE.Common.Constants
         public const string CashSessionClosed = "CASH_SESSION_CLOSED";
 
         public const string FollowUpContactRecorded = "FOLLOW_UP_CONTACT_RECORDED";
-        public const string PaymentReminded = "PAYMENT_REMINDED";
         public const string DailyReconciled = "DAILY_RECONCILED";
         public const string ReconciliationEntity = "DailyReconciliation";
         public const string ConsultationHandled = "CONSULTATION_HANDLED";

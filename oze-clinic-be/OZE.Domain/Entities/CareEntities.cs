@@ -15,23 +15,6 @@ namespace OZE.Domain.Entities
         public virtual Examination Examination { get; set; } = null!;
     }
 
-    // A reminder to pay sent to the patient (by the receptionist or by the daily job)
-    public class PaymentReminder
-    {
-        public long Id { get; set; }
-        public long InvoiceId { get; set; }
-        public long? InstallmentPeriodId { get; set; }
-        // "SMS", "Email" or "SMS,Email"; empty when the patient has neither
-        public string Channels { get; set; } = string.Empty;
-        public string Message { get; set; } = string.Empty;
-        public bool IsAutomatic { get; set; }
-        public string? SentByUserId { get; set; }
-        public DateTimeOffset SentAt { get; set; }
-
-        public virtual Invoice Invoice { get; set; } = null!;
-        public virtual InstallmentPeriod? InstallmentPeriod { get; set; }
-    }
-
     // The manager's end-of-day check of all cash drawers and transfers; once confirmed the day is closed
     public class DailyReconciliation
     {

@@ -105,10 +105,6 @@ namespace OZE.Application.Services
             var (outstandingCount, outstandingAmount) = await _reportRepository.GetOpenOutstandingAsync(
                 cancellationToken);
 
-            var (dueCount, overdueCount) = await _reportRepository.CountInstallmentDueOverdueAsync(
-                asOfDate,
-                cancellationToken);
-
             var collectionsTotal = MoneyHelper.Round(totalsByMethod.Sum(x => x.Amount));
 
             return new InvoiceReportResponse
@@ -120,9 +116,7 @@ namespace OZE.Application.Services
                 ConfirmedCollectionsTotal = collectionsTotal,
                 TotalsByMethod = totalsByMethod,
                 OpenOutstandingInvoiceCount = outstandingCount,
-                OpenOutstandingAmount = outstandingAmount,
-                InstallmentDueCount = dueCount,
-                InstallmentOverdueCount = overdueCount
+                OpenOutstandingAmount = outstandingAmount
             };
         }
 
