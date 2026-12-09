@@ -2,19 +2,27 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { CircleAlert } from "lucide-react";
 import ActiveAppointmentNotice from "@/components/booking/ActiveAppointmentNotice";
+import BookingForPicker from "@/components/booking/BookingForPicker";
 import BookingPatientCard from "@/components/booking/BookingPatientCard";
 import BookingSchedule, { BookingLoadingCard, BookingSectionHeading, Hotline, LoadErrorBox } from "@/components/booking/BookingSchedule";
 import BookingStateBox from "@/components/booking/BookingStateBox";
 import BookingSuccess from "@/components/booking/BookingSuccess";
 import useBookingForm from "@/hooks/useBookingForm";
-import { PATIENT_BOOKING_API } from "@/services/bookingService";
+import useActivePatient from "@/hooks/useActivePatient";
+import { getPatientBookingApi } from "@/services/bookingService";
 import { BOOKING_IDS } from "@/utils/booking";
 import { BOOKING_TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 
+// The form keeps the calls it starts with, so a new profile remounts it
 const BookAppointment = () => {
-    const form = useBookingForm({ api: PATIENT_BOOKING_API });
-    const { state, actions, earliest, blocked } = form;
+    const [activePatientId] = useActivePatient();
+    return <BookAppointmentForm key={activePatientId ?? "self"} patientId={activePatientId} />;
+};
+
+const BookAppointmentForm = ({ patientId }) => {
+    const form = useBookingForm({ api: getPatientBookingApi(patientId) });
+    const { state, actions, blocked } = form;
     const { page, context, done } = state;
 
     useEffect(() => {
@@ -27,9 +35,6 @@ const BookAppointment = () => {
     useEffect(() => {
         document.title = done ? BOOKING_TEXT.SUCCESS_DOCUMENT_TITLE : BOOKING_TEXT.TITLE;
     }, [done]);
-
-    const noSlots = state.formShown && !earliest;
-    const isForm = page.status === "ready" && !blocked && state.formShown && !noSlots && !done;
 
     const renderCard = () => {
         if (done) {
@@ -80,7 +85,7 @@ const BookAppointment = () => {
         return (
             <section className="card-app">
                 <BookingSectionHeading number={1} title={BOOKING_TEXT.PATIENT_SECTION} />
-                <BookingPatientCard patient={context.patient} note={state.note} onNoteChange={actions.changeNote} showNote={isForm} />
+                <BookingPatientCard patient={context.patient} />
                 <hr className="my-6 border-border" />
                 <BookingSectionHeading number={2} title={BOOKING_TEXT.SCHEDULE_SECTION} />
                 <BookingSchedule form={form} />
@@ -98,6 +103,7 @@ const BookAppointment = () => {
                     <p className="page-description">{BOOKING_TEXT.DESCRIPTION}</p>
                 </div>
             </div>
+            {!done && <BookingForPicker />}
             {renderCard()}
             <p className="sr-only" aria-live="polite">
                 {state.live.text}

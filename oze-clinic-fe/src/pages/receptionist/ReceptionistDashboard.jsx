@@ -89,7 +89,8 @@ const ReceptionistDashboard = () => {
 
     const reload = useCallback(() => setVersion((v) => v + 1), []);
     const act = async (request, successText) => {
-        if (report(await request, successText)) {
+        const result = await request;
+        if (report(result, typeof successText === "function" ? successText(result.data ?? {}) : successText)) {
             setDialog(null);
             reload();
         }

@@ -17,9 +17,10 @@ namespace OZE.UnitTest.Services.Prepayment
             Plans = plans ?? new()
         };
 
-        private static CashierVisitData Visit(long id, DateOnly date, decimal amount, bool finished) => new()
+        private static CashierVisitData Visit(long id, DateOnly date, decimal amount, bool finished, bool imaging = true) => new()
         {
             Id = id,
+            HasImaging = imaging,
             AppointmentId = id,
             PatientId = 1,
             Finished = finished,
@@ -50,6 +51,17 @@ namespace OZE.UnitTest.Services.Prepayment
             urgent!.Amount.Should().Be(650000m);
             urgent.Reasons.Should().Equal(CashierConstants.UrgentReason.Imaging);
             urgent.Keys.Should().Equal("visit:10");
+        }
+
+        [Fact]
+        public void UnpaidExamFee_OfAVisitCheckedIn_IsUrgent()
+        {
+            var urgent = Urgent(Account(new() { Visit(12, Today, 150000m, finished: false, imaging: false) }));
+
+            urgent.Should().NotBeNull();
+            urgent!.Amount.Should().Be(150000m);
+            urgent.Reasons.Should().Equal(CashierConstants.UrgentReason.ExamFee);
+            urgent.Keys.Should().Equal("visit:12");
         }
 
         [Fact]

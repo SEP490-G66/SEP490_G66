@@ -66,6 +66,12 @@ namespace OZE.Common.Constants
             public const string YourTurnMessage = "Số {0}, mời bạn vào {1}.";
             // Receptionist: a patient comes to the desk to pay before the next step (imaging, a session) or after the visit
             public const string PayAtDeskTitle = "Bệnh nhân ra quầy thanh toán";
+            public const string EndOfDayNoShowTitle = "Bạn đã lỡ lịch hẹn";
+            public const string EndOfDayNoShowMessage = "Lịch hẹn lúc {0} ngày {1} được ghi nhận là không đến. Vui lòng đặt lịch mới nếu bạn vẫn cần khám.";
+            public const string EndOfDayCancelledTitle = "Lịch hẹn đã bị hủy cuối ngày";
+            public const string EndOfDayCancelledMessage = "Lịch hẹn lúc {0} ngày {1} đã bị hủy: {2}. Vui lòng đặt lịch mới hoặc liên hệ phòng khám.";
+            public const string EndOfDayRefundTitle = "Cần hoàn tiền cho lịch bị hủy cuối ngày";
+            public const string EndOfDayRefundMessage = "Lịch của {0} ({1}) ngày {2} bị hủy cuối ngày khi chưa được khám; bệnh nhân đã trả {3} đ. Vui lòng xử lý hoàn tiền.";
             public const string PayAtDeskMessage = "{0} ({1}) ra quầy thanh toán {2} ₫.";
             public const string YourTurnAtDeskMessage = "Số {0}, mời bạn đến quầy lễ tân để được chỉ phòng.";
             public const string MissedTurnTitle = "Bạn đã lỡ lượt gọi";

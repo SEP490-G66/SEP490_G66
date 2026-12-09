@@ -10,7 +10,7 @@ namespace OZE.Persistence.Configurations
         {
             builder.ToTable("ImagingRequests", t =>
             {
-                t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('Pending', 'InProgress', 'Completed', 'Cancelled')");
+                t.HasCheckConstraint("CK_ImagingRequests_Status", "[RequestStatus] IN ('AwaitingPayment', 'Pending', 'InProgress', 'Completed', 'Cancelled')");
             });
             builder.HasKey(x => x.Id);
 

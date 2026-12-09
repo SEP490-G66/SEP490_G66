@@ -68,7 +68,11 @@ namespace OZE.Application.Interfaces
         Task<AppointmentResponse> SetPriorityAsync(long id, SetPriorityRequest request, CancellationToken cancellationToken = default);
         // The signed-in doctor opens the visit for one of their checked-in appointments
         // The treatment session of a checked-in visit was paid: the patient enters the doctor's queue (no priority)
-        Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default);
+        Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default, bool keepPriority = false);
+        // The visits to close now: days before today, and today once Clinic.EndOfDayTime has passed
+        Task<List<long>> GetVisitsToCloseAsync(CancellationToken cancellationToken = default);
+        // Closes one open visit at the end of its day. False when there was nothing to close.
+        Task<bool> CloseAtEndOfDayAsync(long appointmentId, CancellationToken cancellationToken = default);
         Task<StartExaminationResponse> StartExaminationAsync(long id, string doctorUserId, CancellationToken cancellationToken = default);
         // The doctor completes the visit, locking the examination and marking the appointment completed
         Task<AppointmentResponse> CompleteExaminationAsync(long id, string doctorUserId, CancellationToken cancellationToken = default);

@@ -15,14 +15,18 @@ namespace OZE.Application.Services
         private readonly IAppointmentRepository? _appointmentRepository;
         private readonly IQueueService? _queueService;
         private readonly INotificationService? _notifications;
+        private readonly ICashierService? _cashier;
 
+        // cashier puts the price of an order on the visit invoice; the order reaches the technicians once it is paid
         public ImagingRequestService(
             IImagingRequestRepository imagingRequestRepository,
             IStaffRepository staffRepository,
             IAppointmentRepository? appointmentRepository = null,
             IQueueService? queueService = null,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            ICashierService? cashier = null)
         {
+            _cashier = cashier;
             _imagingRequestRepository = imagingRequestRepository;
             _staffRepository = staffRepository;
             _appointmentRepository = appointmentRepository;
@@ -69,6 +73,8 @@ namespace OZE.Application.Services
                 imageCount >= ImagingCaptureConstants.MinImageCount && imageCount <= ImagingCaptureConstants.MaxImageCount,
                 ErrorConstants.ImagingCaptureMessage.ImageCountInvalid);
 
+            // A priced order waits for the patient to pay at the desk before the technicians get it (BR: trả tiền chụp trước)
+            var awaitingPayment = _cashier != null && service.ReferencePrice > 0;
             var now = ClinicClock.UtcNow;
             var imagingRequest = new ImagingRequest
             {
@@ -79,19 +85,29 @@ namespace OZE.Application.Services
                 TargetArea = targetArea,
                 ClinicalIndication = clinicalIndication,
                 RequiredImageCount = imageCount,
-                RequestStatus = ImagingRequestConstants.Pending,
+                RequestStatus = awaitingPayment ? ImagingRequestConstants.AwaitingPayment : ImagingRequestConstants.Pending,
                 CreatedAt = now
             };
 
             await _imagingRequestRepository.AddAsync(imagingRequest, cancellationToken);
 
-            // BR-IMG-02: every active technician is told there is a film to take
-            await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
-                new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
-                    string.Format(NotificationConstants.Text.NewImagingRequestMessage, canonicalType, examination.Patient?.FullName?.Trim() ?? string.Empty),
-                    NotificationConstants.Reference.ImagingRequest, imagingRequest.Id.ToString()), cancellationToken: cancellationToken));
+            // The price goes on the visit invoice (one invoice per visit, all the films of the order on it); the cashier
+            // sends the order to the technicians and the patient to the imaging queue once it is paid
+            if (awaitingPayment)
+            {
+                await _cashier!.AddImagingChargeAsync(imagingRequest.Id, userId, cancellationToken);
+                await _cashier.NotifyPatientAtDeskAsync(examination.PatientId, cancellationToken);
+            }
+            else
+            {
+                // BR-IMG-02: every active technician is told there is a film to take
+                await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
+                    new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
+                        string.Format(NotificationConstants.Text.NewImagingRequestMessage, canonicalType, examination.Patient?.FullName?.Trim() ?? string.Empty),
+                        NotificationConstants.Reference.ImagingRequest, imagingRequest.Id.ToString()), cancellationToken: cancellationToken));
+            }
 
-            // Unblock doctor so doctor can examine other waiting patients while this patient goes to the imaging room
+            // Unblock doctor so doctor can examine other waiting patients while this patient pays and goes to the imaging room
             if (examination.Appointment != null)
             {
                 examination.Appointment.Status = AppointmentConstants.CheckedInStatus;
@@ -105,6 +121,10 @@ namespace OZE.Application.Services
             if (_queueService != null && examination.Appointment != null)
             {
                 await _queueService.UpdateStatusAsync(examination.AppointmentId, QueueConstants.ExaminationType, QueueConstants.Waiting, cancellationToken);
+            }
+
+            if (!awaitingPayment && _queueService != null && examination.Appointment != null)
+            {
                 await _queueService.EnqueueAsync(
                     examination.AppointmentId,
                     QueueConstants.ImagingType,
@@ -181,8 +201,9 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<ForbiddenException>(
                 found.RequestedByDoctorId == doctor!.Id,
                 ErrorConstants.ImagingRequestMessage.CannotCancelRequest);
+            var wasAwaitingPayment = found.RequestStatus == ImagingRequestConstants.AwaitingPayment;
             ConditionGuard.Ensure(
-                found.RequestStatus == ImagingRequestConstants.Pending,
+                found.RequestStatus == ImagingRequestConstants.Pending || wasAwaitingPayment,
                 string.Format(ErrorConstants.ImagingRequestMessage.RequestNotPending, found.RequestStatus));
 
             var cancelReason = RequireValue(request.CancelReason, ErrorConstants.ImagingRequestMessage.CancelReasonRequired);
@@ -196,11 +217,23 @@ namespace OZE.Application.Services
                 throw new NotFoundException(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
             }
 
+            // Not paid yet: its charge leaves the visit invoice (refused once money was taken for it: refund flow)
+            if (wasAwaitingPayment && _cashier != null)
+            {
+                await _cashier.RemoveImagingChargeAsync(found.Id, cancellationToken);
+            }
+
             found.RequestStatus = ImagingRequestConstants.Cancelled;
             found.CancelReason = cancelReason;
             found.UpdatedAt = ClinicClock.UtcNow;
 
             await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
+
+            // The technicians never saw an order that was not paid, and the patient never queued for it
+            if (wasAwaitingPayment)
+            {
+                return ToResponse(found, examination.PatientId);
+            }
 
             // The technicians stop preparing for it
             var cancelledFor = (await _imagingRequestRepository.GetExaminationAsync(found.ExaminationId, cancellationToken))?.Patient?.FullName ?? string.Empty;

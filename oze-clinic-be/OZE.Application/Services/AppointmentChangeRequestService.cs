@@ -43,8 +43,8 @@ namespace OZE.Application.Services
 
         public async Task<AppointmentChangeRequestResponse> CreateAsync(string patientUserId, CreateAppointmentChangeRequest request, CancellationToken cancellationToken = default)
         {
-            var patient = await _patientRepository.GetByUserIdAsync(patientUserId ?? string.Empty);
-            ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentChangeRequestMessage.PatientNotFound);
+            // The account acts for its own profile or a family member's: whoever the visit belongs to
+            Patient? patient = null;
 
             var type = request?.Type?.Trim() ?? string.Empty;
             var reason = request?.Reason?.Trim() ?? string.Empty;
@@ -69,7 +69,8 @@ namespace OZE.Application.Services
             if (request.AppointmentId is long appointmentId)
             {
                 appointment = await _repository.GetAppointmentAsync(appointmentId, cancellationToken);
-                ConditionGuard.Ensure<NotFoundException>(appointment != null && appointment.PatientId == patient!.Id, ErrorConstants.AppointmentChangeRequestMessage.VisitNotFound);
+                patient = appointment == null ? null : await _patientRepository.GetAccessibleAsync(patientUserId ?? string.Empty, appointment.PatientId, cancellationToken);
+                ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentChangeRequestMessage.VisitNotFound);
                 ConditionGuard.Ensure(OpenAppointmentStatuses.Contains(appointment!.Status), ErrorConstants.AppointmentChangeRequestMessage.VisitNotOpen);
                 // Their own booking they change directly
                 ConditionGuard.Ensure(!AppointmentOwnershipHelper.IsBookedByPatient(appointment), ErrorConstants.AppointmentChangeRequestMessage.BookedByPatient);
@@ -77,7 +78,8 @@ namespace OZE.Application.Services
             else
             {
                 stage = await _repository.GetStageAsync(request.TreatmentPlanStageId!.Value, cancellationToken);
-                ConditionGuard.Ensure<NotFoundException>(stage != null && stage.TreatmentPlan.PatientId == patient!.Id, ErrorConstants.AppointmentChangeRequestMessage.VisitNotFound);
+                patient = stage == null ? null : await _patientRepository.GetAccessibleAsync(patientUserId ?? string.Empty, stage.TreatmentPlan.PatientId, cancellationToken);
+                ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentChangeRequestMessage.VisitNotFound);
                 ConditionGuard.Ensure(OpenStageStatuses.Contains(stage!.StageStatus), ErrorConstants.AppointmentChangeRequestMessage.VisitNotOpen);
             }
 
@@ -118,9 +120,10 @@ namespace OZE.Application.Services
             return response;
         }
 
-        public async Task<List<AppointmentChangeRequestResponse>> GetMineAsync(string patientUserId, CancellationToken cancellationToken = default)
+        // patientId: one of the account's family members (null = its own profile)
+        public async Task<List<AppointmentChangeRequestResponse>> GetMineAsync(string patientUserId, int? patientId = null, CancellationToken cancellationToken = default)
         {
-            var patient = await _patientRepository.GetByUserIdAsync(patientUserId ?? string.Empty);
+            var patient = await _patientRepository.GetAccessibleAsync(patientUserId ?? string.Empty, patientId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentChangeRequestMessage.PatientNotFound);
             return (await _repository.GetByPatientAsync(patient!.Id, cancellationToken)).Select(ToResponse).ToList();
         }
@@ -129,7 +132,8 @@ namespace OZE.Application.Services
         {
             var request = await _repository.GetTrackedAsync(id, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(
-                request != null && !string.IsNullOrEmpty(patientUserId) && request.Patient?.UserId == patientUserId,
+                request != null && !string.IsNullOrEmpty(patientUserId)
+                    && (request.Patient?.UserId == patientUserId || request.Patient?.ManagedByUserId == patientUserId),
                 ErrorConstants.AppointmentChangeRequestMessage.RequestNotFound);
             ConditionGuard.Ensure(request!.Status == AppointmentChangeRequestConstants.Status.Pending, ErrorConstants.AppointmentChangeRequestMessage.NotPending);
 

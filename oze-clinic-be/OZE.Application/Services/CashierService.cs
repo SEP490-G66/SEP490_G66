@@ -799,7 +799,7 @@ namespace OZE.Application.Services
         // An invoice opened for imaging during the visit: once the visit is over its booked services join it
         private async Task AddBookedLinesAsync(Invoice invoice, int patientId, long appointmentId, DateTimeOffset now, CancellationToken cancellationToken)
         {
-            if (!invoice.Items.Any(i => i.ImagingRequestId != null))
+            if (!invoice.Items.Any(i => i.ImagingRequestId != null) && !ExamFee.IsExamFeeInvoice(invoice))
             {
                 return;
             }
@@ -924,6 +924,7 @@ namespace OZE.Application.Services
         {
             try
             {
+                await ReleasePaidExamFeesAsync(patientId, cancellationToken);
                 await ReleasePaidImagingAsync(patientId, cancellationToken);
                 await ReleasePaidSessionsAsync(patientId, cancellationToken);
             }
@@ -947,7 +948,8 @@ namespace OZE.Application.Services
 
                 var paid = InvoiceMoneyHelper.GetConfirmedSum(invoice);
                 var covered = new HashSet<long>();
-                var sum = 0m;
+                // The exam fee taken at check-in is paid first; what is left pays the films
+                var sum = invoice.Items.Where(i => i.ImagingRequestId == null).Sum(i => i.Amount);
                 foreach (var line in invoice.Items.Where(i => i.ImagingRequestId != null).OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
                 {
                     sum += line.Amount;
@@ -984,6 +986,25 @@ namespace OZE.Application.Services
             {
                 await _queueService.EnqueueAsync(examination.AppointmentId, QueueConstants.ImagingType, null, null, 1,
                     $"Imaging: {request.ImagingType} - {request.TargetArea}", cancellationToken);
+            }
+        }
+
+        // Checked in today and waiting at the desk for the exam fee: paid now, the patient enters the doctor's queue
+        private async Task ReleasePaidExamFeesAsync(int patientId, CancellationToken cancellationToken)
+        {
+            if (_appointmentService == null)
+            {
+                return;
+            }
+
+            var waiting = await _cashierRepository.GetExamFeesWaitingAtDeskAsync(patientId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
+            foreach (var appointmentId in waiting)
+            {
+                var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(appointmentId, cancellationToken);
+                if (invoice != null && ExamFee.IsPaid(invoice))
+                {
+                    await _appointmentService.EnterQueueAfterPaymentAsync(appointmentId, cancellationToken, keepPriority: true);
+                }
             }
         }
 

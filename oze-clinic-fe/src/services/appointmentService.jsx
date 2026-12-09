@@ -74,13 +74,20 @@ const toAppointment = (item, mandatoryIds = new Set()) => {
     };
 };
 
-const loadPage = (pageNumber, signal) =>
-    call(() => api.get("/api/appointments/my", { ...READ, signal, params: { PageNumber: pageNumber, PageSize: PAGE_SIZE } }));
+const loadPage = (pageNumber, signal, patientId) =>
+    call(() =>
+        api.get("/api/appointments/my", {
+            ...READ,
+            signal,
+            params: { PageNumber: pageNumber, PageSize: PAGE_SIZE, ...(patientId != null && { PatientId: patientId }) },
+        }),
+    );
 
-export const getMyAppointments = async ({ signal } = {}) => {
+// patientId: null = the account holder, otherwise one of their dependents
+export const getMyAppointments = async ({ signal, patientId = null } = {}) => {
     const items = [];
     for (let pageNumber = 1; ; pageNumber++) {
-        const result = await loadPage(pageNumber, signal);
+        const result = await loadPage(pageNumber, signal, patientId);
         if (!result.success) return failure(messageOf(result).includes(NO_PROFILE) ? BOOKING_ERROR_CODE.PROFILE_NOT_FOUND : APPOINTMENT_ACTION_CODE.GENERIC);
         const rows = result.data?.items ?? [];
         items.push(...rows);

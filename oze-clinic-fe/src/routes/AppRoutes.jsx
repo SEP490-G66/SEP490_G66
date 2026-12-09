@@ -50,6 +50,7 @@ import TreatmentPlans from "../pages/patient/TreatmentPlans";
 import TreatmentPlanDetail from "../pages/patient/TreatmentPlanDetail";
 import PatientDocuments from "../pages/patient/PatientDocuments";
 import BookAppointment from "../pages/patient/BookAppointment";
+import Dependents from "../pages/patient/Dependents";
 import InstallmentDetail from "../pages/patient/InstallmentDetail";
 import InvoiceDetailPage from "../pages/patient/InvoiceDetailPage";
 import PaymentHistory from "../pages/patient/PaymentHistory";
@@ -253,6 +254,7 @@ const ROLE_PAGES = {
         </Routes>
     ),
     [ROUTES.DOCUMENTS]: <PatientDocuments />,
+    [ROUTES.DEPENDENTS]: <Dependents />,
     // Plans paid in instalments now live in the "Trả theo đợt" tab of Lịch sử thanh toán; the detail keeps this path.
     [ROUTES.PAYMENT_DEBTS]: (
         <Routes>

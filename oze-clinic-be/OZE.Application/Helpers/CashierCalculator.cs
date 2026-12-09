@@ -468,7 +468,7 @@ namespace OZE.Application.Helpers
             }
 
             foreach (var v in view.Visits.Where(v => !v.Visit.Finished && v.Ceiling > 0))
-                Add(CashierConstants.UrgentReason.Imaging, $"visit:{v.Visit.Id}", v.Ceiling);
+                Add(v.Visit.HasImaging ? CashierConstants.UrgentReason.Imaging : CashierConstants.UrgentReason.ExamFee, $"visit:{v.Visit.Id}", v.Ceiling);
             foreach (var p in view.Plans.SelectMany(p => p.Periods).Where(p => p.Collectable && !p.Period.Finished && waitingStageIds.Contains(p.Period.Id)))
                 Add(CashierConstants.UrgentReason.Session, $"period:{p.Period.Id}", p.Ceiling);
             foreach (var v in view.Visits.Where(v => v.Visit.Finished && v.Date == today && v.Ceiling > 0))

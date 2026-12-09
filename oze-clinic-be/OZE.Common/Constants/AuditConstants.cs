@@ -9,6 +9,10 @@ namespace OZE.Common.Constants
         public const string AppointmentAutoNoShow = "APPOINTMENT_AUTO_NO_SHOW";
         public const string AppointmentAutoExpired = "APPOINTMENT_AUTO_EXPIRED";
         public const string AppointmentCheckedIn = "APPOINTMENT_CHECKED_IN";
+        // Arrived at the desk, checked in once the exam fee or the session is paid
+        public const string AppointmentAwaitingFee = "APPOINTMENT_AWAITING_FEE";
+        // Closed by the end-of-day job (no-show or cancelled)
+        public const string AppointmentClosedEndOfDay = "APPOINTMENT_CLOSED_END_OF_DAY";
         public const string AppointmentRescheduled = "APPOINTMENT_RESCHEDULED";
         public const string AppointmentExtended = "APPOINTMENT_EXTENDED";
         public const string AppointmentPriorityChanged = "APPOINTMENT_PRIORITY_CHANGED";

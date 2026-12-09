@@ -15,6 +15,8 @@ const PatientDetails = ({ appointment: a }) => {
         ["Ngày sinh", a.patientDateOfBirth && formatDate(a.patientDateOfBirth)],
         ["Email", a.patientEmail],
         ["Địa chỉ", a.patientAddress],
+        // Booked by an account holder for a family member: the phone shown is the holder's
+        ["Người đặt", a.managedByName],
         ["Ghi chú", a.notes?.trim()],
     ].filter(([, value]) => value);
     if (!rows.length) return null;

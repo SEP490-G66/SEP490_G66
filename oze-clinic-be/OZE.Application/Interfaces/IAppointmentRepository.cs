@@ -19,6 +19,8 @@ namespace OZE.Application.Interfaces
         Task<string?> GetConfigValueAsync(string configKey);
         Task AddPatientAsync(Patient patient);
         Task<Patient?> GetPatientByUserIdAsync(string userId);
+        // The account's own profile (patientId null) or one of its family members; null when the account may not act for it
+        Task<Patient?> GetAccessiblePatientAsync(string userId, int? patientId);
         Task<Patient?> GetPatientByIdAsync(int patientId);        Task AddAsync(Appointment appointment);
         Task SaveChangesAsync();
         Task<T> ExecuteSerializableAsync<T>(Func<Task<T>> action);
@@ -47,12 +49,16 @@ namespace OZE.Application.Interfaces
         Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date);
         // True when the patient has an appointment of today or later that is not finished yet
         Task<bool> HasUnfinishedAppointmentAsync(int patientId, long? excludeAppointmentId = null);
+        // A family member's provisional record linked to an existing record: its other appointments follow
+        Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId);
         Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date);
         // Whether the patient has another appointment (not cancelled, no-show or completed) overlapping [start, end) that day
         Task<bool> HasPatientOverlapAsync(int patientId, DateOnly date, TimeOnly start, TimeOnly end, long? excludeAppointmentId = null);
 
         // Cancels the PENDING bookings whose time is at or before cutoff (clinic time); returns them for the patient notice
         Task<List<Appointment>> CancelUnconfirmedAsync(DateTime cutoff, string reason, CancellationToken cancellationToken = default);
+        // Visits up to that day still pending, confirmed or checked in, that no doctor has started
+        Task<List<long>> GetOpenAppointmentIdsUntilAsync(DateOnly lastDate, CancellationToken cancellationToken = default);
         // True when the patient has a treatment plan being carried out (Approved or InProgress)
         Task<bool> HasActiveTreatmentPlanAsync(int patientId);
         // A session of a treatment plan with its plan and the plan's other sessions (read only)

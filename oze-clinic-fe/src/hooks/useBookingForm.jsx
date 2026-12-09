@@ -111,13 +111,15 @@ const useBookingForm = ({ api, guest = null, initial = null, embedded = null }) 
         const serviceError = pending ? BOOKING_TEXT.SERVICE_PENDING(pending) : null;
         const slotError = state.slot ? null : BOOKING_TEXT.SLOT_REQUIRED;
         const guestField = guest ? guest.validate() : null;
-        if (serviceError || slotError || guestField) {
+        // The patient (or guest) books online and must say why; the front desk books for them in a dialog (embedded)
+        const noteError = !embedded && !state.note.trim() ? BOOKING_TEXT.REASON_REQUIRED : null;
+        if (serviceError || slotError || guestField || noteError) {
             const firstSlot = state.slots.key === slotsKey ? state.slots.data?.[0] : null;
-            let focus = [BOOKING_IDS.SERVICE];
+            let focus = [BOOKING_IDS.NOTE];
             if (pending) focus = [BOOKING_IDS.ADD_SERVICE, BOOKING_IDS.VARIANT, BOOKING_IDS.SERVICE];
-            else if (!serviceError) focus = [firstSlot ? slotId(firstSlot.slotStart) : BOOKING_IDS.SUBMIT, BOOKING_IDS.SUBMIT];
+            else if (slotError) focus = [firstSlot ? slotId(firstSlot.slotStart) : BOOKING_IDS.SUBMIT, BOOKING_IDS.SUBMIT];
             if (guestField) focus = [guestField];
-            dispatch({ type: "VALIDATE", serviceError, slotError, focus });
+            dispatch({ type: "VALIDATE", serviceError, slotError, noteError, focus });
             return;
         }
         const snapshot = { day: state.day, slot: state.slot, doctorId: state.doctorId };

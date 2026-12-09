@@ -13,10 +13,11 @@ namespace OZE.Application.Helpers
             {
                 return false;
             }
-            // Booked from the patient's own account
+            // Booked from the patient's own account, or by the account holder for a family member
             if (!string.IsNullOrEmpty(appointment.CreatedByUserId))
             {
-                return appointment.Patient?.UserId != null && appointment.CreatedByUserId == appointment.Patient.UserId;
+                var patient = appointment.Patient;
+                return patient != null && (appointment.CreatedByUserId == patient.UserId || appointment.CreatedByUserId == patient.ManagedByUserId);
             }
             // No creator recorded (online booking without an account, older rows): the patient's own unless it is a
             // session of a plan or a follow-up, which only the clinic arranges

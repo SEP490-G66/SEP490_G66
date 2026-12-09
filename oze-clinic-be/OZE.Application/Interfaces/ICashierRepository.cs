@@ -94,6 +94,8 @@ namespace OZE.Application.Interfaces
         Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default);
         // Same as above for every patient of the day (sessions of the "Cần thu ngay" rows on Thanh toán)
         Task<List<CashierWaitingSession>> GetAllSessionsWaitingAtDeskAsync(DateOnly date, CancellationToken cancellationToken = default);
+        // Visits of the day checked in for an exam that never entered the doctor's queue: they wait for the exam fee
+        Task<List<long>> GetExamFeesWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default);
 
         // Imaging orders that have a line on the given invoices (receipts paying them cannot be voided)
         Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default);

@@ -43,11 +43,34 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.UserId == userId && x.DeletedAt == null);
         }
 
+        public async Task<List<Patient>> GetDependentsAsync(string userId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients.AsNoTracking()
+                .Where(x => x.ManagedByUserId == userId && x.DeletedAt == null)
+                .OrderBy(x => x.Id)
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<Patient?> GetDependentAsync(string userId, int id, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients
+                .FirstOrDefaultAsync(x => x.Id == id && x.ManagedByUserId == userId && x.DeletedAt == null, cancellationToken);
+        }
+
+        public async Task<Patient?> GetAccessibleAsync(string userId, int? patientId, CancellationToken cancellationToken = default)
+        {
+            return await _context.Patients
+                .FirstOrDefaultAsync(x => x.DeletedAt == null && (patientId == null
+                    ? x.UserId == userId
+                    : x.Id == patientId && (x.UserId == userId || x.ManagedByUserId == userId)), cancellationToken);
+        }
+
         public async Task<bool> IsPhoneInUseAsync(IReadOnlyCollection<string> phoneNumbers, int excludedPatientId)
         {
             return await _context.Patients
                 .AnyAsync(x => x.Id != excludedPatientId
                     && x.DeletedAt == null
+                    && x.ManagedByUserId == null
                     && !x.IsProvisional
                     && x.PhoneNumber != null
                     && phoneNumbers.Contains(x.PhoneNumber));
