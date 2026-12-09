@@ -20,6 +20,8 @@ namespace OZE.Common.Constants
         public const string CheckInEarlyMinutes = "CheckIn.EarlyMinutes";
         public const string ClinicWorkStartTime = "Clinic.WorkStartTime";
         public const string ClinicWorkEndTime = "Clinic.WorkEndTime";
+        // Time (HH:mm) after which the visits of the day still open are closed: no-show, or cancelled
+        public const string ClinicEndOfDayTime = "Clinic.EndOfDayTime";
         // A PENDING appointment not confirmed within this many hours of being booked (or rescheduled) is overdue
         public const string BookingPendingConfirmHours = "Booking.PendingConfirmHours";
         // A PENDING appointment whose visit starts within this many hours is overdue, however recently it was booked

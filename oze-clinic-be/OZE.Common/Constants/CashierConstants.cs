@@ -47,6 +47,8 @@ namespace OZE.Common.Constants
         {
             // Imaging ordered in a visit still going on: the film waits for the money
             public const string Imaging = "IMAGING";
+            // Checked in for an exam: the patient enters the doctor's queue once the exam fee is paid
+            public const string ExamFee = "EXAM_FEE";
             // A treatment session checked in or chosen today: it starts once paid
             public const string Session = "SESSION";
             // A visit or session finished today with money left
@@ -95,6 +97,8 @@ namespace OZE.Common.Constants
         // Status of an imaging order waiting for its money at the desk (prepay before imaging). The imaging module
         // (ImagingRequestConstants) does not set it, so no order is in this status
         public const string ImagingAwaitingPayment = "AwaitingPayment";
+        // Notes of a visit invoice opened at check-in for the exam fee (phí khám), paid before the doctor's queue
+        public const string ExamFeeInvoiceNote = "Hóa đơn lượt khám, mở khi check-in để thu phí khám";
 
         // Used when Payment.DepositRate is missing or not a number
         public const decimal DefaultDepositRatePercent = 30m;

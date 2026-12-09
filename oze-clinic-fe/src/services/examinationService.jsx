@@ -496,7 +496,7 @@ const toEntry = (finding) => ({
 
 const toDiagnosis = (diagnosis) => ({ id: diagnosis.id, code: diagnosis.diagnosisCode ?? "", teeth: diagnosis.teeth ?? [], note: diagnosis.description ?? "" });
 
-const FILM_STATUS = { Pending: "requested", InProgress: "requested", Completed: "captured", Cancelled: "cancelled" };
+const FILM_STATUS = { AwaitingPayment: "awaitingPayment", Pending: "requested", InProgress: "requested", Completed: "captured", Cancelled: "cancelled" };
 
 const toFilm = (request, review) => ({
     id: request.id,
@@ -858,7 +858,10 @@ export const requestXray = async (id, request) => {
         }
         films.push(toFilm(response.data));
     }
-    return success(films, `Đã gửi ${films.length} yêu cầu chụp tới kỹ thuật viên. Bệnh nhân sang phòng chụp, chụp xong sẽ quay lại đầu hàng chờ.`);
+    // A priced order waits at the desk: the technicians get it once the patient has paid
+    return films.some((film) => film.status === "awaitingPayment")
+        ? success(films, `Đã tạo phiếu thu ${films.length} yêu cầu chụp. Mời bệnh nhân ra quầy thanh toán; trả xong bệnh nhân mới vào hàng chờ chụp, chụp xong quay lại đầu hàng chờ.`)
+        : success(films, `Đã gửi ${films.length} yêu cầu chụp tới kỹ thuật viên. Bệnh nhân sang phòng chụp, chụp xong sẽ quay lại đầu hàng chờ.`);
 };
 
 // ---- Step 1 "Lập hồ sơ bệnh án": the patient's medical history ----

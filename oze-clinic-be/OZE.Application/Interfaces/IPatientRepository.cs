@@ -16,6 +16,13 @@ namespace OZE.Application.Interfaces
         Task<bool> HasUnfinishedAppointmentsAsync(int patientId, DateOnly today, CancellationToken cancellationToken = default);
         Task<bool> IsPhoneInUseAsync(IReadOnlyCollection<string> phoneNumbers, int excludedPatientId);
 
+        // Family members the account books for, oldest profile first
+        Task<List<Patient>> GetDependentsAsync(string userId, CancellationToken cancellationToken = default);
+        // One family member of the account (tracked), or null
+        Task<Patient?> GetDependentAsync(string userId, int id, CancellationToken cancellationToken = default);
+        // A profile the account may act for: its own (patientId null or its own id) or one of its family members; null otherwise
+        Task<Patient?> GetAccessibleAsync(string userId, int? patientId, CancellationToken cancellationToken = default);
+
         Task<Patient?> GetByIdAsync(int id, bool includeMedicalProfiles = false, bool asNoTracking = false, CancellationToken cancellationToken = default);
         Task<Patient?> GetByCodeAsync(string patientCode, bool includeMedicalProfiles = false, CancellationToken cancellationToken = default);
         Task<PagedResult<Patient>> GetAllAsync(PatientQueryParameters parameters, CancellationToken cancellationToken = default);

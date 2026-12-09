@@ -62,11 +62,12 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .Include(a => a.ServiceItems)
                     .ThenInclude(s => s.Service)
-                // Finished visits, and visits still going on that have imaging to pay
+                // Finished visits, and visits still going on that have the exam fee or imaging to pay
                 .Where(a => ids.Contains(a.PatientId)
                     && (a.Status == AppointmentConstants.CompletedStatus
                         || _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
-                            && i.PaymentStatus != InvoiceConstants.Cancelled && i.Items.Any(it => it.ImagingRequestId != null))))
+                            && i.PaymentStatus != InvoiceConstants.Cancelled
+                            && (i.Notes == CashierConstants.ExamFeeInvoiceNote || i.Items.Any(it => it.ImagingRequestId != null)))))
                 .ToListAsync(cancellationToken);
             var appointmentIds = appointments.Select(a => a.Id).ToList();
 
@@ -238,6 +239,7 @@ namespace OZE.Persistence.Repositories
                 StartAt = appointment.AppointmentDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                     + "T" + time.ToString("HH:mm", CultureInfo.InvariantCulture),
                 InvoiceId = invoice?.Id,
+                HasImaging = invoice?.Items.Any(i => i.ImagingRequestId != null) == true,
                 Amount = amount,
                 Finished = finished,
                 Services = services
@@ -558,6 +560,22 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<List<long>> GetExamFeesWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)
+        {
+            return _context.Appointments
+                .AsNoTracking()
+                .Where(a => a.PatientId == patientId
+                    && a.AppointmentDate == date
+                    // Arrived and paying before check-in (or checked in before this rule)
+                    && (a.Status == AppointmentConstants.CheckedInStatus || (a.Status == AppointmentConstants.ConfirmedStatus && a.CheckInAt != null))
+                    && a.TreatmentPlanStageId == null
+                    && !a.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType)
+                    && _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
+                        && i.PaymentStatus != InvoiceConstants.Cancelled && i.Notes == CashierConstants.ExamFeeInvoiceNote))
+                .Select(a => a.Id)
+                .ToListAsync(cancellationToken);
+        }
+
         public Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)
             => FindSessionsWaitingAtDeskAsync(patientId, date, cancellationToken);
 
@@ -570,7 +588,8 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .Where(a => (patientId == null || a.PatientId == patientId)
                     && a.AppointmentDate == date
-                    && a.Status == AppointmentConstants.CheckedInStatus
+                    // Checked in and sent back to the desk, or arrived and paying the session before check-in
+                    && (a.Status == AppointmentConstants.CheckedInStatus || (a.Status == AppointmentConstants.ConfirmedStatus && a.CheckInAt != null))
                     && !a.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType && QueueConstants.ActiveStatuses.Contains(q.Status)))
                 .Select(a => new { a.Id, a.TreatmentPlanStageId })
                 .ToListAsync(cancellationToken);

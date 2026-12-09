@@ -31,6 +31,7 @@ export const ROUTES = {
     PAYMENT_DEBTS: "/payments/debts",
     PAYMENT_HISTORY: "/payments/history",
     REFUND_REQUESTS: "/payments/refunds",
+    DEPENDENTS: "/dependents",
     // Staff pages use a prefix per role so they never clash with the patient pages above.
     // Shared by doctors, receptionists and imaging technicians (pages/common/WorkSchedule).
     WORK_SCHEDULE: "/common/work-schedule",
@@ -82,7 +83,7 @@ export const ROUTES = {
 export const ROLE_ROUTES = [
     {
         roles: [USER_ROLES.PATIENT],
-        paths: [ROUTES.APPOINTMENTS, ROUTES.BOOK_APPOINTMENT, ROUTES.MEDICAL_RECORD, ROUTES.TREATMENT_PLANS, ROUTES.DOCUMENTS, ROUTES.PAYMENT_DEBTS, ROUTES.PAYMENT_HISTORY, ROUTES.REFUND_REQUESTS]
+        paths: [ROUTES.APPOINTMENTS, ROUTES.BOOK_APPOINTMENT, ROUTES.MEDICAL_RECORD, ROUTES.TREATMENT_PLANS, ROUTES.DOCUMENTS, ROUTES.PAYMENT_DEBTS, ROUTES.PAYMENT_HISTORY, ROUTES.REFUND_REQUESTS, ROUTES.DEPENDENTS]
     },
     {
         roles: [USER_ROLES.DOCTOR],

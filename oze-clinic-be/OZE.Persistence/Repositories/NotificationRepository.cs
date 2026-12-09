@@ -79,7 +79,8 @@ namespace OZE.Persistence.Repositories
         {
             return _context.Patients.AsNoTracking()
                 .Where(x => x.Id == patientId)
-                .Select(x => x.UserId)
+                // A family member has no account: its notifications go to the account holder
+                .Select(x => x.UserId ?? x.ManagedByUserId)
                 .FirstOrDefaultAsync(cancellationToken);
         }
 

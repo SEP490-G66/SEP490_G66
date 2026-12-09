@@ -13,6 +13,7 @@ import UpcomingVisitsSection from "@/components/appointment/UpcomingVisitsSectio
 import { Hotline } from "@/components/booking/BookingSchedule";
 import BookingStateBox from "@/components/booking/BookingStateBox";
 import PageHeader from "@/components/ui/PageHeader";
+import useActivePatient from "@/hooks/useActivePatient";
 import useAsync from "@/hooks/useAsync";
 import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getMyChangeRequests, withdrawChangeRequest } from "@/services/appointmentChangeRequestService";
 import { getMyAppointments } from "@/services/appointmentService";
@@ -24,6 +25,7 @@ import { buildUpcomingVisits, findAppointmentSession, findNextSession, visitDoct
 
 const TITLE_ID = "my-appointments-title";
 const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
+const NO_PLANS = { success: true, data: [] };
 
 // A patient has at most one unfinished appointment (backend rule), so the page shows that one, plus the
 // sessions still ahead in the treatment plans (utils/upcomingVisits).
@@ -135,9 +137,11 @@ const sourceOf = (appointment, session) => {
 const MyAppointments = () => {
     const [version, setVersion] = useState(0);
     const [modal, setModal] = useState(null);
-    const resource = toResource(useAsync(getMyAppointments, [version]));
-    const plans = toPlans(useAsync(getMyTreatmentPlans, [version]));
-    const requests = toRequests(useAsync(getMyChangeRequests, [version]));
+    const [patientId] = useActivePatient();
+    const resource = toResource(useAsync(() => getMyAppointments({ patientId }), [version, patientId]));
+    // A dependent's treatment plans come with phase 2 (the medical book is still the holder's only)
+    const plans = toPlans(useAsync(() => (patientId === null ? getMyTreatmentPlans() : Promise.resolve(NO_PLANS)), [version, patientId]));
+    const requests = toRequests(useAsync(() => getMyChangeRequests(patientId), [version, patientId]));
     const [asking, setAsking] = useState(null);
     const { current } = resource;
     const ready = !resource.loading && !resource.failed && !resource.unlinked;

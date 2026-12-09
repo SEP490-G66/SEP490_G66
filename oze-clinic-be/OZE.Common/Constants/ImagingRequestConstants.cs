@@ -3,6 +3,8 @@ namespace OZE.Common.Constants
     public static class ImagingRequestConstants
     {
         // Must match CK_ImagingRequests_Status in ImagingRequestConfiguration.
+        // Ordered by the doctor, not paid yet: the technicians do not see it and the patient is not in the imaging queue
+        public const string AwaitingPayment = CashierConstants.ImagingAwaitingPayment;
         public const string Pending = "Pending";
         public const string InProgress = "InProgress";
         public const string Completed = "Completed";

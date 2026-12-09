@@ -1,6 +1,7 @@
 import api from "./api";
 import { call } from "./receptionService";
 import { loadCatalog } from "./dentalService";
+import { getDependents } from "./dependentService";
 import { getClinicToday } from "../utils/format";
 import { ROOM_TYPES } from "../utils/constants/room";
 import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, GUEST_BOOKING_TEXT, RECEPTION_BOOKING_TEXT } from "../utils/messages";
@@ -45,7 +46,6 @@ const ACTIVE_PLAN = "undergoing a treatment plan";
 const PATIENT_TEXTS = [[ACTIVE_PLAN, BOOKING_TEXT.ERROR_ACTIVE_PLAN]];
 
 const GUEST_ERRORS = [
-    ["already has an account", GUEST_BOOKING_TEXT.ERROR_PHONE_HAS_ACCOUNT],
     ["not finished", GUEST_BOOKING_TEXT.ERROR_HAS_UNFINISHED],
     [ACTIVE_PLAN, GUEST_BOOKING_TEXT.ERROR_ACTIVE_PLAN],
     ["more than one patient record", GUEST_BOOKING_TEXT.ERROR_MULTIPLE_RECORDS],
@@ -200,6 +200,22 @@ const toPatient = (me) => ({
     email: me.email ?? "",
 });
 
+// A family profile has no contact details of its own: the clinic reaches the account holder
+const toDependentPatient = (dependent) => ({
+    fullName: dependent.fullName ?? "",
+    gender: (dependent.gender ?? "").toLowerCase(),
+    birthdate: dependent.dateOfBirth ?? "",
+    phone: "",
+    email: "",
+    dependentId: dependent.id,
+});
+
+const loadDependent = async (patientId) => {
+    if (patientId === null) return null;
+    const result = await getDependents();
+    return result.success ? (result.data.find((item) => item.id === patientId) ?? null) : undefined;
+};
+
 const startOf = (row) => `${row.appointmentDate} ${row.timeSlotStart ?? ""}`;
 
 const toUnfinished = (rows, today) => {
@@ -222,24 +238,40 @@ const toUnfinished = (rows, today) => {
 
 const isProfileMissing = (result) => String(result?.message ?? "").toLowerCase().includes(NO_PROFILE);
 
-export const getPatientBookingContext = async ({ signal } = {}) => {
+// patientId: null = the account holder, otherwise one of their dependents (the phone check stays on the holder's account)
+export const getPatientBookingContext = async ({ signal, patientId = null } = {}) => {
     const today = getClinicToday();
-    const [me, mine, shared] = await Promise.all([
+    const mineParams = { FromDate: today, PageSize: PAGE_SIZE, ...(patientId !== null && { PatientId: patientId }) };
+    const [me, mine, shared, dependent] = await Promise.all([
         call(() => api.get("/api/me", { ...READ, signal })),
-        call(() => api.get("/api/appointments/my", { ...READ, signal, params: { FromDate: today, PageSize: PAGE_SIZE } })),
+        call(() => api.get("/api/appointments/my", { ...READ, signal, params: mineParams })),
         loadSharedContext(signal),
+        loadDependent(patientId),
     ]);
     if (signal?.aborted) throw abortError();
     if (!mine.success && isProfileMissing(mine)) return failure(BOOKING_ERROR_CODE.PROFILE_NOT_FOUND);
-    if (!me.success || !mine.success || !me.data || !shared) return failure();
+    if (!me.success || !mine.success || !me.data || !shared || dependent === undefined) return failure();
+    if (patientId !== null && !dependent) return failure(BOOKING_ERROR_CODE.PROFILE_NOT_FOUND);
     if (me.data.phoneNumberConfirmed !== true) return failure(BOOKING_ERROR_CODE.PHONE_NOT_VERIFIED);
-    return success({ ...shared, patient: toPatient(me.data), unfinished: toUnfinished(listOf(mine.data), today) });
+    const patient = dependent ? toDependentPatient(dependent) : toPatient(me.data);
+    return success({ ...shared, patient, unfinished: toUnfinished(listOf(mine.data), today) });
 };
 
-export const createPatientBooking = async (payload) => {
-    const result = await call(() => api.post("/api/appointments", payload, READ));
+export const createPatientBooking = async (payload, patientId = null) => {
+    const body = patientId === null ? payload : { ...payload, PatientId: patientId };
+    const result = await call(() => api.post("/api/appointments", body, READ));
     return result.success ? success(toBooked(result.data)) : toFailure(result, { codes: PATIENT_ERRORS, texts: PATIENT_TEXTS });
 };
+
+// The patient booking calls bound to a profile: the holder (null) or one of their dependents
+export const getPatientBookingApi = (patientId = null) =>
+    patientId === null
+        ? PATIENT_BOOKING_API
+        : {
+              ...PATIENT_BOOKING_API,
+              getContext: (options = {}) => getPatientBookingContext({ ...options, patientId }),
+              create: (payload) => createPatientBooking(payload, patientId),
+          };
 
 export const GUEST_BOOKING_API = {
     getContext: getGuestBookingContext,

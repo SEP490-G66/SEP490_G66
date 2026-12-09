@@ -39,9 +39,9 @@ namespace OZE.Controllers
         /// </summary>
         [Authorize(Roles = RoleConstants.PatientRole)]
         [HttpGet("my")]
-        public async Task<ActionResult<ApiResponse<List<AppointmentChangeRequestResponse>>>> GetMineAsync(CancellationToken cancellationToken)
+        public async Task<ActionResult<ApiResponse<List<AppointmentChangeRequestResponse>>>> GetMineAsync([FromQuery] int? patientId, CancellationToken cancellationToken)
         {
-            var requests = await _service.GetMineAsync(CurrentUserId ?? string.Empty, cancellationToken);
+            var requests = await _service.GetMineAsync(CurrentUserId ?? string.Empty, patientId, cancellationToken);
             return Ok(ApiResponse<List<AppointmentChangeRequestResponse>>.SuccessResult(requests));
         }
 

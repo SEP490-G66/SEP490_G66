@@ -23,6 +23,12 @@ namespace OZE.Common.Constants
         public const int DefaultConfirmCutoffHours = 1;
         public const string ExpiredReason = "Quá hạn xác nhận";
 
+        // End of day (Clinic.EndOfDayTime): the visits of the day still open are closed
+        public const string DefaultEndOfDayTime = "21:00";
+        public const string EndOfDayPendingReason = "Hết ngày khám, lịch chưa được xác nhận";
+        public const string EndOfDayUnpaidReason = "Không thanh toán phí khám trong ngày";
+        public const string EndOfDayNotSeenReason = "Hết giờ làm việc, chưa được khám";
+
         // Groups of the list of patients the front desk has to deal with after a doctor ended the shift
         public const string AttentionWaiting = "WAITING";
         public const string AttentionUpcoming = "UPCOMING";

@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
-import { BOOKING_IDS } from "@/utils/booking";
 import { GUEST_FIELD_IDS } from "@/utils/guestBooking";
-import { BOOKING_NOTE_MAX_LENGTH, BOOKING_TEXT, GUEST_BOOKING_TEXT as TEXT } from "@/utils/messages";
+import { GUEST_BOOKING_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 import { cx } from "@/utils/cx";
 
-const NOTE_COUNT_ID = "booking-note-count";
 const errorId = (id) => `${id}-error`;
 
 const Field = ({ id, label, required, optional, error, className, children }) => (
@@ -116,7 +114,7 @@ export const GuestPatientFields = ({ values, errors, onChange, today, showPhone 
     );
 };
 
-const GuestPatientForm = ({ values, errors, onChange, note, onNoteChange, today }) => {
+const GuestPatientForm = ({ values, errors, onChange, today }) => {
     return (
         <div className="flex flex-col gap-5">
             <p className="text-body-md text-body">
@@ -128,20 +126,6 @@ const GuestPatientForm = ({ values, errors, onChange, note, onNoteChange, today 
             </p>
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <GuestPatientFields values={values} errors={errors} onChange={onChange} today={today} />
-                <Field id={BOOKING_IDS.NOTE} label={BOOKING_TEXT.NOTE} optional className="md:col-span-2">
-                    <textarea
-                        id={BOOKING_IDS.NOTE}
-                        className="input placeholder:text-muted"
-                        value={note}
-                        maxLength={BOOKING_NOTE_MAX_LENGTH}
-                        placeholder={BOOKING_TEXT.NOTE_PLACEHOLDER}
-                        aria-describedby={NOTE_COUNT_ID}
-                        onChange={(event) => onNoteChange(event.target.value)}
-                    />
-                    <p id={NOTE_COUNT_ID} className="text-right text-caption text-muted">
-                        {note.length}/{BOOKING_NOTE_MAX_LENGTH}
-                    </p>
-                </Field>
             </div>
         </div>
     );

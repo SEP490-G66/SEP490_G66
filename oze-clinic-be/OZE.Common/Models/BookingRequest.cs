@@ -23,5 +23,9 @@ namespace OZE.Common.Models
 
         [MaxLength(500)]
         public string? Note { get; set; }
+
+        // Signed-in patient: one of their family members (null = themselves). Receptionist: an existing patient record.
+        // Ignored for guest booking
+        public int? PatientId { get; set; }
     }
 }

@@ -27,6 +27,7 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Patients
                 .Where(x => x.DeletedAt == null
+                    && x.ManagedByUserId == null
                     && !x.IsProvisional
                     && x.PhoneNumber != null
                     && phoneNumbers.Contains(x.PhoneNumber))
@@ -47,6 +48,7 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Patients
                 .Where(x => x.UserId == null
+                    && x.ManagedByUserId == null
                     && x.DeletedAt == null
                     && !x.IsProvisional
                     && x.PhoneNumber != null

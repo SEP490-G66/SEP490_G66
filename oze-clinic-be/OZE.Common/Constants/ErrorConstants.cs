@@ -386,7 +386,8 @@ namespace OZE.Common.Constants
             public const string DateRangeInvalid = "From date must be on or before To date.";
             public const string DateRangeTooLong = "The date range must be at most 62 days.";
             public const string SlotNotAvailable = "This time slot is no longer available. Please choose another time";
-            public const string PhoneHasAccount = "This phone number already has an account. Please sign in to book";
+            public const string DependentLinkInvalid = "A family member can only be linked to a record without an account";
+            public const string VisitReasonRequired = "Please enter the reason for the visit";
             public const string WalkInPatientInClinic = "The patient is already being seen today";
             public const string WalkInPatientHasConfirmedToday = "The patient has a confirmed appointment today. Check in that appointment instead";
             public const string PatientNotProvisional = "This appointment already belongs to a patient record and cannot be linked to another";
@@ -464,6 +465,22 @@ namespace OZE.Common.Constants
             public const string InvalidStatus = "Status must be one of: Active, Resolved, Discontinued";
             public const string InvalidDateOfBirth = "Date of birth cannot be in the future";
             public const string ContactManagedByAccount = "This patient has an account; only the patient can change the phone number or email in the app";
+        }
+        // Family members a patient account books for (shown as is on the "Người thân" page)
+        public static class DependentMessage
+        {
+            public const string NotFound = "Không tìm thấy hồ sơ người thân.";
+            public const string FullNameRequired = "Vui lòng nhập họ và tên.";
+            public const string FullNameTooLong = "Họ và tên tối đa 100 ký tự.";
+            public const string DateOfBirthRequired = "Vui lòng nhập ngày sinh.";
+            public const string DateOfBirthInFuture = "Ngày sinh không được sau ngày hôm nay.";
+            public const string GenderRequired = "Vui lòng chọn giới tính.";
+            public const string RelationshipInvalid = "Vui lòng chọn quan hệ với người thân.";
+            public const string TooMany = "Mỗi tài khoản chỉ thêm được tối đa 10 người thân.";
+            public const string HasOpenAppointment = "Người thân còn lịch hẹn chưa hoàn tất nên chưa xoá được.";
+            public const string Created = "Đã thêm người thân.";
+            public const string Updated = "Đã cập nhật thông tin người thân.";
+            public const string Deleted = "Đã xoá hồ sơ người thân.";
         }
         public static class DoctorScheduleMessage
         {

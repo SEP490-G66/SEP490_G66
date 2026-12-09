@@ -47,6 +47,14 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.UserId == userId && x.DeletedAt == null);
         }
 
+        public async Task<Patient?> GetAccessiblePatientAsync(string userId, int? patientId)
+        {
+            return await _context.Patients
+                .FirstOrDefaultAsync(x => x.DeletedAt == null && (patientId == null
+                    ? x.UserId == userId
+                    : x.Id == patientId && (x.UserId == userId || x.ManagedByUserId == userId)));
+        }
+
         // A transaction the database gave up because another one, doing the same thing, was in its way
         private const int DeadlockErrorNumber = 1205;
         // Several doctors free at the same time means several bookings may race for one start time; each deadlock victim
@@ -133,7 +141,7 @@ namespace OZE.Persistence.Repositories
         {
             return await _context.Appointments
                 .AsNoTracking()
-                .Include(x => x.Patient)
+                .Include(x => x.Patient).ThenInclude(p => p!.ManagedBy).ThenInclude(u => u!.Patient)
                 .Include(x => x.Doctor)
                 .Where(x => x.Status == AppointmentConstants.PendingStatus && x.AppointmentDate >= fromDate)
                 .ToListAsync(cancellationToken);
@@ -291,7 +299,7 @@ namespace OZE.Persistence.Repositories
         public async Task<Appointment?> GetByIdWithDetailsAsync(long id, CancellationToken cancellationToken = default)
         {
             return await _context.Appointments
-                .Include(x => x.Patient)
+                .Include(x => x.Patient).ThenInclude(p => p!.ManagedBy).ThenInclude(u => u!.Patient)
                 .Include(x => x.Doctor)
                 .Include(x => x.Examination)
                     .ThenInclude(x => x!.FollowUpAppointment)
@@ -311,7 +319,7 @@ namespace OZE.Persistence.Repositories
         public async Task<Appointment?> GetByIdWithExaminationAsync(long id, CancellationToken cancellationToken = default)
         {
             return await _context.Appointments
-                .Include(x => x.Patient)
+                .Include(x => x.Patient).ThenInclude(p => p!.ManagedBy).ThenInclude(u => u!.Patient)
                 .Include(x => x.Doctor)
                 .Include(x => x.Examination)
                     .ThenInclude(x => x!.FollowUpAppointment)
@@ -355,6 +363,11 @@ namespace OZE.Persistence.Repositories
                     && x.Status == AppointmentConstants.InServiceStatus);
         }
 
+        public Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId) =>
+            _context.Appointments
+                .Where(x => x.PatientId == fromPatientId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.PatientId, toPatientId));
+
         public async Task<bool> HasUnfinishedAppointmentAsync(int patientId, long? excludeAppointmentId = null)
         {
             // An appointment of a day that has passed is not counted: the patient did not come and nobody closed it,
@@ -388,6 +401,21 @@ namespace OZE.Persistence.Repositories
                 && x.Status != AppointmentConstants.CompletedStatus
                 && x.TimeSlotStart != null && x.TimeSlotEnd != null
                 && x.TimeSlotStart < end && start < x.TimeSlotEnd);
+        }
+
+        public Task<List<long>> GetOpenAppointmentIdsUntilAsync(DateOnly lastDate, CancellationToken cancellationToken = default)
+        {
+            return _context.Appointments
+                .AsNoTracking()
+                .Where(x => x.AppointmentDate <= lastDate
+                    && (x.Status == AppointmentConstants.PendingStatus
+                        || x.Status == AppointmentConstants.ConfirmedStatus
+                        || x.Status == AppointmentConstants.CheckedInStatus)
+                    && x.Examination == null)
+                .OrderBy(x => x.AppointmentDate)
+                .ThenBy(x => x.Id)
+                .Select(x => x.Id)
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<List<Appointment>> CancelUnconfirmedAsync(DateTime cutoff, string reason, CancellationToken cancellationToken = default)
@@ -446,7 +474,7 @@ namespace OZE.Persistence.Repositories
         {
             var query = _context.Appointments
                 .AsNoTracking()
-                .Include(x => x.Patient)
+                .Include(x => x.Patient).ThenInclude(p => p!.ManagedBy).ThenInclude(u => u!.Patient)
                 .Include(x => x.Doctor)
                 .Include(x => x.Examination)
                     .ThenInclude(x => x!.FollowUpAppointment)

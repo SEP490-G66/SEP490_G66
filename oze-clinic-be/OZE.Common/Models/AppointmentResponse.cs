@@ -18,6 +18,9 @@ namespace OZE.Common.Models
         public string? PatientEmail { get; set; }
         // Booked without an account: the record is provisional until check-in
         public bool PatientProvisional { get; set; }
+
+        // A family member booked by an account holder: the holder's name (the phone and email above are then the holder's)
+        public string? ManagedByName { get; set; }
         public int? DoctorId { get; set; }
         public string? DoctorName { get; set; }
         // The kind of room the services need (RoomTypeConstants); only a doctor with a shift in such a room can take the patient
@@ -40,6 +43,8 @@ namespace OZE.Common.Models
         public int? QueueNumber { get; set; }
         // Checked in for a treatment session not paid yet: the patient pays at the desk before entering the queue
         public bool AwaitingPayment { get; set; }
+        // What the patient pays at the desk first: EXAM_FEE or SESSION (CashierConstants.UrgentReason)
+        public string? AwaitingPaymentFor { get; set; }
         public string? CancellationReason { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

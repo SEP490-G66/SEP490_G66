@@ -129,6 +129,8 @@ namespace OZE.Common.Models
         // Clinic local time, yyyy-MM-ddTHH:mm
         public string StartAt { get; set; } = string.Empty;
         public long? InvoiceId { get; set; }
+        // Imaging was ordered in the visit (a visit still going on without it waits for the exam fee)
+        public bool HasImaging { get; set; }
         // What the visit costs: final amount of its invoice, or the sum of its services when it has none yet
         public decimal Amount { get; set; }
         public List<CashierVisitServiceData> Services { get; set; } = new();
