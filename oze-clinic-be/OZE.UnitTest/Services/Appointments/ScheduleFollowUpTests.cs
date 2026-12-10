@@ -53,14 +53,14 @@ namespace OZE.UnitTest.Services.Appointments
             createdAppointment!.ParentAppointmentId.Should().Be(OriginalAppointmentId);
             createdAppointment.AppointmentDate.Should().Be(followUpDate);
             createdAppointment.TimeSlotStart.Should().Be(slotStart);
-            createdAppointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            createdAppointment.Status.Should().Be(AppointmentConstants.PendingStatus);
 
             original.Examination!.FollowUpAppointmentId.Should().Be(500);
             original.Examination.FollowUpDate.Should().Be(followUpDate);
             original.Examination.FollowUpNotes.Should().Be("Tái khám theo hẹn");
 
             _notificationsMock.Verify(n => n.NotifyPatientAsync(original.PatientId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.FollowUpScheduledTitle && c.ReferenceId == "500"),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.FollowUpPendingTitle && c.ReferenceId == "500"),
                 It.IsAny<CancellationToken>()), Times.Once);
 
             _auditLogMock.Verify(a => a.LogAsync(

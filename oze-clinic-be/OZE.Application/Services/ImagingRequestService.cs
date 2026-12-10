@@ -17,7 +17,7 @@ namespace OZE.Application.Services
         private readonly INotificationService? _notifications;
         private readonly ICashierService? _cashier;
 
-        // cashier puts the price of an order on the visit invoice; the order reaches the technicians once it is paid
+        // cashier puts the price of an order on the visit invoice (paid after the visit)
         public ImagingRequestService(
             IImagingRequestRepository imagingRequestRepository,
             IStaffRepository staffRepository,
@@ -73,8 +73,6 @@ namespace OZE.Application.Services
                 imageCount >= ImagingCaptureConstants.MinImageCount && imageCount <= ImagingCaptureConstants.MaxImageCount,
                 ErrorConstants.ImagingCaptureMessage.ImageCountInvalid);
 
-            // A priced order waits for the patient to pay at the desk before the technicians get it (BR: trả tiền chụp trước)
-            var awaitingPayment = _cashier != null && service.ReferencePrice > 0;
             var now = ClinicClock.UtcNow;
             var imagingRequest = new ImagingRequest
             {
@@ -85,29 +83,26 @@ namespace OZE.Application.Services
                 TargetArea = targetArea,
                 ClinicalIndication = clinicalIndication,
                 RequiredImageCount = imageCount,
-                RequestStatus = awaitingPayment ? ImagingRequestConstants.AwaitingPayment : ImagingRequestConstants.Pending,
+                RequestStatus = ImagingRequestConstants.Pending,
                 CreatedAt = now
             };
 
             await _imagingRequestRepository.AddAsync(imagingRequest, cancellationToken);
 
-            // The price goes on the visit invoice (one invoice per visit, all the films of the order on it); the cashier
-            // sends the order to the technicians and the patient to the imaging queue once it is paid
-            if (awaitingPayment)
+            // Every film the doctor orders is charged: its price goes on the visit invoice (one invoice per visit), paid after
+            // the visit. A retake of the same order is free (it is not a new order).
+            if (_cashier != null && service.ReferencePrice > 0)
             {
-                await _cashier!.AddImagingChargeAsync(imagingRequest.Id, userId, cancellationToken);
-                await _cashier.NotifyPatientAtDeskAsync(examination.PatientId, cancellationToken);
-            }
-            else
-            {
-                // BR-IMG-02: every active technician is told there is a film to take
-                await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
-                    new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
-                        string.Format(NotificationConstants.Text.NewImagingRequestMessage, canonicalType, examination.Patient?.FullName?.Trim() ?? string.Empty),
-                        NotificationConstants.Reference.ImagingRequest, imagingRequest.Id.ToString()), cancellationToken: cancellationToken));
+                await _cashier.AddImagingChargeAsync(imagingRequest.Id, userId, cancellationToken);
             }
 
-            // Unblock doctor so doctor can examine other waiting patients while this patient pays and goes to the imaging room
+            // BR-IMG-02: every active technician is told there is a film to take
+            await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
+                new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
+                    string.Format(NotificationConstants.Text.NewImagingRequestMessage, canonicalType, examination.Patient?.FullName?.Trim() ?? string.Empty),
+                    NotificationConstants.Reference.ImagingRequest, imagingRequest.Id.ToString()), cancellationToken: cancellationToken));
+
+            // Unblock doctor so doctor can examine other waiting patients while this patient goes to the imaging room
             if (examination.Appointment != null)
             {
                 examination.Appointment.Status = AppointmentConstants.CheckedInStatus;
@@ -123,7 +118,7 @@ namespace OZE.Application.Services
                 await _queueService.UpdateStatusAsync(examination.AppointmentId, QueueConstants.ExaminationType, QueueConstants.Waiting, cancellationToken);
             }
 
-            if (!awaitingPayment && _queueService != null && examination.Appointment != null)
+            if (_queueService != null && examination.Appointment != null)
             {
                 await _queueService.EnqueueAsync(
                     examination.AppointmentId,
@@ -217,8 +212,8 @@ namespace OZE.Application.Services
                 throw new NotFoundException(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
             }
 
-            // Not paid yet: its charge leaves the visit invoice (refused once money was taken for it: refund flow)
-            if (wasAwaitingPayment && _cashier != null)
+            // Not paid yet: its charge leaves the visit invoice. Already paid: the line stays and the desk refunds it.
+            if (_cashier != null)
             {
                 await _cashier.RemoveImagingChargeAsync(found.Id, cancellationToken);
             }
@@ -395,7 +390,7 @@ namespace OZE.Application.Services
             var isWaiting = appointment.Status == AppointmentConstants.CheckedInStatus;
             if (isWaiting)
             {
-                appointment.Priority = PriorityConstants.Urgent;
+                appointment.Priority = Math.Max(appointment.Priority, PriorityConstants.High);
                 appointment.UpdatedAt = now;
                 if (_appointmentRepository != null)
                 {
@@ -417,7 +412,7 @@ namespace OZE.Application.Services
                 if (isWaiting)
                 {
                     await _queueService.UpdateStatusAsync(appointment.Id, QueueConstants.ExaminationType, QueueConstants.Waiting, cancellationToken);
-                    await _queueService.UpdatePriorityAsync(appointment.Id, QueueConstants.ExaminationType, PriorityConstants.Urgent, cancellationToken);
+                    await _queueService.UpdatePriorityAsync(appointment.Id, QueueConstants.ExaminationType, appointment.Priority, cancellationToken);
                 }
             }
 

@@ -1,4 +1,4 @@
-import { BOOKING_IDS, NOON, slotId, slotRange } from "@/utils/booking";
+import { BOOKING_IDS, NOON, freeSlotCount, slotId, slotRange } from "@/utils/booking";
 import { cx } from "@/utils/cx";
 import { formatTime } from "@/utils/format";
 import { BOOKING_TEXT } from "@/utils/messages";
@@ -15,7 +15,7 @@ const SESSIONS = [
 const Session = ({ label, slots, selected, describedBy, onSelect }) => (
     <>
         <p className="mt-4 mb-2 text-label text-body">
-            {label} <span className="font-normal text-muted">{BOOKING_TEXT.SESSION_COUNT(slots.length)}</span>
+            {label} <span className="font-normal text-muted">{BOOKING_TEXT.SESSION_COUNT(freeSlotCount(slots))}</span>
         </p>
         {slots.length ? (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-6">
@@ -30,17 +30,18 @@ const Session = ({ label, slots, selected, describedBy, onSelect }) => (
                                 className="peer absolute inset-0 m-0 cursor-pointer opacity-0"
                                 checked={checked}
                                 aria-describedby={describedBy}
-                                aria-label={BOOKING_TEXT.SLOT_ARIA(formatTime(slot.slotStart), formatTime(slot.slotEnd))}
+                                aria-label={BOOKING_TEXT.SLOT_ARIA(formatTime(slot.slotStart), formatTime(slot.slotEnd), freeSlotCount([slot]))}
                                 onChange={() => onSelect(slot.slotStart)}
                             />
                             <span
                                 className={cx(
-                                    "num flex min-h-control items-center justify-center rounded-md border px-1 py-2 text-center text-body-sm whitespace-nowrap peer-focus-visible:shadow-focus",
+                                    "num flex min-h-control flex-col items-center justify-center rounded-md border px-1 py-2 text-center text-body-sm whitespace-nowrap peer-focus-visible:shadow-focus",
                                     checked ? "border-primary bg-primary font-semibold text-on-primary" : "border-border-strong bg-canvas font-medium text-ink"
                                 )}
                                 aria-hidden="true"
                             >
                                 {slotRange(slot.slotStart, slot.slotEnd)}
+                                <span className={cx("text-caption font-normal", checked ? "text-on-primary" : "text-muted")}>{BOOKING_TEXT.SLOT_FREE(freeSlotCount([slot]))}</span>
                             </span>
                         </label>
                     );

@@ -35,7 +35,7 @@ namespace OZE.UnitTest.Services.Prepayment
         }
 
         private void Paid(long stageId, bool paid) =>
-            _cashier.Setup(c => c.IsSessionPaidAsync(3, PlanId, stageId, It.IsAny<CancellationToken>())).ReturnsAsync(paid);
+            _cashier.Setup(c => c.CanDoSessionAsync(3, PlanId, stageId, It.IsAny<CancellationToken>())).ReturnsAsync(paid);
 
         [Fact]
         public async Task StartStageAsync_ShouldRefuse_WhenTheSessionIsNotPaid()

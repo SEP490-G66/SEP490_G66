@@ -45,11 +45,9 @@ namespace OZE.Common.Constants
         // Why a patient is on top of Thanh toán (Cần thu ngay), most pressing first
         public static class UrgentReason
         {
-            // Imaging ordered in a visit still going on: the film waits for the money
-            public const string Imaging = "IMAGING";
-            // Checked in for an exam: the patient enters the doctor's queue once the exam fee is paid
-            public const string ExamFee = "EXAM_FEE";
-            // A treatment session checked in or chosen today: it starts once paid
+            // The first session of a plan checked in today: it starts once the deposit is paid
+            public const string Deposit = "DEPOSIT";
+            // A session paid stage by stage, checked in or chosen today: it starts once paid
             public const string Session = "SESSION";
             // A visit or session finished today with money left
             public const string Finished = "FINISHED";

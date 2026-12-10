@@ -156,6 +156,10 @@ namespace OZE.Persistence.Repositories
                 .OrderBy(s => s.StageNumber)
                 .ToList();
             var deposit = DepositPolicyCalculator.Of(stages, services);
+            // A plan with a service that needs a deposit is paid that way, with the deposit its services ask for, unless an
+            // option was chosen for it before
+            var option = plan.PaymentOption
+                ?? (deposit.Policy == DepositPolicyConstants.Required && deposit.Amount > 0 ? CashierConstants.Option.Deposit : null);
 
             return new CashierPlanData
             {
@@ -164,11 +168,13 @@ namespace OZE.Persistence.Repositories
                 Name = string.IsNullOrWhiteSpace(plan.PlanName) ? $"Kế hoạch điều trị #{plan.Id}" : plan.PlanName.Trim(),
                 Status = plan.Status,
                 PlanPrice = stages.Count > 0 ? stages.Sum(s => s.EstimatedCost) : plan.EstimatedTotalCost,
-                Option = plan.PaymentOption,
+                Option = option,
                 DepositRate = plan.PaymentOption == CashierConstants.Option.Deposit && plan.DepositRate.HasValue
                     ? plan.DepositRate.Value / 100m
                     : null,
-                DepositAmount = plan.PaymentOption == CashierConstants.Option.Deposit ? plan.DepositAmount : null,
+                DepositAmount = plan.PaymentOption == CashierConstants.Option.Deposit ? plan.DepositAmount
+                    : option == CashierConstants.Option.Deposit ? deposit.Amount
+                    : null,
                 DepositPolicy = deposit.Policy,
                 SuggestedDeposit = deposit.Amount,
                 DepositPurpose = deposit.Purpose,
@@ -185,7 +191,8 @@ namespace OZE.Persistence.Repositories
                     Date = s.ActualDate ?? s.ScheduledDate,
                     PlanAmount = s.EstimatedCost,
                     ExtraAmount = CashierCalculator.ExtraOf(s),
-                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
+                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed,
+                    PrepayRequired = DepositPolicyCalculator.PolicyOf(s, services) == DepositPolicyConstants.Staged
                 }).ToList()
             };
         }
@@ -545,35 +552,6 @@ namespace OZE.Persistence.Repositories
                 .AsSplitQuery()
                 .FirstOrDefaultAsync(it => it.ImagingRequestId == imagingRequestId
                     && it.Invoice.PaymentStatus != InvoiceConstants.Cancelled, cancellationToken);
-        }
-
-        public Task<List<ImagingRequest>> GetTrackedAwaitingImagingAsync(int patientId, CancellationToken cancellationToken = default)
-        {
-            return _context.ImagingRequests
-                .Include(r => r.Examination)
-                    .ThenInclude(e => e.Appointment)
-                .Include(r => r.Examination)
-                    .ThenInclude(e => e.Patient)
-                .Where(r => r.Examination.PatientId == patientId && r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
-                .OrderBy(r => r.CreatedAt)
-                .ThenBy(r => r.Id)
-                .ToListAsync(cancellationToken);
-        }
-
-        public Task<List<long>> GetExamFeesWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)
-        {
-            return _context.Appointments
-                .AsNoTracking()
-                .Where(a => a.PatientId == patientId
-                    && a.AppointmentDate == date
-                    // Arrived and paying before check-in (or checked in before this rule)
-                    && (a.Status == AppointmentConstants.CheckedInStatus || (a.Status == AppointmentConstants.ConfirmedStatus && a.CheckInAt != null))
-                    && a.TreatmentPlanStageId == null
-                    && !a.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType)
-                    && _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
-                        && i.PaymentStatus != InvoiceConstants.Cancelled && i.Notes == CashierConstants.ExamFeeInvoiceNote))
-                .Select(a => a.Id)
-                .ToListAsync(cancellationToken);
         }
 
         public Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)

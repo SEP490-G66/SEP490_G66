@@ -55,9 +55,9 @@ namespace OZE.Common.Constants
             public const string TransferCheckTitle = "Chuyển khoản cần kiểm tra";
             public const string TransferAmountMismatchMessage = "Phiếu {0}: tiền về {1}, khác số tiền trên phiếu {2}. Phiếu vẫn chờ xác nhận.";
             public const string TransferNotPendingMessage = "Phiếu {0}: nhận thêm {1} qua chuyển khoản nhưng phiếu không còn chờ xác nhận.";
-            public const string FollowUpScheduledTitle = "Lịch hẹn tái khám";
-            public const string FollowUpScheduledMessage = "Bạn có lịch hẹn tái khám lúc {0} ngày {1}.";
             public const string FollowUpProposedTitle = "Bác sĩ hẹn tái khám";
+            public const string FollowUpPendingTitle = "Lịch tái khám đang chờ xác nhận";
+            public const string FollowUpPendingMessage = "Phòng khám đã xếp lịch tái khám cho bạn lúc {0} ngày {1}. Lễ tân sẽ liên hệ để xác nhận lịch.";
             public const string FollowUpProposedMessage = "Bác sĩ đã hẹn bạn tái khám lúc {0} ngày {1}. Phòng khám sẽ liên hệ để xác nhận lịch.";
             public const string FollowUpReminderTitle = "Nhắc lịch tái khám";
             public const string YourTurnTitle = "Đến lượt bạn";

@@ -40,7 +40,7 @@ const ageOf = (birthDate) => {
     return age;
 };
 
-// API review → the page's review: { id, code, type, time, orderedAt, capturedAt, technician, status, retakeReason, patient, images }.
+// API review → the page's review: { id, code, type, time, orderedAt, capturedAt, technician, status, retakeReason, doctorNote, patient, images }.
 // images keep fileUrl; loadReviewPictures adds the url.
 const toReview = (item) => ({
     id: item.id,
@@ -53,6 +53,7 @@ const toReview = (item) => ({
     technician: item.technicianName,
     status: String(item.status ?? "").toLowerCase(),
     retakeReason: item.retakeReason,
+    doctorNote: item.doctorNote,
     clinicalIndication: item.clinicalIndication,
     patient: {
         name: item.patient?.name ?? "",
@@ -73,8 +74,9 @@ export const getImagingReviews = async () => {
 // The pictures of one review, fetched with the sign-in token (see imagingPictures).
 export const loadReviewPictures = (review) => loadPictures(review.images);
 
-export const approveImagingReview = async (id) => {
-    const response = translate(await call(() => api.post(`/api/imaging-requests/${id}/approve`)));
+// The doctor keeps the pictures, with a note on what they show (may be empty).
+export const approveImagingReview = async (id, note = "") => {
+    const response = translate(await call(() => api.post(`/api/imaging-requests/${id}/approve`, { note: note || null })));
     return response.success ? { ...response, data: toReview(response.data) } : response;
 };
 

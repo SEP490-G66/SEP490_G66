@@ -338,7 +338,7 @@ namespace OZE.Application.Services
         {
             var lines = stage.Procedures
                 .OrderBy(p => p.SortOrder)
-                .Select(p => $"• {p.Name} — {p.Quantity} {p.Unit.ToLowerInvariant()} × {Money(p.UnitPrice)} ₫ = {Money(p.Amount)} ₫")
+                .Select(p => $"• {p.Name} — {p.Quantity} {p.Unit.ToLowerInvariant()}")
                 .ToList();
             if (!string.IsNullOrWhiteSpace(stage.Result)) lines.Add($"Kết quả: {stage.Result}");
             if (!string.IsNullOrWhiteSpace(stage.Notes)) lines.Add(stage.Notes);

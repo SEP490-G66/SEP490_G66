@@ -399,15 +399,50 @@ namespace OZE.Application.Services
             bool canViewAll,
             CancellationToken cancellationToken = default)
         {
-            var plan = await LoadForStatusChangeAsync(treatmentPlanId, userId, canViewAll, cancellationToken);
-            return await ApproveLoadedAsync(plan, cancellationToken);
+            return await ApproveAsync(treatmentPlanId, null, userId, canViewAll, cancellationToken);
         }
 
-        private async Task<TreatmentPlanProgressResponse> ApproveLoadedAsync(TreatmentPlan plan, CancellationToken cancellationToken)
+        // The doctor ticks the services the patient agreed to; the sessions not ticked are cancelled and leave the bill
+        public async Task<TreatmentPlanProgressResponse> ApproveAsync(
+            long treatmentPlanId,
+            ApproveTreatmentPlanRequest? request,
+            string userId,
+            bool canViewAll,
+            CancellationToken cancellationToken = default)
+        {
+            var plan = await LoadForStatusChangeAsync(treatmentPlanId, userId, canViewAll, cancellationToken);
+            return await ApproveLoadedAsync(plan, request?.AcceptedStageIds, cancellationToken);
+        }
+
+        private async Task<TreatmentPlanProgressResponse> ApproveLoadedAsync(
+            TreatmentPlan plan,
+            IReadOnlyCollection<long>? acceptedStageIds,
+            CancellationToken cancellationToken)
         {
             ConditionGuard.Ensure(plan.Status == TreatmentPlanConstants.Proposed, ErrorConstants.TreatmentPlanMessage.OnlyProposedCanBeApproved);
 
             var now = ClinicClock.UtcNow;
+            if (acceptedStageIds != null && acceptedStageIds.Count > 0)
+            {
+                var open = plan.Stages.Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled).ToList();
+                ConditionGuard.Ensure(
+                    acceptedStageIds.All(id => open.Any(s => s.Id == id)),
+                    ErrorConstants.TreatmentPlanMessage.AcceptedStageNotInPlan);
+                foreach (var stage in open.Where(s => !acceptedStageIds.Contains(s.Id)))
+                {
+                    stage.StageStatus = TreatmentPlanConstants.StageStatus.Cancelled;
+                    stage.Notes = TreatmentPlanConstants.DeclinedByPatientNote;
+                    stage.UpdatedAt = now;
+                }
+                plan.EstimatedTotalCost = plan.Stages
+                    .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
+                    .Sum(s => s.EstimatedCost);
+            }
+            else
+            {
+                ConditionGuard.Ensure(acceptedStageIds == null, ErrorConstants.TreatmentPlanMessage.NoStageAccepted);
+            }
+
             plan.Status = TreatmentPlanConstants.Approved;
             plan.ApprovedAt = now;
             plan.UpdatedAt = now;
@@ -698,7 +733,8 @@ namespace OZE.Application.Services
             return ToProgressResponse(plan);
         }
 
-        // Each session is paid before it is done (its estimate; what it costs over that is paid after)
+        // A session waits for money only when its service asks for it first: the deposit before the first session, or the
+        // session itself for a service paid stage by stage. Everything else is paid after it is done.
         private async Task EnsurePaidAsync(TreatmentPlan plan, TreatmentPlanStage stage, CancellationToken cancellationToken)
         {
             if (_cashier == null)
@@ -706,7 +742,7 @@ namespace OZE.Application.Services
                 return;
             }
 
-            var paid = await _cashier.IsSessionPaidAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
+            var paid = await _cashier.CanDoSessionAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
             ConditionGuard.Ensure(paid, ErrorConstants.TreatmentPlanMessage.SessionNotPaid);
         }
 
@@ -753,7 +789,7 @@ namespace OZE.Application.Services
             stage.AppointmentId = examination!.AppointmentId;
             stage.UpdatedAt = now;
 
-            var paid = _cashier == null || await _cashier.IsSessionPaidAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
+            var paid = _cashier == null || await _cashier.CanDoSessionAsync(plan.PatientId, plan.Id, stage.Id, cancellationToken);
             if (!paid)
             {
                 // Sent to the desk; back in the queue once paid, as a session visit (no priority)
@@ -803,8 +839,8 @@ namespace OZE.Application.Services
             var notes = request.Notes == null ? stage.Notes : (string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim());
             var result = ResultOf(request.Result, stage.Result);
             var procedures = ProceduresOf(request.Procedures);
-            // The procedures make the actual cost: what the doctor did, not what was planned
-            var actualCost = procedures != null ? procedures.Sum(p => p.Amount) : request.ActualCost ?? stage.ActualCost;
+            // The procedures record what was done; the money stays what the agreed service costs
+            var actualCost = request.ActualCost ?? stage.ActualCost;
 
             if (request.ActualCost.HasValue)
             {
@@ -815,11 +851,9 @@ namespace OZE.Application.Services
 
             if (actualCost.HasValue)
             {
-                // The procedures say why the cost differs from the plan; without them a note has to
                 var costDiffers = actualCost.Value != stage.EstimatedCost;
-                var explained = notes != null || (procedures ?? stage.Procedures.ToList()).Count > 0;
                 ConditionGuard.ThrowIf(
-                    costDiffers && !explained,
+                    costDiffers && notes == null,
                     ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
             }
 
@@ -849,7 +883,7 @@ namespace OZE.Application.Services
             return result;
         }
 
-        // The procedures sent, checked, with their amounts; null when none were sent (the stage keeps its own)
+        // The procedures sent, checked; null when none were sent (the stage keeps its own)
         private static List<TreatmentStageProcedure>? ProceduresOf(List<TreatmentProcedureRequest>? requests)
         {
             if (requests == null) return null;
@@ -859,17 +893,14 @@ namespace OZE.Application.Services
                 var unit = request.Unit?.Trim() ?? string.Empty;
                 var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
                     && TreatmentPlanConstants.ProcedureUnits.Contains(unit)
-                    && request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity
-                    && request.UnitPrice >= 0;
+                    && request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity;
                 ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
                 return new TreatmentStageProcedure
                 {
                     SortOrder = index + 1,
                     Name = name,
                     Unit = unit,
-                    Quantity = request.Quantity,
-                    UnitPrice = request.UnitPrice,
-                    Amount = request.Quantity * request.UnitPrice
+                    Quantity = request.Quantity
                 };
             }).ToList();
         }
@@ -941,13 +972,10 @@ namespace OZE.Application.Services
             }
             var result = ResultOf(request?.Result, stage.Result);
             var procedures = ProceduresOf(request?.Procedures);
-            if (procedures != null) actualCost = procedures.Sum(p => p.Amount);
 
-            // The procedures say why the cost differs from the plan; without them a note has to
             var costDiffers = actualCost.HasValue && actualCost.Value != stage.EstimatedCost;
-            var explained = !string.IsNullOrWhiteSpace(notes) || (procedures ?? stage.Procedures.ToList()).Count > 0;
             ConditionGuard.ThrowIf(
-                costDiffers && !explained,
+                costDiffers && string.IsNullOrWhiteSpace(notes),
                 ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
 
             var now = ClinicClock.UtcNow;
@@ -1220,7 +1248,7 @@ namespace OZE.Application.Services
                 Result = stage.Result,
                 Procedures = stage.Procedures
                     .OrderBy(p => p.SortOrder)
-                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity, UnitPrice = p.UnitPrice, Amount = p.Amount })
+                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity })
                     .ToList(),
                 CompletedAt = stage.CompletedAt,
                 AppointmentId = stage.AppointmentId

@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import BookingDayStrip from "@/components/booking/BookingDayStrip";
 import BookingSlotGrid from "@/components/booking/BookingSlotGrid";
 import { getAvailableSlots, getDoctorsOnDuty } from "@/services/receptionService";
-import { DAYS_PER_WEEK, addDaysToDate, dayText, getRange, slotRange, weekRangeText, weekStartOf } from "@/utils/booking";
+import { DAYS_PER_WEEK, addDaysToDate, dayText, freeSlotCount, getRange, slotRange, weekRangeText, weekStartOf } from "@/utils/booking";
 import { SLOT_PICKER_TEXT as TEXT } from "@/utils/messages";
 
 const READ = { skipErrorPage: true };
@@ -110,7 +110,7 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
         if (date > maxDate) return { kind: "closed", text: TEXT.DAY_CLOSED };
         const status = days[date];
         if (!status) return { kind: "unknown", text: "" };
-        if (status.kind === "free") return { kind: "free", text: TEXT.DAY_FREE(status.slots.length) };
+        if (status.kind === "free") return { kind: "free", text: TEXT.DAY_FREE(freeSlotCount(status.slots)) };
         if (status.kind === "full") return { kind: "full", text: TEXT.DAY_FULL };
         if (status.kind === "off") return { kind: "off", text: TEXT.DAY_OFF };
         if (status.kind === "closed") return { kind: "closed", text: TEXT.DAY_CLOSED };

@@ -90,7 +90,14 @@ const EXAM_TABS = {
         />
     ),
     [STEP.PRESCRIPTION]: ({ item, record, busy, handlers, draft }) => (
-        <PrescriptionTab queueId={item.id} record={record} busy={busy} onPrescriptionChange={handlers.onPrescriptionChange} draft={draft} />
+        <PrescriptionTab
+            queueId={item.id}
+            record={record}
+            busy={busy}
+            onPrescriptionChange={handlers.onPrescriptionChange}
+            onFollowUpChange={(followUp) => handlers.onTreatmentChange({ ...record.treatment, followUp })}
+            draft={draft}
+        />
     ),
 };
 

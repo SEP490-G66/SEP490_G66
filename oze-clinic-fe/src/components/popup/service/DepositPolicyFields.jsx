@@ -1,20 +1,21 @@
 import FormField from "@/components/ui/FormField";
 import { cx } from "@/utils/cx";
-import { DEPOSIT_POLICY, POLICY_OPTIONS, toPercent } from "@/utils/depositPolicy";
+import { DEPOSIT_POLICY, POLICY_OPTIONS, hasPercent, toPercent } from "@/utils/depositPolicy";
 
 const PURPOSE_MAX = 500;
 
 const priceFormatter = new Intl.NumberFormat("vi-VN");
 
-// "Chính sách đặt cọc" block of the service and service type forms. price: the reference price in đồng (or null).
+// "Kiểu thu tiền" block of the service and service type forms. price: the reference price in đồng (or null).
 const DepositPolicyFields = ({ idPrefix, form, errors, price, onChange }) => {
-    const hasDeposit = form.depositPolicy !== DEPOSIT_POLICY.NONE;
+    const hasNote = form.depositPolicy !== DEPOSIT_POLICY.NONE;
+    const hasDeposit = hasPercent(form.depositPolicy);
     const percent = Number(form.depositPercent);
     const amount = hasDeposit && price != null && percent > 0 ? Math.round((price * percent) / 100) : null;
 
     return (
         <fieldset className="flex flex-col gap-3 border-t border-border pt-4">
-            <legend className="font-heading text-title text-ink">Chính sách đặt cọc</legend>
+            <legend className="font-heading text-title text-ink">Kiểu thu tiền</legend>
             <div className="flex flex-col gap-2">
                 {POLICY_OPTIONS.map((option) => (
                     <label key={option.value} className="flex cursor-pointer flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -49,7 +50,11 @@ const DepositPolicyFields = ({ idPrefix, form, errors, price, onChange }) => {
                             Tiền cọc: <span className="num font-semibold text-ink">{priceFormatter.format(amount)} ₫</span>
                         </p>
                     )}
-                    <FormField id={`${idPrefix}-depositPurpose`} label="Mục đích đặt cọc">
+                </>
+            )}
+            {hasNote && (
+                <>
+                    <FormField id={`${idPrefix}-depositPurpose`} label="Thu khi nào">
                         <textarea
                             id={`${idPrefix}-depositPurpose`}
                             name="depositPurpose"

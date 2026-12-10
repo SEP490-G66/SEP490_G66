@@ -168,24 +168,20 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
     return errors;
 };
 
-// "400.000" -> 400000; empty -> null. For the money inputs (plan session cost, treatment item price).
+// "400.000" -> 400000; empty -> null. For the money inputs (plan session cost).
 export const parseMoney = (text) => {
     const digits = String(text ?? "").replace(/\D/g, "");
     return digits ? Number(digits) : null;
 };
 
 // ---------- Step 4: treatment ----------
-// A procedure done today (TreatmentStageProcedures): { id, name, unit (PROCEDURE_UNITS), quantity, unitPrice (VND), createdAt (ISO) }.
-// The doctor types it; it is not picked from the service catalog. Its amount is quantity × unitPrice.
+// A procedure done today (TreatmentStageProcedures): { id, name, unit (PROCEDURE_UNITS), quantity, createdAt (ISO) }.
+// The doctor types it; it is not picked from the service catalog. It records what was done, not money: the session costs
+// what its service costs in the plan.
 
 // Units a procedure is counted in (the backend accepts only these: TreatmentPlanConstants.ProcedureUnits)
 export const PROCEDURE_UNITS = ["Răng", "Hàm", "Lần", "Buổi", "Gói", "Trụ", "Phim", "Bộ", "Ống", "Cái"];
 export const PROCEDURE_LIMITS = { name: 300, quantity: 1000, result: 2000 };
-
-export const procedureAmount = (item) => (Number.isFinite(item.quantity) && Number.isFinite(item.unitPrice) ? item.quantity * item.unitPrice : 0);
-
-// "Chi phí thực tế" of the session: the sum of its procedures' amounts
-export const proceduresTotal = (items) => items.reduce((total, item) => total + procedureAmount(item), 0);
 
 // Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number
 // (1-based in its service), sessionCount (of its service), service }.

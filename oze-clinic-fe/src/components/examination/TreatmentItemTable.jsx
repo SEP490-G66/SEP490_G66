@@ -1,13 +1,10 @@
 import { Plus } from "lucide-react";
-import { procedureAmount, proceduresTotal } from "@/utils/examination";
 import { formatNumber } from "@/utils/format";
 import ClinicalExamSection from "./ClinicalExamSection";
 import RowActions from "./RowActions";
 
-const money = (amount) => `${formatNumber(amount)} ₫`;
-
-// "Thủ thuật đã thực hiện": what was done in this session, as on the clinic's treatment sheet: procedure, unit, quantity,
-// unit price, amount, then the total (the session's actual cost). items: see utils/examination (procedures).
+// "Thủ thuật đã thực hiện": what was done in this session, as on the clinic's treatment sheet: procedure, unit, quantity.
+// No price: the session costs what its service costs in the plan. items: see utils/examination (procedures).
 // onAdd / onEdit(item) / onRemove(item) open the dialogs (owned by the parent); without them the table is read-only.
 // error: shown under the table (e.g. no procedure when the session is completed).
 const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
@@ -29,7 +26,7 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
             className="overflow-hidden"
         >
             {items.length === 0 ? (
-                <p className="px-5 py-6 text-center text-muted">Chưa có thủ thuật nào. Thêm những gì đã làm trong buổi để tính chi phí thực tế.</p>
+                <p className="px-5 py-6 text-center text-muted">Chưa có thủ thuật nào. Thêm những gì đã làm trong buổi điều trị.</p>
             ) : (
                 <div className="table-wrap rounded-none border-0">
                     <table className="table table-stack-sm [&_td]:px-4 [&_th]:px-4">
@@ -41,12 +38,6 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                                 </th>
                                 <th scope="col" className="w-16 text-right">
                                     SL
-                                </th>
-                                <th scope="col" className="w-32 text-right">
-                                    Đơn giá
-                                </th>
-                                <th scope="col" className="w-32 text-right">
-                                    Thành tiền
                                 </th>
                                 {editable && (
                                     <th scope="col" className="w-20">
@@ -67,12 +58,6 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                                     <td data-label="Số lượng" className="num text-right text-body-sm text-body">
                                         {formatNumber(item.quantity)}
                                     </td>
-                                    <td data-label="Đơn giá" className="num text-right text-body-sm whitespace-nowrap text-body">
-                                        {money(item.unitPrice)}
-                                    </td>
-                                    <td data-label="Thành tiền" className="num text-right font-semibold whitespace-nowrap text-ink">
-                                        {money(procedureAmount(item))}
-                                    </td>
                                     {editable && (
                                         <td data-actions className="text-right whitespace-nowrap">
                                             <RowActions label={item.name} onEdit={onEdit && (() => onEdit(item))} onRemove={onRemove && (() => onRemove(item))} />
@@ -82,12 +67,6 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                             ))}
                         </tbody>
                     </table>
-                </div>
-            )}
-            {items.length > 0 && (
-                <div className="flex items-center justify-between gap-3 border-t border-border bg-surface-tint px-5 py-3">
-                    <span className="font-semibold text-ink">Chi phí thực tế</span>
-                    <span className="num font-bold text-ink">{money(proceduresTotal(items))}</span>
                 </div>
             )}
             {error && <p className="error-text px-5 pb-4">{error}</p>}

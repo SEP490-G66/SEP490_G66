@@ -30,7 +30,6 @@ import {
     isFilteredCheckIn,
     isLate,
     matchesKeyword,
-    paysExamFeeFirst,
     serviceNames,
     slotOf,
     sortCheckIn,
@@ -104,10 +103,10 @@ const ReceptionCheckIn = () => {
         return () => clearInterval(timer);
     }, [dialog, reload]);
     const navigate = useNavigate();
-    // The payment screen of the patient, with the exam fee ticked (a session is picked there by the receptionist)
-    const collectRoute = (patientId, appointmentId, examFee) => getCashierAccountRoute(patientId, examFee ? `visit:${appointmentId}` : undefined);
-    // Money first: a patient who still has to pay goes straight to the collect screen
-    const toDesk = (data) => data?.awaitingPayment && navigate(collectRoute(data.patientId, data.id, data.awaitingPaymentFor === "EXAM_FEE"));
+    // The payment screen of the patient (the deposit or the session is picked there by the receptionist)
+    const collectRoute = (patientId) => getCashierAccountRoute(patientId);
+    // A session held for money (deposit before the first session, or a session paid stage by stage) goes to the desk first
+    const toDesk = (data) => data?.awaitingPayment && navigate(collectRoute(data.patientId));
     // request: a function, so a second click while one is running sends nothing
     const act = async (request, successText, next, then) => {
         if (acting.current) return;
@@ -137,11 +136,8 @@ const ReceptionCheckIn = () => {
     const appointments = (result?.items ?? []).filter((a) => a.status !== "PENDING");
     const pendingCount = appointments.filter((a) => stateOf(a) === "notyet").length;
     const now = clinicClock();
-    // The exam fee or a treatment session not paid yet: checked in, but queued only once it is paid at the desk
-    const checkedInText = (a) => (data) => {
-        if (!data.awaitingPayment) return TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
-        return data.awaitingPaymentFor === "SESSION" ? TEXT.SESSION_DUE(a.patientName) : TEXT.EXAM_FEE_DUE(a.patientName);
-    };
+    // A treatment session held for money: arrived, but checked in and queued only once it is paid at the desk
+    const checkedInText = (a) => (data) => (data.awaitingPayment ? TEXT.SESSION_DUE(a.patientName) : TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName));
     // A booking without an account: the receptionist first says whose record it is, then the usual check-in follows
     const startCheckIn = (a, linkPatientId) => {
         if (a.patientProvisional && linkPatientId === undefined) setDialog({ type: "linkPatient", item: a });
@@ -268,8 +264,8 @@ const ReceptionCheckIn = () => {
                                             <RowActions
                                                 name={a.patientName}
                                                 primary={{
-                                                    label: paysExamFeeFirst(a) ? TEXT.COLLECT_FEE : TEXT.CHECK_IN,
-                                                    ariaLabel: paysExamFeeFirst(a) ? TEXT.COLLECT_FEE_FOR(a.patientName) : TEXT.CHECK_IN_FOR(a.patientName),
+                                                    label: TEXT.CHECK_IN,
+                                                    ariaLabel: TEXT.CHECK_IN_FOR(a.patientName),
                                                     id: `checkin-${a.id}`,
                                                     onClick: () => startCheckIn(a),
                                                 }}
@@ -283,7 +279,7 @@ const ReceptionCheckIn = () => {
                                                     label: TEXT.COLLECT,
                                                     ariaLabel: TEXT.COLLECT_FOR(a.patientName),
                                                     id: `checkin-${a.id}`,
-                                                    onClick: () => navigate(collectRoute(a.patientId, a.id, paysExamFeeFirst(a))),
+                                                    onClick: () => navigate(collectRoute(a.patientId)),
                                                 }}
                                                 items={appointmentMenu(a, { open: (type) => () => setDialog({ type, item: a }) })}
                                             />
@@ -403,7 +399,7 @@ const ReceptionCheckIn = () => {
                 <CancelDialog appointment={a} onClose={() => setDialog(null)} onSubmit={(reason) => act(() => cancelAppointment(a.id, reason), TEXT.CANCELLED(a.patientName), nextAfter(a.id))} />
             )}
             {dialog?.type === "walkIn" && (
-                <WalkInDialog doctors={available} waiting={waiting} onClose={() => setDialog(null)} onSubmit={(request) => act(() => createWalkIn(request), TEXT.WALKED_IN(request.fullName), undefined, toDesk)} />
+                <WalkInDialog doctors={available} waiting={waiting} onClose={() => setDialog(null)} onSubmit={(request) => act(() => createWalkIn(request), TEXT.WALKED_IN(request.fullName))} />
             )}
             {dialog?.type === "book" && (
                 <BookingDialog

@@ -10,11 +10,8 @@ const STATE_OF = { PENDING: "notyet", CONFIRMED: "notyet", CHECKED_IN: "checkedi
 
 const UNAVAILABLE = ["Ended", "OnLeave"];
 
-// "paying": arrived and sent to the desk; checked in by the system once the exam fee (or the session) is paid
+// "paying": a treatment session sent to the desk (deposit or stage payment first); checked in by the system once paid
 export const stateOf = (appointment) => (appointment.status === "CONFIRMED" && appointment.checkInAt ? "paying" : (STATE_OF[appointment.status] ?? "notyet"));
-
-// A visit that is not a plan session pays its exam fee before check-in
-export const paysExamFeeFirst = (appointment) => !appointment.planSession;
 
 export const isDoctorAway = (appointment, doctors, loaded) => {
     if (!appointment.doctorId) return true;

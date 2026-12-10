@@ -114,6 +114,8 @@ namespace OZE.Common.Models
         public decimal PlanAmount { get; set; }
         public decimal ExtraAmount { get; set; }
         public bool Finished { get; set; }
+        // The service of the session is paid stage by stage (STAGED): paid before it is done
+        public bool PrepayRequired { get; set; }
     }
 
     // A visit with services outside the plans (lượt lẻ); money is counted for the whole visit. A visit still going on

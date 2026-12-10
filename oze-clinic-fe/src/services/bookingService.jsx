@@ -101,10 +101,13 @@ const loadSharedContext = async (signal) => {
     };
 };
 
+// One entry per start time; freeCount: how many doctors are free then
 const uniqueSlots = (rows) => {
     const byStart = new Map();
     rows.forEach((row) => {
-        if (!byStart.has(row.slotStart)) byStart.set(row.slotStart, { slotStart: row.slotStart, slotEnd: row.slotEnd });
+        const slot = byStart.get(row.slotStart) ?? { slotStart: row.slotStart, slotEnd: row.slotEnd, freeCount: 0 };
+        slot.freeCount += 1;
+        byStart.set(row.slotStart, slot);
     });
     return [...byStart.values()].sort((a, b) => a.slotStart.localeCompare(b.slotStart));
 };

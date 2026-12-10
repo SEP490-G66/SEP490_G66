@@ -3,6 +3,7 @@ import {
     addItem,
     dayStatus,
     dayText,
+    freeSlotCount,
     getEarliest,
     isWeekInBounds,
     itemLabel,
@@ -137,7 +138,7 @@ const applyRange = (state, requestedAt) => {
 
 const mergeSlotsIntoDays = (days, date, slots) => ({
     ...days,
-    [date]: { ...days[date], date, freeSlotCount: slots.length, firstSlotStart: slots[0]?.slotStart ?? null },
+    [date]: { ...days[date], date, freeSlotCount: freeSlotCount(slots), firstSlotStart: slots[0]?.slotStart ?? null },
 });
 
 const applySlots = (state) => {

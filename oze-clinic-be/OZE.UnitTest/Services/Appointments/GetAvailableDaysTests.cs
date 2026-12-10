@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.Appointments
                 new List<StaffSchedule>
                 {
                     Shift(day1, DoctorId, new TimeOnly(8, 0), new TimeOnly(10, 0)),
-                    // Same times as the first doctor: counted once per start time
+                    // Free at the same times as the first doctor: each doctor counts as one more slot
                     Shift(day1, OtherDoctorId, new TimeOnly(8, 0), new TimeOnly(9, 0)),
                     Shift(day2, DoctorId, new TimeOnly(13, 0), new TimeOnly(14, 0))
                 },
@@ -57,7 +57,7 @@ namespace OZE.UnitTest.Services.Appointments
             var result = await _service.GetAvailableDaysAsync(Query(day1, day3));
 
             result.Select(d => d.Date).Should().Equal(day1, day2, day3);
-            result[0].FreeSlotCount.Should().Be(4);
+            result[0].FreeSlotCount.Should().Be(6);
             result[0].FirstSlotStart.Should().Be(new TimeOnly(8, 0));
             result[0].IsWorkingDay.Should().BeTrue();
             // Working but fully booked

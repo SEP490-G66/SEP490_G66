@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using OZE.Application.Interfaces;
 using OZE.Common.Constants;
 using OZE.Common.Exceptions;
+using OZE.Common.Helpers;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
 using OZE.Persistence.DbContexts;
@@ -71,8 +72,9 @@ namespace OZE.Persistence.Repositories
 
         public Task<int> CountOccupiedAsync(int roomId, CancellationToken cancellationToken = default)
         {
+            var (today, tomorrow) = TodayWindow();
             return _context.QueueEntries.CountAsync(
-                x => x.RoomId == roomId && OccupyingStatuses.Contains(x.Status),
+                x => x.RoomId == roomId && OccupyingStatuses.Contains(x.Status) && x.CreatedAt >= today && x.CreatedAt < tomorrow,
                 cancellationToken);
         }
 
@@ -86,9 +88,11 @@ namespace OZE.Persistence.Repositories
                 return new Dictionary<int, int>();
             }
 
+            var (today, tomorrow) = TodayWindow();
             return await _context.QueueEntries
                 .AsNoTracking()
                 .Where(x => x.RoomId != null && ids.Contains(x.RoomId.Value) && OccupyingStatuses.Contains(x.Status))
+                .Where(x => x.CreatedAt >= today && x.CreatedAt < tomorrow)
                 .GroupBy(x => x.RoomId!.Value)
                 .Select(g => new { RoomId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.RoomId, x => x.Count, cancellationToken);
@@ -122,6 +126,13 @@ namespace OZE.Persistence.Repositories
             return exception.InnerException is SqlException sql
                 && (sql.Number == 2601 || sql.Number == 2627)
                 && sql.Message.Contains("IX_Rooms_RoomName", StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Only today's queue holds a chair: an examination left open on an earlier day does not fill the room now
+        private static (DateTimeOffset Start, DateTimeOffset End) TodayWindow()
+        {
+            var start = new DateTimeOffset(ClinicClock.Today.Date);
+            return (start, start.AddDays(1));
         }
     }
 }

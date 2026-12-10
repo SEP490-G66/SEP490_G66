@@ -12,6 +12,8 @@ namespace OZE.Common.Models
         public string ClinicalIndication { get; set; } = string.Empty;
         public string? TechnicianName { get; set; }
         public string? RetakeReason { get; set; }
+        // What the doctor wrote about the pictures when keeping them
+        public string? DoctorNote { get; set; }
         public DateTimeOffset OrderedAt { get; set; }
         public DateTimeOffset? CapturedAt { get; set; }
         public DateTimeOffset? ReviewedAt { get; set; }
@@ -29,6 +31,11 @@ namespace OZE.Common.Models
     }
 
     // The doctor sends the pictures back: they are rejected and a new request goes to the technician
+    public class ApproveImagingRequest
+    {
+        public string? Note { get; set; }
+    }
+
     public class RetakeImagingRequest
     {
         public string? Reason { get; set; }

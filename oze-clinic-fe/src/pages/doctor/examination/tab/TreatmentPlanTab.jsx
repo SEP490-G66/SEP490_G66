@@ -4,6 +4,7 @@ import useAutosave from "@/hooks/useAutosave";
 import { confirmTreatmentPlan, saveTreatmentPlan } from "@/services/examinationService";
 import { servicePrice, validatePlan } from "@/utils/examination";
 import { getClinicToday } from "@/utils/format";
+import PlanConsentDialog from "@/components/examination/PlanConsentDialog";
 import PlanServiceList from "@/components/examination/PlanServiceList";
 import PlanSummaryCard from "@/components/examination/PlanSummaryCard";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
@@ -17,8 +18,8 @@ const SAVED_STATUSES = ["Approved", "InProgress"];
 const REJECTED = "Rejected";
 
 // Step 3 "Lập kế hoạch điều trị": the services the doctor decides to treat after the examination, their sessions in
-// treatment order, and the summary. The plan is talked over with the patient in the room, outside the system: nothing here
-// records an agreement. A new plan starts from the booked services as a suggestion; the doctor changes it freely.
+// treatment order, and the summary. The plan is talked over with the patient in the room; on save the doctor ticks the
+// services the patient agreed to (PlanConsentDialog), the others are recorded as refused. A new plan starts from the booked services as a suggestion; the doctor changes it freely.
 // record.plan is the plan of the visit ({ services, planId?, status? }). Changes are autosaved as a draft (and on "Lưu nháp");
 // "Lưu kế hoạch điều trị" checks the plan (validatePlan), saves it as the plan to follow and goes to the treatment step
 // (onComplete). A saved plan is changed with "Sửa kế hoạch": "Lưu thay đổi" saves a new version.
@@ -52,6 +53,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const toggleService = (id) => setExpandedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
     const [errors, setErrors] = useState(null);
     const [submitting, setSubmitting] = useState(false);
+    const [asking, setAsking] = useState(false);
     const hasServices = plan.services.length > 0;
 
     const check = (services) => validatePlan(services, typeOptionsOf, getClinicToday());
@@ -93,8 +95,8 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     // "Lưu kế hoạch điều trị" / "Lưu thay đổi". A failed save keeps everything on screen to try again.
     const savePlan = async () => {
         if (!checkPlan()) return;
-        setSubmitting(true);
         if (editing) {
+            setSubmitting(true);
             const response = await saveTreatmentPlan(queueId, plan);
             setSubmitting(false);
             if (!response.success) {
@@ -107,18 +109,25 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
             toast.success("Đã lưu phiên bản mới của kế hoạch điều trị.");
             return;
         }
+        setAsking(true);
+    };
+
+    // The services the patient agreed to are ticked in PlanConsentDialog; the plan is saved with them only
+    const savePlanWithConsent = async (acceptedServiceIds) => {
+        setSubmitting(true);
         const draftSaved = await saveNow();
         if (!draftSaved.success) {
             setSubmitting(false);
             toast.error(draftSaved.message || "Chưa lưu được kế hoạch, thử lại sau.");
             return;
         }
-        const response = await confirmTreatmentPlan(queueId, plan);
+        const response = await confirmTreatmentPlan(queueId, plan, acceptedServiceIds);
         setSubmitting(false);
         if (!response.success) {
             toast.error(response.message || "Chưa lưu được kế hoạch, thử lại sau.");
             return;
         }
+        setAsking(false);
         setErrors(null);
         setPlan(response.data);
         toast.success(response.message);
@@ -225,6 +234,15 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                     <PlanSummaryCard services={plan.services} titleOf={titleOf} />
                 </div>
             </div>
+            {asking && (
+                <PlanConsentDialog
+                    services={plan.services}
+                    titleOf={titleOf}
+                    busy={submitting}
+                    onClose={() => setAsking(false)}
+                    onConfirm={savePlanWithConsent}
+                />
+            )}
         </>
     );
 };

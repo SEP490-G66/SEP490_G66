@@ -131,7 +131,8 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
         };
     }, [editing]);
 
-    const hasTypes = editing ? service.typeCount > 0 : types.length > 0;
+    // Only active types count: a service whose types are all off is booked as itself, with its own price and payment kind
+    const hasTypes = editing ? service.activeTypeNames.length > 0 : types.length > 0;
     const derivedPrice = editing ? service.price : hasTypes ? Math.min(...types.map((type) => type.price)) : null;
 
     const setField = (name, value) => {

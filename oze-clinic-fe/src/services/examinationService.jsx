@@ -118,7 +118,6 @@ const state = {
     catalogFailed: false, // the service list could not be loaded (the picker says so; a reload tries again)
     names: new Map(), // serviceId → the service's own name ("Nha khoa tổng quát"), shown under the type's name
     prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
-    followUpsBooked: new Set(),
 };
 
 const CLOSED_FOLLOW_UP = ["CANCELLED", "NO_SHOW"];
@@ -252,6 +251,9 @@ const serviceStatusOf = (sessions, stages) => {
     return sessions.some((session) => session.status === "done") || stages.some((stage) => stage.stageStatus === "InProgress") ? "inProgress" : "notStarted";
 };
 
+// Written by the backend on a session the patient did not agree to (TreatmentPlanConstants.DeclinedByPatientNote)
+const DECLINED_NOTE = "Bệnh nhân không đồng ý làm dịch vụ này";
+
 // The backend's plan as the screen shows it: one planned service per run of stages of the same service and type, in stage
 // order (the same service and type planned twice in a row reads as one line: a stage has no other field to tell them
 // apart). The services the patient booked but the doctor left out of the saved plan are not added back.
@@ -259,7 +261,9 @@ const planFromApi = (plan, item, doctorName) => {
     const base = planFromServices(item, doctorName);
     const services = [];
     const stagesOf = new Map();
-    for (const stage of [...plan.stages].sort((a, b) => a.stageNumber - b.stageNumber)) {
+    // A session the patient refused when the plan was saved is not part of the plan shown (the record keeps it)
+    const stages = plan.stages.filter((stage) => !(stage.stageStatus === "Cancelled" && stage.notes === DECLINED_NOTE));
+    for (const stage of [...stages].sort((a, b) => a.stageNumber - b.stageNumber)) {
         const described = readDescription(stage.serviceId, stage.description);
         const booked = base.services.find((entry) => entry.serviceId === stage.serviceId);
         // No type saved yet: the type the patient booked for this service
@@ -994,10 +998,11 @@ export const saveTreatmentPlan = async (id, plan) => {
     return next;
 };
 
-// "Lưu kế hoạch điều trị": the plan is talked over with the patient in the room, outside the system; the doctor saves it as
-// the plan to follow. Saves it and moves it Draft → Proposed → Approved so the treatment step can start its first session.
-// Nothing records the patient's agreement.
-export const confirmTreatmentPlan = async (id, plan) => {
+// "Lưu kế hoạch điều trị": the plan is talked over with the patient in the room; the doctor ticks the services the patient
+// agreed to (acceptedServiceIds, the screen's service ids; all of them when left out) and saves it as the plan to follow.
+// Moves it Draft → Proposed → Approved so the treatment step can start its first session. The services not ticked are
+// cancelled by the backend (recorded as refused) and leave the screen's plan; the ticked ones go to the desk to be paid.
+export const confirmTreatmentPlan = async (id, plan, acceptedServiceIds = null) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
     const saved = await saveTreatmentPlan(id, plan);
@@ -1010,13 +1015,21 @@ export const confirmTreatmentPlan = async (id, plan) => {
         if (!proposed.success) return proposed;
         current.status = proposed.data.status;
     }
+    const local = localOf(item);
+    const declined = acceptedServiceIds ? local.plan.services.filter((service) => !acceptedServiceIds.includes(service.id)) : [];
     if (current.status === "Proposed") {
-        const approved = translate(await call(() => api.post(`/api/treatmentplans/${current.id}/approve`)));
+        const acceptedStageIds = acceptedServiceIds
+            ? local.plan.services
+                  .filter((service) => acceptedServiceIds.includes(service.id))
+                  .flatMap((service) => service.sessions.map((session) => state.stageIds.get(session.id)))
+                  .filter(Boolean)
+            : null;
+        const approved = translate(await call(() => api.post(`/api/treatmentplans/${current.id}/approve`, { acceptedStageIds })));
         if (!approved.success) return approved;
         current.status = approved.data.status;
     }
-    const local = localOf(item);
-    local.plan = { ...local.plan, status: current.status };
+    const services = local.plan.services.filter((service) => !declined.includes(service));
+    local.plan = { ...local.plan, services, status: current.status };
     return success(structuredClone(local.plan), "Đã lưu kế hoạch điều trị.");
 };
 
@@ -1036,7 +1049,6 @@ function treatmentFromStage(stage) {
             name: procedure.name,
             unit: procedure.unit,
             quantity: procedure.quantity,
-            unitPrice: Number(procedure.unitPrice),
             createdAt,
         }));
         return { items, result, note: stage.notes ?? "" };
@@ -1047,7 +1059,7 @@ function treatmentFromStage(stage) {
     for (; index < lines.length; index += 1) {
         const match = lines[index].match(ITEM_LINE);
         if (!match) break;
-        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, unitPrice: Number(match[2].replace(/\D/g, "")) || 0, createdAt });
+        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, createdAt });
     }
     return { items, result, note: lines.slice(index).join("\n").trim() };
 }
@@ -1056,7 +1068,7 @@ function treatmentFromStage(stage) {
 const stageBody = (treatment) => ({
     notes: treatment.note?.trim() ?? "",
     result: treatment.result?.trim() ?? "",
-    procedures: treatment.items.map((item) => ({ name: item.name.trim(), unit: item.unit, quantity: item.quantity, unitPrice: item.unitPrice })),
+    procedures: treatment.items.map((item) => ({ name: item.name.trim(), unit: item.unit, quantity: item.quantity })),
 });
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend
@@ -1126,6 +1138,18 @@ const queueTreatment = (item, work) => {
     return next;
 };
 
+// "Hẹn tái khám" of the visit, from the prescription step: only the day (PUT examinations/{id}/follow-up); the front desk
+// books the time and confirms it with the patient. date: "yyyy-mm-dd", or null for no follow-up. Saved at once.
+export const saveFollowUpDate = async (id, date) => {
+    const item = itemOf(id);
+    if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
+    const response = translate(await call(() => api.put(`/api/examinations/${item.examinationId}/follow-up`, { followUpDate: date ?? null })));
+    if (!response.success) return response;
+    const local = localOf(item);
+    local.treatment = { ...local.treatment, followUp: date ? { date } : null };
+    return success({ date }, date ? "Đã hẹn ngày tái khám." : "Đã bỏ hẹn tái khám.");
+};
+
 // Draft save of step 4. treatment: { sessionId, items: [procedure], result, note, followUp }.
 export const saveTreatmentDraft = async (id, treatment) => {
     const item = itemOf(id);
@@ -1133,8 +1157,7 @@ export const saveTreatmentDraft = async (id, treatment) => {
     return queueTreatment(item, () => writeTreatment(item, treatment));
 };
 
-// Leaving step 4 for the prescription: saves the session, completes its stage (CompleteStage) and, after the last
-// session, sets the follow-up date of the visit (PUT examinations/{id}/follow-up). Returns the updated plan.
+// Leaving step 4 for the prescription: saves the session and completes its stage (CompleteStage). Returns the updated plan.
 export const completeTreatmentSession = async (id, treatment) => {
     const item = itemOf(id);
     if (!item?.examinationId) return failure("Lượt khám này không còn mở.");
@@ -1144,13 +1167,6 @@ export const completeTreatmentSession = async (id, treatment) => {
         const saved = await writeTreatment(item, treatment);
         if (!saved.success) return saved;
         const { plan, stageId } = sessionStage(item, treatment);
-
-        // Only the day: the front desk books the time from "Nhắc tái khám"
-        if (treatment.followUp && !state.followUpsBooked.has(item.examinationId)) {
-            const followUp = translate(await call(() => api.put(`/api/examinations/${item.examinationId}/follow-up`, { followUpDate: treatment.followUp.date })));
-            if (!followUp.success) return { ...followUp, followUpFailed: true };
-            state.followUpsBooked.add(item.examinationId);
-        }
 
         const completed = translate(
             await call(() =>

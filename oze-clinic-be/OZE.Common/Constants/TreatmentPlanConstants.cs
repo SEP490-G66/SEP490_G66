@@ -37,6 +37,9 @@ namespace OZE.Common.Constants
         // Reason written on the appointments of the sessions dropped when the plan is cancelled (shown to staff and patient)
         public const string SessionAppointmentCancelReason = "Kế hoạch điều trị đã huỷ";
 
+        // Written on a session the patient did not agree to when the plan was approved
+        public const string DeclinedByPatientNote = "Bệnh nhân không đồng ý làm dịch vụ này";
+
         // Must match CK_TreatmentPlanStages_Status in TreatmentPlanStageConfiguration
         // Stored without space (InProgress) to match existing DB check constraints.
         public static class StageStatus

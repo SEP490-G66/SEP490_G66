@@ -328,7 +328,7 @@ const ReceptionPatientDetail = () => {
             return visit ? onFound(visit) : onMissing();
         };
         if (result.success && result.data?.patientId != null) {
-            if (Number(result.data.patientId) === Number(id)) return succeeded(TEXT.WALK_IN_DONE(shown.fullName, result.data.awaitingPayment));
+            if (Number(result.data.patientId) === Number(id)) return succeeded(TEXT.WALK_IN_DONE(shown.fullName));
             const code = result.data.patientCode ?? String(result.data.patientId);
             if (!alive()) {
                 notifyPatientRecord(owner, { text: TEXT.WALK_IN_MISMATCH(code), links: [queueLink] }, { error: true });
