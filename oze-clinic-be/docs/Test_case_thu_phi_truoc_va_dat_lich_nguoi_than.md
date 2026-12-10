@@ -15,17 +15,17 @@ Nhánh `fix/book-appointment-logic`, chạy ngày 09/12/2026 (giờ phòng khám
 
 | Mã | Quy tắc |
 |---|---|
-| R1 | Lễ tân bấm **Thu phí khám** (đặt trước hoặc vãng lai) → tạo phiếu thu phí khám (DV001 = 150.000 đ), lịch vẫn **CONFIRMED** (trạng thái màn hình: *Chờ thu phí*). **Chưa trả thì không được check-in.** |
-| R2 | Trả đủ → hệ thống **tự check-in** (CHECKED_IN) và đưa vào hàng chờ khám với bác sĩ, **mức ưu tiên** đã chọn lúc thu. |
-| R3 | Buổi điều trị theo phác đồ không thu phí khám, nhưng **buổi chưa trả cũng phải trả trước mới check-in** (như R1–R2). Phí khám 0 đ thì check-in ngay. |
-| R4 | Bác sĩ chỉ định chụp có giá → yêu cầu ở trạng thái **Chờ thanh toán**, tiền chụp vào hóa đơn lượt khám. KTV chưa thấy, chưa vào hàng chờ chụp. |
-| R5 | Trả đủ tiền chụp → yêu cầu chuyển **Chờ chụp**, vào hàng chờ chụp, KTV được báo. Tiền phí khám không được tính để trả tiền phim. |
-| R6 | Huỷ chỉ định chưa trả → bỏ dòng tiền khỏi hóa đơn. Đã trả → dùng luồng hoàn tiền. |
+| R1 | *(Thay ngày 10/12/2026)* Check-in (đặt trước hoặc vãng lai) → **CHECKED_IN và vào hàng chờ khám ngay**. Phí khám (DV001 = 150.000 đ) được ghi vào hóa đơn lượt khám lúc check-in, **thu sau buổi khám**. |
+| R2 | Lễ tân luôn thấy khoản phải thu của bệnh nhân: phí khám mỗi lượt và tiền chụp mỗi lần bác sĩ chỉ định nằm chung hóa đơn lượt khám. Lượt khám đang diễn ra **không** vào "Cần thu ngay"; khám xong mới vào. |
+| R3 | Buổi điều trị theo kiểu thu của dịch vụ (bảng ở mục 9): **trả sau** → check-in vào hàng chờ ngay; **đặt cọc** → buổi đầu của kế hoạch chờ ở quầy đến khi đủ cọc, các buổi sau trả sau; **trả theo giai đoạn** (Implant) → mỗi buổi chờ ở quầy đến khi trả đủ tiền buổi đó. Thu đủ thì hệ thống tự check-in, giữ mức ưu tiên. |
+| R4 | *(Thay ngày 10/12/2026)* Bác sĩ chỉ định chụp → yêu cầu **Chờ chụp** ngay, vào hàng chờ chụp, KTV được báo. Tiền chụp vào hóa đơn lượt khám, thu sau. Chụp lại cùng chỉ định không tính thêm. |
+| R5 | *(Bỏ ngày 10/12/2026)* Không còn trạng thái "Chờ thanh toán" cho chỉ định chụp. |
+| R6 | Huỷ chỉ định: tiền chưa thu → bỏ dòng khỏi hóa đơn; đã thu → dòng giữ lại, lễ tân dùng luồng hoàn tiền (huỷ không bị chặn). |
 | R7 | Người thân: hồ sơ riêng, bắt buộc họ tên, giới tính, ngày sinh, quan hệ; SĐT không bắt buộc; tối đa 10; không xoá được khi còn lịch chưa xong. |
 | R8 | Đặt lịch từ tài khoản (SĐT đã xác thực), cho mình hoặc người thân → **CONFIRMED** ngay. |
 | R9 | Khách không đăng nhập: SĐT thuộc tài khoản đã xác thực hoặc thuộc hồ sơ bệnh nhân → **CONFIRMED**; SĐT lạ hoặc tài khoản chưa xác thực → **PENDING**. Lịch vẫn nằm trên hồ sơ tạm, lễ tân gắn hồ sơ lúc check-in. |
 | R10 | Bệnh nhân tự đổi lịch → vẫn **PENDING** (giữ như cũ). |
-| R11 | **Chốt ngày** (cấu hình *Giờ chốt ngày* `Clinic.EndOfDayTime`, mặc định 21:00; ngày đã qua được xử lý bù): PENDING → huỷ; CONFIRMED không đến → **NO_SHOW**; đến nhưng không trả phí khám → huỷ, phiếu thu chưa có tiền bị huỷ; đã check-in (đã trả) chưa được khám → huỷ, rời hàng chờ, **lễ tân nhận thông báo để tự xử lý hoàn tiền**. Lịch bác sĩ đã bắt đầu khám không bị đụng. Bệnh nhân có tài khoản nhận thông báo trong app. |
+| R11 | **Chốt ngày** (cấu hình *Giờ chốt ngày* `Clinic.EndOfDayTime`, mặc định 21:00; ngày đã qua được xử lý bù): PENDING → huỷ; CONFIRMED không đến → **NO_SHOW**; buổi điều trị đến nhưng không trả cọc/tiền giai đoạn → huỷ, phiếu thu chưa có tiền bị huỷ; đã check-in (đã trả) chưa được khám → huỷ, rời hàng chờ, **lễ tân nhận thông báo để tự xử lý hoàn tiền**. Lịch bác sĩ đã bắt đầu khám không bị đụng. Bệnh nhân có tài khoản nhận thông báo trong app. |
 
 ## 3. Unit test mới / sửa
 
@@ -279,3 +279,38 @@ Cột **Đã chạy**: ✅ = đã chạy ngày 09/12 (ghi rõ qua API hay giao d
 ### 8.4 Dữ liệu thêm khi test
 
 Đã trả lịch 473 về như cũ. Còn lại (đã có phiếu thu): lịch 624, 625 (đã trả, đang chờ khám), 626 (đã huỷ), vãng lai "E2E Vang Lai 3" (ngày 29/11) và "E2E Bo Ve", "E2E Da Tra" (ngày 28/11, đã bị chốt ngày huỷ). Migration `AddEndOfDayTimeConfig` đã chạy.
+
+## 9. Kiểu thu theo dịch vụ, bỏ thu phí khám/chụp trước (10/12/2026)
+
+Thay cho R1–R6 cũ (mục 2 đã sửa). Cấu hình ở trang dịch vụ, khối **Kiểu thu tiền** (cột `DepositPolicy` của `Services` / `ServiceVariants`, thêm giá trị `STAGED`). Migration `ConfigurePaymentTimingByService` đặt lại dữ liệu theo bảng dưới.
+
+| Kiểu thu | Dịch vụ | Hệ thống chặn ở đâu |
+|---|---|---|
+| Trả sau (`NONE`) | Khám & tư vấn, mọi dịch vụ chụp, DV024 (lấy cao, nhổ thường, trám, hàn, đính đá, tẩy trắng, điều trị tủy, cắt lợi, viêm lợi, viêm nha chu) | Không chặn |
+| Đặt cọc 30% (`REQUIRED`) | DV004 nhổ răng khôn; DV012 bọc sứ + veneer; DV009-03, DV022 inlay/onlay/overlay; DV024-08 cầu sứ, DV024-09 hàm tháo lắp; DV006, DV014 niềng | Buổi **đầu** của kế hoạch chờ ở quầy đến khi đủ cọc |
+| Trả theo giai đoạn (`STAGED`) | DV005 Implant (gồm Implant toàn hàm = phục hình toàn hàm) | **Mỗi** buổi chờ ở quầy đến khi trả đủ tiền buổi đó |
+
+Kế hoạch có dịch vụ đặt cọc tự dùng phương án `DEPOSIT` với tiền cọc = % cọc × giá buổi (khi chưa chọn phương án nào trước đó).
+
+### 9.1 Unit test mới / sửa (1473/1473 pass)
+
+| File | Test | Kiểm |
+|---|---|---|
+| `Prepayment/PaymentTimingTests.cs` (mới) | UTCID01–08 | Trả sau làm ngay; giai đoạn thiếu 1 đ vẫn chặn, đủ thì làm; cọc thiếu chặn buổi đầu, đủ thì làm; buổi sau của kế hoạch cọc trả sau; buổi trả sau không hiện "phải thu" trước |
+| `Appointments/ExamFeeCheckInTests.cs` | UTCID01, 04 | Check-in ghi phí khám vào hóa đơn và vào hàng chờ ngay, giữ ưu tiên |
+| `Imaging/ImagingPrepaymentTests.cs` | 2 test | Chỉ định chụp: ghi tiền vào hóa đơn, vào hàng chờ chụp, KTV được báo; huỷ bỏ dòng tiền |
+| `Prepayment/UrgentPaymentTests.cs` | 4 test sửa/mới | Lượt đang khám không "Cần thu ngay"; buổi trả sau chờ ở quầy không "Cần thu ngay"; cọc buổi đầu → "Tiền cọc" (`dep:<kế hoạch>`) |
+
+### 9.2 E2E với BE thật (ngày giả lập 29/11/2026)
+
+| # | Kịch bản | Kết quả |
+|---|---|---|
+| T1 | Check-in lịch khám 475 | CHECKED_IN, hàng chờ khám số 53; hóa đơn có phí khám 150.000 đ, chưa trả |
+| T2 | Bác sĩ chỉ định Panorama | Yêu cầu *Pending*, hàng chờ chụp số 29, KTV thấy ngay; hóa đơn lượt khám thành 350.000 đ; bệnh nhân không vào "Cần thu ngay" khi còn đang khám |
+| T3 | Vãng lai | CHECKED_IN, hàng chờ số 54, hóa đơn phí khám 150.000 đ |
+| T4 | Buổi đầu kế hoạch nhổ răng khôn (cọc 450.000 đ) | Chờ ở quầy, "Cần thu ngay: Tiền cọc 450.000 đ"; thu 200.000 đ vẫn chờ; thu thêm 250.000 đ → tự check-in, số 51 |
+| T5 | Buổi Implant (8.000.000 đ) | Chờ ở quầy, "Cần thu ngay: Buổi điều trị"; thu thiếu 1 đ vẫn chờ; đủ → tự check-in, số 52 |
+| T6 | Buổi điều trị tủy (trả sau) | Check-in vào hàng chờ ngay, số 50 |
+
+Dữ liệu test T1–T6 đã xoá; lịch 475 trả về CONFIRMED; đợt Implant 1 (stage 4) trả về *InProgress* (khi test tạm đánh dấu xong).
+

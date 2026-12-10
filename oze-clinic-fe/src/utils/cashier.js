@@ -151,7 +151,8 @@ export const computePlan = (plan, receipts) => {
         const value = isFull ? row.extraDue : due;
         const ceiling = Math.max(0, isFull ? heldRow.extraDue : heldRow.planDue + heldRow.extraDue);
         const moneyIn = row.cover > 0 || row.paidPlan + row.paidExtra > 0 || row.depositPlan + row.depositExtra > 0;
-        const isNext = row.period.id === nextId;
+        // Paid ahead only when its service is paid stage by stage (CashierCalculator.ComputePlan); the others after
+        const isNext = row.period.id === nextId && Boolean(row.period.prepayRequired);
         const collectable = (row.period.finished || isNext) && ceiling > 0;
         return {
             ...row.period,

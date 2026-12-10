@@ -186,7 +186,8 @@ namespace OZE.Application.Helpers
             var paidAlloc = Allocate(plan, paid);
             var heldAlloc = Allocate(plan, held);
             var pendingLines = lines.Where(l => l.PlanId == plan.Id && l.Status == CashierConstants.ReceiptStatus.Pending).ToList();
-            // The next session to do: the only one not done yet that may be paid (paid for the session about to be done)
+            // The next session to do: the only one not done yet that may be paid, and only when its service is paid stage by
+            // stage (the others are paid after they are done)
             var nextId = plan.Periods.Where(p => !p.Finished).OrderBy(p => p.Seq).Select(p => (long?)p.Id).FirstOrDefault();
 
             var periods = new List<PeriodView>();
@@ -198,7 +199,7 @@ namespace OZE.Application.Helpers
                 var value = isFull ? row.ExtraDue : due;
                 var ceiling = Math.Max(0m, isFull ? heldRow.ExtraDue : heldRow.PlanDue + heldRow.ExtraDue);
                 var moneyIn = row.Cover > 0 || row.PaidPlan + row.PaidExtra > 0 || row.DepositPlan + row.DepositExtra > 0;
-                var isNext = row.Period.Id == nextId;
+                var isNext = row.Period.Id == nextId && row.Period.PrepayRequired;
                 var collectable = (row.Period.Finished || isNext) && ceiling > 0;
                 periods.Add(new PeriodView(
                     row.Period,
@@ -419,9 +420,10 @@ namespace OZE.Application.Helpers
             return null;
         }
 
-        // The session is paid ahead: confirmed money covers its plan part (what it is estimated to cost). False when the plan
-        // or session is not one the cashier works on.
-        public static bool IsSessionPaid(CashierAccountResponse account, long planId, long stageId)
+        // The session may be done now as far as money goes. Paid after by default; a service paid stage by stage needs the
+        // session paid ahead (confirmed money covers its estimate), and a plan with a deposit needs the deposit paid before
+        // its first session. False when the plan or session is not one the cashier works on.
+        public static bool CanDoSession(CashierAccountResponse account, long planId, long stageId)
         {
             var plan = account.Plans.FirstOrDefault(p => p.Id == planId);
             if (plan == null)
@@ -431,7 +433,18 @@ namespace OZE.Application.Helpers
 
             var view = ComputePlan(plan, LinesOf(account.Receipts));
             var period = view.Periods.FirstOrDefault(p => p.Period.Id == stageId);
-            return period != null && period.PlanDue == 0;
+            if (period == null)
+            {
+                return false;
+            }
+
+            if (period.Period.PrepayRequired && period.PlanDue > 0)
+            {
+                return false;
+            }
+
+            var firstSession = !plan.Periods.Any(p => p.Finished);
+            return !(firstSession && plan.Option == CashierConstants.Option.Deposit && view.DepositOwed > 0);
         }
 
         public static CashierPatientSummaryResponse ToSummary(CashierPatientInfo patient, PatientView view) => new()
@@ -467,8 +480,10 @@ namespace OZE.Application.Helpers
                 amount += ceiling;
             }
 
-            foreach (var v in view.Visits.Where(v => !v.Visit.Finished && v.Ceiling > 0))
-                Add(v.Visit.HasImaging ? CashierConstants.UrgentReason.Imaging : CashierConstants.UrgentReason.ExamFee, $"visit:{v.Visit.Id}", v.Ceiling);
+            // Exam fee and imaging are paid after the visit: only what holds a session waiting at the desk is urgent before
+            foreach (var plan in view.Plans.Where(p => p.DepositToPay > 0 && !p.Periods.Any(x => x.Period.Finished)
+                && p.Periods.Any(x => waitingStageIds.Contains(x.Period.Id))))
+                Add(CashierConstants.UrgentReason.Deposit, $"dep:{plan.Plan.Id}", plan.DepositToPay);
             foreach (var p in view.Plans.SelectMany(p => p.Periods).Where(p => p.Collectable && !p.Period.Finished && waitingStageIds.Contains(p.Period.Id)))
                 Add(CashierConstants.UrgentReason.Session, $"period:{p.Period.Id}", p.Ceiling);
             foreach (var v in view.Visits.Where(v => v.Visit.Finished && v.Date == today && v.Ceiling > 0))

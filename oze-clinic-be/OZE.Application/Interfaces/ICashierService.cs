@@ -35,7 +35,7 @@ namespace OZE.Application.Interfaces
         // Tells the receptionists the patient comes to the desk to pay now (only when something is owed now)
         Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default);
 
-        Task<bool> IsSessionPaidAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default);
+        Task<bool> CanDoSessionAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default);
 
         /// <summary>Tạo biên lai / phiếu thu tiền mới cho bệnh nhân.</summary>
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);

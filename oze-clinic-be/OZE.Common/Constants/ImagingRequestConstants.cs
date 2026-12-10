@@ -25,6 +25,7 @@ namespace OZE.Common.Constants
         public static readonly string[] ReviewStatuses = { ReviewPending, ReviewApproved, ReviewRetake, ReviewCancelled };
         public const int ReviewListLimit = 200;
         public const int RetakeReasonMaxLength = 500;
+        public const int ReviewNoteMaxLength = 1000;
         public const string RetakeNotePrefix = "Retake of IR-{0}: {1}";
 
         // Pictures uploaded by hand (F-IMG-05)

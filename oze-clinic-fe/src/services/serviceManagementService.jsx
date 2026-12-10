@@ -18,7 +18,7 @@ const MESSAGES = {
     "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay": ["roomType", "Loại phòng không hợp lệ."],
     "Reference price must be greater than or equal to 0": ["price", "Giá tham khảo không được âm."],
     "Estimated minutes must be greater than 0": ["durationMinutes", "Thời gian phải lớn hơn 0."],
-    "Deposit policy must be one of: NONE, ALLOWED, REQUIRED": "Chính sách đặt cọc không hợp lệ.",
+    "Deposit policy must be one of: NONE, ALLOWED, REQUIRED, STAGED": "Kiểu thu tiền không hợp lệ.",
     "Deposit percent must be between 0 and 100 when a deposit is allowed or required": ["depositPercent", "Tỷ lệ cọc phải lớn hơn 0 và không quá 100%."],
     "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT": ["imagingModality", "Máy chụp không hợp lệ."],
     "Imaging area mode must be one of: TEETH, SIDES, FIXED": ["imagingAreaMode", "Chọn cách chọn vùng."],

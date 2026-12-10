@@ -33,7 +33,7 @@ namespace OZE.Common.Models
     public class AvailableDayResponse
     {
         public DateOnly Date { get; set; }
-        // Distinct start times still free (several doctors free at the same time count once)
+        // Free slots of the day: each doctor free at a start time counts one (two doctors free at 14:00 = 2)
         public int FreeSlotCount { get; set; }
         // A suitable doctor works that day; false = day off, true with 0 free slots = full
         public bool IsWorkingDay { get; set; }

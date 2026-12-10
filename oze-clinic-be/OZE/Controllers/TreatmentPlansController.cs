@@ -164,9 +164,10 @@ namespace OZE.Controllers
         [HttpPost("{id:long}/approve")]
         public async Task<ActionResult<ApiResponse<TreatmentPlanProgressResponse>>> ApproveAsync(
             [FromRoute] long id,
+            [FromBody] ApproveTreatmentPlanRequest? request,
             CancellationToken cancellationToken)
         {
-            var plan = await _treatmentPlanService.ApproveAsync(id, GetUserId(), CanViewAll(), cancellationToken);
+            var plan = await _treatmentPlanService.ApproveAsync(id, request, GetUserId(), CanViewAll(), cancellationToken);
             return Ok(ApiResponse<TreatmentPlanProgressResponse>.SuccessResult(plan, "Approve treatment plan success!"));
         }
 

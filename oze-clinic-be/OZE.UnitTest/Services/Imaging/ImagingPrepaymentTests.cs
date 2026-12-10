@@ -8,7 +8,7 @@ using OZE.Domain.Entities;
 
 namespace OZE.UnitTest.Services.Imaging
 {
-    // An order with a price waits for the patient to pay at the desk before it reaches the technicians
+    // Every film the doctor orders is charged on the visit invoice, paid after the visit: the order reaches the technicians at once
     [Trait("Tab", "OZ-IMG-01")]
     public class ImagingPrepaymentTests : ImagingRequestTestBase
     {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         [Fact]
-        public async Task CreateAsync_ShouldWaitForPayment_AndPutTheChargeOnTheVisit()
+        public async Task CreateAsync_ShouldPutTheChargeOnTheVisit_AndQueueAtOnce()
         {
             var examination = ExaminationInProgress();
             examination.AppointmentId = 500;
@@ -46,12 +46,12 @@ namespace OZE.UnitTest.Services.Imaging
 
             var result = await _prepaid.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
 
-            result.RequestStatus.Should().Be(ImagingRequestConstants.AwaitingPayment);
+            result.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
             _cashier.Verify(c => c.AddImagingChargeAsync(99, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-            _cashier.Verify(c => c.NotifyPatientAtDeskAsync(examination.PatientId, It.IsAny<CancellationToken>()), Times.Once);
-            // Not in the imaging queue and the technicians are not told yet
-            _queue.Verify(q => q.EnqueueAsync(It.IsAny<long>(), QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
-            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _cashier.Verify(c => c.NotifyPatientAtDeskAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            // In the imaging queue and the technicians are told now
+            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
             // The doctor is free for the next patient
             examination.Appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
         }
@@ -60,8 +60,10 @@ namespace OZE.UnitTest.Services.Imaging
         public async Task CancelAsync_ShouldTakeTheChargeOff_WhenNotPaidYet()
         {
             var request = PendingRequest();
-            request.RequestStatus = ImagingRequestConstants.AwaitingPayment;
             SetupPendingRequest(request);
+            _imagingRequestRepository
+                .Setup(r => r.GetByExaminationIdAsync(request.ExaminationId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<ImagingRequest> { request });
 
             await _prepaid.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Doi y" });
 

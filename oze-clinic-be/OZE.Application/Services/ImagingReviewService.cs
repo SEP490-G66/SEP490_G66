@@ -38,8 +38,12 @@ namespace OZE.Application.Services
                 .ToList();
         }
 
-        public async Task<ImagingReviewResponse> ApproveAsync(string doctorUserId, long imagingRequestId, CancellationToken cancellationToken = default)
+        public async Task<ImagingReviewResponse> ApproveAsync(string doctorUserId, long imagingRequestId, ApproveImagingRequest? body = null, CancellationToken cancellationToken = default)
         {
+            var note = body?.Note?.Trim();
+            ConditionGuard.Ensure(
+                note == null || note.Length <= ImagingRequestConstants.ReviewNoteMaxLength,
+                ErrorConstants.ImagingCaptureMessage.ReviewNoteInvalid);
             var (doctor, request) = await RequireReviewableAsync(doctorUserId, imagingRequestId, cancellationToken);
             var waiting = request.Results.Where(x => x.ReviewStatus == MedicalRecordConstants.PendingImageStatus).ToList();
             ConditionGuard.Ensure(waiting.Count > 0, ErrorConstants.ImagingCaptureMessage.NothingToReview);
@@ -50,6 +54,7 @@ namespace OZE.Application.Services
                 result.ReviewStatus = MedicalRecordConstants.ReviewedImageStatus;
                 result.ReviewedByDoctorId = doctor.Id;
                 result.ReviewedAt = now;
+                result.DoctorNotes = string.IsNullOrEmpty(note) ? null : note;
             }
             await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
             return ToResponse(request);
@@ -155,6 +160,10 @@ namespace OZE.Application.Services
                 TechnicianName = results.Select(x => x.UploadedByTechnician?.FullName?.Trim()).FirstOrDefault(x => !string.IsNullOrEmpty(x)),
                 RetakeReason = results
                     .Where(x => x.ReviewStatus == MedicalRecordConstants.RejectedImageStatus)
+                    .Select(x => x.DoctorNotes)
+                    .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
+                DoctorNote = results
+                    .Where(x => x.ReviewStatus == MedicalRecordConstants.ReviewedImageStatus)
                     .Select(x => x.DoctorNotes)
                     .FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)),
                 OrderedAt = request.CreatedAt,

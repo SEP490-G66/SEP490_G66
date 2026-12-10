@@ -33,12 +33,15 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// The doctor keeps the pictures of a completed request.
+        /// The doctor keeps the pictures of a completed request, with an optional note on what they show.
         /// </summary>
         [HttpPost("imaging-requests/{id:long}/approve")]
-        public async Task<ActionResult<ApiResponse<ImagingReviewResponse>>> ApproveAsync(long id, CancellationToken cancellationToken)
+        public async Task<ActionResult<ApiResponse<ImagingReviewResponse>>> ApproveAsync(
+            long id,
+            [FromBody] ApproveImagingRequest? request,
+            CancellationToken cancellationToken)
         {
-            var review = await _reviewService.ApproveAsync(CurrentUserId ?? string.Empty, id, cancellationToken);
+            var review = await _reviewService.ApproveAsync(CurrentUserId ?? string.Empty, id, request, cancellationToken);
             return Ok(ApiResponse<ImagingReviewResponse>.SuccessResult(review, ErrorConstants.ImagingCaptureMessage.ReviewApproved));
         }
 

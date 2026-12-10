@@ -59,6 +59,9 @@ export const weekAriaText = (weekStart) => {
     return `${BOOKING_TEXT.DAY} ${BOOKING_TEXT.WEEK_TEXT(from, formatDayMonth(end))}`;
 };
 
+// Free slots of a list of start times: each doctor free at a start time is one slot (14:00 with two doctors free = 2)
+export const freeSlotCount = (slots = []) => slots.reduce((total, slot) => total + (slot.freeCount ?? slot.doctorIds?.length ?? 1), 0);
+
 export const slotRange = (slotStart, slotEnd) => (slotStart ? formatTimeRange(slotStart, slotEnd ?? toSlotEnd(slotStart)) : "");
 
 export const toSlotEnd = (slotStart) => {

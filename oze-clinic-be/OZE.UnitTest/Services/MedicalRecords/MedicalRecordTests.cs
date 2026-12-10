@@ -198,14 +198,14 @@ namespace OZE.UnitTest.Services.MedicalRecords
         public async Task GetMyMedicalBookAsync_ShouldListProceduresResultAndNote()
         {
             var stage = new TreatmentPlanStage { Id = 65, StageNumber = 1, Result = "Tram kin", Notes = "Theo doi e buot" };
-            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 2, Name = "Chup phim", Unit = "Phim", Quantity = 1, UnitPrice = 150000, Amount = 150000 });
-            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 1, Name = "Tram mat nhai, xa", Unit = "Răng", Quantity = 2, UnitPrice = 1250000, Amount = 2500000 });
+            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 2, Name = "Chup phim", Unit = "Phim", Quantity = 1 });
+            stage.Procedures.Add(new TreatmentStageProcedure { SortOrder = 1, Name = "Tram mat nhai, xa", Unit = "Răng", Quantity = 2 });
             PlanWith(stage);
 
             var book = await _service.GetMyMedicalBookAsync(PatientUserId);
 
             book.TreatmentPlans.Single().Stages.Single().Notes.Should().Be(
-                "• Tram mat nhai, xa — 2 răng × 1.250.000 ₫ = 2.500.000 ₫\n• Chup phim — 1 phim × 150.000 ₫ = 150.000 ₫\nKết quả: Tram kin\nTheo doi e buot");
+                "• Tram mat nhai, xa — 2 răng\n• Chup phim — 1 phim\nKết quả: Tram kin\nTheo doi e buot");
         }
 
         // UTCID02 (B): a session saved before procedures had their own table keeps its note as it was; nothing at all is null

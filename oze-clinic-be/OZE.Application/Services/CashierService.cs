@@ -134,9 +134,9 @@ namespace OZE.Application.Services
             };
         }
 
-        // Patients held up at the desk (imaging, a session to start) before those who just finished; the rest keep their order
+        // Patients held up at the desk (a deposit or a session to start) before those who just finished; the rest keep their order
         private static int UrgentRank(List<string> reasons) =>
-            reasons.Contains(CashierConstants.UrgentReason.Imaging) || reasons.Contains(CashierConstants.UrgentReason.Session) ? 0 : 1;
+            reasons.Contains(CashierConstants.UrgentReason.Deposit) || reasons.Contains(CashierConstants.UrgentReason.Session) ? 0 : 1;
 
         private static bool InAge(int days, string age) => age switch
         {
@@ -886,12 +886,16 @@ namespace OZE.Application.Services
                 return;
             }
 
-            // Money taken (or waiting to be confirmed) must still fit the invoice without this line
+            // Money taken (or waiting to be confirmed) must still fit the invoice without this line; otherwise the line stays
+            // and the receptionist refunds it
             var invoice = item.Invoice;
             var held = MoneyHelper.Round(invoice.Payments
                 .Where(p => p.PaymentStatus == PaymentConstants.Confirmed || p.PaymentStatus == PaymentConstants.Pending)
                 .Sum(p => p.Amount) - InvoiceMoneyHelper.GetRefundedSum(invoice));
-            ConditionGuard.ThrowIf(held > invoice.FinalAmount - item.Amount, ErrorConstants.ImagingRequestMessage.ChargeAlreadyPaid);
+            if (held > invoice.FinalAmount - item.Amount)
+            {
+                return;
+            }
 
             invoice.Items.Remove(item);
             SetVisitTotals(invoice, ClinicClock.UtcNow);
@@ -901,7 +905,7 @@ namespace OZE.Application.Services
         public Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default) =>
             DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, patientId, cancellationToken);
 
-        public async Task<bool> IsSessionPaidAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default)
+        public async Task<bool> CanDoSessionAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default)
         {
             var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
             if (patient == null)
@@ -910,97 +914,21 @@ namespace OZE.Application.Services
             }
 
             var account = await LoadAccountAsync(patient, cancellationToken);
-            return CashierCalculator.IsSessionPaid(account, planId, stageId);
+            return CashierCalculator.CanDoSession(account, planId, stageId);
         }
 
-        // After money of the patient is confirmed: imaging orders now paid go to the technician, and visits waiting at the
-        // desk for a session now paid go to the doctor's queue. The money is already saved; a failure here leaves the
-        // order / visit waiting, and the next confirmation tries again.
+        // After money of the patient is confirmed: visits waiting at the desk for a session that may now be done go to the
+        // doctor's queue. The money is already saved; a failure here leaves the visit waiting, and the next confirmation
+        // tries again.
         private async Task ReleasePaidAsync(int patientId, CancellationToken cancellationToken)
         {
             try
             {
-                await ReleasePaidExamFeesAsync(patientId, cancellationToken);
-                await ReleasePaidImagingAsync(patientId, cancellationToken);
                 await ReleasePaidSessionsAsync(patientId, cancellationToken);
             }
             catch (Exception) when (!cancellationToken.IsCancellationRequested)
             {
                 // Money stays recorded; the order or visit waits for the next confirmation
-            }
-        }
-
-        // The confirmed money of a visit pays its imaging lines first, in the order they were made
-        private async Task ReleasePaidImagingAsync(int patientId, CancellationToken cancellationToken)
-        {
-            var waiting = await _cashierRepository.GetTrackedAwaitingImagingAsync(patientId, cancellationToken);
-            foreach (var visit in waiting.GroupBy(r => r.Examination.AppointmentId))
-            {
-                var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(visit.Key, cancellationToken);
-                if (invoice == null)
-                {
-                    continue;
-                }
-
-                var paid = InvoiceMoneyHelper.GetConfirmedSum(invoice);
-                var covered = new HashSet<long>();
-                // The exam fee taken at check-in is paid first; what is left pays the films
-                var sum = invoice.Items.Where(i => i.ImagingRequestId == null).Sum(i => i.Amount);
-                foreach (var line in invoice.Items.Where(i => i.ImagingRequestId != null).OrderBy(i => i.SortOrder).ThenBy(i => i.Id))
-                {
-                    sum += line.Amount;
-                    if (sum <= paid)
-                    {
-                        covered.Add(line.ImagingRequestId!.Value);
-                    }
-                }
-
-                var now = ClinicClock.UtcNow;
-                foreach (var request in visit.Where(r => covered.Contains(r.Id)))
-                {
-                    request.RequestStatus = ImagingRequestConstants.Pending;
-                    request.UpdatedAt = now;
-                    await _cashierRepository.SaveChangesAsync(cancellationToken);
-                    await SendToTechnicianAsync(request, cancellationToken);
-                }
-            }
-        }
-
-        // BR-IMG-02: every active technician is told there is a film to take, and the patient enters the imaging queue
-        private async Task SendToTechnicianAsync(ImagingRequest request, CancellationToken cancellationToken)
-        {
-            var examination = request.Examination;
-            if (_notifications != null)
-            {
-                await _notifications.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
-                    new NotificationContent(NotificationConstants.Text.NewImagingRequestTitle,
-                        string.Format(NotificationConstants.Text.NewImagingRequestMessage, request.ImagingType, examination.Patient?.FullName?.Trim() ?? string.Empty),
-                        NotificationConstants.Reference.ImagingRequest, request.Id.ToString()), cancellationToken: cancellationToken);
-            }
-
-            if (_queueService != null)
-            {
-                await _queueService.EnqueueAsync(examination.AppointmentId, QueueConstants.ImagingType, null, null, 1,
-                    $"Imaging: {request.ImagingType} - {request.TargetArea}", cancellationToken);
-            }
-        }
-
-        // Checked in today and waiting at the desk for the exam fee: paid now, the patient enters the doctor's queue
-        private async Task ReleasePaidExamFeesAsync(int patientId, CancellationToken cancellationToken)
-        {
-            if (_appointmentService == null)
-            {
-                return;
-            }
-
-            var waiting = await _cashierRepository.GetExamFeesWaitingAtDeskAsync(patientId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
-            foreach (var appointmentId in waiting)
-            {
-                var invoice = await _cashierRepository.GetTrackedVisitInvoiceAsync(appointmentId, cancellationToken);
-                if (invoice != null && ExamFee.IsPaid(invoice))
-                {
-                    await _appointmentService.EnterQueueAfterPaymentAsync(appointmentId, cancellationToken, keepPriority: true);
-                }
             }
         }
 
@@ -1024,7 +952,7 @@ namespace OZE.Application.Services
             }
 
             var account = await LoadAccountAsync(patient, cancellationToken);
-            foreach (var visit in waiting.Where(w => CashierCalculator.IsSessionPaid(account, w.PlanId, w.StageId)))
+            foreach (var visit in waiting.Where(w => CashierCalculator.CanDoSession(account, w.PlanId, w.StageId)))
             {
                 await _appointmentService.EnterQueueAfterPaymentAsync(visit.AppointmentId, cancellationToken);
             }

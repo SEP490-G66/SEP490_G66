@@ -2,8 +2,10 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
-import { reopenPrescription, savePrescriptionDraft } from "@/services/examinationService";
+import { reopenPrescription, saveFollowUpDate, savePrescriptionDraft } from "@/services/examinationService";
+import { getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
+import FollowUpCard from "@/components/examination/FollowUpCard";
 import PrescriptionContextCards from "@/components/examination/PrescriptionContextCards";
 import PrescriptionErrorAlert from "@/components/examination/PrescriptionErrorAlert";
 import PrescriptionItemDeleteDialog from "@/components/examination/PrescriptionItemDeleteDialog";
@@ -19,7 +21,8 @@ const NO_WARNINGS = {};
 // ({ items, notes, status: "Draft" | "Finalized" }); changes are saved to the backend automatically and passed to
 // onPrescriptionChange. "Kết thúc lượt khám" in the visit header finalizes it (ExaminationPage). A finalized
 // prescription is read only until "Mở lại đơn". draft: the header's "Lưu nháp" and status (useExamDraft).
-const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, draft }) => {
+// Beside it, "Hẹn tái khám": the doctor picks only the day (saved at once); the front desk books the time later.
+const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, onFollowUpChange, draft }) => {
     const { value: prescription, setValue: setPrescription, statusText, saveNow } = useAutosave(
         (value) => savePrescriptionDraft(queueId, value),
         record.prescription,
@@ -28,6 +31,22 @@ const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, 
     const [dialog, setDialog] = useState(null); // { type: "add" | "edit" | "delete", item? }
     const [saveError, setSaveError] = useState("");
     const [working, setWorking] = useState(false);
+    const [followUp, setFollowUp] = useState(record.treatment?.followUp ?? null);
+    const [pickerKey, setPickerKey] = useState(0);
+
+    const changeFollowUp = async (next) => {
+        const previous = followUp;
+        setFollowUp(next);
+        const response = await saveFollowUpDate(queueId, next?.date ?? null);
+        if (response.success) {
+            onFollowUpChange?.(next);
+            toast.success(response.message);
+            return;
+        }
+        toast.error(response.message || GENERIC_ERROR_MESSAGE);
+        setFollowUp(previous);
+        setPickerKey((n) => n + 1);
+    };
 
     const setItems = (items) => setPrescription({ ...prescription, items });
 
@@ -106,8 +125,19 @@ const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, 
                         </button>
                     </div>
                 </fieldset>
-                <div className="lg:sticky lg:top-22">
+                <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
                     <PrescriptionContextCards allergies={record.history.allergies} />
+                    {/* @container: in this narrow column the day strip scrolls sideways, as on a phone */}
+                    <div className="@container">
+                        <FollowUpCard
+                            key={pickerKey}
+                            value={followUp}
+                            booked={record.followUp}
+                            doctor={record.doctor}
+                            today={getClinicToday()}
+                            onChange={changeFollowUp}
+                        />
+                    </div>
                 </div>
             </div>
 

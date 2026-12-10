@@ -1,12 +1,10 @@
-import { procedureAmount } from "@/utils/examination";
-import { formatNumber } from "@/utils/format";
 import ConfirmExamDialog from "./ConfirmExamDialog";
 
-// "Xoá thủ thuật?": names the procedure and its amount, which leaves the session's actual cost.
+// "Xoá thủ thuật?": names the procedure that leaves the session's record.
 const TreatmentItemDeleteDialog = ({ item, busy = false, onConfirm, onClose }) => (
     <ConfirmExamDialog
         title="Xoá thủ thuật?"
-        description={`${item.name.replace(/[.\s]+$/, "")} · ${formatNumber(procedureAmount(item))} ₫ sẽ bị xoá khỏi chi phí thực tế của buổi này.`}
+        description={`${item.name.replace(/[.\s]+$/, "")} sẽ bị xoá khỏi buổi điều trị này.`}
         confirmLabel="Xoá thủ thuật"
         danger
         busy={busy}

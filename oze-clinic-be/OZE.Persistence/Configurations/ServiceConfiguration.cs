@@ -12,7 +12,7 @@ namespace OZE.Persistence.Configurations
             {
                 t.HasCheckConstraint("CK_Services_RequiredRoomType", "[RequiredRoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
                 t.HasCheckConstraint("CK_Services_ReferencePrice", "[ReferencePrice] >= 0");
-                t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED')");
+                t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED', 'STAGED')");
                 t.HasCheckConstraint("CK_Services_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
             });
             builder.HasKey(x => x.Id);

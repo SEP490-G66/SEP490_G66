@@ -1,6 +1,7 @@
 using FluentAssertions;
 using OZE.Common.Constants;
 using OZE.Common.Exceptions;
+using OZE.Common.Models;
 using Xunit;
 
 namespace OZE.UnitTest.Services.TreatmentPlans
@@ -30,6 +31,47 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             result.Status.Should().Be(TreatmentPlanConstants.Approved);
             _plan.ApprovedAt.Should().NotBeNull();
+        }
+
+        // UTCID08 (N): the doctor ticks the services the patient agreed to; the others are cancelled and leave the plan price
+        [Fact]
+        public async Task ApproveAsync_ShouldCancelServicesNotAccepted()
+        {
+            _plan.Status = TreatmentPlanConstants.Proposed;
+
+            var result = await _service.ApproveAsync(PlanId, new ApproveTreatmentPlanRequest { AcceptedStageIds = new List<long> { 302 } },
+                DoctorUserId, canViewAll: false);
+
+            result.Status.Should().Be(TreatmentPlanConstants.Approved);
+            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Cancelled);
+            _stage1.Notes.Should().Be(TreatmentPlanConstants.DeclinedByPatientNote);
+            _stage2.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
+            _plan.EstimatedTotalCost.Should().Be(2000000);
+        }
+
+        // UTCID09 (A): ticking nothing is not an approval (the whole plan is refused with Reject)
+        [Fact]
+        public async Task ApproveAsync_ShouldThrow_WhenNoServiceAccepted()
+        {
+            _plan.Status = TreatmentPlanConstants.Proposed;
+
+            var act = () => _service.ApproveAsync(PlanId, new ApproveTreatmentPlanRequest { AcceptedStageIds = new List<long>() },
+                DoctorUserId, canViewAll: false);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NoStageAccepted);
+            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
+        }
+
+        // UTCID10 (A): a ticked service from another plan is refused
+        [Fact]
+        public async Task ApproveAsync_ShouldThrow_WhenAcceptedStageNotInPlan()
+        {
+            _plan.Status = TreatmentPlanConstants.Proposed;
+
+            var act = () => _service.ApproveAsync(PlanId, new ApproveTreatmentPlanRequest { AcceptedStageIds = new List<long> { 999 } },
+                DoctorUserId, canViewAll: false);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.AcceptedStageNotInPlan);
         }
 
         // UTCID03 (A): only a draft can be proposed

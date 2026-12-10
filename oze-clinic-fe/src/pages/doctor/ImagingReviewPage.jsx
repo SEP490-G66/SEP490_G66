@@ -141,6 +141,13 @@ const ImagingReviewPage = () => {
                                 typeLabel={selected.type}
                                 images={pictures[selected.id] ?? selected.images}
                             />
+                            {selected.doctorNote && (
+                                <p className="alert alert-info">
+                                    <span>
+                                        <b className="font-semibold">Nhận xét của bác sĩ:</b> {selected.doctorNote}
+                                    </span>
+                                </p>
+                            )}
                             {selected.retakeReason && (
                                 <p className="alert alert-warning">
                                     <span>
@@ -169,7 +176,7 @@ const ImagingReviewPage = () => {
                     subtitle={dialogSubtitle}
                     busy={busy}
                     onClose={() => setDialog(null)}
-                    onConfirm={() => runAction(() => approveImagingReview(selected.id), `Đã duyệt kết quả ${selected.code}.`)}
+                    onConfirm={(note) => runAction(() => approveImagingReview(selected.id, note), `Đã duyệt kết quả ${selected.code}.`)}
                 />
             )}
             {dialog === "retake" && selected && (

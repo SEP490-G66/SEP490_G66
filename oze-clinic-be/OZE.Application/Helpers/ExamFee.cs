@@ -7,12 +7,12 @@ using OZE.Domain.Entities;
 
 namespace OZE.Application.Helpers
 {
-    // Phí khám: a visit that is not a treatment plan session pays its exam line at the desk after check-in, and the
-    // patient enters the doctor's queue once that money is confirmed. The invoice opened for it is the visit invoice:
-    // imaging ordered during the visit joins it, and the other booked services join it once the visit is over.
+    // Phí khám: a visit that is not a treatment plan session has its exam line put on the visit invoice at check-in, so
+    // the desk always sees it; it is paid after the visit. Imaging ordered during the visit joins the same invoice, and
+    // the other booked services join it once the visit is over.
     public static class ExamFee
     {
-        // The exam line to pay before the visit; null for a plan session or an exam booked at 0 ₫
+        // The exam line of the visit; null for a plan session or an exam booked at 0 ₫
         public static AppointmentServiceItem? LineOf(Appointment appointment, int examServiceId) =>
             appointment.TreatmentPlanStageId.HasValue
                 ? null
@@ -28,7 +28,7 @@ namespace OZE.Application.Helpers
             return InvoiceMoneyHelper.GetConfirmedSum(invoice) >= fee;
         }
 
-        // Opens the invoice of the exam fee at check-in. True when the patient must pay before entering the queue.
+        // Opens the invoice of the exam fee at check-in. True while the exam fee is not paid.
         public static async Task<bool> OpenAsync(
             ICashierRepository cashierRepository, Appointment appointment, Service exam, string? userId,
             CancellationToken cancellationToken = default)

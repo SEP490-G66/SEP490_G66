@@ -6,7 +6,7 @@ namespace OZE.Application.Interfaces
     public interface IImagingReviewService
     {
         Task<List<ImagingReviewResponse>> GetReviewsAsync(string doctorUserId, string? status, CancellationToken cancellationToken = default);
-        Task<ImagingReviewResponse> ApproveAsync(string doctorUserId, long imagingRequestId, CancellationToken cancellationToken = default);
+        Task<ImagingReviewResponse> ApproveAsync(string doctorUserId, long imagingRequestId, ApproveImagingRequest? body = null, CancellationToken cancellationToken = default);
         Task<ImagingReviewResponse> RetakeAsync(string doctorUserId, long imagingRequestId, RetakeImagingRequest request, CancellationToken cancellationToken = default);
     }
 }

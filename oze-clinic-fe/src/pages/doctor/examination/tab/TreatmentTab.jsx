@@ -3,11 +3,10 @@ import { toast } from "react-toastify";
 import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
 import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft } from "@/services/examinationService";
-import { currentTreatmentSessionId, planSessionList, upcomingPlanSessions } from "@/utils/examination";
-import { formatCurrency, getClinicToday } from "@/utils/format";
+import { currentTreatmentSessionId, planSessionList } from "@/utils/examination";
+import { formatCurrency } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import ExamReferenceCard from "@/components/examination/ExamReferenceCard";
-import FollowUpCard from "@/components/examination/FollowUpCard";
 import SessionInvoiceCard from "@/components/examination/SessionInvoiceCard";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
 import TreatmentItemDeleteDialog from "@/components/examination/TreatmentItemDeleteDialog";
@@ -55,7 +54,6 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     const [dialog, setDialog] = useState(null); // { type: "add" | "edit" | "delete", item? }
     const [working, setWorking] = useState(false); // while "Hoàn thành buổi điều trị" runs
     const [itemsError, setItemsError] = useState(null);
-    const [pickerKey, setPickerKey] = useState(0);
     const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(initialDraft.sessionId));
     const [confirming, setConfirming] = useState(false);
 
@@ -123,10 +121,6 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         setWorking(false);
         if (!response.success) {
             toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
-            if (response.followUpFailed) {
-                setDraft({ ...draft, followUp: null });
-                setPickerKey((n) => n + 1);
-            }
             return;
         }
         toast.success(response.data.status === "Completed" ? "Đã hoàn thành buổi điều trị cuối của kế hoạch." : "Đã hoàn thành buổi điều trị.");
@@ -187,7 +181,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         return (
             <StepBlockedCard
                 title="Thực hiện buổi điều trị hôm nay?"
-                text={`Buổi điều trị phải được thanh toán trước khi làm${Number.isFinite(session.cost) ? ` (${formatCurrency(session.cost)})` : ""}. Nếu chưa trả, bệnh nhân ra quầy thanh toán rồi vào lại hàng chờ.`}
+                text={`Chi phí buổi điều trị${Number.isFinite(session.cost) ? ` ${formatCurrency(session.cost)}` : ""}. Dịch vụ trả sau làm được ngay; dịch vụ cần đặt cọc hoặc trả theo đợt thì bệnh nhân ra quầy thanh toán trước rồi vào lại hàng chờ.`}
                 action={
                     <button type="button" className="btn btn-primary" disabled={busy || confirming} onClick={doToday}>
                         {confirming && <span className="btn-spinner" aria-hidden="true" />}
@@ -199,7 +193,6 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     }
 
     const disabled = busy || working;
-    const isLastSession = upcomingPlanSessions(record.plan.services, draft.sessionId).length === 0;
 
     return (
         <>
@@ -225,20 +218,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                 </div>
                 <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
                     <TreatmentProgressCard plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
-                    <SessionInvoiceCard estimated={Number.isFinite(session.cost) ? session.cost : null} items={draft.items} />
-                    {/* @container: in this narrow column the day strip scrolls sideways, as on a phone */}
-                    {isLastSession && (
-                        <div className="@container">
-                            <FollowUpCard
-                                key={pickerKey}
-                                value={draft.followUp}
-                                booked={record.followUp}
-                                doctor={record.doctor}
-                                today={getClinicToday()}
-                                onChange={(followUp) => setDraft({ ...draft, followUp })}
-                            />
-                        </div>
-                    )}
+                    <SessionInvoiceCard estimated={Number.isFinite(session.cost) ? session.cost : null} />
                 </div>
             </div>
 

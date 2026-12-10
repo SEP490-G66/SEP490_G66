@@ -41,11 +41,11 @@ namespace OZE.UnitTest.Services.Imaging
 
             result.RequestStatus.Should().Be(ImagingRequestConstants.Completed);
             result.PatientId.Should().Be(3);
-            _appointment.Priority.Should().Be(PriorityConstants.Urgent);
+            _appointment.Priority.Should().Be(PriorityConstants.High);
             _notificationsMock.Verify(n => n.NotifyStaffAsync(5, It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Once);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ImagingType, QueueConstants.Completed, It.IsAny<CancellationToken>()), Times.Once);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
-            _queueService.Verify(q => q.UpdatePriorityAsync(7, QueueConstants.ExaminationType, PriorityConstants.Urgent, It.IsAny<CancellationToken>()), Times.Once);
+            _queueService.Verify(q => q.UpdatePriorityAsync(7, QueueConstants.ExaminationType, PriorityConstants.High, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID02 (N): another film of the visit is still waiting, the patient stays in the imaging queue
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Imaging
 
             await _fullService.CompleteAsync(99);
 
-            _appointment.Priority.Should().NotBe(PriorityConstants.Urgent);
+            _appointment.Priority.Should().Be(PriorityConstants.Normal);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 

@@ -217,7 +217,7 @@ namespace OZE.Common.Constants
             public const string InvalidRoomType = "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay";
             public const string InvalidPrice = "Reference price must be greater than or equal to 0";
             public const string InvalidEstimatedMinutes = "Estimated minutes must be greater than 0";
-            public const string InvalidDepositPolicy = "Deposit policy must be one of: NONE, ALLOWED, REQUIRED";
+            public const string InvalidDepositPolicy = "Deposit policy must be one of: NONE, ALLOWED, REQUIRED, STAGED";
             public const string DepositPercentRequired = "Deposit percent must be between 0 and 100 when a deposit is allowed or required";
         }
 
@@ -284,7 +284,7 @@ namespace OZE.Common.Constants
             public const string PlanNotApproved = "Cannot start treatment because the plan is not approved.";
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
-            public const string SessionNotPaid = "This treatment session has not been paid yet. The patient pays for it at the desk before it is done.";
+            public const string SessionNotPaid = "This treatment session cannot be done yet: the deposit of the plan or the session itself is paid at the desk first.";
             public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
             public const string SessionNotNext = "Only the next session of the plan can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
@@ -293,7 +293,7 @@ namespace OZE.Common.Constants
             public const string NotesRequiredWhenCostDiffers = "Please enter a note when the actual cost differs from the estimated cost.";
             // MSG66
             public const string InvalidActualCost = "Actual cost is invalid. Please check again.";
-            public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, a quantity from 1 to 1000 and a price that is not negative.";
+            public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, and a quantity from 1 to 1000.";
             public const string StageResultTooLong = "The treatment result is at most 2000 characters.";
             public const string ScheduledDateInvalid = "Scheduled date is invalid. Please check again.";
             // MSG67
@@ -309,6 +309,8 @@ namespace OZE.Common.Constants
             public const string DuplicateStage = "A treatment stage is listed more than once.";
             public const string OnlyDraftCanBeProposed = "Only a draft treatment plan can be proposed to the patient.";
             public const string OnlyProposedCanBeApproved = "Only a proposed treatment plan can be approved.";
+            public const string NoStageAccepted = "Bệnh nhân chưa đồng ý dịch vụ nào. Nếu bệnh nhân từ chối cả kế hoạch, hãy chọn Từ chối.";
+            public const string AcceptedStageNotInPlan = "Có dịch vụ được chọn không thuộc kế hoạch này.";
             public const string PlanNotCancellable = "This treatment plan is already completed or cancelled. A draft plan is deleted instead.";
             public const string StageStillInProgress = "A treatment stage is still in progress. Please complete it before cancelling the plan.";
             public const string CancelReasonRequired = "Please enter the reason for cancelling the treatment plan.";
@@ -673,6 +675,7 @@ namespace OZE.Common.Constants
             public const string ReviewApproved = "Images approved.";
             public const string RetakeReasonRequired = "Please enter retake reason.";
             public const string RetakeReasonInvalid = "Retake reason is invalid. Please check again.";
+            public const string ReviewNoteInvalid = "Nhận xét kết quả chụp tối đa 1000 ký tự.";
             public const string RetakeRequested = "Retake requested.";
             public const string UploadFilesRequired = "Please choose at least one image.";
             public const string UploadTooManyFiles = "You can upload at most 10 images at a time.";

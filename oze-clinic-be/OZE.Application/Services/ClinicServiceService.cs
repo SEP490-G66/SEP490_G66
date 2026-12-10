@@ -617,6 +617,12 @@ namespace OZE.Application.Services
                 return (null, normalized, null, null);
             }
 
+            // Paid stage by stage: no percent, each session is paid in full before it is done
+            if (normalized == DepositPolicyConstants.Staged)
+            {
+                return (null, normalized, null, string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim());
+            }
+
             if (percent is not > 0m || percent > 100m)
             {
                 return (ErrorConstants.ServiceMessage.DepositPercentRequired, normalized, null, null);

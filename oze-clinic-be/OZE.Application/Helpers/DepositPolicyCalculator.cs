@@ -37,6 +37,10 @@ namespace OZE.Application.Helpers
             return new PlanDeposit(policy, amount, purposes.Count > 0 ? string.Join("; ", purposes) : null);
         }
 
+        // The policy of the service (or chosen variant) of one session
+        public static string PolicyOf(TreatmentPlanStage stage, IReadOnlyDictionary<int, Service> services) =>
+            StageOf(stage, services).Policy;
+
         private static StageDeposit StageOf(TreatmentPlanStage stage, IReadOnlyDictionary<int, Service> services)
         {
             if (stage.ServiceId is not int serviceId || !services.TryGetValue(serviceId, out var service))

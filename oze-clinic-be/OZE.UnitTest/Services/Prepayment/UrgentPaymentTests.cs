@@ -42,34 +42,25 @@ namespace OZE.UnitTest.Services.Prepayment
         private static CashierCalculator.UrgentView? Urgent(CashierAccountResponse account, params long[] waitingStageIds) =>
             CashierCalculator.Urgent(CashierCalculator.ComputePatient(account, Today), waitingStageIds.ToHashSet(), Today);
 
+        // Imaging and the exam fee are paid after the visit: a visit still going on is not urgent
         [Fact]
-        public void UnpaidImaging_InAVisitStillGoingOn_IsUrgent()
+        public void UnpaidImaging_InAVisitStillGoingOn_IsNotUrgent()
         {
-            var urgent = Urgent(Account(new() { Visit(10, Today, 650000m, finished: false) }));
-
-            urgent.Should().NotBeNull();
-            urgent!.Amount.Should().Be(650000m);
-            urgent.Reasons.Should().Equal(CashierConstants.UrgentReason.Imaging);
-            urgent.Keys.Should().Equal("visit:10");
+            Urgent(Account(new() { Visit(10, Today, 650000m, finished: false) })).Should().BeNull();
         }
 
         [Fact]
-        public void UnpaidExamFee_OfAVisitCheckedIn_IsUrgent()
+        public void UnpaidExamFee_OfAVisitCheckedIn_IsNotUrgent()
         {
-            var urgent = Urgent(Account(new() { Visit(12, Today, 150000m, finished: false, imaging: false) }));
-
-            urgent.Should().NotBeNull();
-            urgent!.Amount.Should().Be(150000m);
-            urgent.Reasons.Should().Equal(CashierConstants.UrgentReason.ExamFee);
-            urgent.Keys.Should().Equal("visit:12");
+            Urgent(Account(new() { Visit(12, Today, 150000m, finished: false, imaging: false) })).Should().BeNull();
         }
 
         [Fact]
-        public void SessionWaitingAtDesk_IsUrgent_OnlyThatSession()
+        public void SessionPaidStageByStage_WaitingAtDesk_IsUrgent_OnlyThatSession()
         {
             var plan = Plan(
-                new CashierPeriodData { Id = 21, Seq = 1, PlanAmount = 1000000m, Date = Today },
-                new CashierPeriodData { Id = 22, Seq = 2, PlanAmount = 1000000m });
+                new CashierPeriodData { Id = 21, Seq = 1, PlanAmount = 1000000m, Date = Today, PrepayRequired = true },
+                new CashierPeriodData { Id = 22, Seq = 2, PlanAmount = 1000000m, PrepayRequired = true });
 
             var urgent = Urgent(Account(plans: new() { plan }), 21);
 
@@ -77,6 +68,31 @@ namespace OZE.UnitTest.Services.Prepayment
             urgent!.Reasons.Should().Equal(CashierConstants.UrgentReason.Session);
             urgent.Keys.Should().Equal("period:21");
             urgent.Amount.Should().Be(1000000m);
+        }
+
+        [Fact]
+        public void SessionPaidAfter_WaitingAtDesk_IsNotUrgent()
+        {
+            var plan = Plan(new CashierPeriodData { Id = 21, Seq = 1, PlanAmount = 1000000m, Date = Today });
+
+            Urgent(Account(plans: new() { plan }), 21).Should().BeNull();
+        }
+
+        [Fact]
+        public void DepositOfTheFirstSession_WaitingAtDesk_IsUrgent()
+        {
+            var plan = Plan(
+                new CashierPeriodData { Id = 21, Seq = 1, PlanAmount = 2000000m, Date = Today },
+                new CashierPeriodData { Id = 22, Seq = 2, PlanAmount = 3000000m });
+            plan.Option = CashierConstants.Option.Deposit;
+            plan.DepositAmount = 1500000m;
+
+            var urgent = Urgent(Account(plans: new() { plan }), 21);
+
+            urgent.Should().NotBeNull();
+            urgent!.Reasons.Should().Equal(CashierConstants.UrgentReason.Deposit);
+            urgent.Keys.Should().Equal("dep:7");
+            urgent.Amount.Should().Be(1500000m);
         }
 
         [Fact]

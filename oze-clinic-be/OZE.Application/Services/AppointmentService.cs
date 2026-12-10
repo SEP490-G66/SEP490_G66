@@ -537,17 +537,14 @@ namespace OZE.Application.Services
             for (var date = first; date <= last; date = date.AddDays(1))
             {
                 var dayShifts = shiftsByDay[date].ToList();
-                // Several doctors may be free at the same time: the patient sees one slot per start time
-                var starts = BuildSlots(date, dayShifts, bookedByDay[date].ToList(), rules)
-                    .Select(x => x.SlotStart)
-                    .Distinct()
-                    .ToList();
+                // Every free doctor at a start time is one free slot: 14:00 with two doctors free counts 2
+                var slots = BuildSlots(date, dayShifts, bookedByDay[date].ToList(), rules);
                 days.Add(new AvailableDayResponse
                 {
                     Date = date,
-                    FreeSlotCount = starts.Count,
+                    FreeSlotCount = slots.Count,
                     IsWorkingDay = dayShifts.Count > 0,
-                    FirstSlotStart = starts.Count > 0 ? starts[0] : null
+                    FirstSlotStart = slots.Count > 0 ? slots[0].SlotStart : null
                 });
             }
 
@@ -1198,17 +1195,18 @@ namespace OZE.Application.Services
             appointment.CheckInAt ??= ClinicClock.UtcNow;
             appointment.UpdatedAt = ClinicClock.UtcNow;
 
-            // Money first: a treatment session not paid yet, or the exam fee of any other visit, is collected before
-            // check-in. The appointment stays CONFIRMED (arrived, waiting at the desk) and is checked in and queued by
-            // EnterQueueAfterPaymentAsync once the money is confirmed.
+            // Paid after the visit, except a treatment session its service asks money for first (the deposit before the first
+            // session of the plan, or the stage itself for services paid stage by stage). Such a visit stays CONFIRMED
+            // (arrived, waiting at the desk) and is checked in and queued by EnterQueueAfterPaymentAsync once paid. The exam
+            // fee goes on the visit invoice now, so the desk always sees it.
             string? awaitingPaymentFor = null;
-            if (await IsSessionUnpaidAsync(appointment, cancellationToken))
+            if (await IsSessionHeldForMoneyAsync(appointment, cancellationToken))
             {
                 awaitingPaymentFor = CashierConstants.UrgentReason.Session;
             }
-            else if (await OpenExamFeeAsync(appointment, cancellationToken))
+            else
             {
-                awaitingPaymentFor = CashierConstants.UrgentReason.ExamFee;
+                await OpenExamFeeAsync(appointment, cancellationToken);
             }
             var awaitingPayment = awaitingPaymentFor != null;
             if (!awaitingPayment)
@@ -1252,19 +1250,7 @@ namespace OZE.Application.Services
             return response;
         }
 
-        // A visit with these lines has an exam fee to pay before check-in
-        private async Task<bool> IsExamFeeDueAsync(IEnumerable<(int ServiceId, decimal Price)> lines)
-        {
-            if (_cashierRepository == null)
-            {
-                return false;
-            }
-
-            var exam = await _serviceRepository.GetByCodeAsync(await GetStringConfigAsync(ConfigKeyConstants.GeneralExamServiceCode));
-            return exam != null && lines.Any(l => l.ServiceId == exam.Id && l.Price > 0);
-        }
-
-        // Opens the exam fee of a visit at check-in. True when the patient pays it before entering the doctor's queue.
+        // Puts the exam fee of a visit on its invoice at check-in (paid after the visit). True while it is not paid.
         private async Task<bool> OpenExamFeeAsync(Appointment appointment, CancellationToken cancellationToken)
         {
             if (_cashierRepository == null)
@@ -1358,8 +1344,8 @@ namespace OZE.Application.Services
                 .ToList();
         }
 
-        // The session booked on this visit is not paid yet (only a session not started counts)
-        private async Task<bool> IsSessionUnpaidAsync(Appointment appointment, CancellationToken cancellationToken)
+        // The session booked on this visit may not be done yet for money (only a session not started counts)
+        private async Task<bool> IsSessionHeldForMoneyAsync(Appointment appointment, CancellationToken cancellationToken)
         {
             if (_cashierRepository == null || !appointment.TreatmentPlanStageId.HasValue)
             {
@@ -1379,7 +1365,7 @@ namespace OZE.Application.Services
             }
 
             var account = (await _cashierRepository.GetAccountsAsync(new[] { patient }, cancellationToken)).FirstOrDefault();
-            return account == null || !CashierCalculator.IsSessionPaid(account, stage.TreatmentPlanId, stage.Id);
+            return account == null || !CashierCalculator.CanDoSession(account, stage.TreatmentPlanId, stage.Id);
         }
 
         // The money asked for at the desk is paid. A patient who arrived today and paid before check-in (CONFIRMED with an
@@ -1956,7 +1942,6 @@ namespace OZE.Application.Services
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
             var replacedPending = new HashSet<long>();
             // The exam fee is paid before check-in: until then the walk-in waits at the desk (CONFIRMED, arrived)
-            var feeDue = await IsExamFeeDueAsync(lines.Select(l => (l.Service.Id, l.Price)));
 
             var (appointment, patient) = await _appointmentRepository.ExecuteSerializableAsync(async () =>
             {
@@ -2026,7 +2011,7 @@ namespace OZE.Application.Services
                     TimeSlotStart = heldSlot?.SlotStart,
                     TimeSlotEnd = heldSlot?.SlotEnd,
                     // The patient is at the desk, so there is nothing to confirm; checked in once the exam fee is paid
-                    Status = feeDue ? AppointmentConstants.ConfirmedStatus : AppointmentConstants.CheckedInStatus,
+                    Status = AppointmentConstants.CheckedInStatus,
                     Priority = priority,
                     PriorityReason = PriorityReasonOf(priority, request.Reason),
                     CheckInAt = now,
@@ -2048,18 +2033,13 @@ namespace OZE.Application.Services
                 return (appointment, patient);
             });
 
-            // After the transaction: the queue gives out its numbers in a transaction of its own. A walk-in pays the exam fee
-            // at the desk first, like a booked visit.
-            var awaitingExamFee = feeDue && await OpenExamFeeAsync(appointment, cancellationToken);
-            if (!awaitingExamFee && appointment.Status != AppointmentConstants.CheckedInStatus)
-            {
-                appointment.Status = AppointmentConstants.CheckedInStatus;
-                await _appointmentRepository.UpdateAsync(appointment);
-            }
-            var entry = awaitingExamFee ? null : await EnterExaminationQueueAsync(appointment, room, request.Reason?.Trim(), cancellationToken);
+            // After the transaction: the queue gives out its numbers in a transaction of its own. The exam fee goes on the
+            // visit invoice, paid after the visit like a booked one.
+            await OpenExamFeeAsync(appointment, cancellationToken);
+            var entry = await EnterExaminationQueueAsync(appointment, room, request.Reason?.Trim(), cancellationToken);
 
             await LogCreatedAsync(appointment, lines);
-            await _auditLogService.LogAsync(awaitingExamFee ? AuditConstants.AppointmentAwaitingFee : AuditConstants.AppointmentCheckedIn,
+            await _auditLogService.LogAsync(AuditConstants.AppointmentCheckedIn,
                 AuditConstants.AppointmentEntity, appointment.Id.ToString(),
                 null, new { appointment.Status, appointment.Priority }, request.Reason?.Trim());
             foreach (var id in replacedPending)
@@ -2083,13 +2063,7 @@ namespace OZE.Application.Services
             response.RoomId = room?.Id;
             response.RoomName = room?.RoomName;
             response.QueueNumber = entry?.QueueNumber;
-            response.AwaitingPayment = awaitingExamFee;
-            response.AwaitingPaymentFor = awaitingExamFee ? CashierConstants.UrgentReason.ExamFee : null;
             await NotifyCheckedInAsync(appointment, entry, shift.StaffProfile?.FullName, room, cancellationToken);
-            if (awaitingExamFee)
-            {
-                await DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, appointment.PatientId, cancellationToken);
-            }
             return response;
         }
 
@@ -2625,8 +2599,8 @@ namespace OZE.Application.Services
                 excludeAppointmentId: originalAppointment.Id,
                 parentAppointmentId: originalAppointment.Id);
 
-            // Q9: a follow-up booked by the receptionist is confirmed directly; one set by the doctor waits for the receptionist
-            appointment.Status = byDoctor ? AppointmentConstants.PendingStatus : AppointmentConstants.ConfirmedStatus;
+            // A follow-up waits for the receptionist to confirm it with the patient, whoever booked it
+            appointment.Status = AppointmentConstants.PendingStatus;
             appointment.UpdatedAt = ClinicClock.UtcNow;
 
             originalAppointment.Examination.FollowUpAppointmentId = appointment.Id;
@@ -2637,17 +2611,12 @@ namespace OZE.Application.Services
             }
             originalAppointment.Examination.UpdatedAt = ClinicClock.UtcNow;
 
-            // The confirmation SMS/email goes out only for a confirmed booking; a pending one is confirmed later by the receptionist
-            if (!byDoctor)
-            {
-                await SendConfirmationEmailAsync(appointment);
-            }
-
+            // The confirmation email goes out when the receptionist confirms it
             await _appointmentRepository.SaveChangesAsync();
             await NotifyAsync(n => n.NotifyPatientAsync(originalAppointment.PatientId,
                 byDoctor
                     ? Content(NotificationConstants.Text.FollowUpProposedTitle, NotificationConstants.Text.FollowUpProposedMessage, appointment)
-                    : Content(NotificationConstants.Text.FollowUpScheduledTitle, NotificationConstants.Text.FollowUpScheduledMessage, appointment), cancellationToken));
+                    : Content(NotificationConstants.Text.FollowUpPendingTitle, NotificationConstants.Text.FollowUpPendingMessage, appointment), cancellationToken));
 
             await _auditLogService.LogAsync(
                 AuditConstants.AppointmentFollowUpScheduled,

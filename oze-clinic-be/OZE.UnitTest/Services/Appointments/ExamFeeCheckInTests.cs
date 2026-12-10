@@ -9,7 +9,7 @@ using OZE.Domain.Entities;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // The receptionist takes the exam fee before the patient enters the doctor's queue
+    // The exam fee is paid after the visit, but it goes on the visit invoice at check-in so the desk always sees it
     [Trait("Tab", "OZ-APPT-14")]
     public class ExamFeeCheckInTests : AppointmentActionTestBase
     {
@@ -36,23 +36,22 @@ namespace OZE.UnitTest.Services.Appointments
             return appointment;
         }
 
-        // UTCID01 (N): the exam fee is opened and the patient goes to the desk; not checked in, not in the doctor's queue
+        // UTCID01 (N): the exam fee goes on the visit invoice and the patient is checked in and queued at once
         [Fact]
-        public async Task CheckIn_ShouldOpenTheExamFee_AndWaitForPayment()
+        public async Task CheckIn_ShouldRecordTheExamFee_AndQueueAtOnce()
         {
             var appointment = ExamAt(150000m);
 
             var result = await _withCashier.CheckInAppointmentAsync(Id, null);
 
-            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
             appointment.CheckInAt.Should().NotBeNull();
-            result.AwaitingPayment.Should().BeTrue();
-            result.AwaitingPaymentFor.Should().Be(CashierConstants.UrgentReason.ExamFee);
+            result.AwaitingPayment.Should().BeFalse();
             _opened.Should().NotBeNull();
             _opened!.AppointmentId.Should().Be(Id);
             _opened.FinalAmount.Should().Be(150000m);
             _opened.Notes.Should().Be(CashierConstants.ExamFeeInvoiceNote);
-            _queue.Verify(q => q.EnqueueAsync(It.IsAny<long>(), QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID02 (N): an exam at 0 ₫ has nothing to pay: straight to the doctor's queue
@@ -88,20 +87,20 @@ namespace OZE.UnitTest.Services.Appointments
             _cashierRepo.Verify(r => r.AddInvoiceAsync(It.IsAny<Invoice>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID04 (N): the priority chosen at the desk is kept while the patient pays
+        // UTCID04 (N): an unpaid exam fee does not hold the priority chosen at the desk back
         [Fact]
-        public async Task CheckIn_ShouldKeepThePriority_WhileWaitingForPayment()
+        public async Task CheckIn_ShouldQueueWithThePriority_WhenTheExamFeeIsNotPaid()
         {
             var appointment = ExamAt(150000m);
 
             await _withCashier.CheckInAppointmentAsync(Id, new CheckInRequest { Priority = PriorityConstants.High, Reason = "Nguoi cao tuoi" });
 
-            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
             appointment.Priority.Should().Be(PriorityConstants.High);
-            appointment.PriorityReason.Should().Be("Nguoi cao tuoi");
+            _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, "Nguoi cao tuoi", It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID05 (N): paid in full: checked in now and queued with the priority chosen at the desk
+        // UTCID05 (N): a session held at the desk for money, paid in full: checked in now and queued with its priority
         [Fact]
         public async Task EnterQueueAfterPayment_ShouldCheckInTheArrivedPatient_WithTheirPriority()
         {

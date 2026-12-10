@@ -2691,7 +2691,7 @@ namespace OZE.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_Services_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
 
-                            t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED')");
+                            t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED', 'STAGED')");
 
                             t.HasCheckConstraint("CK_Services_ReferencePrice", "[ReferencePrice] >= 0");
 
@@ -2779,7 +2779,7 @@ namespace OZE.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_ServiceVariants_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
 
-                            t.HasCheckConstraint("CK_ServiceVariants_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED')");
+                            t.HasCheckConstraint("CK_ServiceVariants_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED', 'STAGED')");
 
                             t.HasCheckConstraint("CK_ServiceVariants_ReferencePrice", "[ReferencePrice] >= 0");
                         });
@@ -3266,10 +3266,6 @@ namespace OZE.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
-                    b.Property<decimal>("Amount")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -3289,10 +3285,6 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<decimal>("UnitPrice")
-                        .HasPrecision(18, 2)
-                        .HasColumnType("decimal(18,2)");
-
                     b.HasKey("Id");
 
                     b.HasIndex("TreatmentPlanStageId", "SortOrder")
@@ -3301,8 +3293,6 @@ namespace OZE.Persistence.Migrations
                     b.ToTable("TreatmentStageProcedures", null, t =>
                         {
                             t.HasCheckConstraint("CK_TreatmentStageProcedures_Quantity", "[Quantity] >= 1");
-
-                            t.HasCheckConstraint("CK_TreatmentStageProcedures_UnitPrice", "[UnitPrice] >= 0");
                         });
                 });
 
