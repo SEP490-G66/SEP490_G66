@@ -19,6 +19,8 @@ namespace OZE.Common.Models
         public string RequestStatus { get; set; } = string.Empty;
         public DateTimeOffset CreatedAt { get; set; }
         public int RequiredImageCount { get; set; }
+        // A retake the doctor asked for: taken before the other orders
+        public bool IsRetake { get; set; }
         // Null while the request waits to be received
         public string? ReceivedByName { get; set; }
         public DateTimeOffset? ReceivedAt { get; set; }

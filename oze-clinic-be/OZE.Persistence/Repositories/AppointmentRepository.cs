@@ -355,12 +355,15 @@ namespace OZE.Persistence.Repositories
                 .ExecuteDeleteAsync(cancellationToken);
         }
 
-        public async Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date)
+        public async Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date, long exceptAppointmentId)
         {
             return await _context.Appointments
                 .AnyAsync(x => x.DoctorId == doctorId
                     && x.AppointmentDate == date
-                    && x.Status == AppointmentConstants.InServiceStatus);
+                    && x.Id != exceptAppointmentId
+                    && x.Status == AppointmentConstants.InServiceStatus
+                    && !x.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType
+                        && (q.Status == QueueConstants.Waiting || q.Status == QueueConstants.Called)));
         }
 
         public Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId) =>
@@ -378,6 +381,12 @@ namespace OZE.Persistence.Repositories
                     && (excludeAppointmentId == null || x.Id != excludeAppointmentId.Value)
                     && x.AppointmentDate >= today
                     && AppointmentConstants.UnfinishedStatuses.Contains(x.Status));
+        }
+
+        public async Task<int> CountCompletedAppointmentsAsync(int patientId)
+        {
+            return await _context.Appointments
+                .CountAsync(x => x.PatientId == patientId && x.Status == AppointmentConstants.CompletedStatus);
         }
 
         public async Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date)

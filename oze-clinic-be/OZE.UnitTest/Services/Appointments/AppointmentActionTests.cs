@@ -164,17 +164,33 @@ namespace OZE.UnitTest.Services.Appointments
 
         private static RescheduleAppointmentRequest To(TimeOnly slot) => new() { Date = NewDate, SlotStart = slot, DoctorId = DoctorId };
 
-        // UTCID02 (N): a patient moves their own PENDING booking; it stays PENDING for the desk to confirm
+        // UTCID02 (N): a new patient (never seen) moves their own booking; it goes back to PENDING for the desk to confirm
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveAndKeepPending_WhenPatientReschedules()
         {
-            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(0);
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
             appointment.AppointmentDate.Should().Be(NewDate);
             appointment.TimeSlotStart.Should().Be(new TimeOnly(9, 0));
             appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
+        }
+
+        // UTCID02b (N): a returning patient (seen at least once) moves their own booking; it stays CONFIRMED and the doctor is told
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldStayConfirmed_WhenReturningPatientReschedules()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
+
+            await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
+
+            appointment.AppointmentDate.Should().Be(NewDate);
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID09 (A): the new time overlaps another appointment of the same patient (a plan session, say)

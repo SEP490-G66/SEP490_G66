@@ -19,6 +19,9 @@ namespace OZE.Application.Services
         private readonly ICashierService? _cashier;
         private readonly IQueueService? _queueService;
 
+        // Procedure names the doctor picks from; optional so unit tests can leave it out
+        private readonly ICatalogRepository? _catalog;
+
         public TreatmentPlanService(
             ITreatmentPlanRepository treatmentPlanRepository,
             IStaffRepository staffRepository,
@@ -26,8 +29,10 @@ namespace OZE.Application.Services
             IServiceRepository serviceRepository,
             INotificationService? notifications = null,
             ICashierService? cashier = null,
-            IQueueService? queueService = null)
+            IQueueService? queueService = null,
+            ICatalogRepository? catalog = null)
         {
+            _catalog = catalog;
             _queueService = queueService;
             _treatmentPlanRepository = treatmentPlanRepository;
             _staffRepository = staffRepository;
@@ -838,7 +843,7 @@ namespace OZE.Application.Services
             // A field left out of the request keeps its value; an empty note clears it
             var notes = request.Notes == null ? stage.Notes : (string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim());
             var result = ResultOf(request.Result, stage.Result);
-            var procedures = ProceduresOf(request.Procedures);
+            var procedures = await ProceduresOfAsync(request.Procedures, stage, cancellationToken);
             // The procedures record what was done; the money stays what the agreed service costs
             var actualCost = request.ActualCost ?? stage.ActualCost;
 
@@ -883,18 +888,51 @@ namespace OZE.Application.Services
             return result;
         }
 
-        // The procedures sent, checked; null when none were sent (the stage keeps its own)
-        private static List<TreatmentStageProcedure>? ProceduresOf(List<TreatmentProcedureRequest>? requests)
+        // The procedures sent, checked; null when none were sent (the stage keeps its own). Each one is picked from the
+        // clinic's list: name and unit come from it. A procedure typed before the list existed is kept only unchanged.
+        private async Task<List<TreatmentStageProcedure>?> ProceduresOfAsync(
+            List<TreatmentProcedureRequest>? requests,
+            TreatmentPlanStage stage,
+            CancellationToken cancellationToken)
         {
             if (requests == null) return null;
+            var ids = requests.Where(r => r.ProcedureId.HasValue).Select(r => r.ProcedureId!.Value).Distinct().ToList();
+            var catalog = _catalog == null || ids.Count == 0
+                ? new Dictionary<int, ProcedureCatalogItem>()
+                : (await _catalog.GetProceduresByIdsAsync(ids, cancellationToken)).ToDictionary(x => x.Id);
+            var before = stage.Procedures.ToList();
+
             return requests.Select((request, index) =>
             {
+                ConditionGuard.Ensure(request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity,
+                    ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                if (request.ProcedureId.HasValue && _catalog != null)
+                {
+                    var id = request.ProcedureId.Value;
+                    catalog.TryGetValue(id, out var item);
+                    // One turned off since stays on the session that already has it
+                    ConditionGuard.Ensure(item != null && (item.IsActive || before.Any(p => p.ProcedureCatalogItemId == id)),
+                        ErrorConstants.CatalogMessage.ProcedureUnknown);
+                    return new TreatmentStageProcedure
+                    {
+                        SortOrder = index + 1,
+                        ProcedureCatalogItemId = id,
+                        Name = item!.Name,
+                        Unit = item.Unit,
+                        Quantity = request.Quantity
+                    };
+                }
+
                 var name = request.Name?.Trim() ?? string.Empty;
                 var unit = request.Unit?.Trim() ?? string.Empty;
                 var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
-                    && TreatmentPlanConstants.ProcedureUnits.Contains(unit)
-                    && request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity;
+                    && TreatmentPlanConstants.ProcedureUnits.Contains(unit);
                 ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                if (_catalog != null)
+                {
+                    ConditionGuard.Ensure(before.Any(p => p.ProcedureCatalogItemId == null && p.Name == name && p.Unit == unit),
+                        ErrorConstants.CatalogMessage.ProcedureUnknown);
+                }
                 return new TreatmentStageProcedure
                 {
                     SortOrder = index + 1,
@@ -971,7 +1009,7 @@ namespace OZE.Application.Services
                 actualCost = request.ActualCost;
             }
             var result = ResultOf(request?.Result, stage.Result);
-            var procedures = ProceduresOf(request?.Procedures);
+            var procedures = await ProceduresOfAsync(request?.Procedures, stage, cancellationToken);
 
             var costDiffers = actualCost.HasValue && actualCost.Value != stage.EstimatedCost;
             ConditionGuard.ThrowIf(
@@ -1248,7 +1286,7 @@ namespace OZE.Application.Services
                 Result = stage.Result,
                 Procedures = stage.Procedures
                     .OrderBy(p => p.SortOrder)
-                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity })
+                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, ProcedureId = p.ProcedureCatalogItemId, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity })
                     .ToList(),
                 CompletedAt = stage.CompletedAt,
                 AppointmentId = stage.AppointmentId

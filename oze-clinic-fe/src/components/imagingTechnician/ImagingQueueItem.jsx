@@ -11,7 +11,8 @@ const ordersText = (orders) =>
         : orders.map((order) => imagingTypeLabel(order.imagingType)).join(" + ");
 
 // One patient in "Hàng chờ chụp". The queue API returns one row per order: the page groups the orders of a patient.
-// item: { id, patientName, status (IMAGING_REQUEST_STATUSES), doctorName, createdAt, orders: [{ id, imagingType, targetArea }] }.
+// item: { id, patientName, status (IMAGING_REQUEST_STATUSES), retake (a retake the doctor asked for), doctorName, createdAt,
+// orders: [{ id, imagingType, targetArea }] }.
 const ImagingQueueItem = ({ item, selected = false, onSelect }) => {
     const orders = item.orders ?? [];
     return (
@@ -30,6 +31,7 @@ const ImagingQueueItem = ({ item, selected = false, onSelect }) => {
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate font-semibold text-ink">{item.patientName}</span>
                         <StatusBadge status={item.status} labels={IMAGING_REQUEST_STATUS_LABELS} />
+                        {item.retake && <span className="badge badge-warning">Chụp lại</span>}
                         {orders.length > 1 && <span className="badge badge-info">{orders.length} chỉ định</span>}
                     </span>
                     <span className="truncate text-body-sm text-body">{ordersText(orders)}</span>

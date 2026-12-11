@@ -21,6 +21,9 @@ namespace OZE.Application.Services
         private readonly ILogger<ExaminationService>? _logger;
         private readonly INotificationService? _notifications;
 
+        // ICD-10 list the final diagnosis is chosen from; optional so unit tests can leave it out
+        private readonly ICatalogRepository? _catalog;
+
         public ExaminationService(
             IExaminationRepository examinationRepository,
             IStaffRepository staffRepository,
@@ -29,8 +32,10 @@ namespace OZE.Application.Services
             ISmsSender? smsSender = null,
             IEmailSender? emailSender = null,
             ILogger<ExaminationService>? logger = null,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            ICatalogRepository? catalog = null)
         {
+            _catalog = catalog;
             _examinationRepository = examinationRepository;
             _staffRepository = staffRepository;
             _appointmentService = appointmentService;
@@ -332,7 +337,7 @@ namespace OZE.Application.Services
         {
             var (doctor, examination) = await LoadAsync(userId, examinationId, cancellationToken);
             EnsureOpen(examination);
-            var (code, name, description) = ValidateDiagnosis(request);
+            var (code, name, description) = await ValidateDiagnosisAsync(request, null, cancellationToken);
 
             var diagnosis = new ClinicalDiagnosis
             {
@@ -364,7 +369,7 @@ namespace OZE.Application.Services
 
             var diagnosis = examination.Diagnoses.FirstOrDefault(x => x.Id == diagnosisId);
             ConditionGuard.Ensure<NotFoundException>(diagnosis != null, ErrorConstants.ExaminationMessage.DiagnosisNotFound);
-            var (code, name, description) = ValidateDiagnosis(request);
+            var (code, name, description) = await ValidateDiagnosisAsync(request, diagnosis!.DiagnosisCode, cancellationToken);
 
             diagnosis!.DiagnosisCode = code;
             diagnosis.DiagnosisName = name;
@@ -868,14 +873,29 @@ namespace OZE.Application.Services
 
         private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
-        private static (string? Code, string Name, string? Description) ValidateDiagnosis(SaveDiagnosisRequest request)
+        // The final diagnosis is an ICD-10 code of the clinic's list, its name comes from the list. A code turned off since
+        // stays on the diagnoses that already have it (currentCode).
+        private async Task<(string? Code, string Name, string? Description)> ValidateDiagnosisAsync(
+            SaveDiagnosisRequest request,
+            string? currentCode,
+            CancellationToken cancellationToken)
         {
-            var name = Clean(request.DiagnosisName);
-            ConditionGuard.Ensure(name != null, ErrorConstants.ExaminationMessage.DiagnosisNameRequired);
-            ConditionGuard.Ensure(name!.Length <= ExaminationConstants.DiagnosisNameMaxLength, ErrorConstants.ExaminationMessage.DiagnosisNameTooLong);
-
             var code = Clean(request.DiagnosisCode)?.ToUpperInvariant();
             ConditionGuard.Ensure(code == null || code.Length <= ExaminationConstants.DiagnosisCodeMaxLength, ErrorConstants.ExaminationMessage.DiagnosisCodeTooLong);
+
+            string? name;
+            if (_catalog != null)
+            {
+                var entry = code == null ? null : await _catalog.FindIcd10CodeAsync(code, cancellationToken);
+                ConditionGuard.Ensure(entry != null && (entry.IsActive || entry.Code == currentCode), ErrorConstants.CatalogMessage.Icd10CodeUnknown);
+                name = entry!.Name;
+            }
+            else
+            {
+                name = Clean(request.DiagnosisName);
+            }
+            ConditionGuard.Ensure(name != null, ErrorConstants.ExaminationMessage.DiagnosisNameRequired);
+            ConditionGuard.Ensure(name!.Length <= ExaminationConstants.DiagnosisNameMaxLength, ErrorConstants.ExaminationMessage.DiagnosisNameTooLong);
 
             var description = Clean(request.Description);
             ConditionGuard.Ensure(description == null || description.Length <= ExaminationConstants.DiagnosisDescriptionMaxLength,

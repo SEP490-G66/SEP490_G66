@@ -24,7 +24,7 @@ const ToothEntryDialog = ({ entry, onSave, onClose }) => {
                 <ConditionField
                     value={form.condition}
                     error={error}
-                    hint="Nhập tự do hoặc chọn gợi ý (ví dụ: Sâu răng mặt nhai, mẻ răng, lung lay độ 2)"
+                    hint="Nhập tự do (ví dụ: Sâu răng mặt nhai, mẻ răng, lung lay độ 2)"
                     onChange={(condition) => {
                         update({ condition });
                         if (error) setError("");

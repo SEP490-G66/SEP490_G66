@@ -25,10 +25,12 @@ namespace OZE.Application.Services
             var entries = await _queueRepository.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, doctorId, cancellationToken);
             var appointmentIds = entries.Select(x => x.AppointmentId).ToList();
 
-            var atImaging = (await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken))
-                .Select(x => x.AppointmentId)
-                .Where(appointmentIds.Contains)
-                .ToHashSet();
+            // Open imaging entry of each patient of this room (one per appointment is enough to tell the stage)
+            var imagingEntries = (await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken))
+                .Where(x => appointmentIds.Contains(x.AppointmentId))
+                .GroupBy(x => x.AppointmentId)
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Status != QueueConstants.Waiting).First());
+            var atImaging = imagingEntries.Keys.ToHashSet();
             var paying = (await _queueRepository.GetAppointmentsAwaitingImagingPaymentAsync(cancellationToken) ?? new HashSet<long>())
                 .Where(appointmentIds.Contains)
                 .ToHashSet();
@@ -41,7 +43,7 @@ namespace OZE.Application.Services
 
             return new DoctorRoomResponse
             {
-                Queue = entries.Select(entry => ToPatient(entry, atImaging.Contains(entry.AppointmentId), paying.Contains(entry.AppointmentId),
+                Queue = entries.Select(entry => ToPatient(entry, imagingEntries.GetValueOrDefault(entry.AppointmentId), paying.Contains(entry.AppointmentId),
                     imaged.Contains(entry.AppointmentId), services)).ToList(),
                 Done = done.Select(entry => new DoctorRoomDoneResponse
                 {
@@ -53,8 +55,9 @@ namespace OZE.Application.Services
             };
         }
 
-        private static DoctorRoomPatientResponse ToPatient(QueueEntry entry, bool atImaging, bool payingForImaging, bool imagingTaken, List<AppointmentServiceItem> services)
+        private static DoctorRoomPatientResponse ToPatient(QueueEntry entry, QueueEntry? imagingEntry, bool payingForImaging, bool imagingTaken, List<AppointmentServiceItem> services)
         {
+            var atImaging = imagingEntry != null;
             var appointment = entry.Appointment;
             var patient = appointment?.Patient;
             var examination = appointment?.Examination;
@@ -76,6 +79,12 @@ namespace OZE.Application.Services
                 // back from the desk after paying a treatment session
                 IsReturning = imagingTaken && !atImaging && !payingForImaging
                     && examination?.ExaminationStatus == ExaminationConstants.InProgress && entry.Status != QueueConstants.InProgress,
+                ImagingStage = imagingEntry != null
+                    ? (imagingEntry.Status == QueueConstants.Waiting ? QueueConstants.ImagingStageWaiting : QueueConstants.ImagingStageInProgress)
+                    : imagingTaken && !payingForImaging && examination?.ExaminationStatus == ExaminationConstants.InProgress && entry.Status != QueueConstants.InProgress
+                        ? QueueConstants.ImagingStageDone
+                        : null,
+                IsImagingRetake = imagingEntry?.Priority == PriorityConstants.Urgent,
                 CalledAt = entry.CalledAt,
                 StartedAt = entry.StartedAt,
                 CheckInAt = appointment?.CheckInAt,

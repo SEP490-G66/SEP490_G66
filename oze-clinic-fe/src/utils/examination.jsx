@@ -1,4 +1,3 @@
-import { icd10Name } from "./icd10Dental";
 import { QUEUE_STATUS } from "./messages";
 
 // Queue number box colours: amber while the patient is called, blue when selected otherwise (e.g. being examined).
@@ -70,9 +69,6 @@ export const toothLabel = (code) => {
 export const surfacesText = (surfaces) => (surfaces?.length ? surfaces.join(", ") : "Cả răng");
 
 export const CHART_TYPE = { ADULT: "adult", CHILD: "child" };
-
-// "K02.1" -> "Sâu ngà răng" ("" when the code is not in the dental ICD-10 list, utils/icd10Dental).
-export const icdName = icd10Name;
 
 // ---------- Step 3: treatment plan ----------
 // A planned service: { id, serviceId, name, status (PLAN_SERVICE_STATUS key), typeId (the service type chosen once for all

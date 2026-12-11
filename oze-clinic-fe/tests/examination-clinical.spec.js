@@ -207,7 +207,7 @@ test.describe("UC03_Diagnosis", () => {
     test("ECIT10 - Add a diagnosis with an unknown ICD-10 code", async ({ page }) => {
         await openExam(page);
         const dialog = await fillDiagnosis(page, "Z99.9");
-        await expect(dialog.getByText("Không có mã này trong danh mục ICD-10 nha khoa.")).toBeVisible();
+        await expect(dialog.getByText("Không có mã này trong danh mục ICD-10 của phòng khám.")).toBeVisible();
     });
 
     test("ECIT11 - Related tooth number out of range", async ({ page }) => {

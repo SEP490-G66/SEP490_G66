@@ -73,6 +73,8 @@ const SIDEBAR_MENU = {
             icon: Users,
             children: [
                 { key: "services", label: "Dịch vụ", to: ROUTES.ADMIN_SERVICES },
+                { key: "icd10", label: "Mã ICD-10", to: ROUTES.ADMIN_ICD10 },
+                { key: "procedures", label: "Thủ thuật", to: ROUTES.ADMIN_PROCEDURES },
                 { key: "rooms", label: "Phòng", to: ROUTES.ADMIN_ROOMS },
                 { key: "accounts", label: "Tài khoản & nhân sự", to: ROUTES.ADMIN_STAFF },
             ],

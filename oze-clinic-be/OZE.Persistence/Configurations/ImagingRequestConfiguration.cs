@@ -32,6 +32,11 @@ namespace OZE.Persistence.Configurations
                    .HasForeignKey(x => x.RequestedByDoctorId)
                    .HasConstraintName("FK_ImagingRequests_Doctors")
                    .OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne<ImagingRequest>()
+                   .WithMany()
+                   .HasForeignKey(x => x.RetakeOfRequestId)
+                   .HasConstraintName("FK_ImagingRequests_RetakeOf")
+                   .OnDelete(DeleteBehavior.NoAction);
             builder.HasOne(x => x.Service)
                    .WithMany()
                    .HasForeignKey(x => x.ServiceId)

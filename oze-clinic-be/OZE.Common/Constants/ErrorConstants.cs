@@ -85,6 +85,23 @@ namespace OZE.Common.Constants
             public const string GoogleNotConfigured = "GOOGLE_NOT_CONFIGURED";
         }
 
+        public static class CatalogMessage
+        {
+            public const string Icd10CodeNotFound = "ICD-10 code not found.";
+            public const string Icd10CodeExists = "This ICD-10 code is already in the list.";
+            public const string Icd10CodeInvalid = "The ICD-10 code is required and has at most 20 characters.";
+            public const string Icd10NameInvalid = "The disease name is required and has at most 300 characters.";
+            public const string Icd10GroupInvalid = "The group name has at most 200 characters.";
+            public const string Icd10CodeSaved = "ICD-10 code saved.";
+            public const string Icd10CodeUnknown = "Choose an ICD-10 code from the clinic's list.";
+            public const string ProcedureNotFound = "Procedure not found.";
+            public const string ProcedureExists = "A procedure with this name is already in the list.";
+            public const string ProcedureNameInvalid = "The procedure name is required and has at most 300 characters.";
+            public const string ProcedureUnitInvalid = "Choose a unit from the list.";
+            public const string ProcedureSaved = "Procedure saved.";
+            public const string ProcedureUnknown = "Choose each procedure from the clinic's list.";
+        }
+
         public static class RoomMessage
         {
             public const string HasUpcomingShifts = "This room still has upcoming shifts. Move them to another room before changing its type or taking it out of service.";

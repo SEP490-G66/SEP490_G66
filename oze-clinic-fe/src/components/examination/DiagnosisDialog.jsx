@@ -2,16 +2,15 @@ import { useId, useState } from "react";
 import { X } from "lucide-react";
 import Modal from "@/components/ui/Modal";
 import SuggestInput from "@/components/ui/SuggestInput";
+import useAsync from "@/hooks/useAsync";
+import { getActiveIcd10Codes } from "@/services/catalogService";
 import { cx } from "@/utils/cx";
-import { icdName, isValidToothCode } from "@/utils/examination";
-import { ICD10_DENTAL } from "@/utils/icd10Dental";
-
-// Searched by code, name or group ("K02", "sâu ngà", "viem loi")
-const ICD_OPTIONS = ICD10_DENTAL.map((item) => ({ value: item.code, label: item.name, detail: item.group }));
+import { isValidToothCode } from "@/utils/examination";
 
 // "Thêm chẩn đoán" / "Sửa chẩn đoán". diagnosis: the one being edited, or null.
 // recordedTeeth: teeth with findings on the chart, offered as one-click picks. usedCodes: codes already in the list.
-// onSave receives { ...diagnosis, code, teeth, note }.
+// The codes come from the clinic's ICD-10 list (admin "Mã ICD-10"), searched by code, name or group.
+// onSave receives { ...diagnosis, code, name, teeth, note }.
 const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [], onSave, onClose }) => {
     const codeId = useId();
     const codeHelpId = useId();
@@ -23,8 +22,13 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
     const [errors, setErrors] = useState({});
     const update = (changes) => setForm((current) => ({ ...current, ...changes }));
 
+    const { loading, value: catalog } = useAsync(getActiveIcd10Codes, []);
+    const codes = catalog?.success ? catalog.data : [];
+    const options = codes.map((item) => ({ value: item.code, label: item.name, detail: item.groupName }));
+
     const code = form.code.trim().toUpperCase();
-    const name = icdName(code);
+    // A code turned off since the diagnosis was saved keeps its name
+    const name = codes.find((item) => item.code === code)?.name ?? (diagnosis && code === diagnosis.code ? diagnosis.name : "");
 
     const addTooth = (value) => {
         const tooth = Number(String(value).trim());
@@ -41,11 +45,11 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
         event.preventDefault();
         let codeError = null;
         if (!code) codeError = "Nhập mã ICD-10.";
-        else if (!name) codeError = "Không có mã này trong danh mục ICD-10 nha khoa.";
+        else if (!name) codeError = "Không có mã này trong danh mục ICD-10 của phòng khám.";
         else if (code !== diagnosis?.code && usedCodes.includes(code)) codeError = `Chẩn đoán ${code} đã có trong danh sách.`;
         setErrors((current) => ({ ...current, code: codeError }));
         if (codeError) return;
-        onSave({ ...diagnosis, code, teeth: form.teeth, note: form.note.trim() });
+        onSave({ ...diagnosis, code, name, teeth: form.teeth, note: form.note.trim() });
     };
 
     return (
@@ -57,8 +61,8 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
                     </label>
                     <SuggestInput
                         id={codeId}
-                        options={ICD_OPTIONS}
-                        placeholder="Gõ mã hoặc tên bệnh, ví dụ: K02.1 hoặc sâu ngà"
+                        options={options}
+                        placeholder={loading ? "Đang tải danh mục ICD-10…" : "Gõ mã hoặc tên bệnh, ví dụ: K02.1 hoặc sâu ngà"}
                         value={form.code}
                         aria-invalid={errors.code ? true : undefined}
                         aria-describedby={codeHelpId}
@@ -73,7 +77,7 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
                                 <b className="font-semibold text-ink">{code}</b> · {name}
                             </>
                         ) : (
-                            "Gõ mã hoặc tên bệnh rồi chọn trong gợi ý (ICD-10 răng hàm mặt)"
+                            catalog && !catalog.success ? "Không tải được danh mục ICD-10, vui lòng thử lại." : "Gõ mã hoặc tên bệnh rồi chọn trong danh mục ICD-10 của phòng khám"
                         ))}
                     </p>
                 </div>

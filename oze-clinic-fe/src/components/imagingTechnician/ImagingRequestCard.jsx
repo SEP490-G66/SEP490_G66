@@ -32,6 +32,7 @@ const ImagingRequestCard = ({ orders, onReceive }) => (
                             </span>
                         </span>
                         <span className={cx("badge shrink-0", status.badge)}>{status.label}</span>
+                        {order.isRetake && <span className="badge badge-warning shrink-0">Chụp lại</span>}
                         {order.receivedAt && (
                             <span className="num shrink-0 text-caption text-primary">
                                 Tiếp nhận bởi {[order.receivedByName, formatClock(order.receivedAt)].filter(Boolean).join(" · ")}

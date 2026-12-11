@@ -73,7 +73,8 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Results)
                 .Where(x => x.RequestStatus == ImagingRequestConstants.Pending
                     || x.RequestStatus == ImagingRequestConstants.InProgress)
-                .OrderBy(x => x.CreatedAt)
+                .OrderByDescending(x => x.RetakeOfRequestId != null)
+                .ThenBy(x => x.CreatedAt)
                 .ThenBy(x => x.Id)
                 .ToListAsync(cancellationToken);
         }

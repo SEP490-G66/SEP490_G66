@@ -60,6 +60,7 @@ import LeaveRequestManagement from "../pages/admin/LeaveRequestManagement";
 import RefundRequestManagement from "../pages/admin/RefundRequestManagement";
 import RoomDetail from "../pages/admin/RoomDetail";
 import RoomManagement from "../pages/admin/RoomManagement";
+import { Icd10Management, ProcedureCatalogManagement } from "../pages/admin/CatalogManagement";
 import ServiceManagement from "../pages/admin/ServiceManagement";
 import StaffManagement from "../pages/admin/StaffManagement";
 import WorkShiftManagement from "../pages/admin/WorkShiftManagement";
@@ -295,6 +296,8 @@ const ROLE_PAGES = {
         </Routes>
     ),
     [ROUTES.ADMIN_SERVICES]: <ServiceManagement />,
+    [ROUTES.ADMIN_ICD10]: <Icd10Management />,
+    [ROUTES.ADMIN_PROCEDURES]: <ProcedureCatalogManagement />,
     [ROUTES.ADMIN_STAFF]: <StaffManagement />,
     [ROUTES.ADMIN_WORK_SHIFTS]: <WorkShiftManagement />,
     [ROUTES.ADMIN_SETTINGS]: <SystemSettings />,

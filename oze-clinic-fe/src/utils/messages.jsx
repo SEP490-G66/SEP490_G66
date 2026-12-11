@@ -284,8 +284,9 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
     // Display only (still waiting): sent for an X-ray, or back from it with the visit still open
     PAYING_IMAGING: { label: "Chờ thanh toán chụp", badge: "badge-warning" },
-    AT_IMAGING: { label: "Chờ chụp chiếu", badge: "badge-warning" },
-    RETURNED: { label: "Chụp xong · khám tiếp", badge: "badge-info" },
+    IMAGING_WAITING: { label: "Chờ chụp", badge: "badge-warning" },
+    IMAGING_IN_PROGRESS: { label: "Đang chụp", badge: "badge-warning" },
+    IMAGING_DONE: { label: "Đã có kết quả chụp", badge: "badge-info" },
 };
 
 // Medical history checklists of step 1. The doctor can also type items not in the list.
@@ -327,50 +328,6 @@ export const HISTORY_DENTAL_OPTIONS = [
     "Nghiến răng khi ngủ",
     "Từng phẫu thuật răng miệng",
     "Đau khớp thái dương hàm",
-];
-
-// Suggestions for the free-text tooth condition of the exam chart (the doctor may also type anything else).
-export const TOOTH_CONDITION_SUGGESTIONS = [
-    "Sâu men",
-    "Sâu ngà",
-    "Sâu răng lộ tủy",
-    "Sâu chân răng",
-    "Sâu tái phát dưới miếng trám",
-    "Mòn cổ răng",
-    "Mòn mặt nhai",
-    "Nứt răng",
-    "Mẻ răng",
-    "Gãy thân răng",
-    "Gãy chân răng",
-    "Ê buốt ngà",
-    "Viêm tủy có hồi phục",
-    "Viêm tủy không hồi phục",
-    "Tủy hoại tử",
-    "Viêm quanh cuống",
-    "Áp xe quanh cuống",
-    "Nang chân răng",
-    "Viêm lợi",
-    "Viêm quanh răng",
-    "Túi nha chu",
-    "Tụt lợi",
-    "Cao răng",
-    "Răng lung lay độ 1",
-    "Răng lung lay độ 2",
-    "Răng lung lay độ 3",
-    "Răng nhiễm màu",
-    "Đã trám",
-    "Miếng trám bong / hở",
-    "Đã điều trị tủy",
-    "Mão sứ",
-    "Cầu răng sứ",
-    "Implant",
-    "Mất răng",
-    "Chân răng còn sót",
-    "Răng mọc lệch",
-    "Răng mọc kẹt",
-    "Răng ngầm",
-    "Răng thừa",
-    "Răng sữa chưa thay",
 ];
 
 // Tooth surfaces of the exam chart, in the order of the design.

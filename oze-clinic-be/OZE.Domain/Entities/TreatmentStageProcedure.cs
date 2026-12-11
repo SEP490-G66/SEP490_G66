@@ -8,6 +8,8 @@ namespace OZE.Domain.Entities
         public long TreatmentPlanStageId { get; set; }
         // Order in the session's table
         public int SortOrder { get; set; }
+        // The catalog entry picked (null on procedures typed before the catalog existed); Name and Unit are copied from it
+        public int? ProcedureCatalogItemId { get; set; }
         public string Name { get; set; } = string.Empty;
         // Răng, Hàm, Lần, ... (TreatmentPlanConstants.ProcedureUnits)
         public string Unit { get; set; } = string.Empty;

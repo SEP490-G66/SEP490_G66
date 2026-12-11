@@ -21,8 +21,11 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-18")]
     public class StartExaminationResumeTests : AppointmentQueueTestBase
     {
-        [Fact]
-        public async Task StartExaminationAsync_ShouldResumeExistingExamination_WhenReturningFromImaging()
+        // The appointment stays IN_SERVICE while the patient is at imaging (older visits may still be CHECKED_IN)
+        [Theory]
+        [InlineData(AppointmentConstants.InServiceStatus)]
+        [InlineData(AppointmentConstants.CheckedInStatus)]
+        public async Task StartExaminationAsync_ShouldResumeExistingExamination_WhenReturningFromImaging(string status)
         {
             // Arrange
             var existingExam = new Examination
@@ -40,7 +43,7 @@ namespace OZE.UnitTest.Services.Appointments
                 Id = 200,
                 PatientId = 55,
                 DoctorId = DoctorId,
-                Status = AppointmentConstants.CheckedInStatus,
+                Status = status,
                 AppointmentDate = Today,
                 Examination = existingExam
             };
@@ -50,7 +53,7 @@ namespace OZE.UnitTest.Services.Appointments
                 .ReturnsAsync(appointment);
 
             _appointmentRepoMock
-                .Setup(r => r.HasAppointmentInServiceAsync(DoctorId, Today))
+                .Setup(r => r.HasAppointmentInServiceAsync(DoctorId, Today, It.IsAny<long>()))
                 .ReturnsAsync(false);
 
             // Act
@@ -142,7 +145,7 @@ namespace OZE.UnitTest.Services.Appointments
         {
             ArrangeAppointment(AppointmentConstants.CheckedInStatus);
             _appointmentRepositoryMock
-                .Setup(r => r.HasAppointmentInServiceAsync(DoctorId, DateOnly.FromDateTime(ClinicClock.Today)))
+                .Setup(r => r.HasAppointmentInServiceAsync(DoctorId, DateOnly.FromDateTime(ClinicClock.Today), It.IsAny<long>()))
                 .ReturnsAsync(true);
 
             var act = () => _service.StartExaminationAsync(100, DoctorUserId);

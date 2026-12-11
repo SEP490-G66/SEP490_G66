@@ -151,11 +151,10 @@ namespace OZE.Application.Services
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
             var phoneVariants = PhoneNumberHelper.GetLookupVariants(phone);
 
-            // A phone the clinic already knows (an account with a verified phone, or a patient record) needs no call back:
-            // the booking is CONFIRMED at once. Still a provisional record of its own: the receptionist links it at check-in.
-            var user = await _registrationRepository.FindUserByPhoneAsync(phoneVariants);
-            var knownPhone = user?.PhoneNumberConfirmed == true
-                || (await _registrationRepository.FindPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>()).Count > 0;
+            // A returning patient (a record with the same phone and the same name that has been seen at least once) needs no
+            // call back: the booking is CONFIRMED at once. A new patient waits for the receptionist's call.
+            // Still a provisional record of its own: the receptionist links it at check-in.
+            var knownPhone = await IsReturningPatientAsync(phoneVariants, request.FullName);
 
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 request.DoctorId, request.Note, null, async () =>
@@ -189,8 +188,7 @@ namespace OZE.Application.Services
         public async Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId)
         {
             ConditionGuard.ThrowIf(string.IsNullOrWhiteSpace(request.Note), ErrorConstants.AppointmentMessage.VisitReasonRequired);
-            // The account's phone is verified (OTP), so the booking is real: it is CONFIRMED at once, with no call back.
-            // A guest's phone is not verified and the guest booking stays PENDING until the front desk calls.
+            // The account's phone must be verified (OTP) to book online
             await EnsurePatientPhoneVerifiedAsync(userId);
 
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
@@ -199,16 +197,26 @@ namespace OZE.Application.Services
             var existing = await _appointmentRepository.GetAccessiblePatientAsync(userId, request.PatientId);
             ConditionGuard.Ensure<NotFoundException>(existing != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
 
+            // The person being booked (the account holder or the family member) seen at least once: CONFIRMED at once;
+            // a new patient waits for the receptionist's call
+            var returning = await IsReturningPatientAsync(existing!.Id);
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 request.DoctorId, request.Note, userId, () => Task.FromResult(existing!),
-                initialStatus: AppointmentConstants.ConfirmedStatus);
+                initialStatus: returning ? AppointmentConstants.ConfirmedStatus : AppointmentConstants.PendingStatus);
 
             // A family member has no email of its own: the account holder gets it
             var email = patient.Email ?? (patient.ManagedByUserId != null ? (await _userManager.FindByIdAsync(userId))?.Email : null);
-            await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
-            await NotifyAsync(n => n.NotifyPatientAsync(patient.Id,
-                Content(NotificationConstants.Text.AppointmentConfirmedTitle, NotificationConstants.Text.AppointmentConfirmedMessage, appointment)));
-            await NotifyDoctorOfNewAppointmentAsync(appointment, patient.FullName);
+            await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: returning);
+            if (returning)
+            {
+                await NotifyAsync(n => n.NotifyPatientAsync(patient.Id,
+                    Content(NotificationConstants.Text.AppointmentConfirmedTitle, NotificationConstants.Text.AppointmentConfirmedMessage, appointment)));
+                await NotifyDoctorOfNewAppointmentAsync(appointment, patient.FullName);
+            }
+            else
+            {
+                await NotifyNewOnlineBookingAsync(appointment, patient);
+            }
             await LogCreatedAsync(appointment, lines);
             return ToResponse(appointment, patient, slot, lines);
         }
@@ -316,6 +324,25 @@ namespace OZE.Application.Services
             details.CreatedAt = ClinicClock.UtcNow;
             await _appointmentRepository.AddPatientAsync(details);
             return details;
+        }
+
+        // A returning patient has at least one completed appointment; their online booking is confirmed without a call back
+        private async Task<bool> IsReturningPatientAsync(int patientId) =>
+            await _appointmentRepository.CountCompletedAppointmentsAsync(patientId) >= 1;
+
+        // A guest is a returning patient when a record with the same phone and the same name has been seen at least once;
+        // the name is checked too because relatives may share a phone
+        private async Task<bool> IsReturningPatientAsync(IReadOnlyCollection<string> phoneVariants, string? fullName)
+        {
+            var samePhone = await _registrationRepository.FindPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>();
+            foreach (var record in samePhone.Where(p => StringHelper.SameName(p.FullName, fullName)))
+            {
+                if (await IsReturningPatientAsync(record.Id))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen);
@@ -981,9 +1008,12 @@ namespace OZE.Application.Services
             {
                 // Only their own booking; a visit the clinic arranged goes through a change request
                 ConditionGuard.Ensure(AppointmentOwnershipHelper.IsBookedByPatient(appointment!), ErrorConstants.AppointmentMessage.ArrangedByClinic);
-                // A pending or confirmed appointment can be moved online, before the cutoff; it goes back to pending
+                // A pending or confirmed appointment can be moved online, before the cutoff
                 await EnsureBeforeCutoffAsync(appointment!, ErrorConstants.AppointmentMessage.RescheduleDeadlinePassed);
             }
+            // Moved by the patient: a returning patient's visit stays confirmed, a new patient's goes back to pending.
+            // Moved by staff: confirmed (they talked to the patient).
+            var confirmAfterMove = !isPatient || await IsReturningPatientAsync(appointment!.PatientId);
 
             // New services sent: checked like a booking. None sent: the services stay, so the new slot must fit the same
             // total time and room type
@@ -1044,8 +1074,7 @@ namespace OZE.Application.Services
                         CreatedAt = ClinicClock.UtcNow
                     }));
                 }
-                // A patient's change still needs the receptionist's call; staff changed it after talking to the patient
-                appointment.Status = isPatient ? AppointmentConstants.PendingStatus : AppointmentConstants.ConfirmedStatus;
+                appointment.Status = confirmAfterMove ? AppointmentConstants.ConfirmedStatus : AppointmentConstants.PendingStatus;
                 appointment.UpdatedAt = ClinicClock.UtcNow;
 
                 // Keep parent examination's follow-up date in sync with the rescheduled appointment date
@@ -1071,7 +1100,7 @@ namespace OZE.Application.Services
                 new { appointment.Status, appointment.AppointmentDate, appointment.TimeSlotStart, appointment.TimeSlotEnd, appointment.DoctorId, Services = DescribeServices(appointment.ServiceItems) },
                 reason);
 
-            if (!isPatient)
+            if (confirmAfterMove)
             {
                 await SendConfirmationEmailAsync(appointment);
             }
@@ -1079,17 +1108,21 @@ namespace OZE.Application.Services
             var patientName = appointment.Patient?.FullName;
             if (isPatient)
             {
+                // The desk is told either way: to call a new patient, or so it knows the visit moved
                 await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
                     Content(NotificationConstants.Text.PatientRescheduledTitle, NotificationConstants.Text.PatientRescheduledMessage, appointment, patientName), cancellationToken: cancellationToken));
             }
             else
             {
                 await NotifyAsync(n => n.NotifyPatientAsync(appointment.PatientId, RescheduledContent(appointment, chosen.DoctorName, reason), cancellationToken));
+            }
+            if (confirmAfterMove)
+            {
                 await NotifyDoctorOfNewAppointmentAsync(appointment, patientName);
             }
             // The doctor who had a confirmed visit at the old time no longer has it
             if (before.Status == AppointmentConstants.ConfirmedStatus && before.DoctorId.HasValue
-                && (before.DoctorId != appointment.DoctorId || isPatient))
+                && (before.DoctorId != appointment.DoctorId || !confirmAfterMove))
             {
                 await NotifyAsync(n => n.NotifyStaffAsync(before.DoctorId,
                     new NotificationContent(NotificationConstants.Text.AppointmentMovedAwayTitle,
@@ -2246,7 +2279,9 @@ namespace OZE.Application.Services
 
             // The waiting list of a doctor contains only that doctor's checked-in patients
             ConditionGuard.Ensure<ForbiddenException>(appointment!.DoctorId == doctorId, ErrorConstants.AppointmentMessage.NotAssignedDoctor);
-            ConditionGuard.ThrowIf(appointment.Status != AppointmentConstants.CheckedInStatus, ErrorConstants.AppointmentMessage.OnlyCheckedInCanBeStarted);
+            // A patient back from the X-ray room is still IN_SERVICE (same visit): the doctor resumes the examination
+            var resuming = appointment.Status == AppointmentConstants.InServiceStatus && appointment.Examination != null;
+            ConditionGuard.ThrowIf(appointment.Status != AppointmentConstants.CheckedInStatus && !resuming, ErrorConstants.AppointmentMessage.OnlyCheckedInCanBeStarted);
             ConditionGuard.ThrowIf(appointment.AppointmentDate != DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.AppointmentMessage.ExaminationWrongDay);
 
             // A doctor takes new patients only after starting the shift and until ending it; one already examined
@@ -2258,7 +2293,7 @@ namespace OZE.Application.Services
             }
 
             // One patient at a time: the doctor must finish the current examination first
-            var isExamining = await _appointmentRepository.HasAppointmentInServiceAsync(doctorId!.Value, appointment.AppointmentDate);
+            var isExamining = await _appointmentRepository.HasAppointmentInServiceAsync(doctorId!.Value, appointment.AppointmentDate, appointment.Id);
             ConditionGuard.ThrowIf(isExamining, ErrorConstants.AppointmentMessage.DoctorAlreadyExamining);
 
             var now = ClinicClock.UtcNow;

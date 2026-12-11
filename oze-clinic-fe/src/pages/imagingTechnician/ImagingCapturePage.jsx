@@ -68,10 +68,12 @@ const groupQueue = (rows) => {
     return [...groups.values()]
         .map((group) => ({
             ...group,
-            orders: group.orders.sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id - b.id),
+            orders: group.orders.sort((a, b) => Number(b.isRetake) - Number(a.isRetake) || (a.createdAt ?? "").localeCompare(b.createdAt ?? "") || a.id - b.id),
             status: group.orders.some((order) => order.receivedAt) ? IMAGING_REQUEST_STATUSES.IN_PROGRESS : IMAGING_REQUEST_STATUSES.PENDING,
+            retake: group.orders.some((order) => order.isRetake),
         }))
-        .sort((a, b) => (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+        // A retake the doctor asked for is taken first, then by the time the order was sent
+        .sort((a, b) => Number(b.retake) - Number(a.retake) || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
 };
 
 const remaining = (order) => Math.max(0, order.requiredImageCount - order.images.length);

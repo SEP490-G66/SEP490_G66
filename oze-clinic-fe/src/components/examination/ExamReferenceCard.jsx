@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { icdName, surfacesText } from "@/utils/examination";
+import { surfacesText } from "@/utils/examination";
 
 const Block = ({ label, children }) => (
     <div className="flex flex-col gap-1">
@@ -48,7 +48,7 @@ const ExamReferenceCard = ({ exam }) => {
                             <ul className="flex flex-col gap-1">
                                 {diagnoses.map((diagnosis) => (
                                     <li key={diagnosis.id} className="text-ink">
-                                        <span className="num font-semibold">{diagnosis.code}</span> {icdName(diagnosis.code)}
+                                        <span className="num font-semibold">{diagnosis.code}</span> {diagnosis.name}
                                         {diagnosis.teeth?.length > 0 && <span className="num text-body"> · Răng {diagnosis.teeth.join(", ")}</span>}
                                     </li>
                                 ))}
