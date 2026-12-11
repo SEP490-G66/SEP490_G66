@@ -7,7 +7,9 @@ using SixLabors.ImageSharp.PixelFormats;
 
 namespace OZE.XRaySimulator.Application;
 
-// What the technician typed into the capture console for one picture
+/// <summary>
+/// Thông tin kỹ thuật viên nhập trên bảng điều khiển để xuất một tệp ảnh chuẩn DICOM.
+/// </summary>
 public sealed record DicomExportCommand(
     string PatientId,
     string PatientName,
@@ -20,12 +22,20 @@ public sealed record DicomExportCommand(
     ImagingModality Modality,
     int SequenceNumber);
 
+/// <summary>
+/// Trình chuyển đổi và đóng gói ảnh PNG kèm metadata bệnh nhân sang định dạng chuẩn y tế DICOM.
+/// </summary>
 public interface IDicomExporter
 {
-    // An uncompressed 8-bit grayscale DICOM file holding the PNG picture and the typed tags
+    /// <summary>
+    /// Xuất tệp DICOM 8-bit grayscale không nén chứa dữ liệu ảnh PNG và các thẻ thông tin DICOM.
+    /// </summary>
     byte[] Export(DicomExportCommand command, byte[] png);
 }
 
+/// <summary>
+/// Cài đặt xuất tệp DICOM sử dụng thư viện FellowOakDicom (hỗ trợ bảng mã UTF-8 cho tiếng Việt).
+/// </summary>
 public sealed class DicomExporter : IDicomExporter
 {
     public byte[] Export(DicomExportCommand command, byte[] png)

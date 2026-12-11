@@ -8,14 +8,27 @@ using OZE.XRaySimulator.Infrastructure.Options;
 
 namespace OZE.XRaySimulator.Application;
 
+/// <summary>
+/// Tác vụ chụp X-quang được đưa vào hàng đợi xử lý nền.
+/// </summary>
 public sealed record CaptureJob(string SimulationId);
 
+/// <summary>
+/// Hàng đợi quản lý và hủy bỏ các tác vụ chụp X-quang chạy nền.
+/// </summary>
 public interface ICaptureJobQueue
 {
+    /// <summary>Đưa một tác vụ chụp X-quang vào hàng đợi xử lý.</summary>
     ValueTask EnqueueAsync(CaptureJob job, CancellationToken cancellationToken = default);
+
+    /// <summary>Gửi tín hiệu hủy cho phiên chụp đang chạy trong hàng đợi.</summary>
     bool TryCancelSession(string simulationId);
 }
 
+/// <summary>
+/// Background Service điều phối vòng đời mô phỏng chụp X-quang: đặt máy, thu nhận ảnh,
+/// tiêm lỗi giả lập (nếu có) và gửi kết quả qua webhook về hệ thống phòng khám.
+/// </summary>
 public sealed class CaptureOrchestrator : BackgroundService, ICaptureJobQueue
 {
     private readonly Channel<CaptureJob> _channel = Channel.CreateUnbounded<CaptureJob>(new UnboundedChannelOptions

@@ -7,6 +7,9 @@ using OZE.XRaySimulator.Infrastructure.Options;
 
 namespace OZE.XRaySimulator.Application;
 
+/// <summary>
+/// Lệnh yêu cầu khởi tạo một phiên chụp X-quang mới trên thiết bị giả lập.
+/// </summary>
 public sealed record CreateCaptureCommand(
     string CaptureRequestId,
     string OrderReference,
@@ -19,6 +22,9 @@ public sealed record CreateCaptureCommand(
     string? ServiceCode = null
 );
 
+/// <summary>
+/// Kết quả trả về sau khi tiếp nhận lệnh tạo phiên chụp X-quang.
+/// </summary>
 public sealed record CreateCaptureResult(
     bool Success,
     int StatusCode,
@@ -27,14 +33,27 @@ public sealed record CreateCaptureResult(
     int EstimatedDurationSeconds
 );
 
+/// <summary>
+/// Service điều phối tạo, tra cứu và hủy bỏ các phiên chụp X-quang (Capture Sessions).
+/// </summary>
 public interface ICaptureService
 {
+    /// <summary>Kiểm tra idempotency, xác thực trạng thái thiết bị và tạo phiên chụp mới vào hàng đợi.</summary>
     Task<CreateCaptureResult> CreateCaptureSessionAsync(CreateCaptureCommand command, CancellationToken cancellationToken = default);
+
+    /// <summary>Lấy thông tin phiên chụp theo mã mô phỏng.</summary>
     bool TryGetSession(string simulationId, out CaptureSession? session);
+
+    /// <summary>Lấy toàn bộ danh sách các phiên chụp hiện có trong bộ nhớ.</summary>
     IReadOnlyList<CaptureSession> GetAllSessions();
+
+    /// <summary>Thử hủy một phiên chụp đang chờ hoặc đang thực hiện.</summary>
     bool TryCancelSession(string simulationId, out string? errorMessage);
 }
 
+/// <summary>
+/// Cài đặt nghiệp vụ quản lý phiên chụp X-quang của trình giả lập.
+/// </summary>
 public sealed class CaptureService : ICaptureService
 {
     private readonly ISessionStore _sessionStore;
