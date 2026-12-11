@@ -5,14 +5,27 @@ using OZE.XRaySimulator.Infrastructure;
 
 namespace OZE.XRaySimulator.Application;
 
+/// <summary>
+/// Service chịu trách nhiệm thu nhận hình ảnh X-quang giả lập và đóng gói metadata chuẩn DICOM cho mỗi phiên chụp.
+/// </summary>
 public interface IAcquisitionService
 {
+    /// <summary>
+    /// Thực hiện thu nhận toàn bộ chuỗi ảnh X-quang mẫu cho phiên chụp và trả về tóm tắt ảnh gửi webhook.
+    /// </summary>
+    /// <param name="session">Phiên chụp X-quang hiện tại.</param>
+    /// <param name="device">Thiết bị X-quang đang thực hiện phiên chụp.</param>
+    /// <param name="cancellationToken">Token hủy tác vụ bất đồng bộ.</param>
+    /// <returns>Danh sách tóm tắt hình ảnh đã thu nhận.</returns>
     Task<IReadOnlyList<WebhookImageSummary>> AcquireImagesForSessionAsync(
         CaptureSession session,
         Device device,
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>
+/// Cài đặt mặc định của <see cref="IAcquisitionService"/> dùng cho môi trường giả lập thiết bị X-quang.
+/// </summary>
 public sealed class AcquisitionService : IAcquisitionService
 {
     private readonly ISampleImageProvider _sampleImageProvider;
