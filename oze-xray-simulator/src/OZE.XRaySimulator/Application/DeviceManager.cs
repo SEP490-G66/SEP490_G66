@@ -6,16 +6,33 @@ using OZE.XRaySimulator.Infrastructure.Options;
 
 namespace OZE.XRaySimulator.Application;
 
+/// <summary>
+/// Quản lý danh sách, trạng thái khởi tạo và cơ chế khóa/giải phóng các thiết bị X-quang ảo.
+/// </summary>
 public interface IDeviceManager
 {
+    /// <summary>Khởi tạo danh sách thiết bị từ cấu hình và chuyển trạng thái sang READY.</summary>
     Task InitializeDevicesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Lấy danh sách toàn bộ các thiết bị đang được quản lý.</summary>
     IReadOnlyList<Device> GetAllDevices();
+
+    /// <summary>Tìm kiếm thiết bị theo mã định danh.</summary>
     bool TryGetDevice(string id, out Device? device);
+
+    /// <summary>Thử đặt trước (khóa) thiết bị cho một phiên chụp cụ thể.</summary>
     bool TryReserveDevice(string deviceId, string simulationId, out Device? device, out string? errorMessage);
+
+    /// <summary>Giải phóng thiết bị sau khi phiên chụp hoàn tất hoặc bị hủy.</summary>
     void ReleaseDevice(string deviceId, string simulationId);
+
+    /// <summary>Cập nhật thủ công trạng thái vận hành của thiết bị.</summary>
     void SetDeviceState(string deviceId, DeviceState state, string? reason = null);
 }
 
+/// <summary>
+/// Trình quản lý thiết bị X-quang lưu trạng thái trong bộ nhớ (thread-safe).
+/// </summary>
 public sealed class DeviceManager : IDeviceManager
 {
     private readonly ConcurrentDictionary<string, Device> _devices = new();
