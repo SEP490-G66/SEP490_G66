@@ -46,9 +46,13 @@ namespace OZE.Application.Interfaces
         // Pending, confirmed, checked-in and in-service appointments of the doctor on one day, with the patient and the examination (tracked, so they can be updated)
         Task<List<Appointment>> GetDoctorOpenAppointmentsAsync(int doctorId, DateOnly date, CancellationToken cancellationToken = default);
         // True when the doctor already has a patient being examined (IN_SERVICE) on that date
-        Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date);
+        // Another patient is with the doctor now: IN_SERVICE and not back in the waiting list (a patient sent for an X-ray
+        // stays IN_SERVICE but waits in the examination queue)
+        Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date, long exceptAppointmentId);
         // True when the patient has an appointment of today or later that is not finished yet
         Task<bool> HasUnfinishedAppointmentAsync(int patientId, long? excludeAppointmentId = null);
+        // How many of the patient's appointments are completed (visits, follow-ups and plan sessions)
+        Task<int> CountCompletedAppointmentsAsync(int patientId);
         // A family member's provisional record linked to an existing record: its other appointments follow
         Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId);
         Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date);

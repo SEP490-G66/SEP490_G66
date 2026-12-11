@@ -1420,6 +1420,9 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
+                    b.Property<long?>("RetakeOfRequestId")
+                        .HasColumnType("bigint");
+
                     b.Property<int?>("ServiceId")
                         .HasColumnType("int");
 
@@ -2939,8 +2942,7 @@ namespace OZE.Persistence.Migrations
 
                     b.Property<string>("ConfigValue")
                         .IsRequired()
-                        .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)");
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("DataType")
                         .IsRequired()
@@ -3270,6 +3272,9 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("ProcedureCatalogItemId")
+                        .HasColumnType("int");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("int");
@@ -3749,6 +3754,12 @@ namespace OZE.Persistence.Migrations
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired()
                         .HasConstraintName("FK_ImagingRequests_Doctors");
+
+                    b.HasOne("OZE.Domain.Entities.ImagingRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RetakeOfRequestId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_ImagingRequests_RetakeOf");
 
                     b.HasOne("OZE.Domain.Entities.Service", "Service")
                         .WithMany()

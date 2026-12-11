@@ -2,7 +2,7 @@ import api from "./api";
 import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
-import { costsEdited, icdName, newPlanSession, priceSessions, servicePrice, sessionsCost, validatePlan } from "../utils/examination";
+import { costsEdited, newPlanSession, priceSessions, servicePrice, sessionsCost, validatePlan } from "../utils/examination";
 import { formatClock, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
@@ -357,10 +357,17 @@ const shiftOf = (shifts) => {
     return { name: start < AFTERNOON_STARTS_AT ? "Ca sáng" : "Ca chiều", start, end: String(shift.shiftEnd ?? "").slice(0, 5), roomName: shift.roomName ?? null };
 };
 
+// X-ray step of a waiting patient: waiting for the technician, being imaged, or back with the films
+const IMAGING_BADGES = { WAITING: "IMAGING_WAITING", IN_PROGRESS: "IMAGING_IN_PROGRESS", DONE: "IMAGING_DONE" };
+const imagingBadge = (item) => {
+    if (item.imagingStage === "DONE" && item.note) return undefined;
+    return IMAGING_BADGES[item.imagingStage];
+};
+
 const toQueueItem = (item) => {
     const status = queueStatusByApi[item.status] ?? QUEUE_STATUS.WAITING;
     // A visit handed over from another room (item.note "Chuyển từ…") is resumed too, but it is not back from an X-ray
-    const badge = status === QUEUE_STATUS.WAITING ? (item.payingForImaging ? "PAYING_IMAGING" : item.atImaging ? "AT_IMAGING" : item.isReturning && !item.note ? "RETURNED" : undefined) : undefined;
+    const badge = status === QUEUE_STATUS.WAITING ? (item.payingForImaging ? "PAYING_IMAGING" : imagingBadge(item)) : undefined;
     return {
         id: item.appointmentId,
         queueNumber: item.queueNumber,
@@ -369,6 +376,8 @@ const toQueueItem = (item) => {
         badge,
         atImaging: item.atImaging,
         payingForImaging: Boolean(item.payingForImaging),
+        // The film being waited for is a retake the doctor asked for
+        imagingRetake: Boolean(item.atImaging && item.isImagingRetake),
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
         // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
@@ -498,7 +507,7 @@ const toEntry = (finding) => ({
 });
 
 
-const toDiagnosis = (diagnosis) => ({ id: diagnosis.id, code: diagnosis.diagnosisCode ?? "", teeth: diagnosis.teeth ?? [], note: diagnosis.description ?? "" });
+const toDiagnosis = (diagnosis) => ({ id: diagnosis.id, code: diagnosis.diagnosisCode ?? "", name: diagnosis.diagnosisName ?? "", teeth: diagnosis.teeth ?? [], note: diagnosis.description ?? "" });
 
 const FILM_STATUS = { AwaitingPayment: "awaitingPayment", Pending: "requested", InProgress: "requested", Completed: "captured", Cancelled: "cancelled" };
 
@@ -732,7 +741,7 @@ const findingBody = (entry) => ({
 
 const diagnosisBody = (diagnosis) => ({
     diagnosisCode: diagnosis.code,
-    diagnosisName: icdName(diagnosis.code) || diagnosis.code,
+    diagnosisName: diagnosis.name || diagnosis.code,
     description: diagnosis.note || null,
     teeth: diagnosis.teeth ?? [],
 });
@@ -1046,6 +1055,7 @@ function treatmentFromStage(stage) {
     if (stage.procedures?.length) {
         const items = stage.procedures.map((procedure) => ({
             id: `item-${procedure.id}`,
+            procedureId: procedure.procedureId ?? null,
             name: procedure.name,
             unit: procedure.unit,
             quantity: procedure.quantity,
@@ -1068,7 +1078,8 @@ function treatmentFromStage(stage) {
 const stageBody = (treatment) => ({
     notes: treatment.note?.trim() ?? "",
     result: treatment.result?.trim() ?? "",
-    procedures: treatment.items.map((item) => ({ name: item.name.trim(), unit: item.unit, quantity: item.quantity })),
+    // Picked from the clinic's list (procedureId); one typed before the list existed is sent back unchanged by name
+    procedures: treatment.items.map((item) => ({ procedureId: item.procedureId ?? null, name: item.name.trim(), unit: item.unit, quantity: item.quantity })),
 });
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend

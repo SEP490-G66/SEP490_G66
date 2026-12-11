@@ -52,8 +52,36 @@ namespace OZE.UnitTest.Services.Imaging
             // In the imaging queue and the technicians are told now
             _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-            // The doctor is free for the next patient
-            examination.Appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+            // The visit goes on (the appointment stays IN_SERVICE); the doctor is freed through the examination queue
+            examination.Appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
+            _queue.Verify(q => q.UpdateStatusAsync(500, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
+            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // A retake after the doctor rejected the films: same order, no new charge, first in the imaging queue
+        [Fact]
+        public async Task CreateRetakeAsync_ShouldBeFree_AndGoFirstInTheImagingQueue()
+        {
+            var examination = ExaminationInProgress();
+            examination.AppointmentId = 500;
+            examination.Appointment = new Appointment { Id = 500, Status = AppointmentConstants.InServiceStatus };
+            SetupReadyExamination(examination);
+            _imagingRequestRepository
+                .Setup(r => r.GetByIdAsync(42, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new ImagingRequest { Id = 42, ExaminationId = ExaminationId, RequestedByDoctorId = 5, ImagingType = ImagingRequestConstants.Panoramic, ServiceId = 7, TargetArea = "Toàn hàm", ClinicalIndication = "Đau", RequiredImageCount = 1 });
+            ImagingRequest? saved = null;
+            _imagingRequestRepository
+                .Setup(r => r.AddAsync(It.IsAny<ImagingRequest>(), It.IsAny<CancellationToken>()))
+                .Callback<ImagingRequest, CancellationToken>((r, _) => { r.Id = 100; saved = r; })
+                .Returns(Task.CompletedTask);
+
+            await _prepaid.CreateRetakeAsync(DoctorUserId, 42, "Mờ");
+
+            saved!.RetakeOfRequestId.Should().Be(42);
+            saved.ServiceId.Should().Be(7);
+            _cashier.Verify(c => c.AddImagingChargeAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.Urgent, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            examination.Appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
         }
 
         [Fact]

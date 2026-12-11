@@ -78,7 +78,9 @@ const DoctorQueueSection = ({ queue, roomName, loading, nextId, calling, onCall 
                                         <td data-label="Trạng thái">
                                             <span className="flex flex-wrap gap-1">
                                                 <span className={`badge ${badge}`}>{label}</span>
-                                                {row.atImaging && <span className="badge badge-warning">{row.payingForImaging ? "Chờ thanh toán chụp" : "Đi chụp X-quang"}</span>}
+                                                {row.atImaging && <span className="badge badge-warning">{row.payingForImaging ? "Chờ thanh toán chụp" : row.imagingStage === "IN_PROGRESS" ? "Đang chụp" : "Chờ chụp"}</span>}
+                                                {row.imagingStage === "DONE" && <span className="badge badge-info">Đã có kết quả chụp</span>}
+                                                {row.imagingRetake && <span className="badge badge-warning">Chụp lại</span>}
                                             </span>
                                         </td>
                                         <td data-actions className="text-right">

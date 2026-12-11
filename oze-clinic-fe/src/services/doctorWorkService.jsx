@@ -59,6 +59,8 @@ const toQueueRow = (item) => ({
     status: item.status,
     atImaging: item.atImaging,
     payingForImaging: Boolean(item.payingForImaging),
+    imagingStage: item.imagingStage ?? null,
+    imagingRetake: Boolean(item.atImaging && item.isImagingRetake),
     services: item.services?.map((service) => service.name).filter(Boolean).join(", ") || item.reason || "",
     reason: item.reason || item.services?.map((service) => service.name).join(", ") || "",
 });

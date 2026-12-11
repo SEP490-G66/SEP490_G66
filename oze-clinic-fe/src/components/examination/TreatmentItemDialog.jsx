@@ -1,6 +1,9 @@
 import { useId, useState } from "react";
 import Modal from "@/components/ui/Modal";
-import { PROCEDURE_LIMITS, PROCEDURE_UNITS } from "@/utils/examination";
+import SuggestInput from "@/components/ui/SuggestInput";
+import useAsync from "@/hooks/useAsync";
+import { getActiveProcedures } from "@/services/catalogService";
+import { PROCEDURE_LIMITS } from "@/utils/examination";
 import { formatDateTime, formatNumber } from "@/utils/format";
 
 const FieldError = ({ id, message }) =>
@@ -12,17 +15,24 @@ const FieldError = ({ id, message }) =>
 
 const Required = () => <span className="text-danger-solid"> *</span>;
 
-// "Thêm thủ thuật" / "Sửa thủ thuật": what the doctor did, typed in (not picked from the service catalog), its unit and
-// quantity; no price. item: the one being edited, or null to add.
+// "Thêm thủ thuật" / "Sửa thủ thuật": what the doctor did, picked from the clinic's procedure list (admin "Thủ thuật"),
+// with the unit of the list, and the quantity; no price. item: the one being edited, or null to add. A procedure typed
+// before the list existed can be kept as it is.
 // subtitle: "Nguyễn Văn A · Lượt khám LK-1019-012" when adding (editing shows when the item was added).
-// onSave receives { ...item, name, unit, quantity }.
+// onSave receives { ...item, procedureId, name, unit, quantity }.
 const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false, onSave, onClose }) => {
     const ids = { name: useId(), nameError: useId(), unit: useId(), quantity: useId(), quantityError: useId() };
     const [form, setForm] = useState({
         name: item?.name ?? "",
-        unit: item?.unit ?? "Răng",
         quantity: item?.quantity ?? 1,
     });
+    const { loading, value: catalog } = useAsync(getActiveProcedures, []);
+    const procedures = catalog?.success ? catalog.data : [];
+    const options = procedures.map((procedure) => ({ value: procedure.name, detail: procedure.unit }));
+    const picked = procedures.find((procedure) => procedure.name === form.name.trim());
+    // Unchanged procedure kept from before (typed before the list, or turned off since)
+    const kept = !picked && item && form.name.trim() === item.name ? item : null;
+    const unit = picked?.unit ?? kept?.unit ?? "";
     const [errors, setErrors] = useState({});
     const update = (changes, field) => {
         setForm((current) => ({ ...current, ...changes }));
@@ -35,7 +45,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
         event.preventDefault();
         const name = form.name.trim();
         const nextErrors = {
-            name: !name ? "Nhập tên thủ thuật." : name.length > PROCEDURE_LIMITS.name ? `Tối đa ${PROCEDURE_LIMITS.name} ký tự.` : null,
+            name: !name ? "Chọn thủ thuật." : !picked && !kept ? "Chọn thủ thuật trong danh mục của phòng khám." : null,
             quantity:
                 !Number.isInteger(form.quantity) || form.quantity < 1 || form.quantity > PROCEDURE_LIMITS.quantity
                     ? `Số lượng từ 1 đến ${formatNumber(PROCEDURE_LIMITS.quantity)}.`
@@ -43,7 +53,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
         };
         setErrors(nextErrors);
         if (Object.values(nextErrors).some(Boolean)) return;
-        onSave({ ...item, name, unit: form.unit, quantity: form.quantity });
+        onSave({ ...item, procedureId: picked?.id ?? kept?.procedureId ?? null, name, unit, quantity: form.quantity });
     };
 
     return (
@@ -54,17 +64,21 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
                         Thủ thuật
                         <Required />
                     </label>
-                    <input
+                    <SuggestInput
                         id={ids.name}
-                        className="input"
+                        options={options}
                         maxLength={PROCEDURE_LIMITS.name}
-                        placeholder="Ví dụ: Trám composite"
+                        placeholder={loading ? "Đang tải danh mục thủ thuật…" : "Gõ để tìm, ví dụ: trám"}
                         value={form.name}
                         aria-invalid={errors.name ? true : undefined}
                         aria-describedby={errors.name ? ids.nameError : undefined}
-                        onChange={(event) => update({ name: event.target.value }, "name")}
+                        onChange={(next) => update({ name: next }, "name")}
                     />
                     <FieldError id={ids.nameError} message={errors.name} />
+                    {!errors.name && catalog?.success && procedures.length === 0 && (
+                        <p className="text-caption text-muted">Danh mục thủ thuật đang trống. Quản lý phòng khám thêm thủ thuật ở mục Danh mục → Thủ thuật.</p>
+                    )}
+                    {catalog && !catalog.success && <p className="error-text">Không tải được danh mục thủ thuật, vui lòng thử lại.</p>}
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -72,13 +86,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
                         <label htmlFor={ids.unit} className="label">
                             Đơn vị tính
                         </label>
-                        <select id={ids.unit} className="input" value={form.unit} onChange={(event) => update({ unit: event.target.value }, "unit")}>
-                            {PROCEDURE_UNITS.map((unit) => (
-                                <option key={unit} value={unit}>
-                                    {unit}
-                                </option>
-                            ))}
-                        </select>
+                        <input id={ids.unit} className="input" value={unit} placeholder="Theo danh mục" readOnly />
                     </div>
                     <div className="field">
                         <label htmlFor={ids.quantity} className="label">

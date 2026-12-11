@@ -27,6 +27,14 @@ let maxImaging = 0;
 let maxNotification = 0;
 // Bệnh nhân mẫu đang "Đã gọi" ở phòng BS. Khoa: tạm trả về "Đang chờ" để gọi được bệnh nhân của test
 let calledEntries = [];
+// Thủ thuật của test trong danh mục (danh mục do quản lý phòng khám nhập, bác sĩ chỉ chọn trong đó)
+const PROCEDURE = `Lấy cao răng test ${`${Date.now()}`.slice(-5)}`;
+let procedureId = 0;
+// Danh mục thủ thuật là danh sách JSON trong SystemConfigurations: giữ bản gốc để trả lại sau khi chạy
+const PROCEDURE_KEY = "Catalog.Procedures";
+let proceduresBefore = null;
+// sqlcmd on Windows cannot take a double quote in its query: JSON text goes in with "~" for each quote
+const sqlJson = (json) => `REPLACE(N'${json.replaceAll("'", "''").replaceAll('"', "~")}', N'~', NCHAR(34))`;
 
 test.beforeAll(async ({ request }) => {
     data.prepare();
@@ -41,6 +49,10 @@ test.beforeAll(async ({ request }) => {
         "SELECT q.Id FROM QueueEntries q JOIN Appointments a ON a.Id = q.AppointmentId JOIN StaffProfiles s ON s.Id = a.DoctorId WHERE s.FullName LIKE N'%Minh Khoa%' AND q.Status = 'CALLED'",
     ).map(([id]) => id);
     if (calledEntries.length) sql(`UPDATE QueueEntries SET Status = 'WAITING' WHERE Id IN (${calledEntries.join(",")})`);
+    proceduresBefore = sqlValue(`SELECT ConfigValue FROM SystemConfigurations WHERE ConfigKey = '${PROCEDURE_KEY}'`);
+    procedureId = Number(sqlValue(`SELECT ISNULL(MAX(CAST(JSON_VALUE(value, '$.id') AS int)), 0) + 1 FROM OPENJSON((SELECT ConfigValue FROM SystemConfigurations WHERE ConfigKey = '${PROCEDURE_KEY}'))`));
+    const item = JSON.stringify({ id: procedureId, name: PROCEDURE, unit: "Hàm", isActive: true });
+    sql(`UPDATE SystemConfigurations SET ConfigValue = JSON_MODIFY(ConfigValue, 'append $', JSON_QUERY(${sqlJson(item)})) WHERE ConfigKey = '${PROCEDURE_KEY}'`);
 
     const desk = await authHeaders(request, ACCOUNTS.receptionist);
     const onDuty = await api(request, "GET", "/api/schedules/doctors-on-duty", desk);
@@ -69,6 +81,7 @@ test.afterAll(() => {
     sql(`UPDATE Examinations SET FollowUpAppointmentId = NULL WHERE PatientId = ${run.patientId || 0}`);
     sql(`DELETE FROM PrescriptionItems WHERE PrescriptionId IN (SELECT p.Id FROM Prescriptions p JOIN Examinations e ON e.Id = p.ExaminationId WHERE e.PatientId = ${run.patientId || 0})`);
     data.cleanUp();
+    if (proceduresBefore != null) sql(`UPDATE SystemConfigurations SET ConfigValue = ${sqlJson(proceduresBefore)} WHERE ConfigKey = '${PROCEDURE_KEY}'`);
     if (calledEntries.length) sql(`UPDATE QueueEntries SET Status = 'CALLED' WHERE Id IN (${calledEntries.join(",")})`);
     // Ảnh tải lên trong lúc test
     for (const file of files) {
@@ -99,6 +112,8 @@ const startExamination = async (page) => {
     await page.waitForURL(/\/doctor\/examination/);
 };
 const appointment = (column) => sqlValue(`SELECT ${column} FROM Appointments WHERE Id = ${run.appointmentId}`);
+const imagingQueue = (column) =>
+    sqlValue(`SELECT TOP 1 ${column} FROM QueueEntries WHERE AppointmentId = ${run.appointmentId} AND QueueType = 'Imaging' ORDER BY Id DESC`);
 const examQueue = (column) =>
     sqlValue(`SELECT TOP 1 ${column} FROM QueueEntries WHERE AppointmentId = ${run.appointmentId} AND QueueType = 'Examination' ORDER BY Id DESC`);
 
@@ -140,22 +155,29 @@ test("EFIT02 Chỉ định chụp Panorama: ghi tiền chụp, bệnh nhân sang
         Number(sqlValue(`SELECT ISNULL(SUM(ii.Amount), 0) FROM InvoiceItems ii JOIN Invoices i ON i.Id = ii.InvoiceId WHERE i.AppointmentId = ${run.appointmentId} AND ${where}`));
     expect(charge(`ii.ImagingRequestId = ${run.requestId}`), "tiền chụp Panorama").toBe(200000);
     expect(charge("ii.ImagingRequestId IS NULL"), "phí khám").toBeGreaterThan(0);
-    expect(Number(sqlValue(`SELECT COUNT(*) FROM QueueEntries WHERE AppointmentId = ${run.appointmentId} AND QueueType = 'Imaging' AND Status = 'WAITING'`))).toBe(1);
+    expect(imagingQueue("Status")).toBe("WAITING");
+    expect(imagingQueue("Priority"), "chụp lần đầu: ưu tiên cao").toBe("1");
+    // Lịch hẹn vẫn "Đang khám" trong lúc đi chụp; hàng chờ khám hiện "Chờ chụp"
+    expect(appointment("Status")).toBe("IN_SERVICE");
+    expect(examQueue("Status")).toBe("WAITING");
+    await expect(await openQueue(page)).toContainText("Chờ chụp");
 });
 
-test("EFIT03 KTV chụp và gửi kết quả: bệnh nhân quay lại hàng chờ khám với ưu tiên cao", async ({ page }) => {
+// KTV mở phiếu chụp của bệnh nhân, tải ảnh thủ công, đối chiếu và gửi bác sĩ
+const captureAndSend = async (page, label = "Panorama") => {
     await login(page, ACCOUNTS.technician);
     // Hàng chờ chụp chia trang: lật tới trang có bệnh nhân của test
     await page.goto("/technician/imaging-requests");
     const queue = page.getByRole("region", { name: "Hàng chờ chụp" });
     const patient = queue.getByRole("button", { name: new RegExp(run.patient) });
-    await expect(queue.getByRole("button").first()).toBeVisible();
+    // Đợi danh sách tải xong (nút "«" hiện trước khi có bệnh nhân) rồi mới tìm, kẻo lật qua trang 1
+    await expect(queue.getByRole("listitem").first()).toBeVisible();
     for (let pageNo = 0; pageNo < 10 && !(await patient.isVisible()); pageNo++) {
         await queue.getByRole("button", { name: "Trang sau" }).click();
         await page.waitForTimeout(300);
     }
     await patient.click();
-    await expect(page.getByText(`IR-${run.requestId} · Panorama`).first()).toBeVisible();
+    await expect(page.getByText(`IR-${run.requestId} · ${label}`).first()).toBeVisible();
 
     // Tiếp nhận → Nhập vào máy chụp → Tải ảnh thủ công → Đối chiếu → Kho ảnh → Gửi bác sĩ
     await page.getByLabel("Đã tiếp nhận và xác minh danh tính bệnh nhân.").check();
@@ -181,11 +203,65 @@ test("EFIT03 KTV chụp và gửi kết quả: bệnh nhân quay lại hàng ch�
     const response = await done;
     expect(response.ok(), await response.text()).toBeTruthy();
     await expectMessage(page, `Đã gửi kết quả IR-${run.requestId} cho bác sĩ chỉ định.`);
+};
 
-    expect(appointment("Status")).toBe("CHECKED_IN");
+// Có kết quả chụp: bệnh nhân về hàng chờ khám với ưu tiên cao, lịch hẹn vẫn "Đang khám"
+const expectBackInExamQueue = async (page) => {
+    expect(appointment("Status")).toBe("IN_SERVICE");
     expect(appointment("Priority"), "ưu tiên cao (High), không phải khẩn cấp").toBe("1");
     expect(examQueue("Status")).toBe("WAITING");
     expect(examQueue("Priority")).toBe("1");
+    expect(imagingQueue("Status")).toBe("COMPLETED");
+    await login(page, ACCOUNTS.doctor);
+    await expect(await openQueue(page)).toContainText("Đã có kết quả chụp");
+};
+
+test("EFIT03 KTV chụp và gửi kết quả: bệnh nhân quay lại hàng chờ khám với ưu tiên cao", async ({ page }) => {
+    await captureAndSend(page);
+    await expectBackInExamQueue(page);
+});
+
+test("EFIT03A Bác sĩ yêu cầu chụp lại: miễn phí, lên đầu hàng chờ chụp, lịch hẹn vẫn Đang khám", async ({ page }) => {
+    await login(page, ACCOUNTS.doctor);
+    await page.goto("/doctor/imaging-reviews");
+    const list = page.getByRole("region", { name: "Danh sách kết quả chụp" });
+    await list.getByPlaceholder(/Tìm/).first().fill(run.patient);
+    await list.getByRole("listitem").first().getByRole("button").first().click();
+    await page.getByRole("button", { name: "Yêu cầu chụp lại" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "Yêu cầu chụp lại" });
+    await dialog.getByLabel(/^Lý do/).fill("Ảnh bị mờ vùng răng 36");
+    const sent = page.waitForResponse((r) => new RegExp(`/imaging-requests/${run.requestId}/retake$`).test(r.url()));
+    await dialog.getByRole("button", { name: "Gửi yêu cầu chụp lại" }).click();
+    const response = await sent;
+    expect(response.ok(), await response.text()).toBeTruthy();
+
+    const original = run.requestId;
+    run.requestId = Number(sqlValue(`SELECT MAX(Id) FROM ImagingRequests WHERE RetakeOfRequestId = ${original}`));
+    expect(run.requestId, "có phiếu chụp lại gắn với phiếu cũ").toBeGreaterThan(original);
+    expect(
+        Number(sqlValue(`SELECT COUNT(*) FROM InvoiceItems WHERE ImagingRequestId = ${run.requestId}`)),
+        "chụp lại không thu thêm tiền",
+    ).toBe(0);
+    expect(imagingQueue("Status")).toBe("WAITING");
+    expect(imagingQueue("Priority"), "chụp lại: lên đầu hàng chờ chụp").toBe("2");
+    expect(appointment("Status")).toBe("IN_SERVICE");
+    expect(examQueue("Status")).toBe("WAITING");
+    const row = await openQueue(page);
+    await expect(row).toContainText("Chờ chụp");
+    await expect(row).toContainText("Chụp lại");
+});
+
+test("EFIT03B KTV chụp lại và gửi kết quả: bệnh nhân lại về hàng chờ khám với ưu tiên cao", async ({ page }) => {
+    // Phiếu chụp lại đứng đầu hàng chờ chụp của KTV, có nhãn "Chụp lại"
+    await login(page, ACCOUNTS.technician);
+    await page.goto("/technician/imaging-requests");
+    const first = page.getByRole("region", { name: "Hàng chờ chụp" }).getByRole("listitem").first().getByRole("button");
+    await expect(first).toContainText(run.patient);
+    await first.click();
+    await expect(page.getByText(`IR-${run.requestId}`).first()).toBeVisible();
+    await expect(page.getByText("Chụp lại").first()).toBeVisible();
+    await captureAndSend(page);
+    await expectBackInExamQueue(page);
 });
 
 test("EFIT04 Bác sĩ duyệt kết quả chụp và ghi nhận xét", async ({ page }) => {
@@ -273,12 +349,16 @@ test("EFIT07 Điều trị dịch vụ trả sau ngay: ghi thủ thuật không 
     const dialog = page.getByRole("dialog", { name: "Thêm thủ thuật" });
     await expect(dialog.getByText("Đơn giá")).toHaveCount(0);
     await expect(dialog.getByText("Thành tiền")).toHaveCount(0);
-    await dialog.getByLabel(/^Thủ thuật/).fill("Lấy cao răng, làm sạch túi lợi");
-    await dialog.getByLabel("Đơn vị tính").selectOption("Hàm");
+    // Gõ tên ngoài danh mục thì không lưu được
+    await dialog.getByLabel(/^Thủ thuật/).fill("Thủ thuật gõ tay");
+    await dialog.getByRole("button", { name: "Thêm thủ thuật" }).click();
+    await expect(dialog.getByText("Chọn thủ thuật trong danh mục của phòng khám.")).toBeVisible();
+    await dialog.getByLabel(/^Thủ thuật/).fill(PROCEDURE);
+    await expect(dialog.getByLabel("Đơn vị tính"), "đơn vị lấy theo danh mục").toHaveValue("Hàm");
     await dialog.getByLabel(/^Số lượng/).fill("2");
     await dialog.getByRole("button", { name: "Thêm thủ thuật" }).click();
     const table = page.getByRole("region", { name: "Thủ thuật đã thực hiện" });
-    await expect(table.getByText("Lấy cao răng, làm sạch túi lợi")).toBeVisible();
+    await expect(table.getByText(PROCEDURE)).toBeVisible();
     await expect(table.getByText("Đơn giá")).toHaveCount(0);
 
     await page.getByRole("button", { name: "Hoàn thành buổi điều trị" }).click();
@@ -291,8 +371,8 @@ test("EFIT07 Điều trị dịch vụ trả sau ngay: ghi thủ thuật không 
     expect(status).toBe("Completed");
     expect(actualDate).toBe(sqlValue(`SELECT CONVERT(varchar(10), AppointmentDate, 23) FROM Appointments WHERE Id = ${run.appointmentId}`));
     expect(actualCost, "chi phí không lấy từ thủ thuật").not.toBe("0.00");
-    expect(sql(`SELECT Name, Unit, Quantity FROM TreatmentStageProcedures WHERE TreatmentPlanStageId = ${stageId}`)).toEqual([
-        ["Lấy cao răng, làm sạch túi lợi", "Hàm", "2"],
+    expect(sql(`SELECT Name, Unit, Quantity, ProcedureCatalogItemId FROM TreatmentStageProcedures WHERE TreatmentPlanStageId = ${stageId}`)).toEqual([
+        [PROCEDURE, "Hàm", "2", String(procedureId)],
     ]);
 });
 

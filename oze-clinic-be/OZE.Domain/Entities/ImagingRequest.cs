@@ -16,6 +16,8 @@ namespace OZE.Domain.Entities
         public string? Notes { get; set; }
         // Number of pictures the doctor asks for; the technician cannot send fewer
         public int RequiredImageCount { get; set; } = 1;
+        // Set on a retake the doctor asked for after reviewing that request: free, and first in the imaging queue
+        public long? RetakeOfRequestId { get; set; }
         // Technician who took the patient in for this request (null while it waits in the queue)
         public int? ReceivedByTechnicianId { get; set; }
         public DateTimeOffset? ReceivedAt { get; set; }

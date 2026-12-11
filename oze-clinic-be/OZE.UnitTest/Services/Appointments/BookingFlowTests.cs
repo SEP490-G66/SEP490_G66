@@ -275,12 +275,13 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AuthMessage.EmailInvalid);
         }
 
-        // UTCID04 (N): the phone belongs to an account with a verified phone: confirmed at once, on a provisional record
+        // UTCID04 (N): a record with the same phone and the same name was seen before: confirmed at once, on a provisional record
         [Fact]
-        public async Task BookAsGuestAsync_ShouldConfirm_WhenPhoneHasVerifiedAccount()
+        public async Task BookAsGuestAsync_ShouldConfirm_WhenSamePhoneAndNameWasSeenBefore()
         {
-            _registrationRepoMock.Setup(r => r.FindUserByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>()))
-                .ReturnsAsync(new ApplicationUser { Id = "user-1", PhoneNumberConfirmed = true });
+            var seen = new Patient { Id = 81, FullName = "nguyễn văn a", PhoneNumber = Phone };
+            _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { seen });
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(81)).ReturnsAsync(1);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 510; saved = a; }).Returns(Task.CompletedTask);
 
@@ -289,30 +290,35 @@ namespace OZE.UnitTest.Services.Appointments
             saved!.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
             result.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
             saved.Patient.IsProvisional.Should().BeTrue();
+            saved.PatientId.Should().NotBe(81);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID04b (N): the phone is on a patient record of the clinic: confirmed at once
+        // UTCID04b (N): a record with the same phone and name that was never seen (no completed visit): waits for the call
         [Fact]
-        public async Task BookAsGuestAsync_ShouldConfirm_WhenPhoneIsOnAPatientRecord()
+        public async Task BookAsGuestAsync_ShouldStayPending_WhenSameRecordNeverSeen()
         {
-            _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { _patient });
+            var neverSeen = new Patient { Id = 82, FullName = "Nguyen Van A", PhoneNumber = Phone };
+            _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { neverSeen });
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(82)).ReturnsAsync(0);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 511; saved = a; }).Returns(Task.CompletedTask);
 
             await _service.BookAsGuestAsync(Guest());
 
-            saved!.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            saved.PatientId.Should().NotBe(_patient.Id);
+            saved!.Status.Should().Be(AppointmentConstants.PendingStatus);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID04c (N): an account whose phone was never verified proves nothing: the booking waits for the call
+        // UTCID04c (N): a relative on the same phone was seen, but not this person: waits for the call
         [Fact]
-        public async Task BookAsGuestAsync_ShouldStayPending_WhenAccountPhoneNotVerified()
+        public async Task BookAsGuestAsync_ShouldStayPending_WhenOnlyARelativeOnSamePhoneWasSeen()
         {
-            _registrationRepoMock.Setup(r => r.FindUserByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>()))
-                .ReturnsAsync(new ApplicationUser { Id = "user-1", PhoneNumberConfirmed = false });
+            var relative = new Patient { Id = 83, FullName = "Nguyen Thi Me", PhoneNumber = Phone };
+            _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { relative });
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(83)).ReturnsAsync(3);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 512; saved = a; }).Returns(Task.CompletedTask);
 
@@ -371,6 +377,8 @@ namespace OZE.UnitTest.Services.Appointments
         {
             _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(UserId, null)).ReturnsAsync(_patient);
             _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(_patient.Id, null)).ReturnsAsync(false);
+            // A returning patient by default: seen once before
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
         }
 
         // UTCID01 (N): the signed-in patient books a free slot
@@ -395,6 +403,7 @@ namespace OZE.UnitTest.Services.Appointments
         {
             var dependent = new Patient { Id = 77, FullName = "Nguyen Minh An", ManagedByUserId = UserId };
             _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(UserId, 77)).ReturnsAsync(dependent);
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(77)).ReturnsAsync(2);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 501; saved = a; }).Returns(Task.CompletedTask);
 
@@ -500,9 +509,9 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
-        // UTCID08 (N): the account's phone is verified, so the booking is confirmed at once with no call back
+        // UTCID08 (N): the patient has been seen at least once, so the booking is confirmed at once with no call back
         [Fact]
-        public async Task BookAsPatientAsync_ShouldBeConfirmed_WhenThePhoneIsVerified()
+        public async Task BookAsPatientAsync_ShouldBeConfirmed_WhenPatientWasSeenBefore()
         {
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
@@ -536,6 +545,42 @@ namespace OZE.UnitTest.Services.Appointments
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
             _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID11 (N): a new patient (no completed visit) waits for the receptionist's call: request email, the desk is told,
+        // the doctor is not told yet
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldStayPending_WhenPatientNeverSeen()
+        {
+            _patient.Email = "benhnhan@oze.vn";
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(0);
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 502; saved = a; }).Returns(Task.CompletedTask);
+
+            var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId);
+
+            saved!.Status.Should().Be(AppointmentConstants.PendingStatus);
+            result.Status.Should().Be(AppointmentConstants.PendingStatus);
+            _emailSenderMock.Verify(s => s.SendEmailAsync(_patient.Email, PatientEmailTemplates.SubjectAppointmentRequest, It.IsAny<string>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID12 (N): the family member is counted on their own record: the account holder was seen, the member was not
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldStayPending_WhenFamilyMemberNeverSeen()
+        {
+            var dependent = new Patient { Id = 78, FullName = "Nguyen Minh Khoa", ManagedByUserId = UserId };
+            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(UserId, 78)).ReturnsAsync(dependent);
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(78)).ReturnsAsync(0);
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 503; saved = a; }).Returns(Task.CompletedTask);
+
+            await _service.BookAsPatientAsync(Booking(new BookingRequest { PatientId = 78 }), UserId);
+
+            saved!.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
     }
 

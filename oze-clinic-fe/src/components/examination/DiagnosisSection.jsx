@@ -1,4 +1,3 @@
-import { icdName } from "@/utils/examination";
 import ClinicalExamSection from "./ClinicalExamSection";
 import RowActions from "./RowActions";
 
@@ -37,7 +36,7 @@ const DiagnosisSection = ({ items = [], onAdd, onEdit, onRemove }) => (
                             <tr key={item.id}>
                                 <td className="min-w-36">
                                     <b className="num font-semibold text-ink">{item.code}</b>
-                                    <p className="text-caption text-muted">{icdName(item.code)}</p>
+                                    <p className="text-caption text-muted">{item.name}</p>
                                 </td>
                                 <td>
                                     {item.teeth.length ? (

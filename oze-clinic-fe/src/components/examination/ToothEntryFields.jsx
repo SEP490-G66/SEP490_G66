@@ -1,11 +1,8 @@
 import { useId } from "react";
 import { cx } from "@/utils/cx";
-import SuggestInput from "@/components/ui/SuggestInput";
-import { EXAM_TOOTH_SURFACES, TOOTH_CONDITION_SUGGESTIONS } from "@/utils/messages";
+import { EXAM_TOOTH_SURFACES } from "@/utils/messages";
 
-const CONDITION_OPTIONS = TOOTH_CONDITION_SUGGESTIONS.map((item) => ({ value: item }));
-
-// Free-text condition with suggestions while typing ("Nhập tự do hoặc chọn gợi ý").
+// Free-text condition, written in the doctor's own words.
 export const ConditionField = ({ value, onChange, error, hint, autoFocus = false }) => {
     const inputId = useId();
     const errorId = useId();
@@ -16,15 +13,15 @@ export const ConditionField = ({ value, onChange, error, hint, autoFocus = false
             <label htmlFor={inputId} className="label">
                 Tình trạng <span className="text-danger-solid">*</span>
             </label>
-            <SuggestInput
+            <input
                 id={inputId}
-                options={CONDITION_OPTIONS}
-                placeholder="Gõ để xem gợi ý, ví dụ: sâu ngà, lung lay độ 2"
+                className="input"
+                placeholder="Ví dụ: sâu ngà, lung lay độ 2"
                 value={value}
                 autoFocus={autoFocus}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={cx(error && errorId, hint && hintId) || undefined}
-                onChange={onChange}
+                onChange={(event) => onChange(event.target.value)}
             />
             {hint && (
                 <p id={hintId} className="text-caption text-muted">

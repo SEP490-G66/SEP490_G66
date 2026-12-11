@@ -75,14 +75,9 @@ namespace OZE.Application.Services
                 request.Results.Any(x => x.ReviewStatus == MedicalRecordConstants.PendingImageStatus),
                 ErrorConstants.ImagingCaptureMessage.NothingToReview);
 
-            // The new order goes through the normal flow: the examination must still be open, the technician is told,
-            // the patient goes back to the imaging queue. Nothing is rejected if that fails.
-            var retake = await _imagingRequestService.CreateAsync(doctorUserId, request.ExaminationId, new CreateImagingRequest
-            {
-                ImagingType = request.ImagingType,
-                TargetArea = request.TargetArea,
-                ClinicalIndication = request.ClinicalIndication
-            }, cancellationToken);
+            // The new order goes through the normal flow (the examination must still be open, the technician is told, the
+            // patient goes back to the imaging queue), but it is free and taken first
+            await _imagingRequestService.CreateRetakeAsync(doctorUserId, request.Id, reason, cancellationToken);
 
             var now = ClinicClock.UtcNow;
             foreach (var result in request.Results.Where(x => x.ReviewStatus == MedicalRecordConstants.PendingImageStatus))
@@ -93,11 +88,6 @@ namespace OZE.Application.Services
                 result.DoctorNotes = reason;
             }
 
-            var newRequest = await _imagingRequestRepository.GetTrackedByIdAsync(retake.Id, cancellationToken);
-            if (newRequest != null)
-            {
-                newRequest.Notes = string.Format(ImagingRequestConstants.RetakeNotePrefix, request.Id, reason);
-            }
             await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
             return ToResponse(request);
         }

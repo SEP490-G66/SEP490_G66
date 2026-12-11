@@ -10,6 +10,13 @@ namespace OZE.Application.Interfaces
             CreateImagingRequest request,
             CancellationToken cancellationToken = default);
 
+        // A new order for the same film after the doctor rejected it: not charged again, first in the imaging queue
+        Task<ImagingRequestResponse> CreateRetakeAsync(
+            string userId,
+            long originalRequestId,
+            string reason,
+            CancellationToken cancellationToken = default);
+
         Task<List<ImagingRequestResponse>> GetByExaminationAsync(
             string userId,
             long examinationId,

@@ -15,7 +15,8 @@ namespace OZE.Persistence.Configurations
             builder.HasKey(x => x.Id);
 
             builder.Property(x => x.ConfigKey).HasMaxLength(100).IsRequired();
-            builder.Property(x => x.ConfigValue).HasMaxLength(500).IsRequired();
+            // No length limit: the ICD-10 and procedure catalogs are kept here as JSON lists
+            builder.Property(x => x.ConfigValue).IsRequired();
             builder.Property(x => x.DataType).HasMaxLength(20).HasDefaultValue("String");
             builder.Property(x => x.Description).HasMaxLength(500);
 

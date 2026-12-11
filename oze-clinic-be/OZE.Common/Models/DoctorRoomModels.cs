@@ -26,6 +26,10 @@ namespace OZE.Common.Models
         public bool PayingForImaging { get; set; }
         // Back from an X-ray with the examination still open: resuming continues the same examination
         public bool IsReturning { get; set; }
+        // Where the patient is in the X-ray step: WAITING (chờ chụp), IN_PROGRESS (đang chụp), DONE (đã có kết quả chụp), or null
+        public string? ImagingStage { get; set; }
+        // The film being waited for is a retake the doctor asked for
+        public bool IsImagingRetake { get; set; }
         public DateTimeOffset? CalledAt { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
         public DateTimeOffset? CheckInAt { get; set; }

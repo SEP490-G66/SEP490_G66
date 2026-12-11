@@ -32,5 +32,8 @@ namespace OZE.Common.Constants
         public const string PaymentDepositRate = "Payment.DepositRate";
         // The fake clinic time the clinic manager set on the admin screen (JSON, test servers only); not listed with the other settings
         public const string FakeClock = "Clinic.FakeClock";
+        // Catalogs kept as JSON lists; managed on their own admin pages, not on the settings page
+        public const string Icd10Catalog = "Catalog.Icd10Codes";
+        public const string ProcedureCatalog = "Catalog.Procedures";
     }
 }

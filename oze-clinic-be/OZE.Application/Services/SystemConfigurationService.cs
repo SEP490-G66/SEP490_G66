@@ -22,6 +22,15 @@ namespace OZE.Application.Services
             ConfigKeyConstants.BookingMaxDaysAhead
         };
 
+        // Not listed on the settings page
+        private static readonly string[] HiddenKeys =
+        {
+            ConfigKeyConstants.FakeClock,
+            ConfigKeyConstants.PaymentDepositRate,
+            ConfigKeyConstants.Icd10Catalog,
+            ConfigKeyConstants.ProcedureCatalog
+        };
+
         private readonly ISystemConfigurationRepository _repository;
         private readonly IServiceRepository _serviceRepository;
         private readonly IAuditLogService _auditLogService;
@@ -41,7 +50,8 @@ namespace OZE.Application.Services
             var configs = await _repository.GetAllAsync(cancellationToken);
             // The fake clinic time has its own block on the admin screen (ClinicClockService)
             // The deposit rate is now set per service and variant; the old clinic-wide rate only serves plans chosen before
-            return configs.Where(x => x.ConfigKey != ConfigKeyConstants.FakeClock && x.ConfigKey != ConfigKeyConstants.PaymentDepositRate).Select(ToResponse).ToList();
+            // The ICD-10 and procedure catalogs have their own admin pages
+            return configs.Where(x => !HiddenKeys.Contains(x.ConfigKey)).Select(ToResponse).ToList();
         }
 
         public async Task<SystemConfigurationResponse> GetByKeyAsync(string key, CancellationToken cancellationToken = default)
@@ -54,7 +64,9 @@ namespace OZE.Application.Services
         public async Task<SystemConfigurationResponse> UpdateAsync(string key, string? value, string userId, CancellationToken cancellationToken = default)
         {
             var config = await _repository.GetByKeyAsync(key?.Trim() ?? string.Empty, cancellationToken);
-            ConditionGuard.Ensure<NotFoundException>(config != null && config.ConfigKey != ConfigKeyConstants.FakeClock, ErrorConstants.SystemConfigMessage.NotFound);
+            ConditionGuard.Ensure<NotFoundException>(config != null && config.ConfigKey != ConfigKeyConstants.FakeClock
+                && config.ConfigKey != ConfigKeyConstants.Icd10Catalog && config.ConfigKey != ConfigKeyConstants.ProcedureCatalog,
+                ErrorConstants.SystemConfigMessage.NotFound);
 
             var newValue = await ValidateAsync(config!, value, cancellationToken);
             if (newValue == config!.ConfigValue)

@@ -83,11 +83,28 @@ namespace OZE.UnitTest.Services.Imaging
         public async Task CompleteAsync_ShouldNotRequeue_WhenPatientNotWaiting()
         {
             _appointment.Status = AppointmentConstants.InServiceStatus;
+            _queueService.Setup(q => q.GetActiveEntryAsync(7, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = 7, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.InProgress });
 
             await _fullService.CompleteAsync(99);
 
             _appointment.Priority.Should().Be(PriorityConstants.Normal);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID03b (N): the appointment stays IN_SERVICE while the patient is at imaging; the examination queue says waiting
+        [Fact]
+        public async Task CompleteAsync_ShouldRequeueWithHighPriority_WhenInServicePatientWaitsInExamQueue()
+        {
+            _appointment.Status = AppointmentConstants.InServiceStatus;
+            _queueService.Setup(q => q.GetActiveEntryAsync(7, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = 7, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Waiting });
+
+            await _fullService.CompleteAsync(99);
+
+            _appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
+            _appointment.Priority.Should().Be(PriorityConstants.High);
+            _queueService.Verify(q => q.UpdatePriorityAsync(7, QueueConstants.ExaminationType, PriorityConstants.High, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID04 (A): the request does not exist

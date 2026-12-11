@@ -40,6 +40,7 @@ namespace OZE.Persistence
             services.AddScoped<IServiceRepository, ServiceRepository>();
             services.AddScoped<INotificationRepository, NotificationRepository>();
             services.AddScoped<IRoomRepository, RoomRepository>();
+            services.AddScoped<ICatalogRepository, CatalogRepository>();
             services.AddScoped<IRegistrationRepository, RegistrationRepository>();
             services.AddScoped<IPatientRepository, PatientRepository>();
             services.AddScoped<IHomeRepository, HomeRepository>();
