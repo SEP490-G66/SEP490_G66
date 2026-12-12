@@ -82,8 +82,6 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
 
             var sessionServices = await GetSessionServicesByAppointmentAsync(appointmentIds, cancellationToken);
-            var planServices = await GetServicesWithVariantsAsync(
-                plans.SelectMany(t => t.Stages).Where(s => s.ServiceId.HasValue).Select(s => s.ServiceId!.Value), cancellationToken);
 
             var userIds = invoices
                 .SelectMany(i => i.Payments)
@@ -118,7 +116,7 @@ namespace OZE.Persistence.Repositories
                 return new CashierAccountResponse
                 {
                     Patient = patient,
-                    Plans = ownPlans.Select(t => ToPlan(t, planInvoices.FirstOrDefault(i => i.TreatmentPlanId == t.Id), planServices)).ToList(),
+                    Plans = ownPlans.Select(t => ToPlan(t, planInvoices.FirstOrDefault(i => i.TreatmentPlanId == t.Id))).ToList(),
                     Visits = visits,
                     Receipts = ToReceipts(patient.Id, planInvoices.Concat(visitInvoices), names)
                 };
@@ -149,38 +147,19 @@ namespace OZE.Persistence.Repositories
         }
 
         // Plan price = estimated cost of the sessions not cancelled; a finished session adds what it cost over the estimate
-        private static CashierPlanData ToPlan(TreatmentPlan plan, Invoice? invoice, IReadOnlyDictionary<int, Service> services)
+        private static CashierPlanData ToPlan(TreatmentPlan plan, Invoice? invoice)
         {
             var stages = plan.Stages
                 .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
                 .OrderBy(s => s.StageNumber)
                 .ToList();
-            var deposit = DepositPolicyCalculator.Of(stages, services);
-            // A plan with a service that needs a deposit is paid that way, with the deposit its services ask for, unless an
-            // option was chosen for it before
-            var option = plan.PaymentOption
-                ?? (deposit.Policy == DepositPolicyConstants.Required && deposit.Amount > 0 ? CashierConstants.Option.Deposit : null);
-
             return new CashierPlanData
             {
                 Id = plan.Id,
                 PatientId = plan.PatientId,
                 Name = string.IsNullOrWhiteSpace(plan.PlanName) ? $"Kế hoạch điều trị #{plan.Id}" : plan.PlanName.Trim(),
                 Status = plan.Status,
-                PlanPrice = stages.Count > 0 ? stages.Sum(s => s.EstimatedCost) : plan.EstimatedTotalCost,
-                Option = option,
-                DepositRate = plan.PaymentOption == CashierConstants.Option.Deposit && plan.DepositRate.HasValue
-                    ? plan.DepositRate.Value / 100m
-                    : null,
-                DepositAmount = plan.PaymentOption == CashierConstants.Option.Deposit ? plan.DepositAmount
-                    : option == CashierConstants.Option.Deposit ? deposit.Amount
-                    : null,
-                DepositPolicy = deposit.Policy,
-                SuggestedDeposit = deposit.Amount,
-                DepositPurpose = deposit.Purpose,
-                OptionChosenAt = plan.PaymentOptionChosenAt.HasValue
-                    ? DateOnly.FromDateTime(ClinicClock.ToClinicTime(plan.PaymentOptionChosenAt.Value))
-                    : null,
+                PlanPrice = stages.Count > 0 ? stages.Sum(CashierCalculator.AmountOf) : plan.EstimatedTotalCost,
                 InvoiceId = invoice?.Id,
                 Periods = stages.Select(s => new CashierPeriodData
                 {
@@ -189,10 +168,9 @@ namespace OZE.Persistence.Repositories
                     Name = s.StageName,
                     AppointmentId = s.AppointmentId,
                     Date = s.ActualDate ?? s.ScheduledDate,
-                    PlanAmount = s.EstimatedCost,
-                    ExtraAmount = CashierCalculator.ExtraOf(s),
-                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed,
-                    PrepayRequired = DepositPolicyCalculator.PolicyOf(s, services) == DepositPolicyConstants.Staged
+                    PlanAmount = CashierCalculator.AmountOf(s),
+                    ExtraAmount = 0m,
+                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
                 }).ToList()
             };
         }
@@ -301,21 +279,17 @@ namespace OZE.Persistence.Repositories
             _ => CashierConstants.ReceiptStatus.Failed
         };
 
-        // The kind is not stored: deposit by purpose, a session by its stage, otherwise by what the invoice is for
+        // The kind is not stored: a session by its stage, otherwise by what the invoice is for
         private static CashierReceiptLineData ToLine(Invoice invoice, Payment payment)
         {
             string kind;
-            if (payment.Purpose == PaymentConstants.PurposeDeposit)
-            {
-                kind = CashierConstants.LineKind.Deposit;
-            }
-            else if (payment.TreatmentPlanStageId.HasValue)
+            if (payment.TreatmentPlanStageId.HasValue)
             {
                 kind = CashierConstants.LineKind.Period;
             }
             else if (invoice.TreatmentPlanId.HasValue)
             {
-                kind = CashierConstants.LineKind.Full;
+                kind = CashierConstants.LineKind.Plan;
             }
             else
             {
@@ -331,21 +305,6 @@ namespace OZE.Persistence.Repositories
                 VisitId = invoice.TreatmentPlanId.HasValue ? null : invoice.AppointmentId,
                 Amount = payment.Amount
             };
-        }
-
-        public async Task<Dictionary<int, Service>> GetServicesWithVariantsAsync(IEnumerable<int> serviceIds, CancellationToken cancellationToken = default)
-        {
-            var ids = serviceIds.Distinct().ToList();
-            if (ids.Count == 0)
-            {
-                return new Dictionary<int, Service>();
-            }
-
-            return await _context.Services
-                .AsNoTracking()
-                .Include(s => s.Variants)
-                .Where(s => ids.Contains(s.Id))
-                .ToDictionaryAsync(s => s.Id, cancellationToken);
         }
 
         public Task<TreatmentPlan?> GetTrackedPlanAsync(long planId, CancellationToken cancellationToken = default)
@@ -586,47 +545,6 @@ namespace OZE.Persistence.Repositories
                     && it.Invoice.PaymentStatus != InvoiceConstants.Cancelled, cancellationToken);
         }
 
-        public Task<List<CashierWaitingSession>> GetSessionsWaitingAtDeskAsync(int patientId, DateOnly date, CancellationToken cancellationToken = default)
-            => FindSessionsWaitingAtDeskAsync(patientId, date, cancellationToken);
-
-        public Task<List<CashierWaitingSession>> GetAllSessionsWaitingAtDeskAsync(DateOnly date, CancellationToken cancellationToken = default)
-            => FindSessionsWaitingAtDeskAsync(null, date, cancellationToken);
-
-        private async Task<List<CashierWaitingSession>> FindSessionsWaitingAtDeskAsync(int? patientId, DateOnly date, CancellationToken cancellationToken)
-        {
-            var visits = await _context.Appointments
-                .AsNoTracking()
-                .Where(a => (patientId == null || a.PatientId == patientId)
-                    && a.AppointmentDate == date
-                    // Checked in and sent back to the desk, or arrived and paying the session before check-in
-                    && (a.Status == AppointmentConstants.CheckedInStatus || (a.Status == AppointmentConstants.ConfirmedStatus && a.CheckInAt != null))
-                    && !a.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType && QueueConstants.ActiveStatuses.Contains(q.Status)))
-                .Select(a => new { a.Id, a.TreatmentPlanStageId })
-                .ToListAsync(cancellationToken);
-            if (visits.Count == 0)
-            {
-                return new List<CashierWaitingSession>();
-            }
-
-            var visitIds = visits.Select(v => v.Id).ToList();
-            var bookedStageIds = visits.Where(v => v.TreatmentPlanStageId.HasValue).Select(v => v.TreatmentPlanStageId!.Value).ToList();
-            var stages = await _context.TreatmentPlanStages
-                .AsNoTracking()
-                .Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled
-                    && (bookedStageIds.Contains(s.Id) || (s.AppointmentId != null && visitIds.Contains(s.AppointmentId.Value))))
-                .Select(s => new { s.Id, s.TreatmentPlanId, s.AppointmentId })
-                .ToListAsync(cancellationToken);
-
-            return visits
-                .Select(v => new
-                {
-                    v.Id,
-                    Stage = stages.FirstOrDefault(s => s.Id == v.TreatmentPlanStageId) ?? stages.FirstOrDefault(s => s.AppointmentId == v.Id)
-                })
-                .Where(x => x.Stage != null)
-                .Select(x => new CashierWaitingSession { AppointmentId = x.Id, PlanId = x.Stage!.TreatmentPlanId, StageId = x.Stage.Id })
-                .ToList();
-        }
 
         public async Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default)
         {

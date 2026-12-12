@@ -12,8 +12,6 @@ namespace OZE.Persistence.Configurations
             {
                 t.HasCheckConstraint("CK_Services_RequiredRoomType", "[RequiredRoomType] IN ('GeneralTreatment', 'MinorSurgery', 'XRay')");
                 t.HasCheckConstraint("CK_Services_ReferencePrice", "[ReferencePrice] >= 0");
-                t.HasCheckConstraint("CK_Services_DepositPolicy", "[DepositPolicy] IN ('NONE', 'ALLOWED', 'REQUIRED', 'STAGED')");
-                t.HasCheckConstraint("CK_Services_DepositPercent", "[DepositPercent] IS NULL OR ([DepositPercent] > 0 AND [DepositPercent] <= 100)");
             });
             builder.HasKey(x => x.Id);
 
@@ -25,9 +23,6 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.ImagingAreaMode).HasMaxLength(20);
             builder.Property(x => x.ImagingDefaultArea).HasMaxLength(100);
             builder.Property(x => x.ImagingAreaOptions).HasMaxLength(300);
-            builder.Property(x => x.DepositPolicy).HasMaxLength(20).IsRequired().HasDefaultValue("NONE");
-            builder.Property(x => x.DepositPercent).HasPrecision(5, 2);
-            builder.Property(x => x.DepositPurpose).HasMaxLength(500);
             builder.Property(x => x.IsActive).HasDefaultValue(true).HasSentinel(true);
             builder.Property(x => x.IsArchived).HasDefaultValue(false);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");

@@ -11,7 +11,7 @@ namespace OZE.Domain.Entities
         public int Quantity { get; set; } = 1;
         public decimal Amount { get; set; }
         public long? TreatmentPlanStageId { get; set; }
-        // The imaging order this line charges (paid before the film is taken)
+        // The imaging order this line charges (paid after the visit)
         public long? ImagingRequestId { get; set; }
         public int SortOrder { get; set; }
 

@@ -38,7 +38,7 @@ const STEP = { HISTORY: 0, EXAM: 1, PLAN: 2, TREATMENT: 3, PRESCRIPTION: 4 };
 const STEP_TITLES = {
     [STEP.HISTORY]: "Lập hồ sơ bệnh án",
     [STEP.EXAM]: "Khám & chẩn đoán",
-    [STEP.PLAN]: "Lập kế hoạch điều trị",
+    [STEP.PLAN]: "Phương án điều trị",
     [STEP.TREATMENT]: "Điều trị",
     [STEP.PRESCRIPTION]: "Kê đơn thuốc",
 };
@@ -47,7 +47,7 @@ const STEP_TITLES = {
 const dmy = (date) => (date ? String(date).slice(0, 10).split("-").reverse().join("/") : null);
 
 // The tabs of a visit (index = STEP). Each tab is a component in ./tab; render gets what the frame shares: the queue
-// item, the record, busy, the record updaters (on*Change), goTo(step), draft (the header's "Lưu nháp" and autosave status).
+// item, the record, busy, the record updaters (on*Change), goTo(step), draft (the header's save hook and autosave status).
 const EXAM_TABS = {
     [STEP.HISTORY]: ({ item, record, busy, handlers, goTo }) => (
         <PatientRecordTab
@@ -76,7 +76,7 @@ const EXAM_TABS = {
             draft={draft}
         />
     ),
-    [STEP.TREATMENT]: ({ item, record, busy, handlers, goTo, onReload, draft }) => (
+    [STEP.TREATMENT]: ({ item, record, busy, handlers, goTo, draft }) => (
         <TreatmentTab
             queueId={item.id}
             record={record}
@@ -85,7 +85,6 @@ const EXAM_TABS = {
             onPlanChange={handlers.onPlanChange}
             onEditPlan={() => goTo(STEP.PLAN)}
             onComplete={() => goTo(STEP.PRESCRIPTION)}
-            onSentToDesk={onReload}
             draft={draft}
         />
     ),
@@ -104,7 +103,8 @@ const EXAM_TABS = {
 // Patient in the room: the one being examined, else the one called. Others are called in from "Hàng chờ".
 const patientInRoom = (queue) => queue.find((item) => item.status === QUEUE_STATUS.IN_EXAMINATION) ?? queue.find((item) => item.status === QUEUE_STATUS.CALLED) ?? null;
 
-// Exam in progress (Figma): the step title, the patient header with "Lưu nháp" / "Kết thúc lượt khám", then the step.
+// Exam in progress (Figma): the step title, the patient header with "Kết thúc lượt khám", then the step. Steps save by
+// themselves (autosave); there is no "Lưu nháp" button, so a manual save cannot race the autosave.
 // The step comes from the URL (/doctor/examination/<step>, DOCTOR_EXAM_STEP_PATHS) so the sidebar opens it; none = Khám & chẩn đoán.
 // Steps are open in any order; a step that needs an earlier one shows why (no diagnosis yet, no plan yet).
 const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) => {
@@ -112,21 +112,11 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
     // The shown tab registers its "save now" here and reports its autosave status
     const saveRef = useRef(null);
     const [status, setStatus] = useState("");
-    const [saving, setSaving] = useState(false);
     const draft = { saveRef, onStatus: setStatus };
 
     const goTo = (step) => {
         navigate(getDoctorExamStepRoute(step));
         window.scrollTo({ top: 0, behavior: "smooth" });
-    };
-
-    const saveDraft = async () => {
-        if (!saveRef.current) return;
-        setSaving(true);
-        const response = await saveRef.current();
-        setSaving(false);
-        if (response?.success === false) toast.error(response.message || "Chưa lưu được nháp, thử lại sau.");
-        else toast.success("Đã lưu nháp.");
     };
 
     // "Chỉ định chuyển phòng": null | "room" (pick the room) | "imaging" (the X-ray order)
@@ -215,12 +205,6 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
                             <Link to={getDoctorExamStepRoute(STEP.HISTORY)} className="btn btn-secondary">
                                 Hồ sơ bệnh án
                             </Link>
-                        )}
-                        {/* The plan step has its own "Lưu nháp" next to "Lưu kế hoạch điều trị" */}
-                        {shown !== STEP.HISTORY && shown !== STEP.PLAN && (
-                            <button type="button" className="btn btn-secondary" disabled={busy || saving} onClick={saveDraft}>
-                                Lưu nháp
-                            </button>
                         )}
                         {item.slotEnd && (
                             <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => setExtending(true)}>

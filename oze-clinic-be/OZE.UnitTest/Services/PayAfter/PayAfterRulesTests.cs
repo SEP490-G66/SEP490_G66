@@ -10,21 +10,22 @@ using OZE.Domain.Entities;
 using OZE.UnitTest.Services.TreatmentPlans;
 using Xunit;
 
-namespace OZE.UnitTest.Services.Prepayment
+namespace OZE.UnitTest.Services.PayAfter
 {
-    // A treatment session is paid before it is done, during a visit ("làm luôn") or at a later booked visit
-    [Trait("Tab", "Prepay-Session")]
-    public class SessionPrepaymentTests : TreatmentPlanTestBase
+    // A treatment session is paid after it is done: nothing holds it for money, during a visit ("làm luôn") or at a
+    // later booked visit
+    [Trait("Tab", "PayAfter-Session")]
+    public class SessionPaidAfterTests : TreatmentPlanTestBase
     {
         private const long ExaminationId = 900;
         private readonly Mock<ICashierService> _cashier = new();
         private readonly Mock<IQueueService> _queue = new();
-        private readonly TreatmentPlanService _paidFirst;
+        private readonly TreatmentPlanService _withCashier;
         private readonly Appointment _visit = new() { Id = 77, PatientId = 3, Status = AppointmentConstants.InServiceStatus };
 
-        public SessionPrepaymentTests()
+        public SessionPaidAfterTests()
         {
-            _paidFirst = new TreatmentPlanService(_planRepo.Object, _staffRepo.Object, _medicalRecordRepo.Object, _serviceRepo.Object,
+            _withCashier = new TreatmentPlanService(_planRepo.Object, _staffRepo.Object, _medicalRecordRepo.Object, _serviceRepo.Object,
                 cashier: _cashier.Object, queueService: _queue.Object);
             _planRepo.Setup(r => r.GetExaminationWithVisitAsync(ExaminationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Examination
@@ -34,54 +35,20 @@ namespace OZE.UnitTest.Services.Prepayment
                 });
         }
 
-        private void Paid(long stageId, bool paid) =>
-            _cashier.Setup(c => c.CanDoSessionAsync(3, PlanId, stageId, It.IsAny<CancellationToken>())).ReturnsAsync(paid);
-
         [Fact]
-        public async Task StartStageAsync_ShouldRefuse_WhenTheSessionIsNotPaid()
+        public async Task StartStageAsync_ShouldStart_WithNothingPaid()
         {
-            Paid(301, false);
-
-            var act = () => _paidFirst.StartStageAsync(PlanId, 301, DoctorUserId);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionNotPaid);
-            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
-        }
-
-        [Fact]
-        public async Task StartStageAsync_ShouldStart_WhenTheSessionIsPaid()
-        {
-            Paid(301, true);
-
-            await _paidFirst.StartStageAsync(PlanId, 301, DoctorUserId);
+            await _withCashier.StartStageAsync(PlanId, 301, DoctorUserId);
 
             _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.InProgress);
         }
 
         [Fact]
-        public async Task DoSessionTodayAsync_NotPaid_ShouldSendThePatientToTheDesk()
+        public async Task DoSessionTodayAsync_ShouldKeepThePatientWithTheDoctor()
         {
-            Paid(301, false);
+            await _withCashier.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
 
-            var result = await _paidFirst.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
-
-            result.AwaitingPayment.Should().BeTrue();
-            result.Amount.Should().Be(1000000);
             _stage1.AppointmentId.Should().Be(_visit.Id);
-            _visit.Status.Should().Be(AppointmentConstants.CheckedInStatus);
-            _visit.TreatmentPlanStageId.Should().Be(301);
-            _queue.Verify(q => q.UpdateStatusAsync(_visit.Id, QueueConstants.ExaminationType, QueueConstants.Cancelled, It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        [Fact]
-        public async Task DoSessionTodayAsync_Paid_ShouldKeepThePatientWithTheDoctor()
-        {
-            Paid(301, true);
-
-            var result = await _paidFirst.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
-
-            result.AwaitingPayment.Should().BeFalse();
             _visit.Status.Should().Be(AppointmentConstants.InServiceStatus);
             _queue.Verify(q => q.UpdateStatusAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
@@ -89,7 +56,7 @@ namespace OZE.UnitTest.Services.Prepayment
         [Fact]
         public async Task DoSessionTodayAsync_ShouldRefuse_ASessionThatIsNotTheNextOne()
         {
-            var act = () => _paidFirst.DoSessionTodayAsync(PlanId, 302, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
+            var act = () => _withCashier.DoSessionTodayAsync(PlanId, 302, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionNotNext);
@@ -98,27 +65,28 @@ namespace OZE.UnitTest.Services.Prepayment
         [Fact]
         public async Task DoSessionTodayAsync_ShouldRefuse_WithoutAnExaminationGoingOn()
         {
-            var act = () => _paidFirst.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = 1 }, DoctorUserId);
+            var act = () => _withCashier.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = 1 }, DoctorUserId);
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionTodayNeedsExamination);
         }
     }
 
-    // Back in the doctor's queue after paying the session: no priority, unlike a patient back from the X-ray
-    [Trait("Tab", "Prepay-Queue")]
+    // Back in the doctor's queue after the X-ray: the order stays normal
+    [Trait("Tab", "PayAfter-Queue")]
     public class SessionReturnQueueTests
     {
         [Fact]
-        public void GetGroup_BackFromTheXRay_ShouldBeCalledFirst()
+        public void GetGroup_BackFromTheXRay_ShouldKeepTheGroupOfTheVisit()
         {
-            var appointment = new Appointment { AppointmentType = AppointmentConstants.BookedType, Examination = new Examination() };
+            var appointment = new Appointment { AppointmentType = AppointmentConstants.WalkInType, Examination = new Examination() };
 
-            WaitingOrder.GetGroup(appointment, 15).Should().Be(WaitingOrder.PriorityReturnGroup);
+            WaitingOrder.GetGroup(appointment, 15).Should().Be(WaitingOrder.WalkInGroup);
+            WaitingOrder.IsBackFromImaging(appointment).Should().BeTrue();
         }
 
         [Fact]
-        public void GetGroup_BackFromTheDeskAfterPayingTheSession_ShouldWaitLikeOthers()
+        public void GetGroup_VisitForASession_ShouldWaitLikeOthers()
         {
             var appointment = new Appointment
             {
@@ -130,7 +98,7 @@ namespace OZE.UnitTest.Services.Prepayment
     }
 
     // A receipt paying a treatment session is never voided nor reported (a mistake goes through a refund)
-    [Trait("Tab", "Prepay-Receipt")]
+    [Trait("Tab", "PayAfter-Receipt")]
     public class LockedReceiptTests
     {
         private const int PatientId = 5;
@@ -176,8 +144,8 @@ namespace OZE.UnitTest.Services.Prepayment
         }
     }
 
-    // "Chụp xong · khám tiếp" only for a patient back with an X-ray taken, not after an unpaid order was cancelled
-    [Trait("Tab", "Prepay-Queue")]
+    // "Chụp xong · khám tiếp" only for a patient back with an X-ray taken, not after an order was cancelled
+    [Trait("Tab", "PayAfter-Queue")]
     public class DoctorRoomReturningTests
     {
         private const string DoctorUserId = "doctor-user";
@@ -192,12 +160,11 @@ namespace OZE.UnitTest.Services.Prepayment
                 .ReturnsAsync(new List<QueueEntry> { Waiting(1), Waiting(2) });
             _repo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<QueueEntry>());
-            _repo.Setup(r => r.GetAppointmentsAwaitingImagingPaymentAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new HashSet<long>());
             _repo.Setup(r => r.GetServiceItemsAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<AppointmentServiceItem>());
             _repo.Setup(r => r.GetCompletedTodayAsync(QueueConstants.ExaminationType, 5, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<QueueEntry>());
-            // Visit 1 had its X-ray taken; visit 2's only order was cancelled before it was paid
+            // Visit 1 had its X-ray taken; visit 2's only order was cancelled
             _repo.Setup(r => r.GetAppointmentsWithImagingTakenAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new HashSet<long> { 1 });
         }

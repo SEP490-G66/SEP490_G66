@@ -43,9 +43,5 @@ namespace OZE.Common.Models
     public class DoSessionTodayResponse
     {
         public TreatmentPlanProgressResponse Plan { get; set; } = new();
-        // The session is not paid: the patient pays it at the desk and comes back to the doctor's queue
-        public bool AwaitingPayment { get; set; }
-        // What the patient pays for the session before it is done
-        public decimal Amount { get; set; }
     }
 }

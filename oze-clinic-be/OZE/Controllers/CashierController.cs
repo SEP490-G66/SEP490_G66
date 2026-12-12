@@ -7,7 +7,7 @@ using OZE.Common.Models.Base;
 
 namespace OZE.Controllers
 {
-    // Cashier pages of the receptionist: Thanh toán, Đặt cọc dịch vụ, Thanh toán theo đợt, Ghi nhận thu tiền.
+    // Cashier pages of the receptionist: Thanh toán, Thanh toán theo đợt, Ghi nhận thu tiền.
     // Writes need an open cash session (api/cash-sessions).
     [Authorize(Roles = RoleConstants.ReceptionistRole)]
     [Route("api/cashier")]
@@ -47,7 +47,7 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Patients for the pickers of Đặt cọc / Theo đợt / Ghi nhận thu tiền.
+        /// Patients for the pickers of Theo đợt / Ghi nhận thu tiền.
         /// </summary>
         [HttpGet("patients/options")]
         public async Task<ActionResult<ApiResponse<List<CashierPatientOption>>>> GetPatientOptionsAsync(
@@ -70,15 +70,8 @@ namespace OZE.Controllers
             return Ok(ApiResponse<CashierAccountResponse>.SuccessResult(result));
         }
 
-        [HttpGet("config")]
-        public async Task<ActionResult<ApiResponse<CashierConfigResponse>>> GetConfigAsync(CancellationToken cancellationToken)
-        {
-            var result = await _cashierService.GetConfigAsync(cancellationToken);
-            return Ok(ApiResponse<CashierConfigResponse>.SuccessResult(result));
-        }
-
         /// <summary>
-        /// A receipt with one or more lines (DEPOSIT, FULL, PERIOD, VISIT_SERVICE). Cash is confirmed at once;
+        /// A receipt with one or more lines (PERIOD of a session done, VISIT_SERVICE). Cash is confirmed at once;
         /// bank transfer and QR wait for confirmation.
         /// </summary>
         [HttpPost("receipts")]

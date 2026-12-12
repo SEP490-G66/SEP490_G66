@@ -111,9 +111,9 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(102);
         }
 
-        // UTCID05 (N): a patient back from the X-ray is called before booked patients on time
+        // UTCID05 (N): a patient back from the X-ray keeps the normal order (no jump ahead of patients booked earlier)
         [Fact]
-        public async Task CallNextAsync_ShouldCallPatientBackFromXRayFirst()
+        public async Task CallNextAsync_ShouldKeepNormalOrderForPatientBackFromXRay()
         {
             var booked = Entry(1, queueNumber: 1, BookedAppointment(101, slot: new TimeOnly(8, 0), checkInAt: At(7, 55)));
             var backFromXRay = BookedAppointment(102, slot: new TimeOnly(8, 30), checkInAt: At(8, 25));
@@ -122,7 +122,7 @@ namespace OZE.UnitTest.Services.Queue
 
             var called = await service.CallNextAsync(QueueConstants.ExaminationType);
 
-            called!.AppointmentId.Should().Be(102);
+            called!.AppointmentId.Should().Be(101);
         }
 
         // UTCID06 (B): a booked patient who checks in after the allowed delay (15 minutes) goes after booked patients on time

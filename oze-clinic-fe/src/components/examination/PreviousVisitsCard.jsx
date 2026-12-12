@@ -1,8 +1,9 @@
 import { useState } from "react";
+import AddendumList from "./AddendumList";
 import ClinicalExamSection from "./ClinicalExamSection";
 import VisitDetailDialog from "./VisitDetailDialog";
 
-// "Các lần khám trước". visits: [{ id, date, doctor, summary }].
+// "Các lần khám trước". visits: [{ id, date, doctor, summary, addenda? }]; a visit's addenda are listed under it.
 // queueId: patient in the queue; "Xem chi tiết" opens the visit's diagnoses, plan, progress and prescription.
 // onAddendum (optional): "Bổ sung" on the visits canAddendum(visit) allows.
 const PreviousVisitsCard = ({ queueId, visits = [], canAddendum, onAddendum }) => {
@@ -21,6 +22,11 @@ const PreviousVisitsCard = ({ queueId, visits = [], canAddendum, onAddendum }) =
                                     {visit.date} · {visit.doctor}
                                 </p>
                                 <p className="text-caption text-muted">{visit.summary}</p>
+                                {visit.addenda?.length > 0 && (
+                                    <div className="mt-2">
+                                        <AddendumList addenda={visit.addenda} compact />
+                                    </div>
+                                )}
                             </div>
                             {onAddendum && canAddendum?.(visit) && (
                                 <button type="button" className="btn btn-link" onClick={() => onAddendum(visit)}>

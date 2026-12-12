@@ -3,6 +3,8 @@ namespace OZE.Common.Models
     public class ImagingRequestQueueResponse
     {
         public long Id { get; set; }
+        // Visit of the order: call and absent act on every open order of it at once
+        public long AppointmentId { get; set; }
         public int PatientId { get; set; }
         public string PatientName { get; set; } = string.Empty;
         // What the technician types into the capture software
@@ -21,6 +23,14 @@ namespace OZE.Common.Models
         public int RequiredImageCount { get; set; }
         // A retake the doctor asked for: taken before the other orders
         public bool IsRetake { get; set; }
+        // Why the doctor asked for the retake (null for a first order)
+        public string? RetakeReason { get; set; }
+        // Where the patient is in the imaging queue: WAITING, CALLED (told to come in) or IN_PROGRESS (received); the same for
+        // every order of the visit. Null when the patient has no open imaging queue entry
+        public string? QueueStatus { get; set; }
+        // Times the patient was called and not there: such a patient goes after the others
+        public int SkipCount { get; set; }
+        public DateTimeOffset? CalledAt { get; set; }
         // Null while the request waits to be received
         public string? ReceivedByName { get; set; }
         public DateTimeOffset? ReceivedAt { get; set; }

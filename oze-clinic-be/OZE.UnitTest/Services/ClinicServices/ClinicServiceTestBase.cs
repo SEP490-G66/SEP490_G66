@@ -32,6 +32,10 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock
                 .Setup(r => r.GetTrackedVariantsByServiceIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<ServiceVariant>());
+            // No booked appointment uses the service unless a test says otherwise
+            _serviceRepositoryMock
+                .Setup(r => r.GetUpcomingAppointmentsAsync(It.IsAny<int>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<ServiceUpcomingAppointment>());
             _loggerMock = new Mock<ILogger<ClinicServiceService>>();
 
             var config = new MapperConfiguration(cfg =>

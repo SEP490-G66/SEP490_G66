@@ -15,20 +15,28 @@ const FieldError = ({ id, message }) =>
 
 const Required = () => <span className="text-danger-solid"> *</span>;
 
-// "Thêm thủ thuật" / "Sửa thủ thuật": what the doctor did, picked from the clinic's procedure list (admin "Thủ thuật"),
-// with the unit of the list, and the quantity; no price. item: the one being edited, or null to add. A procedure typed
-// before the list existed can be kept as it is.
+// "Thêm thủ thuật" / "Sửa thủ thuật": procedure name (suggested from the clinic's list, admin "Thủ thuật", or typed freely),
+// what exactly was done, and its price. No quantity or discount: the session costs the sum of its procedures' prices.
+// item: the one being edited, or null to add.
 // subtitle: "Nguyễn Văn A · Lượt khám LK-1019-012" when adding (editing shows when the item was added).
-// onSave receives { ...item, procedureId, name, unit, quantity }.
+// onSave receives { ...item, procedureId, name, unit, description, quantity: 1, unitPrice }.
 const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false, onSave, onClose }) => {
-    const ids = { name: useId(), nameError: useId(), unit: useId(), quantity: useId(), quantityError: useId() };
+    const ids = {
+        name: useId(),
+        nameError: useId(),
+        description: useId(),
+        descriptionError: useId(),
+        unitPrice: useId(),
+        unitPriceError: useId(),
+    };
     const [form, setForm] = useState({
         name: item?.name ?? "",
-        quantity: item?.quantity ?? 1,
+        description: item?.description ?? "",
+        unitPrice: item?.unitPrice ?? null,
     });
     const { loading, value: catalog } = useAsync(getActiveProcedures, []);
     const procedures = catalog?.success ? catalog.data : [];
-    const options = procedures.map((procedure) => ({ value: procedure.name, detail: procedure.unit }));
+    const options = procedures.map((procedure) => ({ value: procedure.name }));
     const picked = procedures.find((procedure) => procedure.name === form.name.trim());
     // Unchanged procedure kept from before (typed before the list, or turned off since)
     const kept = !picked && item && form.name.trim() === item.name ? item : null;
@@ -45,15 +53,23 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
         event.preventDefault();
         const name = form.name.trim();
         const nextErrors = {
-            name: !name ? "Chọn thủ thuật." : !picked && !kept ? "Chọn thủ thuật trong danh mục của phòng khám." : null,
-            quantity:
-                !Number.isInteger(form.quantity) || form.quantity < 1 || form.quantity > PROCEDURE_LIMITS.quantity
-                    ? `Số lượng từ 1 đến ${formatNumber(PROCEDURE_LIMITS.quantity)}.`
-                    : null,
+            name: !name ? "Nhập thủ thuật." : name.length > PROCEDURE_LIMITS.name ? `Tên thủ thuật tối đa ${formatNumber(PROCEDURE_LIMITS.name)} ký tự.` : null,
+            description:
+                form.description.trim().length > PROCEDURE_LIMITS.description ? `Nội dung thủ thuật tối đa ${formatNumber(PROCEDURE_LIMITS.description)} ký tự.` : null,
+            unitPrice:
+                form.unitPrice == null ? "Nhập đơn giá (nhập 0 nếu không tính tiền)." : form.unitPrice > PROCEDURE_LIMITS.unitPrice ? "Đơn giá quá lớn." : null,
         };
         setErrors(nextErrors);
         if (Object.values(nextErrors).some(Boolean)) return;
-        onSave({ ...item, procedureId: picked?.id ?? kept?.procedureId ?? null, name, unit, quantity: form.quantity });
+        onSave({
+            ...item,
+            procedureId: picked?.id ?? kept?.procedureId ?? null,
+            name,
+            unit,
+            description: form.description.trim(),
+            quantity: 1,
+            unitPrice: form.unitPrice,
+        });
     };
 
     return (
@@ -61,52 +77,62 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
             <form noValidate onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
                 <div className="field">
                     <label htmlFor={ids.name} className="label">
-                        Thủ thuật
+                        Tên thủ thuật
                         <Required />
                     </label>
                     <SuggestInput
                         id={ids.name}
                         options={options}
                         maxLength={PROCEDURE_LIMITS.name}
-                        placeholder={loading ? "Đang tải danh mục thủ thuật…" : "Gõ để tìm, ví dụ: trám"}
+                        placeholder={loading ? "Đang tải danh mục thủ thuật…" : "Gõ để tìm hoặc nhập tên, ví dụ: trám"}
                         value={form.name}
                         aria-invalid={errors.name ? true : undefined}
                         aria-describedby={errors.name ? ids.nameError : undefined}
                         onChange={(next) => update({ name: next }, "name")}
                     />
                     <FieldError id={ids.nameError} message={errors.name} />
-                    {!errors.name && catalog?.success && procedures.length === 0 && (
-                        <p className="text-caption text-muted">Danh mục thủ thuật đang trống. Quản lý phòng khám thêm thủ thuật ở mục Danh mục → Thủ thuật.</p>
+                    {!errors.name && !loading && form.name.trim() && !picked && !kept && (
+                        <p className="text-caption text-muted">Thủ thuật chưa có trong danh mục, sẽ được lưu theo tên bạn nhập.</p>
                     )}
                     {catalog && !catalog.success && <p className="error-text">Không tải được danh mục thủ thuật, vui lòng thử lại.</p>}
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <div className="field">
-                        <label htmlFor={ids.unit} className="label">
-                            Đơn vị tính
-                        </label>
-                        <input id={ids.unit} className="input" value={unit} placeholder="Theo danh mục" readOnly />
-                    </div>
-                    <div className="field">
-                        <label htmlFor={ids.quantity} className="label">
-                            Số lượng
-                            <Required />
-                        </label>
-                        <input
-                            id={ids.quantity}
-                            className="input num"
-                            inputMode="numeric"
-                            value={form.quantity ?? ""}
-                            aria-invalid={errors.quantity ? true : undefined}
-                            aria-describedby={errors.quantity ? ids.quantityError : undefined}
-                            onChange={(event) => {
-                                const digits = event.target.value.replace(/\D/g, "").slice(0, 4);
-                                update({ quantity: digits ? Number(digits) : null }, "quantity");
-                            }}
-                        />
-                        <FieldError id={ids.quantityError} message={errors.quantity} />
-                    </div>
+                <div className="field">
+                    <label htmlFor={ids.description} className="label">
+                        Nội dung thủ thuật
+                    </label>
+                    <input
+                        id={ids.description}
+                        className="input"
+                        maxLength={PROCEDURE_LIMITS.description}
+                        placeholder="Ví dụ: Hàn r37"
+                        value={form.description}
+                        aria-invalid={errors.description ? true : undefined}
+                        aria-describedby={errors.description ? ids.descriptionError : undefined}
+                        onChange={(event) => update({ description: event.target.value }, "description")}
+                    />
+                    <FieldError id={ids.descriptionError} message={errors.description} />
+                </div>
+
+                <div className="field">
+                    <label htmlFor={ids.unitPrice} className="label">
+                        Đơn giá (₫)
+                        <Required />
+                    </label>
+                    <input
+                        id={ids.unitPrice}
+                        className="input num"
+                        inputMode="numeric"
+                        placeholder="Ví dụ: 320.000"
+                        value={form.unitPrice == null ? "" : formatNumber(form.unitPrice)}
+                        aria-invalid={errors.unitPrice ? true : undefined}
+                        aria-describedby={errors.unitPrice ? ids.unitPriceError : undefined}
+                        onChange={(event) => {
+                            const digits = event.target.value.replace(/\D/g, "").slice(0, 10);
+                            update({ unitPrice: digits ? Number(digits) : null }, "unitPrice");
+                        }}
+                    />
+                    <FieldError id={ids.unitPriceError} message={errors.unitPrice} />
                 </div>
 
                 <div className="modal-actions -mx-5 mt-2 border-t border-border px-5 pt-4 sm:-mx-6 sm:px-6">

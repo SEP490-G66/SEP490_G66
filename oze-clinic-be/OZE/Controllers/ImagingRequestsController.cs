@@ -137,6 +137,32 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// "Gọi vào chụp": calls the patient of this request into the imaging room (all open orders of the visit at once).
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
+        [HttpPost("imaging-requests/{id:long}/call")]
+        public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> CallAsync(
+            long id,
+            CancellationToken cancellationToken)
+        {
+            var rows = await _imagingRequestService.CallPatientAsync(id, cancellationToken);
+            return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(rows, "Patient called to the imaging room."));
+        }
+
+        /// <summary>
+        /// "Vắng mặt": the called patient is not there and waits again behind the others (all open orders of the visit at once).
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
+        [HttpPost("imaging-requests/{id:long}/absent")]
+        public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> MarkAbsentAsync(
+            long id,
+            CancellationToken cancellationToken)
+        {
+            var rows = await _imagingRequestService.MarkAbsentAsync(id, cancellationToken);
+            return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(rows, "Patient was not there and has moved back in the imaging queue."));
+        }
+
+        /// <summary>
         /// Marks an imaging request as Completed by the technician and returns the patient to the Priority Return Queue (UC-55).
         /// </summary>
         [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]

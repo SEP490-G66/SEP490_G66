@@ -24,6 +24,12 @@ export const MESSAGES = {
     MSG84: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
 };
 
+// TODO(spec): not in the SRS System Messages table yet.
+export const NOTIFICATION_TEXT = {
+    // A page opened from a notification (or a link) whose item is gone or not this account's
+    TARGET_GONE: "Nội dung này không còn tồn tại.",
+};
+
 // Agreed by the team on 07/10/2026 for Register / Reset / Change Password (not used by Sign In).
 // TODO(spec): not in the SRS yet.
 export const PASSWORD_LENGTH = { MIN: 8, MAX: 32 };
@@ -282,10 +288,7 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.WAITING]: { label: "Đang chờ", badge: "badge-neutral" },
     [QUEUE_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
     [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
-    // Display only (still waiting): sent for an X-ray, or back from it with the visit still open
-    PAYING_IMAGING: { label: "Chờ thanh toán chụp", badge: "badge-warning" },
-    IMAGING_WAITING: { label: "Chờ chụp", badge: "badge-warning" },
-    IMAGING_IN_PROGRESS: { label: "Đang chụp", badge: "badge-warning" },
+    // Display only (still waiting): back from the X-ray with the visit still open
     IMAGING_DONE: { label: "Đã có kết quả chụp", badge: "badge-info" },
 };
 
@@ -341,7 +344,6 @@ export const EXAM_TOOTH_SURFACES = [
 
 // X-ray order statuses: sent to the technician, image taken, image reviewed by the doctor.
 export const XRAY_STATUS = {
-    awaitingPayment: { label: "Chờ thanh toán", badge: "badge-warning" },
     requested: { label: "Chờ chụp", badge: "badge-neutral" },
     captured: { label: "Chờ đọc kết quả", badge: "badge-info" },
     reviewed: { label: "Đã xem", badge: "badge-success" },
@@ -357,7 +359,7 @@ export const IMAGING_REVIEW_STATUS = {
     cancelled: { label: "Đã huỷ", badge: "badge-neutral" },
 };
 
-// Step 3 "Lập kế hoạch điều trị": status of a planned service and of one of its sessions.
+// Step 3 "Phương án điều trị": status of a planned service and of one of its sessions.
 export const PLAN_SERVICE_STATUS = {
     notStarted: { label: "Chưa bắt đầu", badge: "badge-neutral" },
     inProgress: { label: "Đang điều trị", badge: "badge-info" },
@@ -603,7 +605,6 @@ export const PATIENT_DEBT_TEXT = {
     PERIOD: (number) => `Đợt ${number}`,
     PERIOD_DUE: (date) => `Hạn ${date}`,
     STEP_SHORT: (amount) => `Còn ${amount}`,
-    PREPAID: (amount) => `Đã trả trước ${amount} cho các bước sau`,
     PAY_NOTE: {
         installment: "Trả theo từng đợt, mỗi đợt có hạn. Đợt chưa tới hạn nằm ở Dự kiến.",
         step: "Trả theo các bước đã làm. Bước chưa làm nằm ở Dự kiến.",
@@ -1474,7 +1475,6 @@ export const CHECK_IN_TEXT = {
     SERVICES_TITLE: "Dịch vụ đã đăng ký",
     STATES: {
         notyet: ["Đã xác nhận", "badge-success"],
-        paying: ["Chờ thu tiền", "badge-warning"],
         checkedin: ["Đã check-in", "badge-info"],
         serving: ["Đang khám", "badge-info"],
         done: ["Đã khám xong", "badge-neutral"],
@@ -1524,8 +1524,6 @@ export const CHECK_IN_TEXT = {
     CLOSE: "Đóng",
     CANCELLED: (name) => `Đã hủy lịch của ${name}`,
     WALKED_IN: (name) => `Đã tiếp nhận ${name}`,
-    // A session held for money: the patient is checked in and queued by the system once it is paid
-    SESSION_DUE: (name) => `Buổi điều trị của ${name} cần thu tiền trước (tiền cọc hoặc tiền giai đoạn). Thu đủ thì bệnh nhân tự được check-in và vào hàng chờ.`,
     CHECKED_IN: (name, number, room) => [`Đã check-in ${name}`, number != null && `số ${String(number).padStart(2, "0")}`, room].filter(Boolean).join(" · "),
 };
 
@@ -2057,43 +2055,14 @@ export const BILLING_TEXT = {
     REFUNDABLE_EMPTY_TEXT: "Khoản đã thanh toán và chưa có yêu cầu chờ duyệt sẽ hiện ở đây.",
     REFUNDABLE_ERROR: "Không tải được các khoản đã thanh toán của bệnh nhân. Thử lại sau.",
     REFUNDABLE_UNSUPPORTED: "Chưa tải được danh sách khoản có thể hoàn của bệnh nhân: hệ thống chưa hỗ trợ.",
-    REFUND_NOTICE: "Bệnh nhân không cần nhập số tiền. Phòng khám tính số hoàn bằng phần đã trả cho việc chưa thực hiện, xem xét theo thỏa thuận đặt cọc (nếu có), rồi báo cho bệnh nhân. Tiền hoàn trả theo cách bệnh nhân đã thanh toán.",
+    AMOUNT_LABEL: "Số tiền đề nghị hoàn (đ)",
+    AMOUNT_HELP: (max) => `Tối đa ${max} · không phải số tiền được duyệt.`,
+    REFUND_NOTICE: "Số tiền đề nghị để quản lý tham khảo. Phòng khám tính số hoàn bằng phần đã trả cho việc chưa thực hiện, rồi báo cho bệnh nhân. Tiền hoàn trả theo cách bệnh nhân đã thanh toán.",
     REFUND_REQUESTED: (name) => `Đã gửi yêu cầu hoàn tiền cho ${name}. Chờ quản lý duyệt.`,
 };
 
-// Cashier pages: Thanh toán, Hồ sơ thanh toán, Phương án thanh toán, Đặt cọc dịch vụ, Thanh toán theo đợt, Ghi nhận thu tiền
+// Cashier pages: Thanh toán, Hồ sơ thanh toán, Thanh toán theo đợt, Ghi nhận thu tiền
 export const CASHIER_PATIENT_OPTION_LIMIT = 20;
-
-// Thiết lập phương án thanh toán
-export const CASHIER_SETUP_TEXT = {
-    DOC_TITLE: "Thiết lập phương án thanh toán – OZE",
-    TITLE: "Thiết lập phương án thanh toán",
-    DESC: "Lễ tân thống nhất với bệnh nhân trước khi phát sinh khoản cần thu.",
-    AGREED: "Kế hoạch đã được bệnh nhân đồng ý",
-    LOCKED: (label) => `Đã thiết lập: ${label}`,
-    VISIT_NOTE: (date, amount) => `Đã thực hiện ngày ${date} · cần thu ${amount}. Không đặt cọc.`,
-    OPTION: "Phương án thanh toán",
-    OPTIONS: {
-        DEPOSIT: (n) => `Đặt cọc trước + thanh toán theo ${n} đợt`,
-        PERIODS: (n) => `Thanh toán theo ${n} đợt, không cọc`,
-        FULL: () => "Thanh toán toàn bộ một lần",
-    },
-    DEPOSIT_TITLE: "Khoản đặt cọc ban đầu",
-    DEPOSIT_POLICY: { ALLOWED: "Cho phép đặt cọc", REQUIRED: "Bắt buộc đặt cọc" },
-    DEPOSIT_PURPOSE: "Mục đích đặt cọc",
-    DEPOSIT_RATE: "Tỷ lệ cọc",
-    DEPOSIT_AMOUNT: "Số tiền đặt cọc",
-    DEPOSIT_NOTE: "Thu trước khi bắt đầu điều trị. Tiền cọc tự trừ vào từng đợt đã làm.",
-    FULL_NOTE: "Thu một lần toàn bộ giá kế hoạch. Phát sinh của từng buổi thu riêng.",
-    PERIODS_TITLE: (n) => `${n} đợt thanh toán theo buổi điều trị`,
-    NO_DATE: "Chưa thực hiện",
-    SUMMARY: "Tổng hợp phương án",
-    DEPOSIT: "Đặt cọc",
-    COLLECT_NOW: "Cần thu ngay",
-    NOT_MONEY_YET: "Xác nhận phương án chưa phải là nhận tiền.",
-    SAVED: "Đã xác nhận phương án thanh toán. Chưa ghi nhận tiền thu.",
-    GO_COLLECT: "Thu tiền",
-};
 
 // Thu tiền (quầy thu) and Quản lý phiếu thu
 export const CASHIER_POS_TEXT = {
@@ -2109,18 +2078,13 @@ export const CASHIER_POS_TEXT = {
     TAKE_LABEL: (name) => `Số tiền thu ${name}`,
     DONE_ON: (date) => `Đã làm ${date}`,
     BOOKED_ON: (date) => `Hẹn ${date}`,
-    DEPOSIT_ITEM: (plan) => `Tiền cọc · ${plan}`,
-    FULL_ITEM: (plan) => `Thu toàn bộ · ${plan}`,
     PERIOD_ITEM: (seq, name) => `Đợt ${seq} · ${name}`,
     VISIT_ITEM: (date, services) => `Lượt khám lẻ ${date} · ${services}`,
     ITEM_STATUS: { DUE: ["Cần thu", "badge-danger"], PAID: ["Đã thu đủ", "badge-success"], PENDING: ["Chờ xác nhận", "badge-info"], NOT_YET: ["Chưa đến", "badge-neutral"] },
-    NO_OPTION: (plan) => `Kế hoạch "${plan}" chưa chọn phương án thanh toán.`,
-    CHOOSE_OPTION: "Chọn phương án",
     NOTHING: "Bệnh nhân không có khoản nào cần thu.",
     CHECKOUT: "Thanh toán",
     PICKED: "Khoản được chọn",
     PICKED_COUNT: (n) => `${n} khoản`,
-    DEPOSIT_TOTAL: "Tiền đặt cọc",
     SERVICE_TOTAL: "Tiền dịch vụ / theo đợt",
     TOTAL: "Tổng thu lần này",
     METHOD: "Hình thức",
@@ -2129,7 +2093,6 @@ export const CASHIER_POS_TEXT = {
     ERR_NONE: "Chọn ít nhất một khoản.",
     ERR_AMOUNT: "Số tiền phải là số nguyên lớn hơn 0.",
     ERR_OVER: "Số tiền vượt số còn phải thu.",
-    ERR_OVER_PLAN: "Tiền cọc và các đợt trả trước cộng lại vượt số còn lại của kế hoạch.",
     REVIEW: "Kiểm tra phiếu thu",
     MADE_BY: (name) => `Người lập: ${name}`,
     BACK: "Quay lại",
@@ -2211,14 +2174,10 @@ export const CASHIER_TEXT = {
     LIST_DOC_TITLE: "Danh sách thanh toán – OZE",
     ACCOUNT_TITLE: "Hồ sơ thanh toán",
     ACCOUNT_DOC_TITLE: "Hồ sơ thanh toán – OZE",
-    OPTION_TITLE: "Phương án thanh toán",
     BACK_LIST_LABEL: "Quay lại danh sách thanh toán",
     BACK_DEBTS_LABEL: "Quay lại công nợ",
     BACK_RECEIPTS_LABEL: "Quay lại quản lý phiếu thu",
     BACK_ACCOUNT_LABEL: "Quay lại hồ sơ thanh toán",
-    OPTION_DOC_TITLE: "Phương án thanh toán – OZE",
-    DEPOSIT_TITLE: "Đặt cọc dịch vụ",
-    DEPOSIT_DOC_TITLE: "Đặt cọc dịch vụ – OZE",
     PERIODS_TITLE: "Thanh toán theo đợt",
     PERIODS_DOC_TITLE: "Thanh toán theo đợt – OZE",
     COLLECT_TITLE: "Ghi nhận thu tiền",
@@ -2237,13 +2196,10 @@ export const CASHIER_TEXT = {
     OPEN_SHIFT: "Mở Phiếu giao ca",
 
     // Labels
-    OPTIONS: { FULL: "Thanh toán toàn bộ", PERIODS: "Thanh toán theo đợt", DEPOSIT: "Đặt cọc" },
-    NO_OPTION: "Chưa chọn phương án",
     METHODS: { CASH: "Tiền mặt", BANK_TRANSFER: "Chuyển khoản", QR_TRANSFER: "Quét QR" },
     PERIOD_STATUS: {
         NOT_YET: ["Chưa đến", "badge-neutral"],
         PAID: ["Đã thu đủ", "badge-success"],
-        WAIT_FULL: ["Chờ thu toàn bộ", "badge-info"],
         PENDING: ["Chờ xác nhận", "badge-info"],
         PARTIAL: ["Thu một phần", "badge-warning"],
         DUE: ["Cần thu", "badge-danger"],
@@ -2273,10 +2229,10 @@ export const CASHIER_TEXT = {
     STATUS_LABEL: "Trạng thái",
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
-    ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết", VIEW_FOR: (name) => `Xem chi tiết thanh toán của ${name}` },
+    ROW_ACTION: { COLLECT: "Thu tiền", VIEW: "Chi tiết", VIEW_FOR: (name) => `Xem chi tiết thanh toán của ${name}` },
     // Patients at the desk now (CashierConstants.UrgentReason), always on top of the list
     URGENT: "Cần thu ngay",
-    URGENT_REASON: { DEPOSIT: "Tiền cọc", SESSION: "Buổi điều trị", FINISHED: "Vừa khám xong" },
+    URGENT_REASON: { FINISHED: "Vừa khám xong" },
     PAGINATION: "Phân trang danh sách thanh toán",
     COUNT: (range, total) => ["Hiển thị ", range, " trên ", total, " bệnh nhân"],
     PAGE_SIZE_LABEL: "Số dòng mỗi trang",
@@ -2291,24 +2247,18 @@ export const CASHIER_TEXT = {
     // Hồ sơ thanh toán
     NOW_DUE: "Cần thu hiện tại",
     PENDING_TOTAL: "Chờ xác nhận",
-    DEPOSIT_UNUSED: "Tiền cọc chưa dùng",
-    DEPOSIT_REFUND: "Cọc thừa cần hoàn",
+    // Money taken on a plan as a whole (older receipts) left once every session is done and paid
+    PLAN_REFUND: "Tiền thừa cần hoàn",
     PLANS: "Kế hoạch điều trị",
     VISITS: "Lượt khám lẻ còn nợ",
     NO_PLANS: "Bệnh nhân chưa có kế hoạch điều trị hay lượt khám lẻ còn nợ.",
     STILL_DUE: "Còn phải thu",
     PRICE: "Giá kế hoạch",
     ACTIONS: {
-        CHOOSE: "Chọn phương án thanh toán",
-        DEPOSIT: "Nhận tiền cọc",
-        FULL: "Thu toàn bộ",
         COLLECT: "Thu tiền",
         VIEW: "Xem các đợt",
     },
     ACTION_LINE: {
-        CHOOSE: "Chưa chọn phương án",
-        DEPOSIT: (amount) => `Cọc còn phải nộp ${amount}`,
-        FULL: (amount) => `Thu toàn bộ còn ${amount}`,
         COLLECT: (seq, date) => `Đang thu: Đợt ${seq} · ${date}`,
     },
     PLAN_SUMMARY: { PAID: "Các đợt đã thu đủ", NOT_YET: "Chưa đến đợt thu", PENDING: "Có khoản chờ xác nhận" },
@@ -2319,25 +2269,7 @@ export const CASHIER_TEXT = {
     COLLECT: "Thu tiền",
     WAITING: "Chờ xác nhận",
 
-    // Phương án thanh toán
-    ALREADY_CHOSEN: (label) => `Kế hoạch đã chọn phương án "${label}". Không đổi được phương án đã chọn.`,
     PAID: "Đã thu",
-    PICK_OPTION: "Chọn phương án",
-    OPTION_HINT: {
-        FULL: "Thu một lần toàn bộ giá kế hoạch.",
-        PERIODS: "Xong buổi nào thu đợt đó.",
-        DEPOSIT: "Nộp cọc trước, cọc tự trừ vào từng đợt.",
-    },
-    PREVIEW: "Xem trước",
-    COLLECT_NOW: "Số sẽ thu ngay",
-    EXTRA_SEPARATE: "Phát sinh thu riêng theo buổi.",
-    DEPOSIT_RATE: "Tỷ lệ cọc",
-    DEPOSIT_AMOUNT: "Số cọc",
-    DEPOSIT_AUTO: "Cọc tự trừ vào từng đợt, kể cả phát sinh.",
-    PERIOD_TABLE: { PERIOD: "Đợt", DATE: "Ngày điều trị", AMOUNT: "Số tiền", STATUS: "Trạng thái" },
-    CONFIRM_OPTION: "Xác nhận phương án",
-    OPTION_LOCK_NOTE: "Sau khi xác nhận sẽ không đổi được phương án.",
-    OPTION_SAVED: "Đã lưu phương án thanh toán.",
 
     // Pickers
     PATIENT: "Bệnh nhân",
@@ -2347,43 +2279,17 @@ export const CASHIER_TEXT = {
     PATIENT_NARROW: "Chỉ hiện 20 bệnh nhân đầu tiên. Gõ thêm để thu hẹp.",
     PATIENT_LOADING: "Đang tải…",
     PICK_PLAN: "Chọn kế hoạch",
-    NO_DEPOSIT_PLAN: "Bệnh nhân không có kế hoạch nào đang ở phương án Đặt cọc.",
-    NO_CHOSEN_PLAN: "Bệnh nhân chưa có kế hoạch nào đã chọn phương án.",
+    NO_CHOSEN_PLAN: "Bệnh nhân chưa có kế hoạch điều trị nào.",
     PICK_FIRST: "Chọn bệnh nhân và kế hoạch để xem.",
     PLAN_LOAD_ERROR: "Không tải được danh sách kế hoạch.",
-    NOT_DEPOSIT_PLAN: "Kế hoạch này không ở phương án Đặt cọc.",
-    NOT_CHOSEN_PLAN: "Kế hoạch này chưa chọn phương án thanh toán.",
-    CHOOSE_OPTION: "Chọn phương án thanh toán",
-
-    // Đặt cọc dịch vụ
-    DEPOSIT_REQUIRED: "Cọc phải nộp",
-    DEPOSIT_PAID: "Đã nộp",
-    DEPOSIT_PENDING_LINE: (amount) => `Chờ xác nhận ${amount}`,
-    DEPOSIT_TO_PAY: "Còn phải nộp",
-    DEPOSIT_NO_ROOM: "Các đợt đã được thanh toán, không cần nộp thêm cọc.",
-    DEPOSIT_DONE: "Đã nộp đủ cọc.",
-    DEPOSIT_FORM: "Nhận tiền cọc",
-    DEPOSIT_SUBMIT: "Xác nhận nhận cọc",
-    DEPOSIT_SAVED: (amount) => `Đã ghi nhận tiền cọc ${amount}.`,
-    DEPOSIT_SAVED_PENDING: (amount) => `Đã ghi nhận tiền cọc ${amount}, chờ xác nhận chuyển khoản.`,
-    LEDGER: "Sổ cọc",
-    LEDGER_IN: "Nhận cọc",
-    LEDGER_USE: (seq) => `Tự trừ vào Đợt ${seq}`,
-    LEDGER_REFUND: "Cọc thừa cần hoàn",
-    LEDGER_EMPTY: "Chưa có khoản cọc nào.",
 
     // Thanh toán theo đợt
     REACHED: "Đã đến hạn thu",
     PLAN_PART: "Kế hoạch",
     EXTRA_PART: "Phát sinh",
     PERIOD_PAID: "Đã thu",
-    PERIOD_DEPOSIT: "Đã trừ cọc",
     PERIOD_LEFT_LABEL: "Còn lại",
-    FULL_DONE: "Đã thu toàn bộ",
-    FULL_WAIT: "Thu ở mốc Thu toàn bộ",
-    COLLECT_EXTRA: "Thu phát sinh",
-    OPTION_INFO: "Phương án",
-    DEPOSIT_INFO: "Tiền cọc",
+    OPTION_INFO: "Tình hình thanh toán",
 
     // Ghi nhận thu tiền
     KIND: "Loại",
@@ -2395,12 +2301,10 @@ export const CASHIER_TEXT = {
     PICK_MILESTONE: "Chọn mốc",
     NOTHING_TO_ADD: "Không còn mục nào để thu",
     ADD: "Thêm dịch vụ",
-    FULL_TARGET: (amount) => `Thu toàn bộ · còn ${amount}`,
     PERIOD_TARGET: (seq, date, amount) => `Đợt ${seq} · ${date} · còn ${amount}`,
     SERVICE_TARGET: (name, when, amount) => `${name} · ${when} · còn ${amount}`,
     CHOSEN: "Dịch vụ đã chọn",
     CHOSEN_EMPTY: "Chưa có dịch vụ nào. Chọn dịch vụ ở trên rồi bấm nút +.",
-    LINE_FULL: (plan) => `${plan} · Thu toàn bộ`,
     LINE_PERIOD: (plan, seq, date) => `${plan} · Đợt ${seq} · ${date}`,
     LINE_SERVICE: (name, when) => `${name} · ${when}`,
     LINE_LEFT: (amount) => `còn ${amount}`,
@@ -2438,6 +2342,8 @@ export const CASHIER_TEXT = {
     QR_CONTENT: "Nội dung",
     QR_WAITING: "Đang chờ tiền về. Phiếu tự xác nhận khi nhận đúng số tiền và nội dung.",
     QR_PAID: "Đã nhận tiền, phiếu đã được xác nhận.",
+    // Toast when SePay confirms the receipt shown on screen
+    QR_RECEIVED_TOAST: "Đã nhận tiền thành công",
     QR_FAILED: "Chuyển khoản thất bại, phiếu không được ghi nhận.",
     QR_NOT_SET: "Chưa cấu hình tài khoản nhận chuyển khoản (SePay), không hiện được mã QR.",
     TRANSFER_RECEIVED: (id) => `Đã nhận chuyển khoản cho phiếu ${id}.`,
@@ -2456,13 +2362,7 @@ export const CASHIER_TEXT = {
         NO_RECEIPT: "Không tìm thấy phiếu thu.",
         WRONG_PATIENT: "Khoản thu không thuộc bệnh nhân này.",
         WRONG_PLAN: "Đợt hoặc dịch vụ không thuộc mục đã chọn.",
-        OPTION_LOCKED: "Kế hoạch đã chọn phương án, không đổi được.",
-        DEPOSIT_REQUIRED: "Kế hoạch có dịch vụ bắt buộc đặt cọc, chỉ chọn được phương án đặt cọc.",
-        DEPOSIT_NOT_ALLOWED: "Dịch vụ của kế hoạch không áp dụng đặt cọc.",
-        BAD_OPTION: "Phương án thanh toán không hợp lệ.",
-        NOT_DEPOSIT: "Kế hoạch không ở phương án Đặt cọc.",
-        NOT_FULL: "Kế hoạch không ở phương án Thanh toán toàn bộ.",
-        NOT_COLLECTABLE: "Đợt này chưa thu được (chưa chọn phương án hoặc buổi chưa kết thúc).",
+        NOT_COLLECTABLE: "Đợt này chưa thu được: buổi điều trị chưa làm xong.",
         BAD_METHOD: "Phương thức thanh toán không hợp lệ.",
         BAD_AMOUNT: "Số tiền phải lớn hơn 0.",
         BAD_KIND: "Loại khoản thu không hợp lệ.",
@@ -2523,4 +2423,15 @@ export const DEPENDENT_TEXT = {
     BOOK_FOR_SELF: "Tôi",
     BOOK_FOR_ADD: "+ Thêm người thân",
     BOOK_FOR_HINT: (name) => `Lịch hẹn đứng tên ${name}; thông báo gửi về tài khoản của bạn.`,
+};
+
+// "Ngưng hoạt động dịch vụ" popup of the clinic manager (booked appointments stay as they are; the desk follows up)
+export const SERVICE_DEACTIVATION_TEXT = {
+    LOADING: "Đang kiểm tra lịch hẹn sắp tới dùng dịch vụ này…",
+    LOAD_ERROR: "Chưa kiểm tra được lịch hẹn sắp tới dùng dịch vụ này. Vui lòng đóng và thử lại.",
+    NO_UPCOMING: "Không có lịch hẹn sắp tới nào dùng dịch vụ này.",
+    UPCOMING: (count) => `Có ${count} lịch hẹn sắp tới (từ hôm nay) đang dùng dịch vụ này.`,
+    UPCOMING_FOLLOW_UP:
+        "Các lịch hẹn này vẫn giữ nguyên, không bị huỷ. Lễ tân và bệnh nhân sẽ nhận thông báo để phòng khám liên hệ sắp xếp lại.",
+    CONFIRM_WITH_UPCOMING: "Vẫn ngưng hoạt động",
 };

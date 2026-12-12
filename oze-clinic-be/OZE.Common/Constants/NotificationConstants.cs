@@ -62,7 +62,7 @@ namespace OZE.Common.Constants
             public const string FollowUpReminderTitle = "Nhắc lịch tái khám";
             public const string YourTurnTitle = "Đến lượt bạn";
             public const string YourTurnMessage = "Số {0}, mời bạn vào {1}.";
-            // Receptionist: a patient comes to the desk to pay before the next step (imaging, a session) or after the visit
+            // Receptionist: a patient comes to the desk to pay after the visit (what was done in it)
             public const string PayAtDeskTitle = "Bệnh nhân ra quầy thanh toán";
             public const string EndOfDayNoShowTitle = "Bạn đã lỡ lịch hẹn";
             public const string EndOfDayNoShowMessage = "Lịch hẹn lúc {0} ngày {1} được ghi nhận là không đến. Vui lòng đặt lịch mới nếu bạn vẫn cần khám.";
@@ -74,6 +74,8 @@ namespace OZE.Common.Constants
             public const string YourTurnAtDeskMessage = "Số {0}, mời bạn đến quầy lễ tân để được chỉ phòng.";
             public const string MissedTurnTitle = "Bạn đã lỡ lượt gọi";
             public const string MissedTurnMessage = "Số {0} đã được gọi khi bạn vắng mặt. Bạn vẫn giữ số và sẽ được gọi lại.";
+            public const string YourTurnImagingMessage = "Mời bạn vào phòng chụp phim.";
+            public const string MissedImagingTurnMessage = "Bạn đã được gọi vào phòng chụp phim khi vắng mặt. Bạn vẫn giữ lượt và sẽ được gọi lại.";
             public const string CheckedInTitle = "Check-in thành công";
             public const string CheckedInMessage = "Số thứ tự của bạn là {0}.";
             public const string CheckedInWithPlaceMessage = "Số thứ tự của bạn là {0}. Khám với {1}.";
@@ -81,6 +83,8 @@ namespace OZE.Common.Constants
             public const string MovedToDoctorMessage = "Bạn được chuyển sang khám với {0}. Số thứ tự của bạn vẫn là {1}.";
             // {0} doctor and room, {1} queue number, {2} reason
             public const string MovedToDoctorWithReasonMessage = "Bạn được chuyển sang khám với {0}. Lý do: {2}. Số thứ tự của bạn vẫn là {1}.";
+            // {0} doctor and room; moved at check-in before a number is given (the visit waits for its payment)
+            public const string MovedToDoctorNoNumberMessage = "Bạn được chuyển sang khám với {0}.";
             public const string AppointmentReminderTitle = "Nhắc lịch hẹn ngày mai";
             public const string AppointmentReminderMessage = "Bạn có lịch hẹn lúc {0} ngày {1} tại Nha khoa OZE.";
             public const string ExaminationCompletedTitle = "Đã có phiếu khám";
@@ -95,6 +99,11 @@ namespace OZE.Common.Constants
             public const string DocumentRequestCancelledTitle = "Bác sĩ đã huỷ yêu cầu bổ sung tài liệu";
             public const string DocumentRequestCancelledMessage = "{0} không cần bạn nộp \"{1}\" nữa.";
             public const string DocumentRequestedMessage = "{0} cần bạn nộp \"{1}\" cho lượt khám hôm nay. Vui lòng tải lên trong Sổ khám bệnh, mục Phim và tài liệu.";
+            public const string TreatmentPlanCreatedForPatientTitle = "Đã lập phương án điều trị";
+            // {0} doctor, {1} plan name, {2} number of sessions
+            public const string TreatmentPlanCreatedForPatientMessage = "{0} đã lập phương án điều trị \"{1}\" cho bạn gồm {2} buổi điều trị. Bấm để xem chi tiết.";
+            // Title PaymentConfirmedTitle. {0} amount of this receipt on the invoice, {1} invoice number
+            public const string InvoicePaidMessage = "Phòng khám đã nhận {0}, hóa đơn {1} đã được thanh toán đủ.";
 
             // Receptionist
             public const string NewOnlineBookingTitle = "Có lịch đặt mới chờ xác nhận";
@@ -106,7 +115,7 @@ namespace OZE.Common.Constants
             public const string ChangeRequestHandledTitle = "Yêu cầu đổi / huỷ lịch đã được xử lý";
             public const string ChangeRequestHandledMessage = "Lễ tân đã xử lý yêu cầu của bạn cho {0}: {1}.";
             public const string StopTreatmentTitle = "Bệnh nhân muốn ngừng buổi điều trị";
-            public const string StopTreatmentMessage = "{0} không muốn làm tiếp {1} ({2}). Lý do: {3}. Lịch hẹn đã huỷ; xem lại kế hoạch điều trị.";
+            public const string StopTreatmentMessage = "{0} không muốn làm tiếp {1} ({2}). Lý do: {3}. Lịch hẹn đã huỷ; xem lại phương án điều trị.";
             public const string DoctorDecidedTitle = "Bác sĩ đã xem xét yêu cầu ngừng buổi điều trị";
             public const string DoctorDecidedMessage = "{0}: bác sĩ quyết định {1}. {2}";
             public const string PatientCancelledTitle = "Bệnh nhân tự hủy lịch";
@@ -129,8 +138,8 @@ namespace OZE.Common.Constants
             public const string PatientReferredMessage = "{0} được {1} chuyển sang hàng chờ của bạn để tiểu phẫu.";
             public const string ImagingCompletedTitle = "Đã có kết quả chụp phim";
             public const string ImagingCompletedMessage = "Phim {0} của {1} đã chụp xong.";
-            public const string TreatmentPlanApprovedTitle = "Đã lập kế hoạch điều trị";
-            public const string TreatmentPlanApprovedMessage = "Kế hoạch \"{1}\" của {0} đã được lưu. Có thể bắt đầu các buổi điều trị.";
+            public const string TreatmentPlanApprovedTitle = "Đã lập phương án điều trị";
+            public const string TreatmentPlanApprovedMessage = "Phương án điều trị \"{1}\" của {0} đã được lưu. Có thể bắt đầu các buổi điều trị.";
             public const string DocumentSubmittedTitle = "Bệnh nhân đã nộp tài liệu";
             public const string DocumentSubmittedMessage = "{0} đã nộp {1} file cho yêu cầu \"{2}\".";
 
@@ -167,6 +176,14 @@ namespace OZE.Common.Constants
             public const string WorkShiftChangedMessage = "Ca ngày {0} đổi thành {1}–{2}{3}.";
             public const string WorkShiftRemovedTitle = "Ca làm của bạn đã bị xóa";
             public const string WorkShiftRemovedMessage = "Ca {0}–{1} ngày {2} đã bị xóa khỏi lịch của bạn.";
+
+            // A service was turned off while booked appointments still use it.
+            // Receptionist: {0} service name, {1} number of upcoming appointments
+            public const string ServiceDeactivatedForDeskTitle = "Dịch vụ đã ngưng hoạt động";
+            public const string ServiceDeactivatedForDeskMessage = "Dịch vụ {0} đã ngưng hoạt động. Có {1} lịch hẹn sắp tới dùng dịch vụ này cần liên hệ bệnh nhân để xử lý.";
+            // Patient: {0} service name, {1} "lúc HH:mm " or empty when the appointment has no time, {2} date
+            public const string ServiceDeactivatedForPatientTitle = "Dịch vụ trong lịch hẹn đã ngưng cung cấp";
+            public const string ServiceDeactivatedForPatientMessage = "Lịch hẹn {1}ngày {2} của bạn có dịch vụ {0} mà phòng khám không còn cung cấp. Phòng khám sẽ liên hệ với bạn để sắp xếp lại.";
         }
     }
 }

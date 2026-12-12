@@ -100,7 +100,8 @@ namespace OZE.Application.Services
                     ExaminationStatus = x.ExaminationStatus,
                     FollowUpDate = x.FollowUpDate,
                     FollowUpNotes = x.FollowUpNotes,
-                    NextAppointmentText = x.FollowUpDate.HasValue ? $"Tái khám ngày {x.FollowUpDate.Value:dd/MM/yyyy}{(x.FollowUpAppointmentId != null ? string.Empty : " · chưa xác nhận")}" : null
+                    NextAppointmentText = x.FollowUpDate.HasValue ? $"Tái khám ngày {x.FollowUpDate.Value:dd/MM/yyyy}{(x.FollowUpAppointmentId != null ? string.Empty : " · chưa xác nhận")}" : null,
+                    Addenda = ToAddendumResponses(x.Addenda)
                 }).ToList()
             };
         }
@@ -110,6 +111,7 @@ namespace OZE.Application.Services
             var exam = await _medicalRecordRepository.GetExaminationDetailAsync(examinationId);
             ConditionGuard.Ensure<NotFoundException>(exam != null, ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
             await EnsureAccessAsync(userId, exam!.PatientId);
+            var sessions = await _medicalRecordRepository.GetSessionsOfVisitAsync(exam.AppointmentId) ?? new List<OZE.Domain.Entities.TreatmentPlanStage>();
 
             return new ExaminationDetailResponse
             {
@@ -123,6 +125,11 @@ namespace OZE.Application.Services
                 FollowUpDate = exam.FollowUpDate,
                 FollowUpNotes = exam.FollowUpNotes,
                 FollowUp = exam.ToFollowUpSummary(),
+                Services = exam.Appointment.ServiceItems
+                    .OrderBy(i => i.CreatedAt)
+                    .ThenBy(i => i.Id)
+                    .Select(i => i.Variant == null ? i.Service.ServiceName : $"{i.Service.ServiceName} · {i.Variant.VariantName}")
+                    .ToList(),
                 Diagnoses = exam.Diagnoses
                     .OrderByDescending(d => d.IsPrimary)
                     .Select(d => new DiagnosisResponse
@@ -131,6 +138,9 @@ namespace OZE.Application.Services
                         DiagnosisCode = d.DiagnosisCode,
                         DiagnosisName = d.DiagnosisName,
                         Description = d.Description,
+                        Teeth = string.IsNullOrWhiteSpace(d.Teeth)
+                            ? new List<string>()
+                            : d.Teeth.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList(),
                         IsPrimary = d.IsPrimary
                     }).ToList(),
                 Prescriptions = exam.Prescriptions.Select(p => new PrescriptionResponse
@@ -155,12 +165,15 @@ namespace OZE.Application.Services
                     PlanName = t.PlanName,
                     Status = t.Status,
                     TotalStages = t.TotalStages,
-                    EstimatedTotalCost = t.EstimatedTotalCost
+                    EstimatedTotalCost = t.EstimatedTotalCost,
+                    CompletedStages = t.Stages.Count(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Completed),
+                    CancelledStages = t.Stages.Count(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Cancelled),
+                    CreatedAt = t.CreatedAt
                 }).ToList(),
-                // AC4: images rejected for poor quality are hidden
+                // Only the images the doctor read and kept: one still waiting for review, or rejected for poor quality, is hidden
                 Images = exam.ImagingRequests
                     .SelectMany(r => r.Results
-                        .Where(img => img.ReviewStatus != MedicalRecordConstants.RejectedImageStatus)
+                        .Where(img => img.ReviewStatus == MedicalRecordConstants.ReviewedImageStatus)
                         .Select(img => new ImagingResponse
                         {
                             ResultId = img.Id,
@@ -170,12 +183,53 @@ namespace OZE.Application.Services
                             FilePath = img.FilePath,
                             ReviewStatus = img.ReviewStatus,
                             DoctorNotes = img.DoctorNotes,
+                            ReviewedByDoctorName = img.ReviewedByDoctor?.FullName,
                             CreatedAt = img.CreatedAt
                         }))
                     .OrderBy(img => img.CreatedAt)
-                    .ToList()
+                    .ToList(),
+                Sessions = sessions.Select(s => new VisitSessionResponse
+                {
+                    StageId = s.Id,
+                    TreatmentPlanId = s.TreatmentPlanId,
+                    PlanName = s.TreatmentPlan?.PlanName,
+                    StageNumber = s.StageNumber,
+                    StageName = s.StageName,
+                    StageStatus = s.StageStatus,
+                    Procedures = s.Procedures
+                        .OrderBy(p => p.SortOrder)
+                        .Select(p => new TreatmentProcedureResponse
+                        {
+                            Id = p.Id,
+                            ProcedureId = p.ProcedureCatalogItemId,
+                            Name = p.Name,
+                            Unit = p.Unit,
+                            Quantity = p.Quantity,
+                            Description = p.Description,
+                            UnitPrice = p.UnitPrice,
+                            Amount = p.UnitPrice * p.Quantity
+                        }).ToList(),
+                    Result = s.Result,
+                    Notes = s.Notes
+                }).ToList(),
+                Addenda = ToAddendumResponses(exam.Addenda)
             };
         }
+
+        private static List<AddendumResponse> ToAddendumResponses(IEnumerable<OZE.Domain.Entities.ClinicalRecordAddendum> addenda) =>
+            addenda
+                .OrderBy(a => a.CreatedAt)
+                .ThenBy(a => a.Id)
+                .Select(a => new AddendumResponse
+                {
+                    Id = a.Id,
+                    AddendumType = a.AddendumType,
+                    Content = a.Content,
+                    OriginalContent = a.OriginalContent,
+                    CreatedByDoctorId = a.CreatedByDoctorId,
+                    CreatedByDoctorName = a.CreatedByDoctor?.FullName ?? string.Empty,
+                    CreatedAt = a.CreatedAt
+                }).ToList();
 
         public async Task<PatientMedicalBookResponse> GetMyMedicalBookAsync(string userId, CancellationToken cancellationToken = default)
         {
@@ -338,7 +392,7 @@ namespace OZE.Application.Services
         {
             var lines = stage.Procedures
                 .OrderBy(p => p.SortOrder)
-                .Select(p => $"• {p.Name} — {p.Quantity} {p.Unit.ToLowerInvariant()}")
+                .Select(p => $"• {p.Name}{(string.IsNullOrWhiteSpace(p.Description) ? "" : $" ({p.Description})")} — {Money(p.UnitPrice * p.Quantity)} đ")
                 .ToList();
             if (!string.IsNullOrWhiteSpace(stage.Result)) lines.Add($"Kết quả: {stage.Result}");
             if (!string.IsNullOrWhiteSpace(stage.Notes)) lines.Add(stage.Notes);

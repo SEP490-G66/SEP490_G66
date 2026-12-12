@@ -23,17 +23,14 @@ namespace OZE.Application.Services
 
             // Already in call order (skipped last, then priority, then number)
             var entries = await _queueRepository.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, doctorId, cancellationToken);
+
+            // A patient at imaging is only in the imaging queue: back here once the result is sent
+            var away = (await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken) ?? new List<QueueEntry>())
+                .Select(x => x.AppointmentId)
+                .ToHashSet();
+            entries = entries.Where(x => !away.Contains(x.AppointmentId)).ToList();
             var appointmentIds = entries.Select(x => x.AppointmentId).ToList();
 
-            // Open imaging entry of each patient of this room (one per appointment is enough to tell the stage)
-            var imagingEntries = (await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken))
-                .Where(x => appointmentIds.Contains(x.AppointmentId))
-                .GroupBy(x => x.AppointmentId)
-                .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.Status != QueueConstants.Waiting).First());
-            var atImaging = imagingEntries.Keys.ToHashSet();
-            var paying = (await _queueRepository.GetAppointmentsAwaitingImagingPaymentAsync(cancellationToken) ?? new HashSet<long>())
-                .Where(appointmentIds.Contains)
-                .ToHashSet();
             var imaged = (await _queueRepository.GetAppointmentsWithImagingTakenAsync(appointmentIds, cancellationToken) ?? new HashSet<long>())
                 .ToHashSet();
             var services = appointmentIds.Count == 0
@@ -43,8 +40,7 @@ namespace OZE.Application.Services
 
             return new DoctorRoomResponse
             {
-                Queue = entries.Select(entry => ToPatient(entry, imagingEntries.GetValueOrDefault(entry.AppointmentId), paying.Contains(entry.AppointmentId),
-                    imaged.Contains(entry.AppointmentId), services)).ToList(),
+                Queue = entries.Select(entry => ToPatient(entry, imaged.Contains(entry.AppointmentId), services)).ToList(),
                 Done = done.Select(entry => new DoctorRoomDoneResponse
                 {
                     AppointmentId = entry.AppointmentId,
@@ -55,12 +51,12 @@ namespace OZE.Application.Services
             };
         }
 
-        private static DoctorRoomPatientResponse ToPatient(QueueEntry entry, QueueEntry? imagingEntry, bool payingForImaging, bool imagingTaken, List<AppointmentServiceItem> services)
+        private static DoctorRoomPatientResponse ToPatient(QueueEntry entry, bool imagingTaken, List<AppointmentServiceItem> services)
         {
-            var atImaging = imagingEntry != null;
             var appointment = entry.Appointment;
             var patient = appointment?.Patient;
             var examination = appointment?.Examination;
+            var returning = imagingTaken && examination?.ExaminationStatus == ExaminationConstants.InProgress && entry.Status != QueueConstants.InProgress;
             return new DoctorRoomPatientResponse
             {
                 QueueEntryId = entry.Id,
@@ -72,19 +68,10 @@ namespace OZE.Application.Services
                 Status = entry.Status,
                 Priority = entry.Priority,
                 SkipCount = entry.SkipCount,
-                // Paying for the X-ray at the desk counts as away at imaging: the doctor cannot call the patient yet
-                AtImaging = atImaging || payingForImaging,
-                PayingForImaging = payingForImaging,
                 // Back from the imaging room with an X-ray taken; not after an order cancelled before it was paid, nor
                 // back from the desk after paying a treatment session
-                IsReturning = imagingTaken && !atImaging && !payingForImaging
-                    && examination?.ExaminationStatus == ExaminationConstants.InProgress && entry.Status != QueueConstants.InProgress,
-                ImagingStage = imagingEntry != null
-                    ? (imagingEntry.Status == QueueConstants.Waiting ? QueueConstants.ImagingStageWaiting : QueueConstants.ImagingStageInProgress)
-                    : imagingTaken && !payingForImaging && examination?.ExaminationStatus == ExaminationConstants.InProgress && entry.Status != QueueConstants.InProgress
-                        ? QueueConstants.ImagingStageDone
-                        : null,
-                IsImagingRetake = imagingEntry?.Priority == PriorityConstants.Urgent,
+                IsReturning = returning,
+                ImagingStage = returning ? QueueConstants.ImagingStageDone : null,
                 CalledAt = entry.CalledAt,
                 StartedAt = entry.StartedAt,
                 CheckInAt = appointment?.CheckInAt,

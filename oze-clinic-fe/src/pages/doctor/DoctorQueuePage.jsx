@@ -143,8 +143,8 @@ const DoctorQueuePage = () => {
             <button
                 type="button"
                 className={cx("btn btn-secondary", SMALL_BUTTON)}
-                disabled={busy || Boolean(inRoom) || row.atImaging}
-                title={row.payingForImaging ? "Bệnh nhân đang ra quầy thanh toán tiền chụp" : row.atImaging ? "Bệnh nhân đang đi chụp X-quang" : inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
+                disabled={busy || Boolean(inRoom)}
+                title={inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
                 onClick={() => run(callPatient, row.id)}
             >
                 Gọi vào khám
@@ -187,10 +187,7 @@ const DoctorQueuePage = () => {
             key: "status",
             label: "Trạng thái",
             render: (row) => (
-                <span className="flex flex-wrap gap-1">
-                    <StatusBadge status={row.badge ?? row.status} labels={ROW_STATUS} />
-                    {row.imagingRetake && <span className="badge badge-warning">Chụp lại</span>}
-                </span>
+                <StatusBadge status={row.badge ?? row.status} labels={ROW_STATUS} />
             ),
         },
         { key: "actions", label: "Thao tác", align: "right", actions: true, render: (row) => <div className="flex flex-wrap justify-end gap-2">{actionsOf(row)}</div> },

@@ -25,6 +25,8 @@ namespace OZE.Application.Interfaces
         Task<bool> TryMarkCalledAsync(long id, int? roomId, DateTimeOffset calledAt, CancellationToken cancellationToken = default);
         // A called patient who is not there goes back to waiting behind the others; false when the entry is no longer in the called state
         Task<bool> TryMoveBackAsync(long id, CancellationToken cancellationToken = default);
+        // The patient is taken in (called or still waiting); false when the entry is no longer open
+        Task<bool> TryMarkStartedAsync(long id, DateTimeOffset startedAt, CancellationToken cancellationToken = default);
         // True unless the doctor has started a shift of that day and not ended it yet
         Task<bool> IsOffDutyAsync(int staffId, DateOnly date, CancellationToken cancellationToken = default);
         Task<int?> GetStaffProfileIdByUserIdAsync(string userId, CancellationToken cancellationToken = default);
@@ -32,11 +34,9 @@ namespace OZE.Application.Interfaces
         // Stops tracking an entry whose row was already updated in the database, so a later save leaves it alone
         void Detach(QueueEntry entry);
         // Value of a SystemConfigurations key, null when the key is missing
-        // Visits with an imaging order waiting to be paid at the desk (the patient is away from the doctor's room)
         // Visits among these with an X-ray already taken (the patient comes back from the imaging room)
         Task<HashSet<long>> GetAppointmentsWithImagingTakenAsync(IReadOnlyCollection<long> appointmentIds, CancellationToken cancellationToken = default);
 
-        Task<HashSet<long>> GetAppointmentsAwaitingImagingPaymentAsync(CancellationToken cancellationToken = default);
         Task<string?> GetConfigValueAsync(string configKey, CancellationToken cancellationToken = default);
     }
 }

@@ -39,7 +39,10 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure(reason.Length > 0, ErrorConstants.RefundMessage.ReasonRequired);
 
                 var invoice = await _invoiceRepository.GetByIdWithDetailsAsync(invoiceId, cancellationToken);
-                ConditionGuard.Ensure<NotFoundException>(invoice != null, ErrorConstants.RefundMessage.InvoiceNotFound);
+                // The desk picks the patient first: an invoice of another patient looks the same as a missing one
+                ConditionGuard.Ensure<NotFoundException>(
+                    invoice != null && (!request.PatientId.HasValue || invoice.PatientId == request.PatientId.Value),
+                    ErrorConstants.RefundMessage.InvoiceNotFound);
                 EnsureInvoiceRefundable(invoice!);
 
                 ConditionGuard.ThrowIf(
@@ -355,7 +358,20 @@ namespace OZE.Application.Services
             string userId,
             CancellationToken cancellationToken = default)
         {
-            var invoices = await GetMyInvoicesAsync(userId, cancellationToken);
+            return ToRefundableInvoices(await GetMyInvoicesAsync(userId, cancellationToken));
+        }
+
+        // The desk sends a request on behalf of a patient: same list as the patient's own form
+        public async Task<IReadOnlyList<MyRefundableInvoiceResponse>> GetPatientRefundableInvoicesAsync(
+            int patientId,
+            CancellationToken cancellationToken = default)
+        {
+            return ToRefundableInvoices(await _refundRepository.GetPatientInvoicesForRefundAsync(patientId, cancellationToken));
+        }
+
+        // Paid (net of refunds) invoices that are not fully refunded and have no open request
+        private static IReadOnlyList<MyRefundableInvoiceResponse> ToRefundableInvoices(IEnumerable<Invoice> invoices)
+        {
             return invoices
                 .Where(invoice => invoice.PaymentStatus != InvoiceConstants.Refunded
                     && InvoiceMoneyHelper.GetNetPaidAmount(invoice) > 0

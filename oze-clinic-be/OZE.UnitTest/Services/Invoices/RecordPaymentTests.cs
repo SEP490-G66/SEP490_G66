@@ -122,18 +122,5 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.AmountExceedsRemaining);
         }
 
-        // UTCID09 (A): installment is no longer a payment purpose
-        [Fact]
-        public async Task RecordAsync_ShouldThrow_WhenPurposeIsInstallment()
-        {
-            var act = () => _service.RecordAsync(9, "lt", new RecordPaymentRequest
-            {
-                Amount = 100_000m,
-                PaymentMethod = PaymentConstants.Cash,
-                Purpose = "Installment"
-            });
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.PurposeInvalid);
-        }
     }
 }

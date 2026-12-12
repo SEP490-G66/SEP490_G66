@@ -12,6 +12,7 @@ namespace OZE.Persistence.Configurations
             {
                 t.HasCheckConstraint("CK_TreatmentPlanStages_Status", "[StageStatus] IN ('Scheduled', 'InProgress', 'Completed', 'Cancelled')");
                 t.HasCheckConstraint("CK_TreatmentPlanStages_EstimatedCost", "[EstimatedCost] >= 0");
+                t.HasCheckConstraint("CK_TreatmentPlanStages_Quantity", "[Quantity] BETWEEN 1 AND 99");
             });
             builder.HasKey(x => x.Id);
 
@@ -19,6 +20,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.Result).HasMaxLength(2000);
             builder.Property(x => x.EstimatedCost).HasPrecision(18, 2).HasDefaultValue(0m);
             builder.Property(x => x.ActualCost).HasPrecision(18, 2);
+            builder.Property(x => x.Quantity).HasDefaultValue(1).HasSentinel(0);
             builder.Property(x => x.StageStatus).HasMaxLength(20).HasDefaultValue("Scheduled");
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 
@@ -32,6 +34,12 @@ namespace OZE.Persistence.Configurations
                    .HasForeignKey(x => x.ServiceId)
                    .HasConstraintName("FK_TreatmentPlanStages_Services")
                    .OnDelete(DeleteBehavior.NoAction);
+            builder.HasOne(x => x.ServiceVariant)
+                   .WithMany()
+                   .HasForeignKey(x => x.ServiceVariantId)
+                   .HasConstraintName("FK_TreatmentPlanStages_ServiceVariants")
+                   .OnDelete(DeleteBehavior.Restrict)
+                   .IsRequired(false);
             builder.HasOne(x => x.PerformedByDoctor)
                    .WithMany()
                    .HasForeignKey(x => x.PerformedByDoctorId)

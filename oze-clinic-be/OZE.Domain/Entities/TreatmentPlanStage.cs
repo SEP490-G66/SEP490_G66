@@ -8,6 +8,10 @@ namespace OZE.Domain.Entities
         public string? StageName { get; set; }
         public string? Description { get; set; }
         public int? ServiceId { get; set; }
+        // The service type (loại dịch vụ) the session belongs to; null = the service itself
+        public int? ServiceVariantId { get; set; }
+        // How many units of the type (teeth, jaws...) the service line covers; 1 when the type has no unit
+        public int Quantity { get; set; } = 1;
         public decimal EstimatedCost { get; set; }
         public decimal? ActualCost { get; set; }
         public string StageStatus { get; set; } = "Scheduled";
@@ -32,6 +36,7 @@ namespace OZE.Domain.Entities
 
         public virtual TreatmentPlan TreatmentPlan { get; set; } = null!;
         public virtual Service? Service { get; set; }
+        public virtual ServiceVariant? ServiceVariant { get; set; }
         public virtual StaffProfile? PerformedByDoctor { get; set; }
         public virtual StaffProfile? AssignedDoctor { get; set; }
         public virtual Appointment? Appointment { get; set; }

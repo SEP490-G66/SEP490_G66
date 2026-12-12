@@ -112,8 +112,7 @@ namespace OZE.UnitTest.Services.Cashier
                         PatientId = 3,
                         Name = "Kế hoạch",
                         PlanPrice = 1_000_000m,
-                        Option = CashierConstants.Option.Full,
-                        Periods = { new CashierPeriodData { Id = 301, Seq = 1, PlanAmount = 1_000_000m, Finished = false } }
+                        Periods = { new CashierPeriodData { Id = 301, Seq = 1, PlanAmount = 1_000_000m, Finished = true } }
                     }
                 }
             });
@@ -160,8 +159,7 @@ namespace OZE.UnitTest.Services.Cashier
                         PatientId = id,
                         Name = "Kế hoạch",
                         PlanPrice = 1_000_000m,
-                        Option = CashierConstants.Option.Full,
-                        Periods = { new CashierPeriodData { Id = id * 100, Seq = 1, PlanAmount = 1_000_000m, Finished = false } }
+                        Periods = { new CashierPeriodData { Id = id * 100, Seq = 1, PlanAmount = 1_000_000m, Finished = true } }
                     }
                 }
             });

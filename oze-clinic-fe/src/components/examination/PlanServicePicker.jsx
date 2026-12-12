@@ -6,7 +6,7 @@ import { norm } from "@/utils/medicalRecord";
 // "+ Thêm dịch vụ điều trị": opens a search over the catalog, grouped by service. A service with types lists its types
 // (the type is what is done: "Điều trị tủy răng" of "Nha khoa tổng quát"); a service without types is listed as itself.
 // Each entry shows its price list price. The same service or type can be picked again (another tooth, another area).
-// catalog: [{ serviceId, name }]; typeOptionsOf(service) -> [{ id, name, price }]; priceOf(service) -> price or null.
+// catalog: [{ serviceId, name }]; typeOptionsOf(service) -> [{ id, name, price, unit }]; priceOf(service) -> price or null.
 // failed: the catalog could not be loaded. onPick({ serviceId, name, typeId }) adds it to the plan.
 const PlanServicePicker = ({ catalog = [], typeOptionsOf, priceOf, failed = false, onPick }) => {
     const [open, setOpen] = useState(false);

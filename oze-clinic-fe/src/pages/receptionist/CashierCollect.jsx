@@ -25,7 +25,6 @@ const trimKeyword = (text) => text.trim();
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.COLLECT_TITLE }];
 
 const labelOf = (target) => {
-    if (target.kind === LINE.FULL) return TEXT.LINE_FULL(target.planName);
     if (target.kind === LINE.PERIOD) return TEXT.LINE_PERIOD(target.planName, target.seq, dmy(target.date));
     return TEXT.LINE_SERVICE(target.name, dateTimeText(target.startAt));
 };
@@ -47,8 +46,7 @@ const describerOf = (patient) => (line) => {
     }
     const plan = patient?.plans.find((p) => p.id === line.planId);
     const name = plan?.name ?? TEXT.PLAN;
-    if (line.kind === LINE.DEPOSIT) return `${name} · ${TEXT.LEDGER_IN}`;
-    if (line.kind === LINE.FULL) return TEXT.LINE_FULL(name);
+    if (line.kind === LINE.PLAN) return name;
     const period = plan?.periods.find((p) => p.id === line.periodId);
     return period ? TEXT.LINE_PERIOD(name, period.seq, dmy(period.date)) : name;
 };
@@ -152,9 +150,7 @@ const CashierCollect = () => {
             lines: liveLines.map((l) =>
                 l.kind === LINE.VISIT_SERVICE
                     ? { kind: l.kind, visitId: l.visitId, amount: l.amount }
-                    : l.kind === LINE.FULL
-                      ? { kind: l.kind, planId: l.planId, amount: l.amount }
-                      : { kind: l.kind, planId: l.planId, periodId: l.periodId, amount: l.amount },
+                    : { kind: l.kind, planId: l.planId, periodId: l.periodId, amount: l.amount },
             ),
         });
         if (patientRef.current !== forPatient) return;

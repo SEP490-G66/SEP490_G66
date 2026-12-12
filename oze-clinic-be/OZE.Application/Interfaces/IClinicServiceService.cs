@@ -15,6 +15,8 @@ namespace OZE.Application.Interfaces
         Task<ApiResponse<ServiceDto>> UpdateServiceAsync(int id, UpdateServiceRequest request, CancellationToken cancellationToken = default);
         Task<ApiResponse<ServiceDto>> ToggleServiceStatusAsync(int id, bool isActive, CancellationToken cancellationToken = default);
         Task<ApiResponse<ServiceDto>> DeactivateServiceAsync(int id, CancellationToken cancellationToken = default);
+        // How many booked appointments of today or later use the service, for the warning before turning it off
+        Task<ApiResponse<ServiceDeactivationImpactDto>> GetDeactivationImpactAsync(int id, CancellationToken cancellationToken = default);
         Task<ApiResponse<ServiceDto>> ActivateServiceAsync(int id, CancellationToken cancellationToken = default);
         Task<ApiResponse<bool>> DeleteServiceAsync(int id, CancellationToken cancellationToken = default);
 

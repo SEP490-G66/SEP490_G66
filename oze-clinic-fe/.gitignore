@@ -34,3 +34,6 @@ CLAUDE.md
 /blob-report/
 /playwright/.cache/
 /playwright/.auth/
+/tests
+/test-results
+/test-results-C

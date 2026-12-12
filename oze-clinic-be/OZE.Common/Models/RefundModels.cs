@@ -14,6 +14,9 @@ namespace OZE.Common.Models
         public string? ReasonCategory { get; set; }
 
         public decimal? RequestedAmount { get; set; }
+
+        // Patient the desk picked before choosing the invoice; when given, the invoice must be theirs
+        public int? PatientId { get; set; }
     }
 
     public class SetWorkDoneAmountRequest

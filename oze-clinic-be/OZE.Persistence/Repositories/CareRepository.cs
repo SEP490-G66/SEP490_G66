@@ -185,7 +185,6 @@ namespace OZE.Persistence.Repositories
                     Amount = x.Amount,
                     PaymentMethod = x.PaymentMethod,
                     PaymentStatus = x.PaymentStatus,
-                    Purpose = x.Purpose,
                     TransactionReference = x.TransactionReference,
                     CreatedAt = x.CreatedAt,
                     PaidAt = x.PaidAt,

@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
+import ImagingPanel from "@/components/medicalRecord/ImagingPanel";
 import RecordStatusBadge from "@/components/medicalRecord/RecordStatusBadge";
-import TreatmentStepList from "@/components/medicalRecord/TreatmentStepList";
 import Modal from "@/components/ui/Modal";
 import { getVisitDetail } from "@/services/examinationService";
 import { displayText } from "@/utils/medicalRecord";
 import { MEDICAL_RECORD_PLAN_STATUS } from "@/utils/messages";
+import AddendumList from "./AddendumList";
 
 const Section = ({ title, children }) => {
     const titleId = useId();
@@ -22,31 +23,57 @@ const EmptyNote = ({ children }) => <p className="rounded-md bg-surface-tint px-
 
 const TableBox = ({ children }) => <div className="overflow-x-auto rounded-lg border border-border">{children}</div>;
 
-const PlanCard = ({ plan }) => {
-    const total = plan.stages.length;
-    const doneCount = plan.stages.filter((stage) => stage.status === "done").length;
-    const percent = total ? Math.round((doneCount / total) * 100) : 0;
-    const meta = [plan.code && `Mã ${plan.code}`, plan.teeth && `Răng ${plan.teeth}`, plan.start && `Bắt đầu ${plan.start}`, plan.duration].filter(Boolean).join(" · ");
+const PlanRow = ({ plan }) => {
+    const percent = plan.total ? Math.round((plan.done / plan.total) * 100) : 0;
+    const meta = [plan.code && `Mã ${plan.code}`, plan.start && `Lập ${plan.start}`].filter(Boolean).join(" · ");
 
     return (
-        <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
+        <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
             <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold text-ink">{plan.name}</p>
+                <p className="font-semibold text-ink">{displayText(plan.name || null)}</p>
                 <RecordStatusBadge status={plan.status} labels={MEDICAL_RECORD_PLAN_STATUS} />
             </div>
-            <p className="-mt-2 text-caption text-muted">{meta}</p>
+            {meta && <p className="text-caption text-muted">{meta}</p>}
             <div className="flex items-center gap-3">
                 <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-border" aria-hidden="true">
                     <span className="block h-full rounded-full bg-success-solid" style={{ width: `${percent}%` }} />
                 </span>
                 <span className="num shrink-0 text-caption font-medium text-body">
-                    Tiến độ: đã xong {doneCount}/{total} bước
+                    Tiến độ: đã xong {plan.done}/{plan.total} buổi
                 </span>
             </div>
-            <TreatmentStepList stages={plan.stages} />
         </div>
     );
 };
+
+const SessionRow = ({ session }) => (
+    <div className="flex flex-col gap-2 rounded-lg border border-border p-4">
+        <div className="flex flex-wrap items-center gap-2">
+            <p className="font-semibold text-ink">{session.title}</p>
+            {session.inProgress && <span className="badge badge-info">Đang thực hiện</span>}
+        </div>
+        {session.plan && <p className="-mt-1 text-caption text-muted">{session.plan}</p>}
+        {session.procedures.length > 0 ? (
+            <ul className="flex list-disc flex-col gap-1 pl-5">
+                {session.procedures.map((item, index) => (
+                    <li key={`${index}-${item}`}>{item}</li>
+                ))}
+            </ul>
+        ) : (
+            <p className="text-caption text-muted">Chưa ghi thủ thuật.</p>
+        )}
+        {session.result && (
+            <p className="text-caption text-body">
+                <b className="font-semibold">Kết quả:</b> {session.result}
+            </p>
+        )}
+        {session.note && (
+            <p className="text-caption text-body">
+                <b className="font-semibold">Ghi chú:</b> {session.note}
+            </p>
+        )}
+    </div>
+);
 
 const DetailBody = ({ detail }) => (
     <div className="mt-5 flex flex-col gap-5">
@@ -64,6 +91,12 @@ const DetailBody = ({ detail }) => (
             ))}
         </dl>
 
+        {detail.notes && (
+            <Section title="Triệu chứng và ghi chú khám">
+                <p className="whitespace-pre-line">{detail.notes}</p>
+            </Section>
+        )}
+
         <Section title="Chẩn đoán">
             {detail.diagnoses.length ? (
                 <TableBox>
@@ -76,9 +109,9 @@ const DetailBody = ({ detail }) => (
                             </tr>
                         </thead>
                         <tbody>
-                            {detail.diagnoses.map((item) => (
-                                <tr key={item.code}>
-                                    <td className="num font-semibold text-ink">{item.code}</td>
+                            {detail.diagnoses.map((item, index) => (
+                                <tr key={item.id ?? `${index}-${item.code}`}>
+                                    <td className="num font-semibold text-ink">{displayText(item.code || null)}</td>
                                     <td className="min-w-44">{item.name}</td>
                                     <td className="num whitespace-nowrap">{displayText(item.teeth || null)}</td>
                                 </tr>
@@ -91,18 +124,16 @@ const DetailBody = ({ detail }) => (
             )}
         </Section>
 
-        {detail.done.length > 0 && (
-            <Section title="Việc đã làm trong buổi">
-                <ul className="flex list-disc flex-col gap-1 pl-5">
-                    {detail.done.map((item) => (
-                        <li key={item}>{item}</li>
-                    ))}
-                </ul>
-            </Section>
-        )}
+        <Section title="Thủ thuật đã thực hiện">
+            {detail.sessions.length ? (
+                detail.sessions.map((session) => <SessionRow key={session.id} session={session} />)
+            ) : (
+                <EmptyNote>Buổi này không thực hiện buổi điều trị nào.</EmptyNote>
+            )}
+        </Section>
 
         <Section title="Kế hoạch điều trị">
-            {detail.plan ? <PlanCard plan={detail.plan} /> : <EmptyNote>Buổi này không lập kế hoạch điều trị.</EmptyNote>}
+            {detail.plans.length ? detail.plans.map((plan) => <PlanRow key={plan.id} plan={plan} />) : <EmptyNote>Buổi này không lập kế hoạch điều trị.</EmptyNote>}
         </Section>
 
         <Section title="Đơn thuốc">
@@ -122,10 +153,10 @@ const DetailBody = ({ detail }) => (
                                     <tr key={item.id}>
                                         <td className="min-w-40">
                                             <b className="font-semibold text-ink">{item.name}</b>
-                                            <p className="text-caption text-muted">{item.strength}</p>
+                                            {item.strength && <p className="text-caption text-muted">{item.strength}</p>}
                                         </td>
                                         <td className="whitespace-nowrap">{item.quantity}</td>
-                                        <td className="min-w-56">{item.usage}</td>
+                                        <td className="min-w-56">{displayText(item.usage || null)}</td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -141,10 +172,21 @@ const DetailBody = ({ detail }) => (
                 <EmptyNote>Buổi này không kê đơn thuốc.</EmptyNote>
             )}
         </Section>
+
+        <Section title="Phim chụp X-quang">
+            {detail.films.length ? <ImagingPanel films={detail.films} /> : <EmptyNote>Buổi này không có phim chụp.</EmptyNote>}
+        </Section>
+
+        {detail.addenda.length > 0 && (
+            <Section title="Nội dung bổ sung">
+                <AddendumList addenda={detail.addenda} />
+            </Section>
+        )}
     </div>
 );
 
-// Popup "Xem chi tiết" of a previous visit: diagnoses, work done, treatment plan and progress, prescription.
+// Popup "Xem chi tiết" of a previous visit, everything done that day: reason and notes, diagnoses, the sessions done with
+// their procedures, the treatment plans and their progress, the prescription, the reviewed X-ray images and the addenda.
 // visit: the row from PreviousVisitsCard ({ id, date, doctor }); the details are loaded when it opens.
 const VisitDetailDialog = ({ queueId, visit, onClose }) => {
     const [result, setResult] = useState(null);

@@ -11,10 +11,6 @@ namespace OZE.Common.Models
         [MaxLength(20)]
         public string PaymentMethod { get; set; } = string.Empty;
 
-        [Required]
-        [MaxLength(20)]
-        public string Purpose { get; set; } = "Regular";
-
         [MaxLength(100)]
         public string? TransactionReference { get; set; }
 
@@ -29,7 +25,6 @@ namespace OZE.Common.Models
         public decimal Amount { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
         public string PaymentStatus { get; set; } = string.Empty;
-        public string Purpose { get; set; } = string.Empty;
         public string? TransactionReference { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

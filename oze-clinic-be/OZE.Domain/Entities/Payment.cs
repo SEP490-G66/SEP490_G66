@@ -8,7 +8,6 @@ namespace OZE.Domain.Entities
         public string PaymentMethod { get; set; } = string.Empty;
         public string? TransactionReference { get; set; }
         public string PaymentStatus { get; set; } = "PENDING";
-        public string Purpose { get; set; } = "Regular";
         // Lines of one cashier receipt share this code (PT-yyMMdd-000001); null for payments recorded one by one
         public string? ReceiptCode { get; set; }
         // Set when the line pays one treatment session (đợt) of the plan

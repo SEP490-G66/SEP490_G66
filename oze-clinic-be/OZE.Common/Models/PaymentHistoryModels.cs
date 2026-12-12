@@ -23,7 +23,6 @@ namespace OZE.Common.Models
         public decimal Amount { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
         public string PaymentStatus { get; set; } = string.Empty;
-        public string Purpose { get; set; } = string.Empty;
         public string? TransactionReference { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? PaidAt { get; set; }

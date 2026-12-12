@@ -56,16 +56,13 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<(decimal Paid, decimal Outstanding, decimal SessionDeposit)> GetPlanMoneyAsync(long planId, long stageId, CancellationToken cancellationToken = default)
+        public async Task<(decimal Paid, decimal Outstanding)> GetPlanMoneyAsync(long planId, CancellationToken cancellationToken = default)
         {
             var invoices = _context.Invoices.Where(i => i.CancelledAt == null
                 && (i.TreatmentPlanId == planId || i.Items.Any(item => item.TreatmentPlanStage != null && item.TreatmentPlanStage.TreatmentPlanId == planId)));
             var paid = await invoices.SumAsync(i => (decimal?)i.PaidAmount, cancellationToken) ?? 0m;
             var outstanding = await invoices.SumAsync(i => (decimal?)(i.FinalAmount - i.PaidAmount), cancellationToken) ?? 0m;
-            var deposit = await _context.Payments
-                .Where(p => p.TreatmentPlanStageId == stageId && p.Purpose == PaymentConstants.PurposeDeposit && p.PaymentStatus == PaymentConstants.Confirmed)
-                .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
-            return (paid, outstanding < 0 ? 0 : outstanding, deposit);
+            return (paid, outstanding < 0 ? 0 : outstanding);
         }
 
         public Task<AppointmentChangeRequest?> GetTrackedAsync(long id, CancellationToken cancellationToken = default)

@@ -76,11 +76,11 @@ namespace OZE.Application.Services
             };
             await _repository.AddAsync(documentRequest, cancellationToken);
 
-            // The patient opens the examination in the medical book to upload the file
+            // The patient uploads the file in "Phim và tài liệu" (the visit is still open, so it is not in the medical book yet)
             await NotifyAsync(n => n.NotifyPatientAsync(examination.PatientId,
                 new NotificationContent(NotificationConstants.Text.DocumentRequestedTitle,
                     string.Format(NotificationConstants.Text.DocumentRequestedMessage, DoctorTitle(doctor.FullName), documentName),
-                    NotificationConstants.Reference.Examination, examination.Id.ToString()), cancellationToken));
+                    NotificationConstants.Reference.DocumentRequest, documentRequest.Id.ToString()), cancellationToken));
 
             documentRequest.RequestedByDoctor = doctor;
             var response = ToResponse(documentRequest);
@@ -149,7 +149,7 @@ namespace OZE.Application.Services
             await NotifyAsync(n => n.NotifyPatientAsync(request.PatientId,
                 new NotificationContent(NotificationConstants.Text.DocumentRequestCancelledTitle,
                     string.Format(NotificationConstants.Text.DocumentRequestCancelledMessage, DoctorTitle(doctor.FullName), request.DocumentName),
-                    NotificationConstants.Reference.Examination, request.ExaminationId.ToString()), cancellationToken));
+                    NotificationConstants.Reference.DocumentRequest, request.Id.ToString()), cancellationToken));
 
             return ToResponse(request);
         }

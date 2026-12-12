@@ -6,12 +6,12 @@ namespace OZE.Application.Helpers
     // The one waiting order of the examination queue. The waiting list shows it and "call next" calls the first
     // waiting patient in it, so the patient on top of the screen is always the one who is called.
     //   1. Higher priority first (Urgent before Normal)
-    //   2. Group: back from the X-ray, booked and on time, booked and late, walk-in
+    //   2. Group: booked and on time, booked and late, walk-in. A patient back from the X-ray keeps the group
+    //      of the visit (normal order, no jump to the top)
     //   3. A patient who was called and not there goes after the others of the same priority and group
     //   4. On time: by booked time; the other groups: by check-in time
     public static class WaitingOrder
     {
-        public const int PriorityReturnGroup = 0;
         public const int OnTimeGroup = 1;
         public const int LateGroup = 2;
         public const int WalkInGroup = 3;
@@ -35,19 +35,19 @@ namespace OZE.Application.Helpers
 
         public static int GetGroup(Appointment appointment, int lateMinutes)
         {
-            // Back from the X-ray. A patient back from the desk after paying the treatment session done in the visit
-            // has an examination too, but waits like any other patient (no priority).
-            if (appointment.Examination != null && appointment.TreatmentPlanStageId == null)
-            {
-                return PriorityReturnGroup;
-            }
-
             if (appointment.AppointmentType == AppointmentConstants.WalkInType)
             {
                 return WalkInGroup;
             }
 
             return IsLateCheckIn(appointment, lateMinutes) ? LateGroup : OnTimeGroup;
+        }
+
+        // Back in the queue after the X-ray: already examined in this visit. Only a label; the order stays normal.
+        // A patient back from the desk after paying the treatment session done in the visit has an examination too.
+        public static bool IsBackFromImaging(Appointment appointment)
+        {
+            return appointment.Examination != null && appointment.TreatmentPlanStageId == null;
         }
 
         // Arriving early is never late; only a check-in after the booked time plus the allowed delay is.

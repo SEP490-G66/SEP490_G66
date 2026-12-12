@@ -37,9 +37,7 @@ namespace OZE.Application.Helpers
                 return;
             }
 
-            var waiting = (await cashierRepository.GetSessionsWaitingAtDeskAsync(patientId, today, cancellationToken)
-                ?? new List<CashierWaitingSession>()).Select(w => w.StageId).ToHashSet();
-            var urgent = CashierCalculator.Urgent(CashierCalculator.ComputePatient(account, today), waiting, today);
+            var urgent = CashierCalculator.Urgent(CashierCalculator.ComputePatient(account, today), today);
             if (urgent == null || urgent.Amount <= 0)
             {
                 return;

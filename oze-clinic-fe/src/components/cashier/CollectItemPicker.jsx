@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { money, dmy } from "@/components/reception/receptionUtils";
-import { COLLECT_KIND as KIND, LINE } from "@/utils/cashier";
+import { COLLECT_KIND as KIND } from "@/utils/cashier";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { dateTimeText } from "./cashierFormat";
 
-const targetLabel = (target) =>
-    target.kind === LINE.FULL ? TEXT.FULL_TARGET(money(target.ceiling)) : TEXT.PERIOD_TARGET(target.seq, dmy(target.date), money(target.ceiling));
+const targetLabel = (target) => TEXT.PERIOD_TARGET(target.seq, dmy(target.date), money(target.ceiling));
 
 // One row: Loại · Dịch vụ · Mốc điều trị · + Thêm dịch vụ (like the service picker of the booking dialog).
 // Loại only filters what the two selects offer; lines already added are not offered again.

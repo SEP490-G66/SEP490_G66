@@ -50,6 +50,15 @@ export const AUDIT_ACTION_LABELS = {
     CASH_SESSION_CLOSED: { label: "Đóng ca thu ngân", variant: "info" },
     DAILY_RECONCILED: { label: "Chốt đối soát ngày", variant: "success" },
     SYSTEM_CONFIG_UPDATED: { label: "Sửa cấu hình hệ thống", variant: "warning" },
+    SERVICE_CREATED: { label: "Thêm dịch vụ", variant: "success" },
+    SERVICE_UPDATED: { label: "Sửa dịch vụ", variant: "warning" },
+    SERVICE_ACTIVATED: { label: "Kích hoạt dịch vụ", variant: "success" },
+    SERVICE_DEACTIVATED: { label: "Ngưng hoạt động dịch vụ", variant: "danger" },
+    SERVICE_PAYMENT_TIMING_CHANGED: { label: "Đổi kiểu thu tiền dịch vụ", variant: "warning" },
+    SERVICE_VARIANT_CREATED: { label: "Thêm loại dịch vụ", variant: "success" },
+    SERVICE_VARIANT_UPDATED: { label: "Sửa loại dịch vụ", variant: "warning" },
+    SERVICE_VARIANT_ACTIVATED: { label: "Kích hoạt loại dịch vụ", variant: "success" },
+    SERVICE_VARIANT_DEACTIVATED: { label: "Ngưng hoạt động loại dịch vụ", variant: "danger" },
 };
 
 export const AUDIT_ACTION_OPTIONS = Object.entries(AUDIT_ACTION_LABELS)
@@ -71,6 +80,7 @@ export const AUDIT_ENTITY_OPTIONS = [
     { value: "CashSession", label: "Ca thu ngân" },
     { value: "DailyReconciliation", label: "Đối soát ngày" },
     { value: "SystemConfiguration", label: "Cấu hình hệ thống" },
+    { value: "Service", label: "Dịch vụ" },
 ];
 
 export const auditEntityLabel = (entityType) => AUDIT_ENTITY_OPTIONS.find((option) => option.value === entityType)?.label ?? entityType ?? "—";
@@ -122,6 +132,22 @@ export const AUDIT_FIELD_LABELS = {
     Content: "Nội dung",
     OriginalContent: "Nội dung ban đầu",
     AddendumType: "Loại bổ sung",
+    ServiceCode: "Mã dịch vụ",
+    ServiceName: "Tên dịch vụ",
+    VariantCode: "Mã loại dịch vụ",
+    VariantName: "Tên loại dịch vụ",
+    ReferencePrice: "Giá tham khảo",
+    Unit: "Đơn vị tính",
+    EstimatedMinutes: "Thời gian (phút)",
+    RecallIntervalMonths: "Chu kỳ tái khám (tháng)",
+    RequiredRoomType: "Loại phòng",
+    ImagingModality: "Máy chụp",
+    ImagingAreaMode: "Cách chọn vùng chụp",
+    ImagingDefaultArea: "Vùng chụp mặc định",
+    ImagingAreaOptions: "Các vùng chụp",
+    DisplayOrder: "Thứ tự hiển thị",
+    IsActive: "Đang hoạt động",
+    UpcomingAppointmentCount: "Lịch hẹn sắp tới bị ảnh hưởng",
 };
 
 export const auditFieldLabel = (field) => AUDIT_FIELD_LABELS[field] ?? field;

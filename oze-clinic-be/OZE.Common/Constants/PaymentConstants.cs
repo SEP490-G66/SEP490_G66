@@ -31,16 +31,6 @@ namespace OZE.Common.Constants
             QrTransfer
         };
 
-        // Must match CK_Payments_Purpose: Deposit | Regular
-        public const string PurposeDeposit = "Deposit";
-        public const string PurposeRegular = "Regular";
-
-        public static readonly string[] Purposes =
-        {
-            PurposeDeposit,
-            PurposeRegular
-        };
-
         // Must match CK_RefundAdjustments_Type
         public static class RefundRequestType
         {

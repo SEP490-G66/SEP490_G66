@@ -19,17 +19,23 @@ namespace OZE.Application.Services
         private readonly IMapper _mapper;
         private readonly ILogger<ClinicServiceService> _logger;
         private readonly IDistributedCache? _cache;
+        private readonly IAuditLogService? _auditLog;
+        private readonly INotificationService? _notifications;
 
         public ClinicServiceService(
             IServiceRepository serviceRepository,
             IMapper mapper,
             ILogger<ClinicServiceService> logger,
-            IDistributedCache? cache = null)
+            IDistributedCache? cache = null,
+            IAuditLogService? auditLog = null,
+            INotificationService? notifications = null)
         {
             _serviceRepository = serviceRepository;
             _mapper = mapper;
             _logger = logger;
             _cache = cache;
+            _auditLog = auditLog;
+            _notifications = notifications;
         }
 
         public async Task<ApiResponse<PagedResult<ServiceDto>>> GetServicesAsync(
@@ -143,12 +149,6 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
             }
 
-            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
-            if (deposit.Error != null)
-            {
-                return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
-            }
-
             var imaging = NormalizeImaging(normalizedRoomType, request.ImagingModality, request.ImagingAreaMode, request.ImagingDefaultArea, request.ImagingAreaOptions);
             if (imaging.Error != null)
             {
@@ -178,9 +178,6 @@ namespace OZE.Application.Services
             service.ImagingAreaMode = imaging.AreaMode;
             service.ImagingDefaultArea = imaging.DefaultArea;
             service.ImagingAreaOptions = imaging.AreaOptions;
-            service.DepositPolicy = deposit.Policy;
-            service.DepositPercent = deposit.Percent;
-            service.DepositPurpose = deposit.Purpose;
             service.CreatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.AddAsync(service, cancellationToken);
@@ -189,6 +186,7 @@ namespace OZE.Application.Services
             InvalidateActiveServicesCache();
 
             _logger.LogInformation("New clinic service created: {ServiceName} (Code: {ServiceCode})", service.ServiceName, service.ServiceCode);
+            await AuditAsync(AuditConstants.ServiceCreated, service.Id.ToString(), null, ServiceSnapshot(service));
 
             var dto = _mapper.Map<ServiceDto>(service);
             return ApiResponse<ServiceDto>.SuccessResult(dto, "Service created successfully");
@@ -220,12 +218,6 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
             }
 
-            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
-            if (deposit.Error != null)
-            {
-                return ApiResponse<ServiceDto>.FailureResult(deposit.Error);
-            }
-
             var imaging = NormalizeImaging(normalizedRoomType, request.ImagingModality, request.ImagingAreaMode, request.ImagingDefaultArea, request.ImagingAreaOptions);
             if (imaging.Error != null)
             {
@@ -246,6 +238,9 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNameExist);
             }
 
+            var before = ServiceSnapshot(service);
+            var wasActive = service.IsActive;
+
             service.ServiceCode = normalizedCode;
             service.ServiceName = request.ServiceName.Trim();
             service.Description = request.Description?.Trim();
@@ -257,15 +252,11 @@ namespace OZE.Application.Services
             service.ImagingAreaMode = imaging.AreaMode;
             service.ImagingDefaultArea = imaging.DefaultArea;
             service.ImagingAreaOptions = imaging.AreaOptions;
-            service.DepositPolicy = deposit.Policy;
-            service.DepositPercent = deposit.Percent;
-            service.DepositPurpose = deposit.Purpose;
+            // Turning it off no longer waits for booked appointments: the desk and the patients are told instead (below)
             var newIsActive = request.IsActive ?? service.IsActive;
-            if (service.IsActive && !newIsActive
-                && await _serviceRepository.HasOpenAppointmentsAsync(service.Id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken))
-            {
-                return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.HasOpenAppointments);
-            }
+            var upcoming = wasActive && !newIsActive
+                ? await _serviceRepository.GetUpcomingAppointmentsAsync(service.Id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken)
+                : new List<ServiceUpcomingAppointment>();
             service.IsActive = newIsActive;
             service.UpdatedAt = ClinicClock.UtcNow;
 
@@ -275,6 +266,16 @@ namespace OZE.Application.Services
             InvalidateActiveServicesCache();
 
             _logger.LogInformation("Clinic service {ServiceId} updated: {ServiceName} (Code: {ServiceCode})", id, service.ServiceName, service.ServiceCode);
+            await AuditAsync(AuditConstants.ServiceUpdated, service.Id.ToString(), before, ServiceSnapshot(service));
+            if (wasActive != service.IsActive)
+            {
+                await AuditAsync(service.IsActive ? AuditConstants.ServiceActivated : AuditConstants.ServiceDeactivated, service.Id.ToString(),
+                    new { IsActive = wasActive }, new { IsActive = service.IsActive, UpcomingAppointmentCount = upcoming.Count });
+            }
+            if (!service.IsActive && wasActive)
+            {
+                await NotifyDeactivatedAsync(service, upcoming, cancellationToken);
+            }
 
             var dto = _mapper.Map<ServiceDto>(service);
             return ApiResponse<ServiceDto>.SuccessResult(dto, "Service updated successfully");
@@ -298,11 +299,11 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.SuccessResult(unchangedDto, $"Service {unchangedStatusText} successfully");
             }
 
-            // Turning it off while unfinished appointments still use it would leave them on a service nobody can book or see
-            if (!isActive && await _serviceRepository.HasOpenAppointmentsAsync(service.Id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken))
-            {
-                return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.HasOpenAppointments);
-            }
+            // Turning it off is allowed even when booked appointments use it (the manager was warned with their count);
+            // the appointments stay as they are and the desk and the patients are told so the desk can follow up
+            var upcoming = !isActive
+                ? await _serviceRepository.GetUpcomingAppointmentsAsync(service.Id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken)
+                : new List<ServiceUpcomingAppointment>();
 
             service.IsActive = isActive;
             service.UpdatedAt = ClinicClock.UtcNow;
@@ -322,10 +323,34 @@ namespace OZE.Application.Services
             InvalidateActiveServicesCache();
 
             _logger.LogInformation("Clinic service {ServiceId} ({ServiceName}) status toggled to {IsActive}.", id, service.ServiceName, isActive);
+            await AuditAsync(isActive ? AuditConstants.ServiceActivated : AuditConstants.ServiceDeactivated, service.Id.ToString(),
+                new { IsActive = !isActive }, new { IsActive = isActive, UpcomingAppointmentCount = upcoming.Count });
+            if (!isActive)
+            {
+                await NotifyDeactivatedAsync(service, upcoming, cancellationToken);
+            }
 
             var dto = _mapper.Map<ServiceDto>(service);
             var statusText = isActive ? "activated" : "deactivated";
             return ApiResponse<ServiceDto>.SuccessResult(dto, $"Service {statusText} successfully");
+        }
+
+        public async Task<ApiResponse<ServiceDeactivationImpactDto>> GetDeactivationImpactAsync(
+            int id,
+            CancellationToken cancellationToken = default)
+        {
+            var service = await _serviceRepository.GetByIdAsync(id, asNoTracking: true, cancellationToken);
+            if (service == null)
+            {
+                return ApiResponse<ServiceDeactivationImpactDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNotFound);
+            }
+
+            var upcoming = await _serviceRepository.GetUpcomingAppointmentsAsync(id, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
+            return ApiResponse<ServiceDeactivationImpactDto>.SuccessResult(new ServiceDeactivationImpactDto
+            {
+                ServiceId = id,
+                UpcomingAppointmentCount = upcoming.Count
+            });
         }
 
         public Task<ApiResponse<ServiceDto>> DeactivateServiceAsync(
@@ -401,12 +426,6 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(error);
             }
 
-            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
-            if (deposit.Error != null)
-            {
-                return ApiResponse<ServiceVariantDto>.FailureResult(deposit.Error);
-            }
-
             var normalizedCode = request.VariantCode.Trim().ToUpperInvariant();
             if (await _serviceRepository.VariantCodeExistsAsync(normalizedCode, null, cancellationToken))
             {
@@ -422,9 +441,6 @@ namespace OZE.Application.Services
                 ReferencePrice = request.ReferencePrice,
                 EstimatedMinutes = request.EstimatedMinutes,
                 DisplayOrder = request.DisplayOrder,
-                DepositPolicy = deposit.Policy,
-                DepositPercent = deposit.Percent,
-                DepositPurpose = deposit.Purpose,
                 IsActive = request.IsActive ?? true,
                 CreatedAt = ClinicClock.UtcNow
             };
@@ -433,6 +449,7 @@ namespace OZE.Application.Services
             await _serviceRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Variant {VariantCode} created for service {ServiceId}", variant.VariantCode, serviceId);
+            await AuditAsync(AuditConstants.ServiceVariantCreated, VariantEntityId(variant), null, VariantSnapshot(variant));
 
             return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), "Variant created successfully");
         }
@@ -455,12 +472,6 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(error);
             }
 
-            var deposit = NormalizeDeposit(request.DepositPolicy, request.DepositPercent, request.DepositPurpose);
-            if (deposit.Error != null)
-            {
-                return ApiResponse<ServiceVariantDto>.FailureResult(deposit.Error);
-            }
-
             var normalizedCode = request.VariantCode.Trim().ToUpperInvariant();
             if (await _serviceRepository.VariantCodeExistsAsync(normalizedCode, variantId, cancellationToken))
             {
@@ -474,6 +485,9 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceVariantMessage.HasOpenAppointments);
             }
 
+            var before = VariantSnapshot(variant);
+            var wasActive = variant.IsActive;
+
             // Booked appointments keep the price and duration they were booked with, so changing them here is safe
             variant.VariantCode = normalizedCode;
             variant.VariantName = request.VariantName.Trim();
@@ -481,15 +495,18 @@ namespace OZE.Application.Services
             variant.ReferencePrice = request.ReferencePrice;
             variant.EstimatedMinutes = request.EstimatedMinutes;
             variant.DisplayOrder = request.DisplayOrder;
-            variant.DepositPolicy = deposit.Policy;
-            variant.DepositPercent = deposit.Percent;
-            variant.DepositPurpose = deposit.Purpose;
             variant.IsActive = newIsActive;
             variant.UpdatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Variant {VariantId} of service {ServiceId} updated", variantId, serviceId);
+            await AuditAsync(AuditConstants.ServiceVariantUpdated, VariantEntityId(variant), before, VariantSnapshot(variant));
+            if (wasActive != variant.IsActive)
+            {
+                await AuditAsync(variant.IsActive ? AuditConstants.ServiceVariantActivated : AuditConstants.ServiceVariantDeactivated,
+                    VariantEntityId(variant), new { IsActive = wasActive }, new { IsActive = variant.IsActive });
+            }
 
             return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), "Variant updated successfully");
         }
@@ -523,6 +540,8 @@ namespace OZE.Application.Services
             await _serviceRepository.SaveChangesAsync(cancellationToken);
 
             _logger.LogInformation("Variant {VariantId} of service {ServiceId} status toggled to {IsActive}", variantId, serviceId, isActive);
+            await AuditAsync(isActive ? AuditConstants.ServiceVariantActivated : AuditConstants.ServiceVariantDeactivated,
+                VariantEntityId(variant), new { IsActive = !isActive }, new { IsActive = isActive });
 
             return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), $"Variant {statusText} successfully");
         }
@@ -603,33 +622,6 @@ namespace OZE.Application.Services
             return (null, normalizedModality, normalizedMode, area, joined);
         }
 
-        private static (string? Error, string Policy, decimal? Percent, string? Purpose) NormalizeDeposit(
-            string? policy, decimal? percent, string? purpose)
-        {
-            var normalized = string.IsNullOrWhiteSpace(policy) ? DepositPolicyConstants.None : policy.Trim().ToUpperInvariant();
-            if (!DepositPolicyConstants.All.Contains(normalized))
-            {
-                return (ErrorConstants.ServiceMessage.InvalidDepositPolicy, normalized, null, null);
-            }
-
-            if (normalized == DepositPolicyConstants.None)
-            {
-                return (null, normalized, null, null);
-            }
-
-            // Paid stage by stage: no percent, each session is paid in full before it is done
-            if (normalized == DepositPolicyConstants.Staged)
-            {
-                return (null, normalized, null, string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim());
-            }
-
-            if (percent is not > 0m || percent > 100m)
-            {
-                return (ErrorConstants.ServiceMessage.DepositPercentRequired, normalized, null, null);
-            }
-
-            return (null, normalized, Math.Round(percent.Value, 2), string.IsNullOrWhiteSpace(purpose) ? null : purpose.Trim());
-        }
 
         private static string? ValidateVariant(SaveServiceVariantRequest request)
         {
@@ -654,6 +646,64 @@ namespace OZE.Application.Services
         private void InvalidateActiveServicesCache()
         {
             _cache?.Remove(ActiveServicesCacheKey);
+        }
+
+        private Task AuditAsync(string action, string entityId, object? oldValues, object? newValues) =>
+            _auditLog == null
+                ? Task.CompletedTask
+                : _auditLog.LogAsync(action, AuditConstants.ServiceEntity, entityId, oldValues, newValues);
+
+        // Variants are logged under their service so the manager finds them with the "Dịch vụ" filter
+        private static string VariantEntityId(ServiceVariant variant) => $"{variant.ServiceId}/{variant.Id}";
+
+        private static object ServiceSnapshot(Service service) => new
+        {
+            service.ServiceCode,
+            service.ServiceName,
+            service.Description,
+            service.ReferencePrice,
+            service.EstimatedMinutes,
+            service.RecallIntervalMonths,
+            service.RequiredRoomType,
+            service.ImagingModality,
+            service.ImagingAreaMode,
+            service.ImagingDefaultArea,
+            service.ImagingAreaOptions,
+            service.IsActive
+        };
+
+        private static object VariantSnapshot(ServiceVariant variant) => new
+        {
+            variant.VariantCode,
+            variant.VariantName,
+            variant.Description,
+            variant.ReferencePrice,
+            variant.EstimatedMinutes,
+            variant.DisplayOrder,
+            variant.IsActive
+        };
+
+        // One notification to the desk with the count, one to each patient whose booked appointment uses the service.
+        // Nothing is sent when no appointment is affected. Notifications never fail the switch (NotificationService logs)
+        private async Task NotifyDeactivatedAsync(Service service, IReadOnlyCollection<ServiceUpcomingAppointment> upcoming, CancellationToken cancellationToken)
+        {
+            if (_notifications == null || upcoming.Count == 0) return;
+
+            var name = service.ServiceName?.Trim() ?? string.Empty;
+            await _notifications.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
+                new NotificationContent(NotificationConstants.Text.ServiceDeactivatedForDeskTitle,
+                    string.Format(NotificationConstants.Text.ServiceDeactivatedForDeskMessage, name, upcoming.Count)),
+                cancellationToken: cancellationToken);
+
+            foreach (var appointment in upcoming)
+            {
+                var time = appointment.TimeSlotStart.HasValue ? $"lúc {appointment.TimeSlotStart.Value.ToString("HH:mm")} " : string.Empty;
+                await _notifications.NotifyPatientAsync(appointment.PatientId,
+                    new NotificationContent(NotificationConstants.Text.ServiceDeactivatedForPatientTitle,
+                        string.Format(NotificationConstants.Text.ServiceDeactivatedForPatientMessage, name, time, appointment.AppointmentDate.ToString("dd/MM/yyyy")),
+                        NotificationConstants.Reference.Appointment, appointment.AppointmentId.ToString()),
+                    cancellationToken);
+            }
         }
     }
 }

@@ -14,15 +14,18 @@ import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import { loadPicture, releasePictures } from "@/services/imagingPictures";
 import {
     acceptDicomFile,
+    callImagingPatient,
     completeImagingRequest,
     getConsoleDevices,
     getImagingQueue,
     getImagingServiceList,
     inspectDicomFiles,
+    markImagingAbsent,
     receiveImagingRequests,
     uploadManualImages,
 } from "@/services/imagingTechnicianService";
-import { DICOM_ERRORS, DICOM_SEX, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
+import { DICOM_ERRORS, DICOM_SEX, IMAGING_QUEUE_STATUSES, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
+import { formatClock } from "@/utils/format";
 
 const REFRESH_MS = 20_000;
 const TABS = [
@@ -45,7 +48,7 @@ const SHOWN_STEP = {
 };
 
 // The queue API returns one row per request: group them by patient, oldest first. A patient with a received request
-// is being imaged.
+// is being imaged. queueStatus, skipCount and calledAt are the same on every row of the visit (imaging queue of the patient).
 const groupQueue = (rows) => {
     const groups = new Map();
     for (const row of rows) {
@@ -54,6 +57,10 @@ const groupQueue = (rows) => {
             groups.set(key, {
                 id: key,
                 patientId: row.patientId,
+                appointmentId: row.appointmentId,
+                queueStatus: row.queueStatus,
+                skipCount: row.skipCount ?? 0,
+                calledAt: row.calledAt,
                 patientName: row.patientName,
                 patientCode: row.patientCode,
                 dateOfBirth: row.dateOfBirth,
@@ -72,8 +79,11 @@ const groupQueue = (rows) => {
             status: group.orders.some((order) => order.receivedAt) ? IMAGING_REQUEST_STATUSES.IN_PROGRESS : IMAGING_REQUEST_STATUSES.PENDING,
             retake: group.orders.some((order) => order.isRetake),
         }))
-        // A retake the doctor asked for is taken first, then by the time the order was sent
-        .sort((a, b) => Number(b.retake) - Number(a.retake) || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""));
+        // A patient called and not there goes after the others; then a retake the doctor asked for, then by the time the order was sent
+        .sort(
+            (a, b) =>
+                a.skipCount - b.skipCount || Number(b.retake) - Number(a.retake) || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
+        );
 };
 
 const remaining = (order) => Math.max(0, order.requiredImageCount - order.images.length);
@@ -187,6 +197,21 @@ const ImagingCapturePage = () => {
         setRows((current) => current.map((row) => response.data.find((item) => item.id === row.id) ?? row));
         goStep(STEP.ENTER);
     };
+
+    // ---- Step 1: "Gọi vào chụp" / "Vắng mặt", like the doctor's exam queue; every order of the patient at once
+    const queueAction = async (action, done) => {
+        setBusy(true);
+        const response = await action(orders[0].id);
+        setBusy(false);
+        if (!response.success) {
+            toast.error(response.message || "Không thực hiện được.");
+        } else {
+            toast.success(done);
+        }
+        reload();
+    };
+    const callIn = () => queueAction(callImagingPatient, `Đã gọi ${patient.patientName} vào phòng chụp.`);
+    const markAbsent = () => queueAction(markImagingAbsent, `Đã chuyển ${patient.patientName} xuống cuối hàng chờ chụp.`);
 
     // ---- Step 3: choose .dcm files; the backend reads them and names the request of each one
     const choose = async (event) => {
@@ -363,15 +388,31 @@ const ImagingCapturePage = () => {
                                 ]
                                     .filter(Boolean)
                                     .join(" · ")}
+                                {order.retakeReason && <span className="block text-warning">Lý do chụp lại: {order.retakeReason}</span>}
                             </dd>
                         </div>
                     ))}
                 </dl>
+                {patient.queueStatus === IMAGING_QUEUE_STATUSES.CALLED && (
+                    <p className="text-body-sm text-ink">
+                        Đã gọi vào phòng chụp{patient.calledAt ? ` lúc ${formatClock(patient.calledAt)}` : ""}. Bệnh nhân không có mặt thì bấm Vắng mặt.
+                    </p>
+                )}
                 <label className="flex cursor-pointer items-center gap-2.5 text-body-sm text-ink">
                     <input type="checkbox" className="size-4" checked={verified} disabled={busy} onChange={(event) => setVerified(event.target.checked)} />
                     Đã tiếp nhận và xác minh danh tính bệnh nhân.
                 </label>
-                <div className="flex justify-end border-t border-border pt-4">
+                <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
+                    {patient.queueStatus === IMAGING_QUEUE_STATUSES.WAITING && (
+                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={callIn}>
+                            Gọi vào chụp
+                        </button>
+                    )}
+                    {patient.queueStatus === IMAGING_QUEUE_STATUSES.CALLED && (
+                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={markAbsent}>
+                            Vắng mặt
+                        </button>
+                    )}
                     <button type="button" className="btn btn-primary" disabled={busy || !verified} onClick={receive}>
                         {busy && <span className="btn-spinner" aria-hidden="true" />}
                         Tiếp nhận

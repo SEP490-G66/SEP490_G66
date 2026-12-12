@@ -104,10 +104,7 @@ namespace OZE.Controllers
             CancellationToken cancellationToken)
         {
             var appointment = await _appointmentService.CreateWalkInAsync(request, CurrentUserId, cancellationToken);
-            // Not in the queue yet while the exam fee waits at the desk
-            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, appointment.AwaitingPayment
-                ? "Walk-in registered. The patient joins the queue once the exam fee is paid"
-                : "Walk-in registered and added to the queue"));
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Walk-in registered and added to the queue"));
         }
 
         /// <summary>
@@ -282,10 +279,7 @@ namespace OZE.Controllers
             CancellationToken cancellationToken)
         {
             var result = await _appointmentService.CheckInAppointmentAsync(id, request, cancellationToken);
-            // Money first: still to pay, the patient is checked in once it is paid
-            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, result.AwaitingPayment
-                ? "Payment is due at the desk. The patient is checked in once it is paid"
-                : "Patient checked in successfully"));
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, "Patient checked in successfully"));
         }
 
         /// <summary>

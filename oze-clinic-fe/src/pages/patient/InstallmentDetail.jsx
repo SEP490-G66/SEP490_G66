@@ -79,7 +79,7 @@ const InstallmentDetail = () => {
             <PageHeader
                 title={item.name}
                 badge={<StatusBadge status={item.status} labels={PATIENT_DEBT_STATUS} />}
-                description={[PATIENT_DEBT_PAY_TYPE[item.type]?.label, "mỗi đợt thanh toán trước buổi điều trị tương ứng"].filter(Boolean).join(" · ")}
+                description={[PATIENT_DEBT_PAY_TYPE[item.type]?.label, "mỗi đợt thanh toán sau khi buổi điều trị tương ứng hoàn thành"].filter(Boolean).join(" · ")}
                 back={BACK}
             />
             <div className="flex flex-col gap-5">

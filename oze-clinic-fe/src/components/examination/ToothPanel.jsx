@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isPrimaryTooth, surfacesText, toothLabel } from "@/utils/examination";
 import RowActions from "./RowActions";
-import { ConditionField, NoteField, SurfacePicker } from "./ToothEntryFields";
+import { CONDITION_MAX_LENGTH, ConditionField, NoteField, SurfacePicker } from "./ToothEntryFields";
 
 const EMPTY_FORM = { condition: "", surfaces: [], note: "", replaced: false };
 
@@ -17,6 +17,10 @@ const ToothPanel = ({ tooth, entries = [], onAdd, onEdit, onRemove, onClose }) =
         event.preventDefault();
         if (!form.condition.trim()) {
             setError("Nhập tình trạng của răng.");
+            return;
+        }
+        if (form.condition.trim().length > CONDITION_MAX_LENGTH) {
+            setError(`Nhập tình trạng răng (tối đa ${CONDITION_MAX_LENGTH} ký tự).`);
             return;
         }
         onAdd({ tooth, condition: form.condition.trim(), surfaces: form.surfaces, note: form.note.trim(), ...(primary && { replaced: form.replaced }) });

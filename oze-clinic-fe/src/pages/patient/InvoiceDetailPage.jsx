@@ -13,7 +13,7 @@ import { ROUTES } from "@/utils/routes";
 
 const BACK = { to: ROUTES.PAYMENT_HISTORY, label: "Lịch sử thanh toán" };
 
-// "Chi tiết hoá đơn" (Figma 1243:4434). TODO(api): who created the invoice and the deposit deducted are not returned yet.
+// "Chi tiết hoá đơn" (Figma 1243:4434). TODO(api): who created the invoice is not returned yet.
 const InvoiceDetailPage = () => {
     const { invoiceId } = useParams();
     const { loading, error, value } = useAsync(() => getMyPaymentReceipts(), []);

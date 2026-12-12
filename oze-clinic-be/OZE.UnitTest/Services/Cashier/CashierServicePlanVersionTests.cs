@@ -24,7 +24,7 @@ namespace OZE.UnitTest.Services.Cashier
             var done = new TreatmentPlanStage { Id = 1, TreatmentPlanId = 10, StageNumber = 1, EstimatedCost = 1000000, StageStatus = TreatmentPlanConstants.StageStatus.Completed };
             var dropped = new TreatmentPlanStage { Id = 2, TreatmentPlanId = 10, StageNumber = 2, EstimatedCost = 500000, StageStatus = TreatmentPlanConstants.StageStatus.Cancelled };
             var moved = new TreatmentPlanStage { Id = 3, TreatmentPlanId = 11, StageNumber = 3, StageName = "Boc su", EstimatedCost = 2500000, StageStatus = TreatmentPlanConstants.StageStatus.Scheduled };
-            _newPlan = new TreatmentPlan { Id = 11, PaymentOption = CashierConstants.Option.Periods };
+            _newPlan = new TreatmentPlan { Id = 11 };
             _newPlan.Stages.Add(moved);
             _invoice = new Invoice { Id = 70, TreatmentPlanId = 11, PaymentStatus = InvoiceConstants.Unpaid };
             _invoice.Items.Add(new InvoiceItem { TreatmentPlanStageId = 1, TreatmentPlanStage = done, Amount = 1000000, SortOrder = 0 });

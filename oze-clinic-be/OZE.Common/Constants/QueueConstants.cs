@@ -15,9 +15,7 @@ namespace OZE.Common.Constants
         public const string Skipped = "SKIPPED";
         public const string Cancelled = "CANCELLED";
 
-        // X-ray step of a patient in the examination queue (DoctorRoomPatientResponse.ImagingStage)
-        public const string ImagingStageWaiting = "WAITING";
-        public const string ImagingStageInProgress = "IN_PROGRESS";
+        // A patient of the examination queue back from the X-ray (DoctorRoomPatientResponse.ImagingStage)
         public const string ImagingStageDone = "DONE";
 
         // Still on the board: waiting, called or being served

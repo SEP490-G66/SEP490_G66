@@ -82,16 +82,6 @@ namespace OZE.Persistence.Repositories
             return ids.ToHashSet();
         }
 
-        public async Task<HashSet<long>> GetAppointmentsAwaitingImagingPaymentAsync(CancellationToken cancellationToken = default)
-        {
-            var ids = await _context.ImagingRequests
-                .AsNoTracking()
-                .Where(r => r.RequestStatus == CashierConstants.ImagingAwaitingPayment)
-                .Select(r => r.Examination.AppointmentId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            return ids.ToHashSet();
-        }
 
         public async Task<List<QueueEntry>> GetActiveEntriesAsync(string? queueType, int? roomId, int? assignedStaffId, CancellationToken cancellationToken = default)
         {
@@ -177,6 +167,16 @@ namespace OZE.Persistence.Repositories
                     .SetProperty(x => x.Status, QueueConstants.Waiting)
                     .SetProperty(x => x.CalledAt, (DateTimeOffset?)null)
                     .SetProperty(x => x.SkipCount, x => x.SkipCount + 1), cancellationToken);
+            return rows == 1;
+        }
+
+        public async Task<bool> TryMarkStartedAsync(long id, DateTimeOffset startedAt, CancellationToken cancellationToken = default)
+        {
+            var rows = await _context.QueueEntries
+                .Where(x => x.Id == id && (x.Status == QueueConstants.Waiting || x.Status == QueueConstants.Called))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Status, QueueConstants.InProgress)
+                    .SetProperty(x => x.StartedAt, startedAt), cancellationToken);
             return rows == 1;
         }
 
