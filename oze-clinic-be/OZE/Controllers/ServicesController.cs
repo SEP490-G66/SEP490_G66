@@ -159,6 +159,20 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Number of booked (pending / confirmed) appointments of today or later that use the service, shown as a
+        /// warning before it is turned off. Requires ClinicManager role.
+        /// </summary>
+        [HttpGet("{id:int}/deactivation-impact")]
+        [Authorize(Roles = RoleConstants.ClinicManagerRole)]
+        public async Task<ActionResult<ApiResponse<ServiceDeactivationImpactDto>>> GetDeactivationImpactAsync(
+            [FromRoute] int id,
+            CancellationToken cancellationToken)
+        {
+            var result = await _clinicService.GetDeactivationImpactAsync(id, cancellationToken);
+            return result.Success ? Ok(result) : NotFound(result);
+        }
+
+        /// <summary>
         /// Deactivates a clinic service (SDS Section 7.5). Requires ClinicManager role.
         /// </summary>
         [HttpPatch("{id:int}/deactivate")]

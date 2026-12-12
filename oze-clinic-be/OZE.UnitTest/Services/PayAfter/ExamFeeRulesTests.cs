@@ -3,7 +3,7 @@ using OZE.Application.Helpers;
 using OZE.Common.Constants;
 using OZE.Domain.Entities;
 
-namespace OZE.UnitTest.Services.Prepayment
+namespace OZE.UnitTest.Services.PayAfter
 {
     // When the exam fee counts as paid (the patient then enters the doctor's queue)
     public class ExamFeeRulesTests

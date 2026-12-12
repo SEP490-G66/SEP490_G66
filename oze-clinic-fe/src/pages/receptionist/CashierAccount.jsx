@@ -62,8 +62,7 @@ const CashierAccount = () => {
                     <Stats>
                         <Stat label={TEXT.NOW_DUE} value={money(p.owed)} tone="primary" />
                         {p.pending > 0 && <Stat label={TEXT.PENDING_TOTAL} value={money(p.pending)} />}
-                        {p.depositLeft > 0 && <Stat label={TEXT.DEPOSIT_UNUSED} value={money(p.depositLeft)} />}
-                        {p.refundable > 0 && <Stat label={TEXT.DEPOSIT_REFUND} value={money(p.refundable)} />}
+                        {p.refundable > 0 && <Stat label={TEXT.PLAN_REFUND} value={money(p.refundable)} />}
                     </Stats>
                     {!p.plans.length && !owingVisits.length ? (
                         <p className="rounded-xl border border-border bg-canvas px-6 py-10 text-center text-body-sm text-muted">{TEXT.NO_PLANS}</p>

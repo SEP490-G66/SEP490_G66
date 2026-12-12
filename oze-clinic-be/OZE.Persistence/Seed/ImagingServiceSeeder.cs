@@ -61,7 +61,6 @@ namespace OZE.Persistence.Seed
                         ImagingAreaMode = row.AreaMode,
                         ImagingDefaultArea = row.DefaultArea,
                         ImagingAreaOptions = row.Options,
-                        DepositPolicy = DepositPolicyConstants.None,
                         IsActive = true,
                         CreatedAt = now
                     });

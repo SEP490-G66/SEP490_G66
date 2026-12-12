@@ -8,6 +8,9 @@ export const IMAGING_REQUEST_STATUSES = {
     CANCELLED: "Cancelled",
 };
 
+// Where the patient is in the imaging queue (one state for all the orders of the visit)
+export const IMAGING_QUEUE_STATUSES = { WAITING: "WAITING", CALLED: "CALLED", IN_PROGRESS: "IN_PROGRESS" };
+
 export const IMAGING_REQUEST_STATUS_LABELS = {
     Pending: { label: "Chờ chụp", badge: "badge-neutral" },
     InProgress: { label: "Đang chụp", badge: "badge-info" },

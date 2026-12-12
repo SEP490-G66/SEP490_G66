@@ -512,7 +512,6 @@ namespace OZE.Application.Services
                         Amount = x.Amount,
                         PaymentMethod = x.PaymentMethod,
                         PaymentStatus = x.PaymentStatus,
-                        Purpose = x.Purpose,
                         TransactionReference = x.TransactionReference,
                         ReceiptCode = x.ReceiptCode,
                         CreatedAt = x.CreatedAt,

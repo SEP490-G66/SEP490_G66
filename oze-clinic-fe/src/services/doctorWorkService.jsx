@@ -57,10 +57,7 @@ const toQueueRow = (item) => ({
     appointmentTime: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
     checkInAt: item.checkInAt ? formatClock(item.checkInAt) : "",
     status: item.status,
-    atImaging: item.atImaging,
-    payingForImaging: Boolean(item.payingForImaging),
     imagingStage: item.imagingStage ?? null,
-    imagingRetake: Boolean(item.atImaging && item.isImagingRetake),
     services: item.services?.map((service) => service.name).filter(Boolean).join(", ") || item.reason || "",
     reason: item.reason || item.services?.map((service) => service.name).join(", ") || "",
 });
@@ -94,11 +91,11 @@ export const getDoctorDashboard = async () => {
     });
 };
 
-// Calls the first patient in line who is not away for an X-ray, as the "Khám bệnh" page does.
+// Calls the first patient in line, as the "Khám bệnh" page does (a patient at imaging is not in the queue).
 export const callNextPatient = async () => {
     const workspace = await getExamWorkspace();
     if (!workspace.success) return workspace;
-    const next = workspace.data.queue.find((item) => item.status === QUEUE_STATUS.WAITING && !item.atImaging);
-    if (!next) return failure("Không còn bệnh nhân nào chờ gọi (có thể đang đi chụp X-quang).");
+    const next = workspace.data.queue.find((item) => item.status === QUEUE_STATUS.WAITING);
+    if (!next) return failure("Không còn bệnh nhân nào chờ gọi.");
     return callPatient(next.id);
 };

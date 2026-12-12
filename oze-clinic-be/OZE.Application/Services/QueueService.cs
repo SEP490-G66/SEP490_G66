@@ -149,6 +149,10 @@ namespace OZE.Application.Services
             var entries = await _queueRepository.GetActiveEntriesAsync(queueType, roomId, assignedStaffId, cancellationToken);
             entries = await OrderForCallingAsync(entries, queueType, cancellationToken);
             var atImaging = await GetAppointmentsAtImagingAsync(queueType, cancellationToken);
+            if (assignedStaffId != null)
+            {
+                EnsureDoctorIsFree(entries, atImaging);
+            }
             // A doctor off duty (shift not started, or ended) is only handed patients already examined (back from the X-ray).
             // A patient still in the imaging room is waiting for the result, not for the doctor, so the next one is called instead
             foreach (var next in entries.Where(x => x.Status == QueueConstants.Waiting
@@ -205,6 +209,18 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(DateOnly.FromDateTime(ClinicClock.ToClinicTime(entry!.CreatedAt)) == DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.QueueMessage.NotInTodayQueue);
             ConditionGuard.Ensure(entry.Status == QueueConstants.Waiting, ErrorConstants.QueueMessage.OnlyWaitingCanBeCalled);
 
+            if (entry.QueueType == QueueConstants.ExaminationType)
+            {
+                // A patient at imaging (or paying for it) is only in the imaging queue until the result is sent
+                var atImaging = await GetAppointmentsAtImagingAsync(entry.QueueType, cancellationToken);
+                ConditionGuard.ThrowIf(atImaging.Contains(entry.AppointmentId), ErrorConstants.QueueMessage.PatientAtImaging);
+                if (doctorUserId != null)
+                {
+                    var own = await _queueRepository.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, entry.AssignedStaffId, cancellationToken);
+                    EnsureDoctorIsFree(own ?? new List<QueueEntry>(), atImaging);
+                }
+            }
+
             var targetRoomId = roomId ?? entry.RoomId;
             await EnsureRoomHasFreeSlotAsync(targetRoomId, cancellationToken);
 
@@ -225,6 +241,96 @@ namespace OZE.Application.Services
             var response = MapToResponse(entry, includePatientDetails: true);
             await NotifyCalledAsync(entry, response, cancellationToken);
             return response;
+        }
+
+        // A doctor sees one patient at a time: the next one is called only after the current one was marked absent or the
+        // visit was finished. A patient sent to the X-ray is waiting again and does not keep the doctor busy.
+        private static void EnsureDoctorIsFree(IEnumerable<QueueEntry> doctorEntries, HashSet<long> atImaging)
+        {
+            ConditionGuard.ThrowIf(doctorEntries.Any(x => (x.Status == QueueConstants.Called || x.Status == QueueConstants.InProgress)
+                    && !atImaging.Contains(x.AppointmentId)),
+                ErrorConstants.QueueMessage.DoctorAlreadyHasPatient);
+        }
+
+        public async Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default)
+        {
+            var entries = await GetOpenEntriesOfAppointmentAsync(appointmentId, queueType, cancellationToken);
+            // Already called or in the room: calling again would only repeat the notification
+            ConditionGuard.Ensure(entries.All(x => x.Status == QueueConstants.Waiting), ErrorConstants.QueueMessage.OnlyWaitingCanBeCalled);
+
+            var calledAt = ClinicClock.UtcNow;
+            var called = new List<QueueEntry>();
+            foreach (var entry in entries)
+            {
+                // Checked again in the update itself: another technician may have called the patient a moment ago
+                if (await _queueRepository.TryMarkCalledAsync(entry.Id, null, calledAt, cancellationToken))
+                {
+                    entry.Status = QueueConstants.Called;
+                    entry.CalledAt = calledAt;
+                    called.Add(entry);
+                }
+            }
+
+            ConditionGuard.Ensure(called.Count > 0, ErrorConstants.QueueMessage.OnlyWaitingCanBeCalled);
+            _logger.LogInformation("Called appointment {AppointmentId} in the {QueueType} queue ({Count} entries)", appointmentId, queueType, called.Count);
+
+            var patientId = called[0].Appointment?.PatientId;
+            if (_notifications != null && patientId != null)
+            {
+                await NotifyPatientOfEntryAsync(called[0], patientId.Value, NotificationConstants.Text.YourTurnTitle,
+                    NotificationConstants.Text.YourTurnImagingMessage, cancellationToken);
+            }
+
+            return called;
+        }
+
+        public async Task<List<QueueEntry>> SkipAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default)
+        {
+            var entries = await GetOpenEntriesOfAppointmentAsync(appointmentId, queueType, cancellationToken);
+            var skipped = new List<QueueEntry>();
+            foreach (var entry in entries.Where(x => x.Status == QueueConstants.Called))
+            {
+                // Checked again in the update itself: the patient may have been received at this very moment
+                if (await _queueRepository.TryMoveBackAsync(entry.Id, cancellationToken))
+                {
+                    entry.Status = QueueConstants.Waiting;
+                    entry.CalledAt = null;
+                    entry.SkipCount++;
+                    skipped.Add(entry);
+                }
+            }
+
+            ConditionGuard.Ensure(skipped.Count > 0, ErrorConstants.QueueMessage.OnlyCalledCanBeSkipped);
+            _logger.LogInformation("Appointment {AppointmentId} was called in the {QueueType} queue and not there", appointmentId, queueType);
+
+            var patientId = skipped[0].Appointment?.PatientId;
+            if (_notifications != null && patientId != null)
+            {
+                await NotifyPatientOfEntryAsync(skipped[0], patientId.Value, NotificationConstants.Text.MissedTurnTitle,
+                    NotificationConstants.Text.MissedImagingTurnMessage, cancellationToken);
+            }
+
+            return skipped;
+        }
+
+        public async Task StartAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default)
+        {
+            var entries = await _queueRepository.GetActiveEntriesAsync(queueType, null, null, cancellationToken);
+            var startedAt = ClinicClock.UtcNow;
+            foreach (var entry in entries.Where(x => x.AppointmentId == appointmentId && x.Status != QueueConstants.InProgress))
+            {
+                await _queueRepository.TryMarkStartedAsync(entry.Id, startedAt, cancellationToken);
+            }
+        }
+
+        // Open entries of one visit in a queue today; the imaging queue holds one per order
+        private async Task<List<QueueEntry>> GetOpenEntriesOfAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken)
+        {
+            var entries = (await _queueRepository.GetActiveEntriesAsync(queueType, null, null, cancellationToken) ?? new List<QueueEntry>())
+                .Where(x => x.AppointmentId == appointmentId)
+                .ToList();
+            ConditionGuard.Ensure<NotFoundException>(entries.Count > 0, ErrorConstants.QueueMessage.NotInImagingQueue);
+            return entries;
         }
 
         // The patient learns at once that it is their turn; a failed notification never undoes the call
@@ -280,8 +386,6 @@ namespace OZE.Application.Services
 
             var imaging = await _queueRepository.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, cancellationToken);
             var away = (imaging ?? new List<QueueEntry>()).Select(x => x.AppointmentId).ToHashSet();
-            // Paying for the X-ray at the desk: not back in the doctor's room either
-            away.UnionWith(await _queueRepository.GetAppointmentsAwaitingImagingPaymentAsync(cancellationToken) ?? new HashSet<long>());
             return away;
         }
 

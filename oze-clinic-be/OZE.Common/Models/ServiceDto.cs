@@ -15,9 +15,6 @@ namespace OZE.Common.Models
         public string? ImagingAreaMode { get; set; }
         public string? ImagingDefaultArea { get; set; }
         public string? ImagingAreaOptions { get; set; }
-        public string DepositPolicy { get; set; } = "NONE";
-        public decimal? DepositPercent { get; set; }
-        public string? DepositPurpose { get; set; }
         public bool IsActive { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

@@ -70,6 +70,22 @@ namespace OZE.UnitTest.Services.MedicalRecords
             visit.NextAppointmentText.Should().Be("Tái khám ngày 24/11/2026 · chưa xác nhận");
         }
 
+        // UTCID06 (N): each visit of the record lists its addenda (author, time, content), oldest first
+        [Fact]
+        public async Task GetPatientRecordAsync_ShouldListAddendaOfEachVisit()
+        {
+            var exam = Exam(200);
+            exam.Addenda.Add(new ClinicalRecordAddendum { Id = 1, AddendumType = "Addition", Content = "Bo sung", CreatedByDoctorId = 5, CreatedAt = new DateTimeOffset(2026, 11, 11, 8, 0, 0, TimeSpan.Zero), CreatedByDoctor = new StaffProfile { Id = 5, FullName = "BS. Nguyen Van A" } });
+            _repo.Setup(r => r.GetExaminationsAsync(PatientId)).ReturnsAsync(new List<Examination> { exam });
+
+            var result = await _service.GetPatientRecordAsync(DoctorUserId, PatientId);
+
+            var addendum = result.Examinations.Single().Addenda.Single();
+            addendum.Content.Should().Be("Bo sung");
+            addendum.CreatedByDoctorName.Should().Be("BS. Nguyen Van A");
+            addendum.CreatedAt.Should().Be(new DateTimeOffset(2026, 11, 11, 8, 0, 0, TimeSpan.Zero));
+        }
+
         // UTCID02 (B): a new patient with no visit
         [Fact]
         public async Task GetPatientRecordAsync_ShouldReturnEmptyHistory_WhenNoVisit()
@@ -114,7 +130,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
     [Trait("Tab", "OZ-MR-02")]
     public class GetExamDetailTests : MedicalRecordTestBase
     {
-        // UTCID01 (N): the detail lists the primary diagnosis first, medications in order, and hides rejected images
+        // UTCID01 (N): the detail lists the primary diagnosis first, medications in order, and shows only the reviewed images
         [Fact]
         public async Task GetExaminationDetailAsync_ShouldReturnDetail()
         {
@@ -126,8 +142,9 @@ namespace OZE.UnitTest.Services.MedicalRecords
             prescription.Items.Add(new PrescriptionItem { Id = 1, MedicationName = "Amoxicillin", SortOrder = 1 });
             exam.Prescriptions.Add(prescription);
             var imaging = new ImagingRequest { ImagingType = "Panorama", TargetArea = "Full arch" };
-            imaging.Results.Add(new ImagingResult { Id = 1, FileName = "ok.jpg", ReviewStatus = "Approved", CreatedAt = DateTimeOffset.UtcNow });
+            imaging.Results.Add(new ImagingResult { Id = 1, FileName = "ok.jpg", ReviewStatus = MedicalRecordConstants.ReviewedImageStatus, CreatedAt = DateTimeOffset.UtcNow });
             imaging.Results.Add(new ImagingResult { Id = 2, FileName = "blur.jpg", ReviewStatus = MedicalRecordConstants.RejectedImageStatus, CreatedAt = DateTimeOffset.UtcNow });
+            imaging.Results.Add(new ImagingResult { Id = 3, FileName = "new.jpg", ReviewStatus = MedicalRecordConstants.PendingImageStatus, CreatedAt = DateTimeOffset.UtcNow });
             exam.ImagingRequests.Add(imaging);
             _repo.Setup(r => r.GetExaminationDetailAsync(200)).ReturnsAsync(exam);
 
@@ -135,7 +152,39 @@ namespace OZE.UnitTest.Services.MedicalRecords
 
             result.Diagnoses.Select(x => x.DiagnosisName).Should().Equal("Sau rang", "Viem nuou");
             result.Prescriptions.Single().Items.Select(x => x.MedicationName).Should().Equal("Amoxicillin", "Paracetamol");
-            result.Images.Should().ContainSingle(x => x.FileName == "ok.jpg");
+            result.Images.Should().ContainSingle().Which.FileName.Should().Be("ok.jpg");
+        }
+
+        // UTCID05 (N): the detail shows the services, the sessions done in the visit with their procedures, and the addenda
+        [Fact]
+        public async Task GetExaminationDetailAsync_ShouldReturnSessionsAndAddenda()
+        {
+            var exam = Exam(200);
+            exam.AppointmentId = 70;
+            exam.Appointment.ServiceItems.Add(new AppointmentServiceItem { Id = 1, Service = new Service { ServiceName = "Tram rang" }, Variant = new ServiceVariant { VariantName = "Composite" } });
+            exam.Diagnoses.Add(new ClinicalDiagnosis { Id = 1, DiagnosisName = "Sau rang", Teeth = "16,17", IsPrimary = true });
+            exam.Addenda.Add(new ClinicalRecordAddendum { Id = 2, AddendumType = "Addition", Content = "Sau", CreatedAt = new DateTimeOffset(2026, 11, 12, 8, 0, 0, TimeSpan.Zero), CreatedByDoctor = new StaffProfile { FullName = "BS. A" } });
+            exam.Addenda.Add(new ClinicalRecordAddendum { Id = 1, AddendumType = "Addition", Content = "Truoc", CreatedAt = new DateTimeOffset(2026, 11, 11, 8, 0, 0, TimeSpan.Zero), CreatedByDoctor = new StaffProfile { FullName = "BS. A" } });
+            var stage = new TreatmentPlanStage
+            {
+                Id = 9, TreatmentPlanId = 4, StageNumber = 1, StageName = "Tram", StageStatus = TreatmentPlanConstants.StageStatus.Completed,
+                Result = "On dinh", TreatmentPlan = new TreatmentPlan { Id = 4, PlanName = "Tram rang" }
+            };
+            stage.Procedures.Add(new TreatmentStageProcedure { Id = 2, Name = "Tram composite", Unit = "Răng", Quantity = 2, SortOrder = 2 });
+            stage.Procedures.Add(new TreatmentStageProcedure { Id = 1, Name = "Gay te", Unit = "Lần", Quantity = 1, SortOrder = 1 });
+            _repo.Setup(r => r.GetExaminationDetailAsync(200)).ReturnsAsync(exam);
+            _repo.Setup(r => r.GetSessionsOfVisitAsync(70)).ReturnsAsync(new List<TreatmentPlanStage> { stage });
+
+            var result = await _service.GetExaminationDetailAsync(DoctorUserId, 200);
+
+            result.Services.Should().Equal("Tram rang · Composite");
+            result.Diagnoses.Single().Teeth.Should().Equal("16", "17");
+            var session = result.Sessions.Single();
+            session.PlanName.Should().Be("Tram rang");
+            session.Procedures.Select(x => x.Name).Should().Equal("Gay te", "Tram composite");
+            session.Result.Should().Be("On dinh");
+            result.Addenda.Select(x => x.Content).Should().Equal("Truoc", "Sau");
+            result.Addenda.First().CreatedByDoctorName.Should().Be("BS. A");
         }
 
         // UTCID02 (B): an examination with nothing recorded yet

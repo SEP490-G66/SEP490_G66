@@ -17,7 +17,7 @@ namespace OZE.Persistence.Seed
 
         private record PatientRow(int Key, string Name, string Phone, string Gender);
         private record StageRow(string Name, int Day, decimal Plan, decimal Extra, bool Finished);
-        private record PlanRow(int Key, int Patient, string Name, string? Option, StageRow[] Stages);
+        private record PlanRow(int Key, int Patient, string Name, StageRow[] Stages);
         private record ServiceRow(string Code, string Name, decimal Price);
         private record VisitRow(int Key, int Patient, int Day, string Time, ServiceRow[] Services);
         private record LineRow(string Kind, int? Plan = null, int? Stage = null, int? Visit = null, decimal Amount = 0);
@@ -39,53 +39,53 @@ namespace OZE.Persistence.Seed
         // Stage keys are the period ids of the FE mock (1..18), in order
         private static readonly PlanRow[] Plans =
         {
-            // Theo đợt, buổi hôm nay đã xong, chưa thu
-            new(101, 1, "Cấy ghép Implant răng 36", CashierConstants.Option.Periods, new[]
+            // Buổi hôm nay đã xong, chưa thu
+            new(101, 1, "Cấy ghép Implant răng 36", new[]
             {
                 new StageRow("Cắm trụ Implant", 0, 4000000, 0, true),
                 new StageRow("Gắn abutment", 14, 14000000, 0, false),
                 new StageRow("Lắp mão sứ", 75, 6000000, 0, false),
             }),
-            // Đặt cọc, nộp thiếu cọc, đợt 1 có phát sinh, đợt 2 xong hôm nay
-            new(102, 2, "Niềng răng mắc cài kim loại", CashierConstants.Option.Deposit, new[]
+            // Đã thu một khoản theo kế hoạch, đợt 1 có phát sinh, đợt 2 xong hôm nay
+            new(102, 2, "Niềng răng mắc cài kim loại", new[]
             {
                 new StageRow("Gắn mắc cài", -5, 6000000, 500000, true),
                 new StageRow("Siết dây lần 1", 0, 8000000, 0, true),
                 new StageRow("Siết dây lần 2", 40, 16000000, 0, false),
             }),
-            // Chưa chọn phương án, buổi đầu đã xong
-            new(103, 3, "Bọc răng sứ 11, 21", null, new[]
+            // Buổi đầu đã xong
+            new(103, 3, "Bọc răng sứ 11, 21", new[]
             {
                 new StageRow("Mài răng, lấy dấu", 0, 5000000, 0, true),
                 new StageRow("Gắn răng sứ", 10, 7000000, 0, false),
             }),
-            // Toàn bộ, đã thu một phần, đợt 1 có phát sinh
-            new(104, 4, "Điều trị tủy và phục hình răng 46", CashierConstants.Option.Full, new[]
+            // Đã thu một phần theo kế hoạch, đợt 1 có phát sinh
+            new(104, 4, "Điều trị tủy và phục hình răng 46", new[]
             {
                 new StageRow("Điều trị tủy", -3, 4000000, 600000, true),
                 new StageRow("Bọc mão sứ", 7, 4000000, 0, false),
             }),
-            // Đặt cọc đủ, cọc trừ hết vào phát sinh của đợt 1
-            new(106, 6, "Phục hình hàm tháo lắp", CashierConstants.Option.Deposit, new[]
+            // Khoản thu theo kế hoạch trừ hết vào phát sinh của đợt 1
+            new(106, 6, "Phục hình hàm tháo lắp", new[]
             {
                 new StageRow("Lấy dấu hàm", -10, 1000000, 3000000, true),
                 new StageRow("Thử hàm", 0, 2000000, 0, true),
                 new StageRow("Giao hàm", 20, 7000000, 0, false),
             }),
-            // Theo đợt, đợt 2 đang chờ xác nhận chuyển khoản
-            new(107, 7, "Trám và điều trị nha chu", CashierConstants.Option.Periods, new[]
+            // Đợt 2 đang chờ xác nhận chuyển khoản
+            new(107, 7, "Trám và điều trị nha chu", new[]
             {
                 new StageRow("Cạo vôi, xử lý túi nha chu", -20, 3000000, 0, true),
                 new StageRow("Trám răng", -1, 3000000, 0, true),
             }),
-            // Đặt cọc, các đợt đã trả bằng tiền, cọc thừa cần hoàn
-            new(108, 8, "Tẩy trắng và trám thẩm mỹ", CashierConstants.Option.Deposit, new[]
+            // Các đợt đã trả, khoản thu theo kế hoạch còn thừa cần hoàn
+            new(108, 8, "Tẩy trắng và trám thẩm mỹ", new[]
             {
                 new StageRow("Tẩy trắng", -30, 2000000, 0, true),
                 new StageRow("Trám thẩm mỹ", -2, 3000000, 0, true),
             }),
             // Đã thanh toán hết
-            new(109, 9, "Nhổ răng khôn 38", CashierConstants.Option.Periods, new[]
+            new(109, 9, "Nhổ răng khôn 38", new[]
             {
                 new StageRow("Nhổ răng khôn", -6, 2000000, 0, true),
             }),
@@ -101,14 +101,14 @@ namespace OZE.Persistence.Seed
 
         private static readonly ReceiptRow[] Receipts =
         {
-            new(301, 2, -6, "10:15", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Deposit, Plan: 102, Amount: 5000000) }),
-            new(302, 4, -12, "09:05", PaymentConstants.BankTransfer, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Full, Plan: 104, Amount: 5000000) }),
+            new(301, 2, -6, "10:15", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Plan, Plan: 102, Amount: 5000000) }),
+            new(302, 4, -12, "09:05", PaymentConstants.BankTransfer, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Plan, Plan: 104, Amount: 5000000) }),
             new(303, 5, -2, "14:40", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.VisitService, Visit: 202, Amount: 300000) }),
-            new(304, 6, -12, "08:30", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Deposit, Plan: 106, Amount: 3000000) }),
+            new(304, 6, -12, "08:30", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Plan, Plan: 106, Amount: 3000000) }),
             new(305, 7, -20, "16:00", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Period, Plan: 107, Stage: 1, Amount: 3000000) }),
             new(306, 7, -1, "11:20", PaymentConstants.BankTransfer, PaymentConstants.Pending, new[] { new LineRow(CashierConstants.LineKind.Period, Plan: 107, Stage: 2, Amount: 3000000) }),
             new(307, 8, -30, "15:00", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Period, Plan: 108, Stage: 1, Amount: 2000000) }),
-            new(308, 8, -25, "09:40", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Deposit, Plan: 108, Amount: 1500000) }),
+            new(308, 8, -25, "09:40", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Plan, Plan: 108, Amount: 1500000) }),
             new(309, 8, -2, "10:00", PaymentConstants.QrTransfer, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Period, Plan: 108, Stage: 2, Amount: 3000000) }),
             new(310, 9, -6, "17:10", PaymentConstants.Cash, PaymentConstants.Confirmed, new[] { new LineRow(CashierConstants.LineKind.Period, Plan: 109, Stage: 1, Amount: 2000000) }),
         };
@@ -206,10 +206,6 @@ namespace OZE.Persistence.Seed
                     EstimatedTotalCost = row.Stages.Sum(s => s.Plan),
                     Status = allDone ? TreatmentPlanConstants.Completed : TreatmentPlanConstants.InProgress,
                     ApprovedAt = At(first.Day, "08:50"),
-                    PaymentOption = row.Option,
-                    DepositRate = row.Option == CashierConstants.Option.Deposit ? CashierConstants.DefaultDepositRatePercent : null,
-                    PaymentOptionChosenAt = row.Option == null ? null : At(first.Day, "09:00"),
-                    PaymentOptionChosenByUserId = row.Option == null ? null : cashier.UserId,
                     CreatedAt = At(first.Day, "08:45")
                 };
 
@@ -237,9 +233,8 @@ namespace OZE.Persistence.Seed
                 }
                 db.TreatmentPlans.Add(plan);
 
-                // A plan with a payment option has its invoice, one line per session (as CashierService makes it)
+                // Each plan has its invoice, one line per session (as CashierService makes it)
                 Invoice? invoice = null;
-                if (row.Option != null)
                 {
                     invoice = new Invoice
                     {
@@ -328,7 +323,6 @@ namespace OZE.Persistence.Seed
                         Amount = line.Amount,
                         PaymentMethod = row.Method,
                         PaymentStatus = row.Status,
-                        Purpose = line.Kind == CashierConstants.LineKind.Deposit ? PaymentConstants.PurposeDeposit : PaymentConstants.PurposeRegular,
                         TreatmentPlanStage = line.Stage is int stage ? plans[line.Plan!.Value].Stages[stage - 1] : null,
                         ReceiptCode = code,
                         TransactionReference = index == 0 && row.Method != PaymentConstants.Cash ? $"DEMO-FT{row.Key}0000" : null,

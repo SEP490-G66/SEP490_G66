@@ -11,6 +11,8 @@ namespace OZE.Common.Models
         public string FilePath { get; set; } = string.Empty;
         public string ReviewStatus { get; set; } = string.Empty;
         public string? DoctorNotes { get; set; }
+        // The doctor who read the image
+        public string? ReviewedByDoctorName { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
     }
 }

@@ -411,11 +411,10 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         private static CreateTreatmentPlanStageRequest Stage(int serviceId, decimal? cost = null, DateOnly? date = null) => new()
         {
             ServiceId = serviceId,
-            EstimatedCost = cost,
             ScheduledDate = date
         };
 
-        // UTCID01 (N): a draft plan with two stages; a cost left out takes the price list, a content left out stays empty
+        // UTCID01 (N): a draft plan with two stages; the cost comes from the price list, a content left out stays empty
         [Fact]
         public async Task CreateAsync_ShouldCreateDraftPlan()
         {
@@ -424,7 +423,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.Status.Should().Be(TreatmentPlanConstants.Draft);
             result.PlanName.Should().Be("Dieu tri nha chu");
             result.TotalStages.Should().Be(2);
-            result.EstimatedTotalCost.Should().Be(750000);
+            result.EstimatedTotalCost.Should().Be(800000);
             result.Stages[0].StageName.Should().BeNull();
             result.Stages[0].EstimatedCost.Should().Be(300000);
         }
@@ -496,15 +495,6 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             var act = () => _service.CreateAsync(ExaminationId, Plan(Stage(6)), DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceInactive);
-        }
-
-        // UTCID09 (B): a negative estimated cost
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenCostNegative()
-        {
-            var act = () => _service.CreateAsync(ExaminationId, Plan(Stage(4, -1)), DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.InvalidEstimatedCost);
         }
 
         // UTCID10 (B): a later stage dated before the earlier one

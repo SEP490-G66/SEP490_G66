@@ -70,43 +70,52 @@ export const surfacesText = (surfaces) => (surfaces?.length ? surfaces.join(", "
 
 export const CHART_TYPE = { ADULT: "adult", CHILD: "child" };
 
-// ---------- Step 3: treatment plan ----------
+// ---------- Step 3: treatment plan ("Phương án điều trị") ----------
 // A planned service: { id, serviceId, name, status (PLAN_SERVICE_STATUS key), typeId (the service type chosen once for all
 // its sessions; "" = not chosen or a service without types), typeLocked (the type the patient booked: shown, not changed),
-// costManual (the doctor typed the service's cost: cost is that total, no longer the price list price), cost (that total),
-// sessions: [session] }. The same service, and the same type, can be in the plan more than once (e.g. two teeth).
-// A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (VND, null = not set), note, status (PLAN_SESSION_STATUS key),
-// doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
+// quantity (how many times the type is done, e.g. 2 teeth pulled), sessions: [session] }.
+// The same service, and the same type, can be in the plan more than once (e.g. two teeth).
+// A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (its share of the service's cost, VND; null = not known),
+// note, status (PLAN_SESSION_STATUS key), doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
+// The cost is never typed: it comes from the price list, and the backend works it out again the same way on save.
 
 export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, duration: "", note: "", status: "pending", doctorId: "" });
 
 // Longest session length the backend accepts (minutes)
 export const PLAN_SESSION_MAX_MINUTES = 600;
 
+// Quantity of a type with a unit (TreatmentPlanConstants.MinQuantity / MaxQuantity)
+export const PLAN_QUANTITY = { MIN: 1, MAX: 99 };
+
 // Total planned cost of some sessions (sessions without a cost count as 0).
 export const sessionsCost = (sessions) => sessions.reduce((total, session) => total + (Number.isFinite(session.cost) ? session.cost : 0), 0);
 
-// 3.000.000 over 3 sessions -> [1.000.000, 1.000.000, 1.000.000]; each share is rounded down to a thousand and what is
-// left goes to the last session, so the shares always add up to the total.
+// 1.000.000 over 3 sessions -> [333.333, 333.333, 333.334]: even shares in whole đồng, the remainder on the last session,
+// so the shares always add up to the total (as PlanCostCalculator on the backend).
 export const splitCost = (total, count) => {
     if (!Number.isFinite(total) || count < 1) return [];
-    const share = Math.floor(total / count / 1000) * 1000;
+    const share = Math.floor(total / count);
     return Array.from({ length: count }, (_, index) => (index === count - 1 ? total - share * (count - 1) : share));
 };
 
-// Price list price of a planned service: the price of its type when the service has types, else the service's own
-// price (null when unknown or no type chosen yet). typeOptions: the service's types; basePrice: the service's price.
-export const servicePrice = (service, typeOptions = [], basePrice = null) =>
-    typeOptions.length ? (typeOptions.find((option) => option.id === service.typeId)?.price ?? null) : (basePrice ?? null);
+// The chosen type of a planned service (null = none chosen, or a service without types)
+export const planTypeOf = (service, typeOptions = []) => typeOptions.find((option) => option.id === service.typeId) ?? null;
+
+// Cost of a planned service: its type's price × the quantity; a service without types costs its own price × the quantity
+// (null when unknown or no type chosen yet). basePrice: the service's own price.
+export const serviceCost = (service, typeOptions = [], basePrice = null) => {
+    const quantity = Number(service.quantity) || 0;
+    if (!typeOptions.length) return basePrice == null ? null : basePrice * quantity;
+    const type = planTypeOf(service, typeOptions);
+    return type ? type.price * quantity : null;
+};
 
 // A session done, being done or cancelled keeps its cost
 const isFixedSession = (session) => Boolean(session.lockReason) || session.status === "done";
 
-// The cost of a service is planned for the service as a whole: the doctor's figure, else the price list price (null = not
-// known). Each stage still keeps a share of it (the backend bills and pays by stage), so the total less the fixed sessions'
-// costs is split evenly over the other sessions. A session is not a payment instalment.
-export const priceSessions = (service, price) => {
-    const total = service.costManual ? service.cost : price;
+// The cost of a service is planned for the service as a whole (total, null = not known). Each stage keeps a share of it
+// (the backend bills by stage): the total less the fixed sessions' costs is split evenly over the other sessions.
+export const priceSessions = (service, total) => {
     const open = service.sessions.filter((session) => !isFixedSession(session));
     if (!open.length) return service;
     const costs = total == null ? [] : splitCost(Math.max(0, total - sessionsCost(service.sessions.filter(isFixedSession))), open.length);
@@ -114,10 +123,7 @@ export const priceSessions = (service, price) => {
     return { ...service, sessions: service.sessions.map((session) => (isFixedSession(session) ? session : { ...session, cost: costs[next++] ?? null })) };
 };
 
-// True when the sessions' costs do not add up to the price list price (the doctor changed the service's cost)
-export const costsEdited = (sessions, price) => price == null || sessionsCost(sessions) !== price;
-
-// Cost per service and in total, and the number of sessions, for "Tóm tắt kế hoạch". Each cost is counted once: the
+// Cost per service and in total, and the number of sessions, for "Tóm tắt phương án". Each cost is counted once: the
 // service's cost is the sum of its sessions' shares.
 export const planSummary = (services) => {
     const perService = services.map((service) => ({ id: service.id, name: service.name, cost: sessionsCost(service.sessions), sessions: service.sessions.length }));
@@ -128,12 +134,12 @@ export const planSummary = (services) => {
     };
 };
 
-// Errors before the plan can be sent: every service needs a session and, when it has types (typeOptionsOf), a chosen type;
-// every session a content and a planned date that is not past and
+// Errors before the plan can be sent: every service needs a session and, when it has types (typeOptionsOf), a chosen type
+// and a quantity of 1–99; every session a content and a planned date that is not past and
 // not before an earlier session's date (the backend's rule, in treatment order across services). today: "yyyy-mm-dd".
-// Returns { services: { [id]: message }, types: { [id]: message }, sessions: { [sessionId]: { title?, date? } }, count }.
+// Returns { services, types, quantities: { [id]: message }, sessions: { [sessionId]: { title?, date? } }, count }.
 export const validatePlan = (services, typeOptionsOf = () => [], today = "") => {
-    const errors = { services: {}, types: {}, sessions: {}, count: 0 };
+    const errors = { services: {}, types: {}, quantities: {}, sessions: {}, count: 0 };
     let previousDate = "";
     services.forEach((service) => {
         if (!service.sessions.length) {
@@ -142,6 +148,11 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
         }
         if (typeOptionsOf(service).length > 0 && !service.typeId) {
             errors.types[service.id] = "Chọn loại dịch vụ.";
+            errors.count += 1;
+        }
+        const quantity = Number(service.quantity);
+        if (!(Number.isInteger(quantity) && quantity >= PLAN_QUANTITY.MIN && quantity <= PLAN_QUANTITY.MAX)) {
+            errors.quantities[service.id] = `Số lượng từ ${PLAN_QUANTITY.MIN} đến ${PLAN_QUANTITY.MAX}.`;
             errors.count += 1;
         }
         service.sessions.forEach((session) => {
@@ -162,12 +173,6 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
         });
     });
     return errors;
-};
-
-// "400.000" -> 400000; empty -> null. For the money inputs (plan session cost).
-export const parseMoney = (text) => {
-    const digits = String(text ?? "").replace(/\D/g, "");
-    return digits ? Number(digits) : null;
 };
 
 // ---------- Step 4: treatment ----------

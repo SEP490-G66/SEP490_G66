@@ -158,7 +158,7 @@ export const TERMS_OF_USE = {
                 {
                     items: [
                         "Bạn thanh toán tại quầy bằng tiền mặt hoặc chuyển khoản. Khoản chuyển khoản chỉ được ghi nhận sau khi phòng khám xác nhận tiền đã về tài khoản.",
-                        "Với điều trị nhiều giai đoạn, phòng khám có thể nhận đặt cọc hoặc thỏa thuận trả góp theo từng kỳ; số tiền và hạn trả được ghi trên hệ thống.",
+                        "Bạn thanh toán sau khi làm: phí khám và tiền chụp phim khi kết thúc lượt khám, mỗi buổi điều trị sau khi buổi đó hoàn thành. Số tiền và khoản còn nợ được ghi trên hệ thống.",
                         "Yêu cầu hoàn tiền được quản lý phòng khám xem xét. Số tiền hoàn bằng số đã thanh toán trừ giá trị phần điều trị đã thực hiện.",
                     ],
                 },

@@ -234,8 +234,6 @@ namespace OZE.Common.Constants
             public const string InvalidRoomType = "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay";
             public const string InvalidPrice = "Reference price must be greater than or equal to 0";
             public const string InvalidEstimatedMinutes = "Estimated minutes must be greater than 0";
-            public const string InvalidDepositPolicy = "Deposit policy must be one of: NONE, ALLOWED, REQUIRED, STAGED";
-            public const string DepositPercentRequired = "Deposit percent must be between 0 and 100 when a deposit is allowed or required";
         }
 
         // System configuration (clinic manager)
@@ -248,7 +246,6 @@ namespace OZE.Common.Constants
             public const string MustBePositive = "Value must be greater than 0.";
             public const string InvalidBool = "Value must be true or false.";
             public const string InvalidDecimal = "Value must be a number.";
-            public const string InvalidPercent = "Value must be a percentage from 0 to 100.";
             public const string InvalidJson = "Value must be valid JSON.";
             public const string InvalidTime = "Value must be a time in HH:mm format.";
             public const string WorkTimeOrder = "Opening time must be earlier than closing time.";
@@ -301,7 +298,6 @@ namespace OZE.Common.Constants
             public const string PlanNotApproved = "Cannot start treatment because the plan is not approved.";
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
-            public const string SessionNotPaid = "This treatment session cannot be done yet: the deposit of the plan or the session itself is paid at the desk first.";
             public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
             public const string SessionNotNext = "Only the next session of the plan can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
@@ -317,7 +313,8 @@ namespace OZE.Common.Constants
             public const string NextStageNotFound = "Next treatment stage not found.";
             public const string OpenPlanExists = "This examination already has an open treatment plan.";
             public const string StagesRequired = "Please add at least one treatment stage.";
-            public const string InvalidEstimatedCost = "Estimated cost is invalid. Please check again.";
+            public const string VariantNotOfService = "The service type does not belong to this service or is no longer offered.";
+            public const string QuantityInvalid = "Quantity must be a whole number from 1 to 99.";
             public const string PlanNotEditable = "Only a draft or proposed treatment plan can be edited. A plan the patient agreed to is changed with a new version.";
             public const string PlanEditOnlyInExamination = "A plan the patient agreed to can only be changed while you are examining the patient.";
             public const string LockedStageChanged = "A session already done, in progress, booked or invoiced cannot be removed.";
@@ -338,7 +335,6 @@ namespace OZE.Common.Constants
             public const string RejectReasonRequired = "Please enter the reason the patient did not agree to the treatment plan.";
             public const string StageAlreadyCompleted = "This treatment stage is already completed.";
             public const string StageNotCancellable = "Only a session not started yet can be cancelled.";
-            public const string StageHasDeposit = "This session has a deposit. Refund it before cancelling the session.";
             public const string PlanOutcomeRequired = "This is the last session left: choose whether the plan is completed or stopped.";
             public const string FollowUpAppointmentOrPlanRequired = "Either a previous appointment ID or a treatment plan ID is required.";
         }
@@ -578,6 +574,9 @@ namespace OZE.Common.Constants
             public const string NotInTodayQueue = "This number is not in today's queue";
             public const string NotYourPatientToCall = "You can only call your own patients";
             public const string NotYourPatient = "You can only skip your own patients";
+            public const string DoctorAlreadyHasPatient = "You already have a patient. Mark that patient absent or finish the visit before calling another one";
+            public const string PatientAtImaging = "This patient is at imaging. The patient comes back to your queue when the result is sent";
+            public const string NotInImagingQueue = "This patient is not waiting in the imaging queue";
         }
 
         public static class ImagingRequestMessage
@@ -769,7 +768,6 @@ namespace OZE.Common.Constants
             public const string AmountInvalid = "Payment amount must be greater than 0.";
             public const string AmountExceedsRemaining = "Payment amount exceeds the remaining balance.";
             public const string MethodInvalid = "Payment method must be one of: CASH, BANK_TRANSFER, QR_TRANSFER.";
-            public const string PurposeInvalid = "Payment purpose must be one of: Deposit, Regular.";
             public const string StatusInvalid = "Payment status must be one of: PENDING, CONFIRMED, FAILED, REFUNDED.";
             public const string PaymentNotFound = "Payment not found.";
             public const string PaymentNotPending = "Only pending payments can be confirmed.";
@@ -899,32 +897,24 @@ namespace OZE.Common.Constants
             public const string Closed = "Cash session has been closed and handed over.";
         }
 
-        // Cashier pages (Thanh toán, Đặt cọc, Theo đợt, Ghi nhận thu tiền)
+        // Cashier pages (Thanh toán, Theo đợt, Ghi nhận thu tiền)
         public static class CashierMessage
         {
             public const string ReceiptLocked = "This receipt pays a treatment session or an X-ray and cannot be voided or reported.";
             public const string PatientNotFound = "Patient not found.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
-            public const string OptionInvalid = "Payment option must be FULL, PERIODS or DEPOSIT.";
-            public const string OptionLocked = "The payment option of this plan has already been chosen and cannot be changed.";
-            public const string DepositRequiredByService = "A service of this plan requires a deposit, so the plan must be paid with a deposit.";
-            public const string DepositNotAllowed = "No service of this plan takes a deposit.";
-            public const string OptionNotChosen = "Choose the payment option of the plan first.";
             public const string NoLines = "Add at least one item to the receipt.";
             public const string AmountInvalid = "Amount must be a whole number greater than 0.";
             public const string KindInvalid = "Unknown receipt line.";
             public const string WrongPatient = "An item of the receipt does not belong to this patient.";
             public const string WrongPlan = "The treatment session does not belong to this plan.";
-            public const string NotDepositPlan = "This plan is not paid by deposit.";
-            public const string NotFullPlan = "This plan is not paid in full.";
             public const string NotCollectable = "This treatment session cannot take money now.";
             public const string OverCeiling = "The amount is more than what is still owed.";
             public const string ReceiptNotFound = "Receipt not found.";
             public const string ReceiptNotPending = "Only a receipt waiting for confirmation can be confirmed or rejected.";
             public const string VisitHasNoServices = "This visit has no service to collect.";
             public const string ReceiptCodeFailed = "Could not create a receipt code. Please try again.";
-            public const string OptionSaved = "Payment option has been saved.";
             public const string ReceiptSaved = "Receipt has been recorded.";
             public const string ReceiptConfirmed = "Receipt has been confirmed.";
             public const string ReceiptRejected = "Receipt has been rejected.";

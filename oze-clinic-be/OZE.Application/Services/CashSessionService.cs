@@ -151,7 +151,9 @@ namespace OZE.Application.Services
             }
 
             var now = ClinicClock.UtcNow;
-            var numbers = await ComputeAsync(session, now, cancellationToken);
+            // Same bound as the screen the receptionist counted from, so a frozen fake clock (every receipt stamped
+            // exactly "now") does not look like new transactions
+            var numbers = await ComputeAsync(session, CountedUntil(now), cancellationToken);
             // A payment, expense or refund came in while the drawer was being counted: count again on the new figures
             var figuresChanged = (request.ExpectedCash.HasValue && MoneyHelper.Round(request.ExpectedCash.Value) != numbers.ExpectedCash)
                 || (request.ExpectedTransfer.HasValue && MoneyHelper.Round(request.ExpectedTransfer.Value) != numbers.TransferConfirmed);
@@ -308,6 +310,10 @@ namespace OZE.Application.Services
             List<CashSessionPaymentItem> Payments,
             List<CashSessionRefundItem> Refunds);
 
+        // End (exclusive) of what a drawer counts at a moment: a second past it, so receipts and refunds stamped at that
+        // very moment are in. Used by the screen, the close check and a closed session alike so they always agree
+        private static DateTimeOffset CountedUntil(DateTimeOffset moment) => moment.AddSeconds(1);
+
         // Cash in the drawer = opening cash + cash payments this receptionist took - expenses - refunds paid out
         private async Task<Numbers> ComputeAsync(CashSession session, DateTimeOffset until, CancellationToken cancellationToken)
         {
@@ -379,7 +385,7 @@ namespace OZE.Application.Services
         private async Task<CashSessionResponse> ToResponseAsync(CashSession session, CancellationToken cancellationToken)
         {
             var isClosed = session.Status == CashSessionConstants.Closed;
-            var numbers = await ComputeAsync(session, session.ClosedAt ?? ClinicClock.UtcNow.AddSeconds(1), cancellationToken);
+            var numbers = await ComputeAsync(session, CountedUntil(session.ClosedAt ?? ClinicClock.UtcNow), cancellationToken);
             var names = await _cashSessionRepository.GetStaffNamesAsync(
                 new[] { session.OpenedByUserId, session.HandoverToUserId ?? string.Empty }, cancellationToken);
 

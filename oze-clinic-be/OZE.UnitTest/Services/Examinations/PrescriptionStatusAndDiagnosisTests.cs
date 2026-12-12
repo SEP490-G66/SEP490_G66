@@ -336,4 +336,59 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNameRequired);
         }
     }
+
+    // OZ-EXAM-17 AddDiagnosis / AddToothFinding sent twice (autosave and a second save of the same screen)
+    [Trait("Tab", "OZ-EXAM-17")]
+    public class DuplicateAddTests : DiagnosisTestBase
+    {
+        // UTCID01 (B): the same diagnosis added twice is kept once and the second add saves nothing
+        [Fact]
+        public async Task AddDiagnosisAsync_ShouldKeepOne_WhenSameDiagnosisSentTwice()
+        {
+            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "k05.1", Teeth = new List<string> { "16" } });
+
+            var result = await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "16" } });
+
+            _exam.Diagnoses.Should().ContainSingle();
+            result.Should().ContainSingle();
+            _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID02 (N): the same code on other teeth is a second diagnosis
+        [Fact]
+        public async Task AddDiagnosisAsync_ShouldAdd_WhenTeethDiffer()
+        {
+            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "16" } });
+
+            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "26" } });
+
+            _exam.Diagnoses.Should().HaveCount(2);
+        }
+
+        // UTCID03 (B): the same tooth finding added twice is kept once
+        [Fact]
+        public async Task AddToothFindingAsync_ShouldKeepOne_WhenSameFindingSentTwice()
+        {
+            var request = new SaveToothFindingRequest { ToothNumber = "16", Condition = "Sau rang", Surfaces = new List<string> { "o", "M" }, Notes = "Lo sau" };
+
+            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, request);
+            var result = await _service.AddToothFindingAsync(DoctorUserId, ExaminationId,
+                new SaveToothFindingRequest { ToothNumber = "16", Condition = " Sau rang ", Surfaces = new List<string> { "M", "O" }, Notes = "Lo sau" });
+
+            _exam.ToothFindings.Should().ContainSingle();
+            result.Should().ContainSingle();
+            _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID04 (N): another finding on the same tooth is added
+        [Fact]
+        public async Task AddToothFindingAsync_ShouldAdd_WhenConditionDiffers()
+        {
+            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, new SaveToothFindingRequest { ToothNumber = "16", Condition = "Sau rang" });
+
+            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, new SaveToothFindingRequest { ToothNumber = "16", Condition = "Mon co rang" });
+
+            _exam.ToothFindings.Should().HaveCount(2);
+        }
+    }
 }

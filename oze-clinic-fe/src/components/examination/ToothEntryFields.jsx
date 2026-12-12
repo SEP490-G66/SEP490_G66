@@ -3,6 +3,9 @@ import { cx } from "@/utils/cx";
 import { EXAM_TOOTH_SURFACES } from "@/utils/messages";
 
 // Free-text condition, written in the doctor's own words.
+// Same limit as the backend (a tooth condition is at most 100 characters)
+export const CONDITION_MAX_LENGTH = 100;
+
 export const ConditionField = ({ value, onChange, error, hint, autoFocus = false }) => {
     const inputId = useId();
     const errorId = useId();

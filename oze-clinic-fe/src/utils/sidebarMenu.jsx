@@ -101,7 +101,7 @@ const SIDEBAR_MENU = {
             icon: Stethoscope,
             children: [
                 { key: "diagnosis", label: "Khám & chẩn đoán", to: getDoctorExamStepRoute(1) },
-                { key: "plan", label: "Lập kế hoạch điều trị", to: getDoctorExamStepRoute(2) },
+                { key: "plan", label: "Phương án điều trị", to: getDoctorExamStepRoute(2) },
                 { key: "treatment", label: "Điều trị", to: getDoctorExamStepRoute(3) },
                 { key: "prescription", label: "Kê đơn thuốc", to: getDoctorExamStepRoute(4) },
             ],

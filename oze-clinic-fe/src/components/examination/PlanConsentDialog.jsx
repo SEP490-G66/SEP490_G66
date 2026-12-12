@@ -6,7 +6,7 @@ import { formatNumber } from "@/utils/format";
 const money = (amount) => `${formatNumber(amount)} ₫`;
 
 // "Bệnh nhân đồng ý làm dịch vụ nào?" before the plan is saved: every service of the plan starts ticked; the doctor unticks
-// the ones the patient refused. Only the ticked services go to the desk to be paid; the others are recorded as refused.
+// the ones the patient refused. Only the ticked services stay in the plan; the others are recorded as refused.
 // titleOf(service) -> the name shown for it. onConfirm receives the ids of the ticked services.
 const PlanConsentDialog = ({ services = [], titleOf = (service) => service.name, busy = false, onConfirm, onClose }) => {
     const [accepted, setAccepted] = useState(() => services.map((service) => service.id));
@@ -48,7 +48,7 @@ const PlanConsentDialog = ({ services = [], titleOf = (service) => service.name,
                 </button>
                 <button type="button" className="btn btn-primary" disabled={busy || !accepted.length} onClick={() => onConfirm(accepted)}>
                     {busy && <span className="btn-spinner" aria-hidden="true" />}
-                    Lưu kế hoạch điều trị
+                    Lưu phương án điều trị
                 </button>
             </div>
         </Modal>

@@ -10,15 +10,15 @@ namespace OZE.UnitTest.Services.Imaging
 {
     // Every film the doctor orders is charged on the visit invoice, paid after the visit: the order reaches the technicians at once
     [Trait("Tab", "OZ-IMG-01")]
-    public class ImagingPrepaymentTests : ImagingRequestTestBase
+    public class ImagingChargeTests : ImagingRequestTestBase
     {
         private readonly Mock<ICashierService> _cashier = new();
         private readonly Mock<IQueueService> _queue = new();
-        private readonly ImagingRequestService _prepaid;
+        private readonly ImagingRequestService _charged;
 
-        public ImagingPrepaymentTests()
+        public ImagingChargeTests()
         {
-            _prepaid = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object,
+            _charged = new ImagingRequestService(_imagingRequestRepository.Object, _staffRepository.Object,
                 queueService: _queue.Object, notifications: _notificationsMock.Object, cashier: _cashier.Object);
             _imagingRequestRepository
                 .Setup(r => r.GetImagingServiceAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -44,11 +44,10 @@ namespace OZE.UnitTest.Services.Imaging
             SetupReadyExamination(examination);
             CaptureSaved();
 
-            var result = await _prepaid.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
+            var result = await _charged.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
 
             result.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
             _cashier.Verify(c => c.AddImagingChargeAsync(99, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
-            _cashier.Verify(c => c.NotifyPatientAtDeskAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
             // In the imaging queue and the technicians are told now
             _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -75,7 +74,7 @@ namespace OZE.UnitTest.Services.Imaging
                 .Callback<ImagingRequest, CancellationToken>((r, _) => { r.Id = 100; saved = r; })
                 .Returns(Task.CompletedTask);
 
-            await _prepaid.CreateRetakeAsync(DoctorUserId, 42, "Mờ");
+            await _charged.CreateRetakeAsync(DoctorUserId, 42, "Mờ");
 
             saved!.RetakeOfRequestId.Should().Be(42);
             saved.ServiceId.Should().Be(7);
@@ -93,7 +92,7 @@ namespace OZE.UnitTest.Services.Imaging
                 .Setup(r => r.GetByExaminationIdAsync(request.ExaminationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<ImagingRequest> { request });
 
-            await _prepaid.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Doi y" });
+            await _charged.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Doi y" });
 
             request.RequestStatus.Should().Be(ImagingRequestConstants.Cancelled);
             _cashier.Verify(c => c.RemoveImagingChargeAsync(99, It.IsAny<CancellationToken>()), Times.Once);

@@ -58,7 +58,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             Stages = stages.ToList()
         };
 
-        private static UpdateTreatmentPlanStageRequest Stage(long? id, decimal cost) => new() { Id = id, ServiceId = ServiceId, EstimatedCost = cost };
+        private static UpdateTreatmentPlanStageRequest Stage(long? id, decimal cost) => new() { Id = id, ServiceId = ServiceId };
 
         // UTCID01 (N): the done session stays in the old version, the next one moves and changes, a new one is added
         [Fact]
@@ -76,9 +76,10 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _added.ApprovedAt.Should().NotBeNull();
             _added.Stages.Should().HaveCount(2);
             _added.Stages.Should().Contain(_stage2);
-            _stage2.EstimatedCost.Should().Be(2500000m);
+            // One service line of two sessions: the service price split over both
+            _stage2.EstimatedCost.Should().Be(150000m);
             _added.Stages.Select(s => s.StageNumber).Should().Equal(2, 3);
-            _added.EstimatedTotalCost.Should().Be(3400000m);
+            _added.EstimatedTotalCost.Should().Be(300000m);
             _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
@@ -114,20 +115,16 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             booked.CancellationReason.Should().Be(TreatmentPlanConstants.SessionAppointmentCancelReason);
         }
 
-        // UTCID04 (N): the plan invoice and the payment option move to the new version
+        // UTCID04 (N): the plan invoice moves to the new version
         [Fact]
-        public async Task CreateNewVersionAsync_ShouldMoveInvoiceAndPaymentOption()
+        public async Task CreateNewVersionAsync_ShouldMoveInvoice()
         {
-            _plan.PaymentOption = CashierConstants.Option.Deposit;
-            _plan.DepositRate = 30m;
             var invoice = new Invoice { Id = 70, TreatmentPlanId = PlanId };
             _invoices.Add(invoice);
 
             await _service.CreateNewVersionAsync(PlanId, Request(Stage(301, 1000000m), Stage(302, 2000000m)), DoctorUserId);
 
             invoice.TreatmentPlan.Should().BeSameAs(_added);
-            _added!.PaymentOption.Should().Be(CashierConstants.Option.Deposit);
-            _added.DepositRate.Should().Be(30m);
         }
 
         // UTCID05 (A): outside the doctor's examination the agreed plan cannot change

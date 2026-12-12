@@ -15,9 +15,9 @@ const FieldError = ({ id, message }) =>
 
 const Required = () => <span className="text-danger-solid"> *</span>;
 
-// "Thêm thủ thuật" / "Sửa thủ thuật": what the doctor did, picked from the clinic's procedure list (admin "Thủ thuật"),
-// with the unit of the list, and the quantity; no price. item: the one being edited, or null to add. A procedure typed
-// before the list existed can be kept as it is.
+// "Thêm thủ thuật" / "Sửa thủ thuật": what the doctor did and the quantity; no price. The name is suggested from the
+// clinic's procedure list (admin "Thủ thuật"), which also gives the unit; one the list lacks is typed freely, with no
+// unit. item: the one being edited, or null to add.
 // subtitle: "Nguyễn Văn A · Lượt khám LK-1019-012" when adding (editing shows when the item was added).
 // onSave receives { ...item, procedureId, name, unit, quantity }.
 const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false, onSave, onClose }) => {
@@ -45,7 +45,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
         event.preventDefault();
         const name = form.name.trim();
         const nextErrors = {
-            name: !name ? "Chọn thủ thuật." : !picked && !kept ? "Chọn thủ thuật trong danh mục của phòng khám." : null,
+            name: !name ? "Nhập thủ thuật." : name.length > PROCEDURE_LIMITS.name ? `Tên thủ thuật tối đa ${formatNumber(PROCEDURE_LIMITS.name)} ký tự.` : null,
             quantity:
                 !Number.isInteger(form.quantity) || form.quantity < 1 || form.quantity > PROCEDURE_LIMITS.quantity
                     ? `Số lượng từ 1 đến ${formatNumber(PROCEDURE_LIMITS.quantity)}.`
@@ -68,15 +68,15 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
                         id={ids.name}
                         options={options}
                         maxLength={PROCEDURE_LIMITS.name}
-                        placeholder={loading ? "Đang tải danh mục thủ thuật…" : "Gõ để tìm, ví dụ: trám"}
+                        placeholder={loading ? "Đang tải danh mục thủ thuật…" : "Gõ để tìm hoặc nhập tên, ví dụ: trám"}
                         value={form.name}
                         aria-invalid={errors.name ? true : undefined}
                         aria-describedby={errors.name ? ids.nameError : undefined}
                         onChange={(next) => update({ name: next }, "name")}
                     />
                     <FieldError id={ids.nameError} message={errors.name} />
-                    {!errors.name && catalog?.success && procedures.length === 0 && (
-                        <p className="text-caption text-muted">Danh mục thủ thuật đang trống. Quản lý phòng khám thêm thủ thuật ở mục Danh mục → Thủ thuật.</p>
+                    {!errors.name && !loading && form.name.trim() && !picked && !kept && (
+                        <p className="text-caption text-muted">Thủ thuật chưa có trong danh mục, sẽ được lưu theo tên bạn nhập.</p>
                     )}
                     {catalog && !catalog.success && <p className="error-text">Không tải được danh mục thủ thuật, vui lòng thử lại.</p>}
                 </div>
@@ -86,7 +86,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
                         <label htmlFor={ids.unit} className="label">
                             Đơn vị tính
                         </label>
-                        <input id={ids.unit} className="input" value={unit} placeholder="Theo danh mục" readOnly />
+                        <input id={ids.unit} className="input" value={unit} placeholder="—" readOnly />
                     </div>
                     <div className="field">
                         <label htmlFor={ids.quantity} className="label">

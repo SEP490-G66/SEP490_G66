@@ -15,8 +15,7 @@ const newPlanService = (entry) => {
         status: "notStarted",
         added: true,
         typeId: entry.typeId ?? "",
-        costManual: false,
-        cost: null,
+        quantity: 1,
         sessions: [newPlanSession(`session-${entry.serviceId}-${stamp}`)],
     };
 };
@@ -25,12 +24,12 @@ const isFixed = (session) => session.status === "done" || Boolean(session.lockRe
 // Something typed in a session that taking the service out would lose
 const hasContent = (service) => service.sessions.some((session) => session.title.trim() || session.note.trim() || session.date);
 
-// "Kế hoạch điều trị theo dịch vụ": the services the doctor decides to treat after the examination, in treatment order,
+// "Phương án điều trị theo dịch vụ": the services the doctor decides to treat after the examination, in treatment order,
 // each with its sessions. A new plan starts with the services the patient booked as a suggestion: the doctor keeps, changes
 // or takes them out, and adds others from the catalog (PlanServicePicker).
-// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price }]; priceOf(service) -> its price list
-// price (null = unknown); groupNameOf(service) -> the service's own name. The cost is planned per service (see
-// priceSessions): the price list price, or the figure the doctor types.
+// services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price, unit }]; priceOf(service) -> its cost
+// from the price list (type price × quantity, null = unknown); groupNameOf(service) -> the service's own name. The cost
+// is planned per service and split over its sessions (see priceSessions); the doctor does not type it.
 // catalog / catalogFailed: the services that can be added, or the catalog could not be loaded.
 // expandedIds: the services shown open (each opens and closes on its own; onToggle(serviceId) flips one).
 // errors: result of validatePlan (shown after a submit attempt).
@@ -58,14 +57,11 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
         updateService(serviceId, (service) => ({
             ...service,
             typeId,
-            // Another type has another price: the cost follows the price list again
-            costManual: false,
-            cost: null,
             sessions: service.sessions.map((session) => (session.lockReason ? session : { ...session, typeId })),
         }));
 
-    // An empty field goes back to the price list price
-    const changeCost = (serviceId, cost) => updateService(serviceId, (service) => ({ ...service, costManual: cost != null, cost }));
+    // quantity: the digits typed ("" while the field is emptied); checked by validatePlan
+    const changeQuantity = (serviceId, quantity) => updateService(serviceId, (service) => ({ ...service, quantity }));
 
     const moveSession = (serviceId, index, offset) =>
         updateService(serviceId, (service) => {
@@ -85,7 +81,7 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
 
     return (
         <ClinicalExamSection
-            title="Kế hoạch điều trị theo dịch vụ"
+            title="Phương án điều trị theo dịch vụ"
             badge={<span className="num rounded-full bg-primary-soft px-2 py-0.5 text-caption font-medium text-primary">{services.length} dịch vụ</span>}
             bodyClassName="flex flex-col gap-3"
         >
@@ -105,6 +101,7 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
                             errors={{
                                 service: errors?.services?.[service.id],
                                 type: errors?.types?.[service.id],
+                                quantity: errors?.quantities?.[service.id],
                                 sessions: Object.fromEntries(service.sessions.filter((session) => errors?.sessions?.[session.id]).map((session) => [session.id, errors.sessions[session.id]])),
                             }}
                             canMoveUp={index > 0}
@@ -117,7 +114,7 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
                                 service.sessions.some(isFixed) ? undefined : () => (hasContent(service) ? setRemoving(service) : removeService(service))
                             }
                             onChangeType={(typeId) => changeType(service.id, typeId)}
-                            onChangeCost={(cost) => changeCost(service.id, cost)}
+                            onChangeQuantity={(quantity) => changeQuantity(service.id, quantity)}
                             onAddSession={() =>
                                 updateService(service.id, (current) => ({
                                     ...current,
@@ -141,7 +138,7 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
             <PlanServicePicker catalog={catalog} typeOptionsOf={typeOptionsOf} priceOf={priceOf} failed={catalogFailed} onPick={addService} />
             {removing && (
                 <ConfirmActionDialog
-                    title="Bỏ dịch vụ khỏi kế hoạch?"
+                    title="Bỏ dịch vụ khỏi phương án?"
                     description={groupNameOf(removing)}
                     body={["Các buổi điều trị đã lập của dịch vụ này (", `${removing.sessions.length} buổi`, ") sẽ bị bỏ cùng dịch vụ."]}
                     closeLabel="Giữ lại"

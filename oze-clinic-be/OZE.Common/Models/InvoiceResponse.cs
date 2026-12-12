@@ -64,7 +64,6 @@ namespace OZE.Common.Models
         public decimal Amount { get; set; }
         public string PaymentMethod { get; set; } = string.Empty;
         public string PaymentStatus { get; set; } = string.Empty;
-        public string Purpose { get; set; } = string.Empty;
         public string? TransactionReference { get; set; }
         // Set when the payment is a line of a cashier receipt (confirmed on the cashier screen, not here)
         public string? ReceiptCode { get; set; }

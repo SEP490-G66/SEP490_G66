@@ -4,6 +4,7 @@ using OZE.Application.Interfaces;
 using OZE.Application.Services;
 using OZE.Common.Constants;
 using OZE.Common.Exceptions;
+using OZE.Common.Helpers;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
 using Xunit;
@@ -187,6 +188,37 @@ namespace OZE.UnitTest.Services.CashSessions
             var act = () => _service.CloseAsync(UserId, new CloseCashSessionRequest { CountedCash = 0m, HandoverToUserId = UserId });
 
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.CashSessionMessage.HandoverInvalid);
+        }
+
+        // UTCID12 (N): with a frozen fake clock every receipt has exactly "now"; the close check must count it like the
+        // screen did, otherwise closing always says there are new transactions
+        [Fact]
+        public async Task Close_FrozenClock_ReceiptStampedNow_MatchesTheScreen()
+        {
+            using var _ = ClinicClock.Use(new DateTime(2026, 12, 12, 17, 0, 0));
+            var session = OpenSession(1_000_000m);
+            session.OpenedAt = ClinicClock.UtcNow.AddHours(-3);
+            var stampedNow = ClinicClock.UtcNow;
+            // Like the database query: paid from the opening up to (not including) the given end
+            _repo.Setup(r => r.GetPaymentsConfirmedByAsync(UserId, It.IsAny<DateTimeOffset>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                 .ReturnsAsync((string _, DateTimeOffset from, DateTimeOffset to, CancellationToken _) =>
+                     stampedNow >= from && stampedNow < to
+                         ? new List<CashSessionPaymentItem> { new() { PaymentId = 1, InvoiceNumber = "HD1", PaymentMethod = PaymentConstants.Cash, Amount = 500_000m, PaidAt = stampedNow } }
+                         : new List<CashSessionPaymentItem>());
+
+            var screen = await _service.GetCurrentAsync(UserId);
+            screen!.ExpectedCash.Should().Be(1_500_000m);
+
+            await _service.CloseAsync(UserId, new CloseCashSessionRequest
+            {
+                SessionId = session.Id,
+                CountedCash = 1_500_000m,
+                ExpectedCash = screen.ExpectedCash,
+                ExpectedTransfer = screen.TransferConfirmed
+            });
+
+            session.Status.Should().Be(CashSessionConstants.Closed);
+            session.CashCollected.Should().Be(500_000m);
         }
 
         // UTCID11 (A): a receptionist cannot read another receptionist's session

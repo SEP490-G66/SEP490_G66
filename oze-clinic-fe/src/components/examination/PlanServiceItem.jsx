@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
-import { parseMoney, sessionsCost } from "@/utils/examination";
+import { PLAN_QUANTITY, sessionsCost } from "@/utils/examination";
 import { formatNumber } from "@/utils/format";
 import { PLAN_SERVICE_STATUS } from "@/utils/messages";
 import PlanSessionForm from "./PlanSessionForm";
@@ -27,10 +27,10 @@ const isFixed = (session) => session.status === "done" || Boolean(session.lockRe
 // One service of the plan, in treatment order. Header: the type's name as the title ("Điều trị tủy răng"), the service
 // under it ("Nha khoa tổng quát"), then "2 buổi · 1.500.000 ₫" and the status.
 // Expanded: "Loại dịch vụ" (chosen once for all the sessions; the type the patient booked, or the type of a session already
-// done or locked, is only shown), "Chi phí dự kiến" (the cost of the service as a whole: filled in from the price list,
-// the doctor can type another), its sessions and "+ Thêm buổi điều trị".
-// price: the price list price used to fill the cost (null = not known / no type yet); groupName: the service's own name.
-// errors: { service?: message, type?: message, sessions: { [sessionId]: {...} } } from validatePlan.
+// done or locked, is only shown), "Số lượng" (how many times: teeth pulled, teeth filled...), "Chi phí dự kiến" (read only: the type's
+// price × the quantity, from the price list), its sessions and "+ Thêm buổi điều trị".
+// price: the service's cost from the price list (null = not known / no type yet); groupName: the service's own name.
+// errors: { service?, type?, quantity?: message, sessions: { [sessionId]: {...} } } from validatePlan.
 // onRemove: takes the service out of the plan (not given once a session is done or started).
 const PlanServiceItem = ({
     index,
@@ -47,7 +47,7 @@ const PlanServiceItem = ({
     onMoveDown,
     onRemove,
     onChangeType,
-    onChangeCost,
+    onChangeQuantity,
     onAddSession,
     onChangeSession,
     onMoveSession,
@@ -57,14 +57,15 @@ const PlanServiceItem = ({
     const typeId = useId();
     const typeErrorId = useId();
     const costId = useId();
+    const quantityId = useId();
+    const quantityErrorId = useId();
     const ToggleIcon = expanded ? ChevronDown : ChevronRight;
-    const hasErrors = Boolean(errors.service) || Boolean(errors.type) || Object.keys(errors.sessions ?? {}).length > 0;
+    const hasErrors = Boolean(errors.service) || Boolean(errors.type) || Boolean(errors.quantity) || Object.keys(errors.sessions ?? {}).length > 0;
     const type = typeOptions.find((option) => option.id === service.typeId);
     // The booked type, or one a done or locked session already has, stays as it is
     const typeFixed = Boolean(type) && (service.typeLocked || service.sessions.some(isFixed));
     const title = type?.name ?? groupName;
     const subtitle = typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null;
-    const cost = service.costManual ? service.cost : price;
 
     return (
         <li className={cx("overflow-hidden rounded-[10px] border", expanded ? "border-primary" : hasErrors ? "border-danger" : "border-border")}>
@@ -89,7 +90,7 @@ const PlanServiceItem = ({
                 </button>
                 <MoveButton icon={ArrowUp} label={`Đưa ${title} lên trước`} disabled={!canMoveUp} onClick={onMoveUp} />
                 <MoveButton icon={ArrowDown} label={`Đưa ${title} xuống sau`} disabled={!canMoveDown} onClick={onMoveDown} />
-                {onRemove && <MoveButton icon={Trash2} label={`Bỏ ${title} khỏi kế hoạch`} onClick={onRemove} />}
+                {onRemove && <MoveButton icon={Trash2} label={`Bỏ ${title} khỏi phương án`} onClick={onRemove} />}
                 <button
                     type="button"
                     className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted outline-none hover:bg-surface-tint focus-visible:shadow-focus"
@@ -133,19 +134,37 @@ const PlanServiceItem = ({
                         </div>
                     )}
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        {(
+                            <div className="field">
+                                <label htmlFor={quantityId} className="label">
+                                    Số lượng
+                                    <span className="text-danger-solid"> *</span>
+                                </label>
+                                <input
+                                    id={quantityId}
+                                    type="number"
+                                    className="input num"
+                                    min={PLAN_QUANTITY.MIN}
+                                    max={PLAN_QUANTITY.MAX}
+                                    step={1}
+                                    value={service.quantity ?? ""}
+                                    aria-invalid={errors.quantity ? true : undefined}
+                                    aria-describedby={errors.quantity ? quantityErrorId : undefined}
+                                    onChange={(event) => onChangeQuantity(event.target.value.replace(/\D/g, "").slice(0, 2))}
+                                />
+                                {errors.quantity && (
+                                    <p id={quantityErrorId} className="error-text">
+                                        {errors.quantity}
+                                    </p>
+                                )}
+                            </div>
+                        )}
                         <div className="field">
                             <label htmlFor={costId} className="label">
                                 Chi phí dự kiến
                             </label>
                             <div className="relative">
-                                <input
-                                    id={costId}
-                                    className="input num pr-8"
-                                    inputMode="numeric"
-                                    placeholder="0"
-                                    value={cost == null ? "" : formatNumber(cost)}
-                                    onChange={(event) => onChangeCost(parseMoney(event.target.value))}
-                                />
+                                <input id={costId} className="input num pr-8" readOnly value={price == null ? "—" : formatNumber(price)} />
                                 <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
                                     ₫
                                 </span>

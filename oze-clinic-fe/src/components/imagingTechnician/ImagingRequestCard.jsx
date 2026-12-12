@@ -30,6 +30,7 @@ const ImagingRequestCard = ({ orders, onReceive }) => (
                                     .filter(Boolean)
                                     .join(" · ")}
                             </span>
+                            {order.retakeReason && <span className="text-body-sm text-warning">Lý do chụp lại: {order.retakeReason}</span>}
                         </span>
                         <span className={cx("badge shrink-0", status.badge)}>{status.label}</span>
                         {order.isRetake && <span className="badge badge-warning shrink-0">Chụp lại</span>}

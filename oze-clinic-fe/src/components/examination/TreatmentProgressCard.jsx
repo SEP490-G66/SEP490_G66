@@ -4,11 +4,12 @@ import { planProgress, planSessionList } from "@/utils/examination";
 import { formatDate } from "@/utils/format";
 import ClinicalExamSection from "./ClinicalExamSection";
 
-// Right end of a session row: today's chip, "Đã làm", or the planned date
+// Right end of a session row: today's chip, "Đã làm" (with the day it was done), or the planned date
 const SessionWhen = ({ session, current }) => {
     if (current) return <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-caption font-medium text-on-primary">Hôm nay</span>;
-    if (session.status === "done") return <span className="shrink-0 text-caption font-medium text-success">Đã làm</span>;
-    return <span className="num shrink-0 text-caption text-muted">{session.date ? formatDate(session.date) : "Chưa có ngày"}</span>;
+    if (session.status === "done")
+        return <span className="num shrink-0 text-caption font-medium text-success">Đã làm{session.actualDate ? ` ${formatDate(session.actualDate)}` : ""}</span>;
+    return <span className="num shrink-0 text-caption text-muted">{session.date ? `Dự kiến ${formatDate(session.date)}` : "Chưa có ngày dự kiến"}</span>;
 };
 
 const SessionDot = ({ session, current }) =>
@@ -41,7 +42,7 @@ const TreatmentProgressCard = ({ plan, currentSessionId, titleOf = (service) => 
         >
             <div
                 role="progressbar"
-                aria-label="Tiến độ kế hoạch điều trị"
+                aria-label="Tiến độ phương án điều trị"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={percent}
@@ -50,9 +51,9 @@ const TreatmentProgressCard = ({ plan, currentSessionId, titleOf = (service) => 
                 <div className="h-full rounded-full bg-success" style={{ width: `${percent}%` }} />
             </div>
             {sessions.length === 0 ? (
-                <p className="text-body-sm text-muted">Kế hoạch chưa có buổi điều trị nào.</p>
+                <p className="text-body-sm text-muted">Phương án chưa có buổi điều trị nào.</p>
             ) : (
-                <ol className="flex flex-col gap-2.5 text-body-sm" aria-label="Các buổi trong kế hoạch">
+                <ol className="flex flex-col gap-2.5 text-body-sm" aria-label="Các buổi trong phương án">
                     {sessions.map((session) => {
                         const isCurrent = session.id === currentSessionId;
                         return (

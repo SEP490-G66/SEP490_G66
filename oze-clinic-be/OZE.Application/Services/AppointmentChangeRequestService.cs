@@ -106,10 +106,10 @@ namespace OZE.Application.Services
             _repository.Add(changeRequest);
             await _repository.SaveChangesAsync(cancellationToken);
 
-            changeRequest.Patient = patient;
-            changeRequest.Appointment = appointment;
-            changeRequest.TreatmentPlanStage = stage;
-            var response = ToResponse(changeRequest);
+            // The visit was read without tracking: hanging it on the saved (tracked) request made the next SaveChanges on
+            // this DbContext (the receptionists' notification) meet a second copy of the patient and fail, so the
+            // notification was lost. The response is built from a copy that EF does not see.
+            var response = ToResponse(ForResponse(changeRequest, patient, appointment, stage));
 
             await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
                 new NotificationContent(NotificationConstants.Text.ChangeRequestedTitle,
@@ -223,8 +223,8 @@ namespace OZE.Application.Services
             {
                 return new ChangeRequestFinanceResponse();
             }
-            var (paid, outstanding, deposit) = await _repository.GetPlanMoneyAsync(session.TreatmentPlanId, session.Id, cancellationToken);
-            return new ChangeRequestFinanceResponse { PaidAmount = paid, OutstandingAmount = outstanding, SessionDeposit = deposit };
+            var (paid, outstanding) = await _repository.GetPlanMoneyAsync(session.TreatmentPlanId, cancellationToken);
+            return new ChangeRequestFinanceResponse { PaidAmount = paid, OutstandingAmount = outstanding };
         }
 
         public async Task<List<AppointmentChangeRequestResponse>> GetWaitingForDoctorAsync(string doctorUserId, CancellationToken cancellationToken = default)
@@ -285,6 +285,24 @@ namespace OZE.Application.Services
                     NotificationConstants.Reference.AppointmentChangeRequest, changeRequest.Id.ToString()), cancellationToken: cancellationToken));
             return response;
         }
+
+        private static AppointmentChangeRequest ForResponse(AppointmentChangeRequest saved, Patient patient, Appointment? appointment, TreatmentPlanStage? stage) => new()
+        {
+            Id = saved.Id,
+            PatientId = saved.PatientId,
+            AppointmentId = saved.AppointmentId,
+            TreatmentPlanStageId = saved.TreatmentPlanStageId,
+            RequestType = saved.RequestType,
+            Reason = saved.Reason,
+            PreferredTimes = saved.PreferredTimes,
+            Note = saved.Note,
+            Status = saved.Status,
+            StopTreatment = saved.StopTreatment,
+            CreatedAt = saved.CreatedAt,
+            Patient = patient,
+            Appointment = appointment,
+            TreatmentPlanStage = stage
+        };
 
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
 

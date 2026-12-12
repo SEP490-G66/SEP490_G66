@@ -38,6 +38,10 @@ namespace OZE.Application.Interfaces
             string userId,
             CancellationToken cancellationToken = default);
 
+        // Same list for a patient chosen by the receptionist
+
+        Task<IReadOnlyList<MyRefundableInvoiceResponse>> GetPatientRefundableInvoicesAsync(int patientId, CancellationToken cancellationToken = default);
+
         Task<MyRefundRequestResponse> RequestMyAsync(
             string userId,
             CreateMyRefundRequest request,

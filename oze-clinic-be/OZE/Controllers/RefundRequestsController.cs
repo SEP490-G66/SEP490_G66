@@ -84,6 +84,19 @@ namespace OZE.Controllers
             return Ok(ApiResponse<IReadOnlyList<MyRefundableInvoiceResponse>>.SuccessResult(items));
         }
 
+        /// <summary>
+        /// Invoices of a patient the receptionist can send a refund request for (same rules as the patient's own list).
+        /// </summary>
+        [HttpGet("patients/{patientId:int}/refundable-invoices")]
+        [Authorize(Roles = RoleConstants.ReceptionistRole)]
+        public async Task<ActionResult<ApiResponse<IReadOnlyList<MyRefundableInvoiceResponse>>>> GetPatientRefundableInvoicesAsync(
+            [FromRoute] int patientId,
+            CancellationToken cancellationToken)
+        {
+            var items = await _refundService.GetPatientRefundableInvoicesAsync(patientId, cancellationToken);
+            return Ok(ApiResponse<IReadOnlyList<MyRefundableInvoiceResponse>>.SuccessResult(items));
+        }
+
         [HttpPost("my")]
         [Authorize(Roles = RoleConstants.PatientRole)]
         public async Task<ActionResult<ApiResponse<MyRefundRequestResponse>>> CreateMyAsync(

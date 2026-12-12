@@ -20,7 +20,7 @@ const NO_WARNINGS = {};
 // the diagnoses and today's treatment beside them (Figma). record.prescription is the visit's prescription
 // ({ items, notes, status: "Draft" | "Finalized" }); changes are saved to the backend automatically and passed to
 // onPrescriptionChange. "Kết thúc lượt khám" in the visit header finalizes it (ExaminationPage). A finalized
-// prescription is read only until "Mở lại đơn". draft: the header's "Lưu nháp" and status (useExamDraft).
+// prescription is read only until "Mở lại đơn". draft: the header's save hook and status (useExamDraft).
 // Beside it, "Hẹn tái khám": the doctor picks only the day (saved at once); the front desk books the time later.
 const PrescriptionTab = ({ queueId, record, busy = false, onPrescriptionChange, onFollowUpChange, draft }) => {
     const { value: prescription, setValue: setPrescription, statusText, saveNow } = useAutosave(

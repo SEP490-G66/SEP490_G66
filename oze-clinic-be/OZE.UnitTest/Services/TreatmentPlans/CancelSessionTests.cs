@@ -48,17 +48,14 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _plan.Status.Should().Be(TreatmentPlanConstants.Completed);
         }
 
-        // A session with a deposit is refunded first; a session already done cannot be cancelled
+        // A session already done cannot be cancelled
         [Fact]
-        public async Task CancelSessionAsync_ShouldRefuse_WhenDepositOrAlreadyDone()
+        public async Task CancelSessionAsync_ShouldRefuse_WhenAlreadyDone()
         {
-            _planRepo.Setup(r => r.GetSessionDepositAsync(302, It.IsAny<CancellationToken>())).ReturnsAsync(500000m);
             _stage1.StageStatus = TreatmentPlanConstants.StageStatus.Completed;
 
-            var deposit = () => _service.CancelSessionAsync(302, "Ly do", TreatmentPlanConstants.Cancelled, DoctorUserId);
             var done = () => _service.CancelSessionAsync(301, "Ly do", null, DoctorUserId);
 
-            (await deposit.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.StageHasDeposit);
             (await done.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.StageNotCancellable);
             _stage2.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
         }

@@ -5,8 +5,8 @@ using OZE.Domain.Entities;
 namespace OZE.Application.Interfaces
 {
     /// <summary>
-    /// Service quản lý các nghiệp vụ thu ngân của Lễ tân: Thanh toán, Đặt cọc dịch vụ,
-    /// Thanh toán theo đợt trả góp, Ghi nhận thu tiền và đồng bộ chi phí kế hoạch điều trị.
+    /// Service quản lý các nghiệp vụ thu ngân của Lễ tân: Thanh toán, Thanh toán theo đợt,
+    /// Ghi nhận thu tiền và đồng bộ chi phí kế hoạch điều trị. Bệnh nhân luôn thanh toán sau khi làm.
     /// </summary>
     public interface ICashierService
     {
@@ -22,20 +22,11 @@ namespace OZE.Application.Interfaces
         /// <summary>Tìm kiếm danh sách gợi ý bệnh nhân phục vụ chức năng chọn nhanh tại quầy thu ngân.</summary>
         Task<List<CashierPatientOption>> GetPatientOptionsAsync(string? search, CancellationToken cancellationToken = default);
 
-        /// <summary>Lấy thông tin cấu hình thu ngân và các chính sách thanh toán hiện hành.</summary>
-        Task<CashierConfigResponse> GetConfigAsync(CancellationToken cancellationToken = default);
-
-        /// <summary>Đưa tiền chụp của một chỉ định chụp vào hóa đơn lượt khám (bệnh nhân trả trước khi chụp).</summary>
+        /// <summary>Đưa tiền chụp của một chỉ định chụp vào hóa đơn lượt khám (bệnh nhân thanh toán sau lượt khám).</summary>
         Task AddImagingChargeAsync(long imagingRequestId, string userId, CancellationToken cancellationToken = default);
 
         /// <summary>Gỡ tiền chụp của một chỉ định chưa thanh toán khỏi hóa đơn lượt khám; báo lỗi khi đã thu tiền cho nó.</summary>
         Task RemoveImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
-
-        /// <summary>Buổi điều trị đã được trả đủ phần dự tính chưa (tiền đã xác nhận).</summary>
-        // Tells the receptionists the patient comes to the desk to pay now (only when something is owed now)
-        Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default);
-
-        Task<bool> CanDoSessionAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default);
 
         /// <summary>Tạo biên lai / phiếu thu tiền mới cho bệnh nhân.</summary>
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);

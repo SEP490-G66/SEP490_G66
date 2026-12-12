@@ -33,7 +33,8 @@ namespace OZE.UnitTest.Services.Imaging
                 .ReturnsAsync(new List<ImagingRequest> { _request });
         }
 
-        // UTCID01 (N): the film is done, the doctor is told and the waiting patient goes back to the front of the examination queue
+        // UTCID01 (N): the film is done, the doctor is told and the waiting patient goes back to the examination queue,
+        // keeping the priority of the appointment (no jump to High)
         [Fact]
         public async Task CompleteAsync_ShouldCompleteAndReturnPatientToDoctor()
         {
@@ -41,11 +42,12 @@ namespace OZE.UnitTest.Services.Imaging
 
             result.RequestStatus.Should().Be(ImagingRequestConstants.Completed);
             result.PatientId.Should().Be(3);
-            _appointment.Priority.Should().Be(PriorityConstants.High);
+            _appointment.Priority.Should().Be(PriorityConstants.Normal);
             _notificationsMock.Verify(n => n.NotifyStaffAsync(5, It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Once);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ImagingType, QueueConstants.Completed, It.IsAny<CancellationToken>()), Times.Once);
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
-            _queueService.Verify(q => q.UpdatePriorityAsync(7, QueueConstants.ExaminationType, PriorityConstants.High, It.IsAny<CancellationToken>()), Times.Once);
+            _queueService.Verify(q => q.UpdatePriorityAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+            _appointmentRepository.Verify(r => r.UpdateAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
         // UTCID02 (N): another film of the visit is still waiting, the patient stays in the imaging queue
@@ -94,7 +96,7 @@ namespace OZE.UnitTest.Services.Imaging
 
         // UTCID03b (N): the appointment stays IN_SERVICE while the patient is at imaging; the examination queue says waiting
         [Fact]
-        public async Task CompleteAsync_ShouldRequeueWithHighPriority_WhenInServicePatientWaitsInExamQueue()
+        public async Task CompleteAsync_ShouldRequeueWithOwnPriority_WhenInServicePatientWaitsInExamQueue()
         {
             _appointment.Status = AppointmentConstants.InServiceStatus;
             _queueService.Setup(q => q.GetActiveEntryAsync(7, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
@@ -103,8 +105,9 @@ namespace OZE.UnitTest.Services.Imaging
             await _fullService.CompleteAsync(99);
 
             _appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
-            _appointment.Priority.Should().Be(PriorityConstants.High);
-            _queueService.Verify(q => q.UpdatePriorityAsync(7, QueueConstants.ExaminationType, PriorityConstants.High, It.IsAny<CancellationToken>()), Times.Once);
+            _appointment.Priority.Should().Be(PriorityConstants.Normal);
+            _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
+            _queueService.Verify(q => q.UpdatePriorityAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID04 (A): the request does not exist

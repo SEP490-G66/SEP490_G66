@@ -11,7 +11,7 @@ import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import Modal from "@/components/ui/Modal";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import { collect, getPaymentAccount, getReceipts } from "@/services/cashierService";
-import { LINE, METHOD, OPTION, RECEIPT_STATUS } from "@/utils/cashier";
+import { LINE, METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { cx } from "@/utils/cx";
 import { formatDate } from "@/utils/format";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
@@ -26,42 +26,40 @@ const statusOf = ({ ready, left, take }) => {
     return take > 0 ? "DUE" : "PENDING";
 };
 
-// Every amount this patient can owe, as rows of the till: the deposit still to pay, a plan paid in full, each treatment
-// session (đợt, BR-TT-01), and each walk-in visit. take = the most that may be taken now (pending transfers are held).
+// Every amount this patient can owe, as rows of the till: each treatment session (đợt, BR-TT-01) and each walk-in
+// visit. Only what was done takes money. take = the most that may be taken now (pending transfers are held).
 const rowsOf = (view) => {
     const rows = [];
     view.plans.forEach((plan) => {
-        if (plan.option === OPTION.DEPOSIT) {
-            const left = Math.max(0, plan.depositRequired - plan.depositPaid);
-            rows.push({ key: `dep:${plan.id}`, group: "DEPOSIT", name: T.DEPOSIT_ITEM(plan.name), value: plan.depositRequired, left, take: plan.depositToPay, ready: true, line: { kind: LINE.DEPOSIT, planId: plan.id } });
-        }
-        if (plan.option === OPTION.FULL) {
-            rows.push({ key: `full:${plan.id}`, group: "FULL", name: T.FULL_ITEM(plan.name), value: plan.planPrice, left: plan.fullDue, take: plan.fullCeiling, ready: true, line: { kind: LINE.FULL, planId: plan.id } });
-        }
-        plan.periods
-            .filter((p) => plan.option !== OPTION.FULL || p.extraAmount > 0)
-            .forEach((p) => {
-                const value = plan.option === OPTION.FULL ? p.extraAmount : p.amount;
-                const left = plan.option === OPTION.FULL ? p.extraDue : p.due;
-                rows.push({
-                    key: `period:${p.id}`,
-                    group: "PERIOD",
-                    name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
-                    sub: [plan.name, p.date && formatDate(p.date)].filter(Boolean).join(" · "),
-                    value,
-                    // A session is paid before it is done: the next one is due now, like a finished one
-                    left: p.finished || p.collectable ? left : value,
-                    take: p.collectable ? p.ceiling : 0,
-                    ready: p.finished || p.collectable,
-                    line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
-                });
+        plan.periods.forEach((p) => {
+            const value = p.amount;
+            rows.push({
+                key: `period:${p.id}`,
+                group: "PERIOD",
+                name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
+                sub: [plan.name, p.date && formatDate(p.date)].filter(Boolean).join(" · "),
+                value,
+                left: p.finished ? p.due : value - p.paid,
+                take: p.collectable ? p.ceiling : 0,
+                ready: p.finished,
+                line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
             });
+        });
     });
     view.visits
         .filter((v) => v.remaining > 0)
         .forEach((v) => {
             const services = v.services.map((s) => s.name).join(", ");
-            rows.push({ key: `visit:${v.id}`, group: "VISIT", name: T.VISIT_ITEM(formatDate(v.date), services), value: v.amount, left: v.remaining, take: v.ceiling, ready: true, line: { kind: LINE.VISIT_SERVICE, visitId: v.id } });
+            rows.push({
+                key: `visit:${v.id}`,
+                group: "VISIT",
+                name: T.VISIT_ITEM(formatDate(v.date), services),
+                value: v.amount,
+                left: v.remaining,
+                take: v.ceiling,
+                ready: true,
+                line: { kind: LINE.VISIT_SERVICE, visitId: v.id },
+            });
         });
     return rows.map((row) => ({ ...row, status: statusOf(row) }));
 };
@@ -70,7 +68,11 @@ const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
     const total = receipt.lines.reduce((s, l) => s + l.amount, 0);
     const waiting = receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
     return (
-        <Modal title={T.RECEIPT(receipt.id)} description={[receipt.createdAt?.replace("T", " "), receipt.receivedBy && T.MADE_BY(receipt.receivedBy)].filter(Boolean).join(" · ")} onClose={onClose}>
+        <Modal
+            title={T.RECEIPT(receipt.id)}
+            description={[receipt.createdAt?.replace("T", " "), receipt.receivedBy && T.MADE_BY(receipt.receivedBy)].filter(Boolean).join(" · ")}
+            onClose={onClose}
+        >
             <dl className="mt-3 space-y-1.5 text-body-sm">
                 {receipt.lines.map((line) => (
                     <div key={line.paymentId ?? line.name} className="flex justify-between gap-4">
@@ -123,7 +125,11 @@ const CashierPos = () => {
         let active = true;
         Promise.all([getPaymentAccount(patientId), getReceipts({ patientId })]).then(([account, receipts]) => {
             if (!active) return;
-            setState({ key: `${patientId}|${version}`, account, receipts: receipts.success ? receipts.data : [] });
+            setState({
+                key: `${patientId}|${version}`,
+                account,
+                receipts: receipts.success ? receipts.data : [],
+            });
             setPicked({});
             setAmounts({});
         });
@@ -139,12 +145,17 @@ const CashierPos = () => {
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
     const isPicked = (row) => picked[row.key] ?? (urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => (amounts[row.key] ?? String(row.take));
+    const amountOf = (row) => amounts[row.key] ?? String(row.take);
     const lines = takeable.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
-    const deposits = lines.filter((l) => l.group === "DEPOSIT").reduce((s, l) => s + l.amount, 0);
     // BR-TT-05: partial payments are fine, more than what is still owed is not
-    const error = !lines.length ? T.ERR_NONE : lines.some((l) => !Number.isInteger(l.amount) || l.amount <= 0) ? T.ERR_AMOUNT : lines.some((l) => l.amount > l.take) ? T.ERR_OVER : null;
+    const error = !lines.length
+        ? T.ERR_NONE
+        : lines.some((l) => !Number.isInteger(l.amount) || l.amount <= 0)
+          ? T.ERR_AMOUNT
+          : lines.some((l) => l.amount > l.take)
+            ? T.ERR_OVER
+            : null;
 
     const listSearch = safeListSearch(location.state?.listSearch);
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${listSearch}`;
@@ -162,7 +173,13 @@ const CashierPos = () => {
             return;
         }
         const names = new Map(review.lines.map((l) => [l.line.kind === LINE.VISIT_SERVICE ? `v${l.line.visitId}` : `${l.line.kind}${l.line.periodId ?? l.line.planId}`, l.name]));
-        const named = { ...result.data, lines: result.data.lines.map((l) => ({ ...l, name: names.get(l.kind === LINE.VISIT_SERVICE ? `v${l.visitId}` : `${l.kind}${l.periodId ?? l.planId}`) ?? "" })) };
+        const named = {
+            ...result.data,
+            lines: result.data.lines.map((l) => ({
+                ...l,
+                name: names.get(l.kind === LINE.VISIT_SERVICE ? `v${l.visitId}` : `${l.kind}${l.periodId ?? l.planId}`) ?? "",
+            })),
+        };
         setReview(null);
         setShown(named);
         toast.success(T.SAVED(result.data.id));
@@ -178,12 +195,16 @@ const CashierPos = () => {
             <div>
                 <div className="mb-2 flex items-center gap-3">
                     <BackLink to={listHref} label={CASHIER_TEXT.BACK_LIST_LABEL} />
-                    <Breadcrumb items={[{ label: CASHIER_TEXT.CRUMB }, { label: CASHIER_TEXT.LIST_TITLE, href: listHref }, { label: view?.name ?? T.TITLE }]} className="min-w-0 flex-wrap" />
+                    <Breadcrumb
+                        items={[{ label: CASHIER_TEXT.CRUMB }, { label: CASHIER_TEXT.LIST_TITLE, href: listHref }, { label: view?.name ?? T.TITLE }]}
+                        className="min-w-0 flex-wrap"
+                    />
                 </div>
                 <h1 className="page-title">{T.TITLE}</h1>
                 {view && (
                     <p className="page-description">
-                        <b className="text-ink">{view.name}</b> · <span className="num">{view.code}</span> · <span className="num">{String(view.phone ?? "").replace(/^\+84/, "0")}</span>
+                        <b className="text-ink">{view.name}</b> · <span className="num">{view.code}</span> ·{" "}
+                        <span className="num">{String(view.phone ?? "").replace(/^\+84/, "0")}</span>
                     </p>
                 )}
             </div>
@@ -197,8 +218,7 @@ const CashierPos = () => {
                     <Stats>
                         <Stat label={CASHIER_TEXT.NOW_DUE} value={money(view.owed)} tone="primary" />
                         {view.pending > 0 && <Stat label={CASHIER_TEXT.PENDING_TOTAL} value={money(view.pending)} />}
-                        {view.depositLeft > 0 && <Stat label={CASHIER_TEXT.DEPOSIT_UNUSED} value={money(view.depositLeft)} />}
-                        {view.refundable > 0 && <Stat label={CASHIER_TEXT.DEPOSIT_REFUND} value={money(view.refundable)} />}
+                        {view.refundable > 0 && <Stat label={CASHIER_TEXT.PLAN_REFUND} value={money(view.refundable)} />}
                     </Stats>
                     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
                         <div className="space-y-5">
@@ -241,7 +261,12 @@ const CashierPos = () => {
                                                                         className="size-4 accent-primary"
                                                                         aria-label={T.PICK(row.name)}
                                                                         checked={isPicked(row)}
-                                                                        onChange={(e) => setPicked((s) => ({ ...s, [row.key]: e.target.checked }))}
+                                                                        onChange={(e) =>
+                                                                            setPicked((s) => ({
+                                                                                ...s,
+                                                                                [row.key]: e.target.checked,
+                                                                            }))
+                                                                        }
                                                                     />
                                                                 )}
                                                             </td>
@@ -265,7 +290,12 @@ const CashierPos = () => {
                                                                         aria-label={T.TAKE_LABEL(row.name)}
                                                                         disabled={!isPicked(row)}
                                                                         value={amountOf(row)}
-                                                                        onChange={(e) => setAmounts((s) => ({ ...s, [row.key]: e.target.value }))}
+                                                                        onChange={(e) =>
+                                                                            setAmounts((s) => ({
+                                                                                ...s,
+                                                                                [row.key]: e.target.value,
+                                                                            }))
+                                                                        }
                                                                     />
                                                                 )}
                                                             </td>
@@ -312,12 +342,8 @@ const CashierPos = () => {
                                     <dd className="m-0 font-semibold text-ink">{T.PICKED_COUNT(lines.length)}</dd>
                                 </div>
                                 <div className="flex justify-between">
-                                    <dt className="text-muted">{T.DEPOSIT_TOTAL}</dt>
-                                    <dd className="num m-0 font-semibold text-ink">{money(deposits)}</dd>
-                                </div>
-                                <div className="flex justify-between">
                                     <dt className="text-muted">{T.SERVICE_TOTAL}</dt>
-                                    <dd className="num m-0 font-semibold text-ink">{money(total - deposits)}</dd>
+                                    <dd className="num m-0 font-semibold text-ink">{money(total)}</dd>
                                 </div>
                             </dl>
                             <div className="my-3 rounded-lg bg-primary-softer px-4 py-3">

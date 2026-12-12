@@ -388,7 +388,6 @@ namespace OZE.Persistence.Seed
             ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
             (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),
             (ConfigKeyConstants.SlotDurationMinutes, "30", "Int", "Độ dài một khung giờ hẹn (phút)"),
-            (ConfigKeyConstants.PaymentDepositRate, "30", "Decimal", "Tỉ lệ đặt cọc khi chọn phương án đặt cọc (%)"),
         };
 
         // Patients of the mocks, one record per person (the mocks gave some of them different codes on different screens).
@@ -1325,7 +1324,6 @@ namespace OZE.Persistence.Seed
                         Amount = pay.Amount,
                         PaymentMethod = pay.Method,
                         PaymentStatus = pay.Status,
-                        Purpose = PaymentConstants.PurposeRegular,
                         PaidAt = pay.Status == PaymentConstants.Confirmed ? paidAt : null,
                         ConfirmedByUserId = pay.ConfirmedBy is int by ? UserIdOf(by) : null,
                         CreatedAt = paidAt

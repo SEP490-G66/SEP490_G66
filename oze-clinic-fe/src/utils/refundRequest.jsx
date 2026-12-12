@@ -277,9 +277,13 @@ export const processSteps = (request) => {
     ];
 };
 
-export const validateRefundForm = (form) => {
+// The desk's form for a patient: invoice, amount asked for (up to what was paid) and a reason
+export const validateRefundForm = (form, max) => {
     const errors = {};
+    const amount = Number(form.amount);
     if (!form.invoiceId) errors.invoiceId = REFUND_REQUEST_TEXT.ERR_INVOICE;
+    if (form.amount === "" || !Number.isInteger(amount) || amount <= 0) errors.amount = REFUND_REQUEST_TEXT.ERR_AMOUNT;
+    else if (max != null && amount > max) errors.amount = REFUND_REQUEST_TEXT.ERR_AMOUNT_MAX;
     if (!form.reason.trim()) errors.reason = REFUND_REQUEST_TEXT.ERR_REASON_SHORT;
     return errors;
 };

@@ -14,6 +14,8 @@ const PATIENT_HELP_ID = "rr-patient-help";
 const INVOICE_ID = "rr-invoice";
 const INVOICE_HELP_ID = "rr-invoice-help";
 const PICKED_ID = "rr-invoice-picked";
+const AMOUNT_ID = "rr-amount";
+const AMOUNT_HELP_ID = "rr-amount-help";
 const REASON_ID = "rr-reason";
 const REASON_HELP_ID = "rr-reason-help";
 const UNSUPPORTED = [403, 404];
@@ -30,7 +32,7 @@ const RefundCreateDialog = ({ onClose, onCreated, onUncertain }) => {
     const [patient, setPatient] = useState(null);
     const [seq, setSeq] = useState(0);
     const [loaded, setLoaded] = useState(null);
-    const [form, setForm] = useState({ invoiceId: "", reason: "" });
+    const [form, setForm] = useState({ invoiceId: "", amount: "", reason: "" });
     const [errors, setErrors] = useState({});
     const [sending, setSending] = useState(false);
 
@@ -73,16 +75,16 @@ const RefundCreateDialog = ({ onClose, onCreated, onUncertain }) => {
             return;
         }
         if (inv.status !== "ready") return;
-        const found = validateRefundForm(form);
+        const found = validateRefundForm(form, selected?.paidAmount);
         if (Object.keys(found).length) {
             setErrors(found);
-            document.getElementById(found.invoiceId ? INVOICE_ID : REASON_ID)?.focus();
+            document.getElementById(found.invoiceId ? INVOICE_ID : found.amount ? AMOUNT_ID : REASON_ID)?.focus();
             return;
         }
         sendingRef.current = true;
         setSending(true);
         setErrors({});
-        const result = await requestRefund(Number(form.invoiceId), form.reason.normalize("NFC").trim(), patient.id, { skipErrorPage: true });
+        const result = await requestRefund(Number(form.invoiceId), form.reason.normalize("NFC").trim(), patient.id, Number(form.amount), { skipErrorPage: true });
         sendingRef.current = false;
         setSending(false);
         if (result.success) {
@@ -92,7 +94,7 @@ const RefundCreateDialog = ({ onClose, onCreated, onUncertain }) => {
         const outcome = classifySubmitError({ code: refundCreateErrorCode(result) });
         if (outcome.kind === "field") {
             setErrors(outcome.fields);
-            document.getElementById(REASON_ID)?.focus();
+            document.getElementById(outcome.fields.amount ? AMOUNT_ID : REASON_ID)?.focus();
             return;
         }
         if (outcome.kind === "reloadInvoices") {
@@ -211,6 +213,35 @@ const RefundCreateDialog = ({ onClose, onCreated, onUncertain }) => {
                             <p className="font-semibold text-ink">{selected.accountName}</p>
                             <p className="num text-caption text-muted">{REFUND_REQUEST_TEXT.INVOICE_PICKED(selected.doctorName, formatCurrency(selected.paidAmount))}</p>
                         </div>
+                    )}
+                </div>
+                <div className="field">
+                    <label htmlFor={AMOUNT_ID} className="label label-required">
+                        {BILLING_TEXT.AMOUNT_LABEL}
+                    </label>
+                    <input
+                        id={AMOUNT_ID}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        max={selected?.paidAmount}
+                        step={1}
+                        className={cx("input num", errors.amount && "input-error")}
+                        value={form.amount}
+                        disabled={sending}
+                        aria-invalid={Boolean(errors.amount)}
+                        aria-describedby={errors.amount ? AMOUNT_HELP_ID : undefined}
+                        onChange={(event) => {
+                            setForm((current) => ({ ...current, amount: event.target.value }));
+                            clearError("amount");
+                        }}
+                    />
+                    {errors.amount ? (
+                        <p id={AMOUNT_HELP_ID} className="error-text">
+                            {errors.amount}
+                        </p>
+                    ) : (
+                        selected && <p className="num help-text">{BILLING_TEXT.AMOUNT_HELP(formatCurrency(selected.paidAmount))}</p>
                     )}
                 </div>
                 <div className="field">

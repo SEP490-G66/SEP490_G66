@@ -236,9 +236,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<ForbiddenException>(
                 found.RequestedByDoctorId == doctor!.Id,
                 ErrorConstants.ImagingRequestMessage.CannotCancelRequest);
-            var wasAwaitingPayment = found.RequestStatus == ImagingRequestConstants.AwaitingPayment;
             ConditionGuard.Ensure(
-                found.RequestStatus == ImagingRequestConstants.Pending || wasAwaitingPayment,
+                found.RequestStatus == ImagingRequestConstants.Pending,
                 string.Format(ErrorConstants.ImagingRequestMessage.RequestNotPending, found.RequestStatus));
 
             var cancelReason = RequireValue(request.CancelReason, ErrorConstants.ImagingRequestMessage.CancelReasonRequired);
@@ -264,12 +263,6 @@ namespace OZE.Application.Services
 
             await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
 
-            // The technicians never saw an order that was not paid, and the patient never queued for it
-            if (wasAwaitingPayment)
-            {
-                return ToResponse(found, examination.PatientId);
-            }
-
             // The technicians stop preparing for it
             var cancelledFor = (await _imagingRequestRepository.GetExaminationAsync(found.ExaminationId, cancellationToken))?.Patient?.FullName ?? string.Empty;
             await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.DentalImagingTechnicianRole },
@@ -288,13 +281,49 @@ namespace OZE.Application.Services
         public async Task<List<ImagingRequestQueueResponse>> GetQueueAsync(CancellationToken cancellationToken = default)
         {
             var requests = await _imagingRequestRepository.GetQueueAsync(cancellationToken);
+            // The imaging queue entries tell where each patient is (waiting, called, received) and how often they were not there
+            var entries = _queueService == null
+                ? new List<QueueEntryResponse>()
+                : await _queueService.GetQueueEntriesAsync(QueueConstants.ImagingType, null, true, cancellationToken) ?? new List<QueueEntryResponse>();
+            var byVisit = entries
+                .GroupBy(x => x.AppointmentId)
+                .ToDictionary(g => g.Key, g => g.ToList());
+
             return requests
                 .Where(request => ImagingRequestConstants.QueueStatuses.Contains(request.RequestStatus))
-                .OrderByDescending(request => request.RetakeOfRequestId != null)
-                .ThenBy(request => request.CreatedAt)
-                .ThenBy(request => request.Id)
-                .Select(ToQueueResponse)
+                .Select(request => ToQueueResponse(request, byVisit.GetValueOrDefault(request.Examination?.AppointmentId ?? 0)))
+                // A patient called and not there goes after the others, like in the doctor's queue
+                .OrderBy(row => row.SkipCount)
+                .ThenByDescending(row => row.IsRetake)
+                .ThenBy(row => row.CreatedAt)
+                .ThenBy(row => row.Id)
                 .ToList();
+        }
+
+        public Task<List<ImagingRequestQueueResponse>> CallPatientAsync(long requestId, CancellationToken cancellationToken = default) =>
+            ActOnPatientAsync(requestId, (appointmentId, ct) => _queueService!.CallAppointmentAsync(appointmentId, QueueConstants.ImagingType, ct), cancellationToken);
+
+        public Task<List<ImagingRequestQueueResponse>> MarkAbsentAsync(long requestId, CancellationToken cancellationToken = default) =>
+            ActOnPatientAsync(requestId, (appointmentId, ct) => _queueService!.SkipAppointmentAsync(appointmentId, QueueConstants.ImagingType, ct), cancellationToken);
+
+        // The imaging queue is per patient: the action covers every open order of the visit of this request
+        private async Task<List<ImagingRequestQueueResponse>> ActOnPatientAsync(
+            long requestId,
+            Func<long, CancellationToken, Task<List<QueueEntry>>> action,
+            CancellationToken cancellationToken)
+        {
+            var request = await _imagingRequestRepository.GetByIdAsync(requestId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(request?.Examination != null, ErrorConstants.ImagingRequestMessage.RequestNotFound);
+            ConditionGuard.Ensure(
+                ImagingRequestConstants.QueueStatuses.Contains(request!.RequestStatus),
+                string.Format(ErrorConstants.ImagingCaptureMessage.RequestNotOpen, request.RequestStatus));
+            ConditionGuard.Ensure(_queueService != null, ErrorConstants.QueueMessage.NotInImagingQueue);
+
+            var appointmentId = request.Examination!.AppointmentId;
+            await action(appointmentId, cancellationToken);
+
+            var queue = await GetQueueAsync(cancellationToken);
+            return queue.Where(q => q.AppointmentId == appointmentId).ToList();
         }
 
         public async Task<ImagingRequestResponse> CompleteAsync(
@@ -361,6 +390,15 @@ namespace OZE.Application.Services
 
             await _imagingRequestRepository.SaveChangesAsync(cancellationToken);
 
+            // The patient is in the imaging room now: the imaging queue shows it (called before or not)
+            if (_queueService != null)
+            {
+                foreach (var appointmentId in requests.Select(r => r.Examination?.AppointmentId).OfType<long>().Distinct())
+                {
+                    await _queueService.StartAppointmentAsync(appointmentId, QueueConstants.ImagingType, cancellationToken);
+                }
+            }
+
             var queue = await GetQueueAsync(cancellationToken);
             return queue.Where(q => ids.Contains(q.Id)).ToList();
         }
@@ -407,7 +445,8 @@ namespace OZE.Application.Services
         // In-app notifications are optional so unit tests can build the service without them
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
 
-        // Marks the request done and, when the patient is waiting for the doctor, puts the patient back at the front of the examination queue
+        // Marks the request done and, when the patient is waiting for the doctor, puts the patient back in the examination queue.
+        // The patient keeps the priority of the appointment: being back from the X-ray does not jump the queue
         private async Task<Examination?> CompleteAndReturnPatientAsync(ImagingRequest request, CancellationToken cancellationToken)
         {
             var now = ClinicClock.UtcNow;
@@ -434,15 +473,6 @@ namespace OZE.Application.Services
                 ? null
                 : await _queueService.GetActiveEntryAsync(appointment.Id, QueueConstants.ExaminationType, cancellationToken);
             var isWaiting = inVisit && (examEntry == null || examEntry.Status == QueueConstants.Waiting);
-            if (isWaiting)
-            {
-                appointment.Priority = Math.Max(appointment.Priority, PriorityConstants.High);
-                appointment.UpdatedAt = now;
-                if (_appointmentRepository != null)
-                {
-                    await _appointmentRepository.UpdateAsync(appointment);
-                }
-            }
 
             if (_queueService != null)
             {
@@ -458,7 +488,6 @@ namespace OZE.Application.Services
                 if (isWaiting)
                 {
                     await _queueService.UpdateStatusAsync(appointment.Id, QueueConstants.ExaminationType, QueueConstants.Waiting, cancellationToken);
-                    await _queueService.UpdatePriorityAsync(appointment.Id, QueueConstants.ExaminationType, appointment.Priority, cancellationToken);
                 }
             }
 
@@ -514,11 +543,33 @@ namespace OZE.Application.Services
                 .ToList();
         }
 
-        private static ImagingRequestQueueResponse ToQueueResponse(ImagingRequest request)
+        // "Retake of IR-12: blurred film" -> "blurred film"
+        private static string? RetakeReasonOf(ImagingRequest request)
         {
+            if (request.RetakeOfRequestId == null || string.IsNullOrWhiteSpace(request.Notes))
+            {
+                return null;
+            }
+
+            var at = request.Notes.IndexOf(ImagingRequestConstants.RetakeReasonSeparator, StringComparison.Ordinal);
+            return at < 0 ? request.Notes.Trim() : request.Notes[(at + ImagingRequestConstants.RetakeReasonSeparator.Length)..].Trim();
+        }
+
+        private static ImagingRequestQueueResponse ToQueueResponse(ImagingRequest request, List<QueueEntryResponse>? visitEntries)
+        {
+            var entries = visitEntries ?? new List<QueueEntryResponse>();
             return new ImagingRequestQueueResponse
             {
                 Id = request.Id,
+                AppointmentId = request.Examination?.AppointmentId ?? 0,
+                RetakeReason = RetakeReasonOf(request),
+                // Received is the furthest step, then called; every entry of the visit moves together
+                QueueStatus = entries.Any(x => x.Status == QueueConstants.InProgress) ? QueueConstants.InProgress
+                    : entries.Any(x => x.Status == QueueConstants.Called) ? QueueConstants.Called
+                    : entries.Count > 0 ? QueueConstants.Waiting
+                    : null,
+                SkipCount = entries.Count == 0 ? 0 : entries.Max(x => x.SkipCount),
+                CalledAt = entries.Max(x => x.CalledAt),
                 PatientId = request.Examination?.PatientId ?? 0,
                 PatientName = request.Examination?.Patient?.FullName?.Trim() ?? string.Empty,
                 PatientCode = request.Examination?.Patient?.PatientCode ?? string.Empty,

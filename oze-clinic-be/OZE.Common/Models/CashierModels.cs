@@ -22,7 +22,7 @@ namespace OZE.Common.Models
         public DateOnly? ToDate { get; set; }
     }
 
-    /// <summary>Yêu cầu tạo biên lai thu tiền / đặt cọc dịch vụ.</summary>
+    /// <summary>Yêu cầu tạo biên lai thu tiền.</summary>
     public class CreateReceiptRequest
     {
         [Required]
@@ -49,7 +49,7 @@ namespace OZE.Common.Models
         [MaxLength(20)]
         public string Kind { get; set; } = string.Empty;
 
-        // DEPOSIT, FULL, PERIOD
+        // PERIOD: the plan of the session
         public long? PlanId { get; set; }
 
         // PERIOD: id of the treatment session (TreatmentPlanStage)
@@ -79,28 +79,8 @@ namespace OZE.Common.Models
         public string Name { get; set; } = string.Empty;
         public string Status { get; set; } = string.Empty;
         public decimal PlanPrice { get; set; }
-        // null until the cashier chooses: FULL | PERIODS | DEPOSIT
-        public string? Option { get; set; }
-        // Fraction (0.3 = 30 %), only for DEPOSIT plans
-        public decimal? DepositRate { get; set; }
-        // Deposit fixed when DEPOSIT was chosen; null on plans chosen before the deposit policy (DepositRate is used)
-        public decimal? DepositAmount { get; set; }
-        // From the deposit policy of the plan's services: NONE / ALLOWED / REQUIRED, the deposit it gives and why
-        public string DepositPolicy { get; set; } = DepositPolicyConstants.None;
-        public decimal SuggestedDeposit { get; set; }
-        public string? DepositPurpose { get; set; }
-        // Clinic date the option was chosen; null until chosen
-        public DateOnly? OptionChosenAt { get; set; }
         public long? InvoiceId { get; set; }
         public List<CashierPeriodData> Periods { get; set; } = new();
-    }
-
-    // A visit checked in that waits at the desk for its treatment session to be paid
-    public class CashierWaitingSession
-    {
-        public long AppointmentId { get; set; }
-        public long PlanId { get; set; }
-        public long StageId { get; set; }
     }
 
     // One treatment session (đợt) of a plan
@@ -113,13 +93,12 @@ namespace OZE.Common.Models
         public DateOnly? Date { get; set; }
         public decimal PlanAmount { get; set; }
         public decimal ExtraAmount { get; set; }
+        // Paid once it is done, for its estimate plus phát sinh
         public bool Finished { get; set; }
-        // The service of the session is paid stage by stage (STAGED): paid before it is done
-        public bool PrepayRequired { get; set; }
     }
 
     // A visit with services outside the plans (lượt lẻ); money is counted for the whole visit. A visit still going on
-    // shows only when imaging was ordered in it (paid before the film is taken).
+    // shows only when imaging was ordered in it (paid after the visit).
     public class CashierVisitData
     {
         // The visit is over (its booked services are on it); false while the patient is still being examined
@@ -241,16 +220,12 @@ namespace OZE.Common.Models
         public decimal OwedHeld { get; set; }
         public decimal Pending { get; set; }
         public decimal Refundable { get; set; }
-        public decimal DepositLeft { get; set; }
         public DateOnly? LastVisit { get; set; }
         public List<string> Statuses { get; set; } = new();
         public string Status { get; set; } = string.Empty;
         // What is still running or owed: plan names, then dates of visits with money left
         public List<CashierOpenItem> Open { get; set; } = new();
-        // The first plan still waiting for its payment option (button "Thiết lập" on the list)
-        public long? SetupPlanId { get; set; }
-        // Cần thu ngay: the patient is at the desk now (imaging ordered, a session to pay before it starts, or a visit
-        // finished today with money left). These rows come first on Thanh toán.
+        // Cần thu ngay: a visit or session finished today with money left. These rows come first on Thanh toán.
         public bool Urgent { get; set; }
         public decimal UrgentAmount { get; set; }
         // Why: CashierConstants.UrgentReason values
@@ -286,11 +261,5 @@ namespace OZE.Common.Models
         public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Phone { get; set; }
-    }
-
-    public class CashierConfigResponse
-    {
-        // Fraction (0.3 = 30 %)
-        public decimal DepositRate { get; set; }
     }
 }

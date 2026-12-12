@@ -156,15 +156,13 @@ namespace OZE.UnitTest.Services.Catalogs
             (procedure.ProcedureCatalogItemId, procedure.Name, procedure.Unit, procedure.Quantity).Should().Be((1, "Trám composite", "Răng", 2));
         }
 
-        // UTCID02 (A): a typed name, or a procedure turned off, is refused
-        [Theory]
-        [InlineData(null)]
-        [InlineData(2)]
-        public async Task UpdateStageAsync_ShouldThrow_WhenNotFromCatalog(int? procedureId)
+        // UTCID02 (A): a procedure turned off is refused
+        [Fact]
+        public async Task UpdateStageAsync_ShouldThrow_WhenProcedureTurnedOff()
         {
             var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = procedureId, Name = "Cạo vôi", Unit = "Lần", Quantity = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = 2, Name = "Cạo vôi", Unit = "Lần", Quantity = 1 } }
             }, DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.CatalogMessage.ProcedureUnknown);
@@ -182,6 +180,22 @@ namespace OZE.UnitTest.Services.Catalogs
             }, DoctorUserId);
 
             _stage1.Procedures.Single().Name.Should().Be("Cạo vôi");
+        }
+
+        // UTCID04 (N): a procedure the list lacks is typed by the doctor, with no unit
+        [Fact]
+        public async Task UpdateStageAsync_ShouldSaveTypedProcedure_WhenNotInCatalog()
+        {
+            await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = " Nắn chỉnh khớp cắn ", Quantity = 2 } }
+            }, DoctorUserId);
+
+            var saved = _stage1.Procedures.Single();
+            saved.ProcedureCatalogItemId.Should().BeNull();
+            saved.Name.Should().Be("Nắn chỉnh khớp cắn");
+            saved.Unit.Should().BeEmpty();
+            saved.Quantity.Should().Be(2);
         }
     }
 }

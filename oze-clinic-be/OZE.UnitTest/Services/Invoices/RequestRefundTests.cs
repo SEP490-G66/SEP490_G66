@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.Invoices
         public RequestRefundTests()
         {
             _service = new RefundService(_refundRepo.Object, _invoiceRepo.Object, new Mock<IAuditLogService>().Object);
-            _invoice.Payments.Add(new Payment { Id = 50, InvoiceId = 9, Amount = 400000, PaymentStatus = PaymentConstants.Confirmed, Purpose = PaymentConstants.PurposeRegular });
+            _invoice.Payments.Add(new Payment { Id = 50, InvoiceId = 9, Amount = 400000, PaymentStatus = PaymentConstants.Confirmed });
             _invoiceRepo.Setup(r => r.GetByIdWithDetailsAsync(9, It.IsAny<CancellationToken>())).ReturnsAsync(_invoice);
             _refundRepo.Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task<RefundRequestResponse>>>(), It.IsAny<CancellationToken>()))
                 .Returns((Func<Task<RefundRequestResponse>> action, CancellationToken _) => action());
@@ -57,6 +57,39 @@ namespace OZE.UnitTest.Services.Invoices
             var act = () => Request(reason: "  ");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.ReasonRequired);
+        }
+
+        // IPIT28 (A): the desk picked another patient than the invoice's
+        [Fact]
+        public async Task RequestAsync_ShouldThrow_WhenInvoiceBelongsToAnotherPatient()
+        {
+            _invoice.PatientId = 3;
+
+            var act = () => _service.RequestAsync(9, "receptionist-user", new CreateRefundRequest { Reason = "Doi y", PatientId = 4 });
+
+            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.InvoiceNotFound);
+        }
+
+        // IPIT28 (N): the desk's list of a patient's refundable invoices, with the amount asked for kept on the request
+        [Fact]
+        public async Task GetPatientRefundableInvoicesAsync_ListsPaidInvoicesWithoutOpenRequest()
+        {
+            _invoice.PatientId = 3;
+            var refunded = new Invoice { Id = 10, PatientId = 3, PaidAmount = 100000, PaymentStatus = InvoiceConstants.Refunded };
+            var open = new Invoice { Id = 11, PatientId = 3, PaidAmount = 100000, PaymentStatus = InvoiceConstants.Paid };
+            open.Payments.Add(new Payment { Id = 51, Amount = 100000, PaymentStatus = PaymentConstants.Confirmed });
+            open.RefundAdjustmentRequests.Add(new RefundAdjustmentRequest { RequestType = PaymentConstants.RefundRequestType.Refund, Status = PaymentConstants.RefundRequestStatus.Pending });
+            _refundRepo.Setup(r => r.GetPatientInvoicesForRefundAsync(3, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<Invoice> { _invoice, refunded, open });
+
+            var result = await _service.GetPatientRefundableInvoicesAsync(3);
+
+            result.Should().ContainSingle().Which.InvoiceId.Should().Be(9);
+            result[0].PaidAmount.Should().Be(400000);
+
+            var created = await _service.RequestAsync(9, "receptionist-user", new CreateRefundRequest { Reason = "Doi y", PatientId = 3, RequestedAmount = 150000 });
+            created.Status.Should().Be(PaymentConstants.RefundRequestStatus.Pending);
+            _refundRepo.Verify(r => r.AddAsync(It.Is<RefundAdjustmentRequest>(x => x.RequestedAmount == 150000), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID03 (A): the invoice does not exist

@@ -21,7 +21,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class GetWaitingListTests : AppointmentQueueTestBase
     {
         [Fact]
-        public async Task GetWaitingListAsync_ShouldPlacePriorityReturnPatientAheadOfOnTimePatients()
+        public async Task GetWaitingListAsync_ShouldKeepNormalOrderForPatientBackFromXRay()
         {
             // Arrange:
             // Patient 1: Booked on-time patient
@@ -71,12 +71,13 @@ namespace OZE.UnitTest.Services.Appointments
 
             // Assert:
             result.Should().HaveCount(2);
-            result[0].AppointmentId.Should().Be(2);
-            result[0].IsPriorityReturn.Should().BeTrue();
+            // Booked earlier comes first; the patient back from the X-ray is only labelled
+            result[0].AppointmentId.Should().Be(1);
+            result[0].IsPriorityReturn.Should().BeFalse();
             result[0].Position.Should().Be(1);
 
-            result[1].AppointmentId.Should().Be(1);
-            result[1].IsPriorityReturn.Should().BeFalse();
+            result[1].AppointmentId.Should().Be(2);
+            result[1].IsPriorityReturn.Should().BeTrue();
             result[1].Position.Should().Be(2);
         }
     }

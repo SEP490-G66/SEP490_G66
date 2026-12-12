@@ -44,7 +44,6 @@ namespace OZE.Application.Services
                 EnsureInvoicePayable(payableInvoice);
 
                 var method = PaymentMethodHelper.Normalize(request.PaymentMethod);
-                var purpose = NormalizePurpose(request.Purpose);
                 var amount = MoneyHelper.Round(request.Amount);
                 ConditionGuard.Ensure(amount > 0, ErrorConstants.PaymentMessage.AmountInvalid);
 
@@ -63,7 +62,6 @@ namespace OZE.Application.Services
                     InvoiceId = payableInvoice.Id,
                     Amount = amount,
                     PaymentMethod = method,
-                    Purpose = purpose,
                     PaymentStatus = status,
                     TransactionReference = string.IsNullOrWhiteSpace(request.TransactionReference)
                         ? null
@@ -92,7 +90,7 @@ namespace OZE.Application.Services
                     AuditConstants.PaymentRecorded,
                     payment.Id.ToString(),
                     null,
-                    new { payment.InvoiceId, payment.Amount, payment.PaymentMethod, payment.Purpose, payment.PaymentStatus, recordedByUserId });
+                    new { payment.InvoiceId, payment.Amount, payment.PaymentMethod, payment.PaymentStatus, recordedByUserId });
                 if (isCash)
                 {
                     await NotifyPaidAsync(payableInvoice, payment, cancellationToken);
@@ -209,16 +207,6 @@ namespace OZE.Application.Services
                 ErrorConstants.PaymentMessage.InvoiceNotPayable);
         }
 
-        private static string NormalizePurpose(string? purpose)
-        {
-            // Purpose values are PascalCase (Deposit|Regular)
-            var trimmed = purpose?.Trim() ?? string.Empty;
-            var match = PaymentConstants.Purposes.FirstOrDefault(p =>
-                string.Equals(p, trimmed, StringComparison.OrdinalIgnoreCase));
-            ConditionGuard.Ensure(match != null, ErrorConstants.PaymentMessage.PurposeInvalid);
-            return match!;
-        }
-
         private static void EnsureNotOverpay(Invoice invoice, decimal amount)
         {
             var remaining = InvoiceMoneyHelper.GetRemaining(invoice);
@@ -247,7 +235,6 @@ namespace OZE.Application.Services
                 Amount = payment.Amount,
                 PaymentMethod = payment.PaymentMethod,
                 PaymentStatus = payment.PaymentStatus,
-                Purpose = payment.Purpose,
                 TransactionReference = payment.TransactionReference,
                 Notes = payment.Notes,
                 CreatedAt = payment.CreatedAt,

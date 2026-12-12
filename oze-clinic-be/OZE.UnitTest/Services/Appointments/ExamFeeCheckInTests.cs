@@ -46,7 +46,6 @@ namespace OZE.UnitTest.Services.Appointments
 
             appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
             appointment.CheckInAt.Should().NotBeNull();
-            result.AwaitingPayment.Should().BeFalse();
             _opened.Should().NotBeNull();
             _opened!.AppointmentId.Should().Be(Id);
             _opened.FinalAmount.Should().Be(150000m);
@@ -60,9 +59,8 @@ namespace OZE.UnitTest.Services.Appointments
         {
             ExamAt(0m);
 
-            var result = await _withCashier.CheckInAppointmentAsync(Id, null);
+            await _withCashier.CheckInAppointmentAsync(Id, null);
 
-            result.AwaitingPayment.Should().BeFalse();
             _opened.Should().BeNull();
             _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
@@ -81,9 +79,8 @@ namespace OZE.UnitTest.Services.Appointments
             };
             _cashierRepo.Setup(r => r.GetTrackedVisitInvoiceAsync(Id, It.IsAny<CancellationToken>())).ReturnsAsync(paid);
 
-            var result = await _withCashier.CheckInAppointmentAsync(Id, null);
+            await _withCashier.CheckInAppointmentAsync(Id, null);
 
-            result.AwaitingPayment.Should().BeFalse();
             _cashierRepo.Verify(r => r.AddInvoiceAsync(It.IsAny<Invoice>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
@@ -100,31 +97,21 @@ namespace OZE.UnitTest.Services.Appointments
             _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, "Nguoi cao tuoi", It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID05 (N): a session held at the desk for money, paid in full: checked in now and queued with its priority
+        // UTCID05 (N): a visit booked for a treatment session not paid yet is never held at the desk: the session is paid
+        // after it is done, so the patient is checked in and queued at once
         [Fact]
-        public async Task EnterQueueAfterPayment_ShouldCheckInTheArrivedPatient_WithTheirPriority()
+        public async Task CheckIn_ShouldNeverHoldASessionForPayment()
         {
             var appointment = ExamAt(150000m);
-            appointment.CheckInAt = ClinicClock.UtcNow;
-            appointment.Priority = PriorityConstants.High;
-            appointment.PriorityReason = "Nguoi cao tuoi";
+            appointment.TreatmentPlanStageId = 301;
 
-            await _withCashier.EnterQueueAfterPaymentAsync(Id);
+            await _withCashier.CheckInAppointmentAsync(Id, null);
 
             appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
-            _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, "Nguoi cao tuoi", It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID06 (A): money paid for a booking whose patient has not come to the desk does not check anyone in
-        [Fact]
-        public async Task EnterQueueAfterPayment_ShouldDoNothing_WhenThePatientHasNotArrived()
-        {
-            var appointment = ExamAt(150000m);
-
-            await _withCashier.EnterQueueAfterPaymentAsync(Id);
-
-            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            _queue.Verify(q => q.EnqueueAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queue.Verify(q => q.EnqueueAsync(Id, QueueConstants.ExaminationType, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            _cashierRepo.Verify(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()), Times.Never);
+            _auditLogMock.Verify(a => a.LogAsync(AuditConstants.AppointmentCheckedIn, AuditConstants.AppointmentEntity, Id.ToString(),
+                It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
         }
     }
 }

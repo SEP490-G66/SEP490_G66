@@ -11,13 +11,13 @@ const Count = ({ label, value }) => (
     </p>
 );
 
-// "Tóm tắt kế hoạch": the number of services and sessions, each service in treatment order with its cost and number of
+// "Tóm tắt phương án": the number of services and sessions, each service in treatment order with its cost and number of
 // sessions, then the estimated total (each cost counted once). titleOf(service) -> the name shown for it (its type's name).
 const PlanSummaryCard = ({ services = [], titleOf = (service) => service.name }) => {
     const summary = planSummary(services);
 
     return (
-        <ClinicalExamSection title="Tóm tắt kế hoạch" bodyClassName="flex flex-col gap-4">
+        <ClinicalExamSection title="Tóm tắt phương án" bodyClassName="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
                 <Count label="Số dịch vụ" value={services.length} />
                 <Count label="Số buổi đã lập" value={summary.sessions} />

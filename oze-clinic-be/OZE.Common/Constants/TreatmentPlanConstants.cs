@@ -2,6 +2,10 @@ namespace OZE.Common.Constants
 {
     public static class TreatmentPlanConstants
     {
+        // Số lượng of a service line (units of its type); must match CK_TreatmentPlanStages_Quantity
+        public const int MinQuantity = 1;
+        public const int MaxQuantity = 99;
+
         // Must match CK_TreatmentPlans_Status in TreatmentPlanConfiguration
         public const string Draft = "Draft";
         public const string Proposed = "Proposed";

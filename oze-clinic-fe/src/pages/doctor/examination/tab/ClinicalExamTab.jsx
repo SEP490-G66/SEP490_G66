@@ -23,7 +23,7 @@ const newId = (prefix) => `${prefix}-${Date.now()}`;
 // record.exam is the saved draft ({ chiefComplaint, symptoms, note, entries, films, diagnoses }); every change is saved
 // automatically and passed to onExamChange so the page keeps it when the doctor moves between steps.
 // onXraySent: the patient has left for the imaging room, the page reloads the queue.
-// draft: the visit header's "Lưu nháp" and autosave status (useExamDraft). "Lập kế hoạch điều trị" needs a diagnosis.
+// draft: the visit header's save hook and autosave status (useExamDraft). "Phương án điều trị" needs a diagnosis.
 const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) => {
     const navigate = useNavigate();
     const { userName } = useSession();
