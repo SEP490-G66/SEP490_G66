@@ -37,7 +37,7 @@ const ReceiptHistory = ({ receipts, describe, canWrite, onStatus, onShowQr }) =>
                                     {TEXT.SHOW_QR}
                                 </button>
                             )}
-                            <button type="button" className="btn btn-secondary h-9" disabled={!canWrite || busy} onClick={() => submit(r, RECEIPT_STATUS.REJECTED)}>
+                            <button type="button" className="btn btn-secondary h-9" disabled={!canWrite || busy} onClick={() => submit(r, RECEIPT_STATUS.FAILED)}>
                                 {TEXT.REJECT_RECEIPT}
                             </button>
                             <button type="button" className="btn btn-primary h-9" disabled={!canWrite || busy} onClick={() => submit(r, RECEIPT_STATUS.CONFIRMED)}>

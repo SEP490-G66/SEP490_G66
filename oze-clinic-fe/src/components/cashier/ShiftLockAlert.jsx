@@ -2,9 +2,10 @@ import { Link } from "react-router-dom";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 
-// Why the write buttons are off; nothing when the shift is open
-const ShiftLockAlert = ({ lock }) => {
-    if (lock.state === "open") return null;
+// Why the write buttons are off; nothing when the shift is open. quiet: say nothing while the shift is being checked
+// (a list page that only warns, so the page does not jump)
+const ShiftLockAlert = ({ lock, quiet = false }) => {
+    if (lock.state === "open" || (quiet && lock.state === "loading")) return null;
     if (lock.state === "loading") {
         return (
             <p className="text-caption text-muted" role="status">

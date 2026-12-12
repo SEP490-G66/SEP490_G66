@@ -20,12 +20,12 @@ namespace OZE.Controllers
         }
 
         [HttpGet("receipts")]
-        public async Task<ActionResult<ApiResponse<List<CashierReceiptListItem>>>> GetReceiptsAsync(
+        public async Task<ActionResult<ApiResponse<CashierReceiptListResponse>>> GetReceiptsAsync(
             [FromQuery] CashierReceiptQuery query,
             CancellationToken cancellationToken)
         {
             var result = await _cashierService.GetReceiptsAsync(query, cancellationToken);
-            return Ok(ApiResponse<List<CashierReceiptListItem>>.SuccessResult(result));
+            return Ok(ApiResponse<CashierReceiptListResponse>.SuccessResult(result));
         }
 
         [HttpPost("patients/{patientId:int}/receipts/{receiptId}/void")]
