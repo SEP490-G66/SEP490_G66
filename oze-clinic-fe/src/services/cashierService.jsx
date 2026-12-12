@@ -255,12 +255,22 @@ const withClinicTimes = (r) => ({
     reportedAt: clinicText(r.reportedAt),
 });
 
-// Receipts made on one clinic day (YYYY-MM-DD, default today), newest first
-export const getReceiptList = async ({ date = "", status = "", search = "" } = {}) => {
+// Receipts made on one clinic day (YYYY-MM-DD, default today), or with allDays the newest `take` of every day; newest first.
+// data = { items, hasMore (allDays: older ones are left), day (one day: { confirmedTotal, confirmedCount, voidedTotal, voidedCount }) }
+export const getReceiptList = async ({ date = "", status = "", search = "", allDays = false, take } = {}) => {
     const result = await request(() =>
-        api.get("/api/cashier/receipts", { params: { date: date || undefined, status: status || undefined, search: search.trim() || undefined }, skipErrorPage: true }),
+        api.get("/api/cashier/receipts", {
+            params: {
+                date: allDays ? undefined : date || undefined,
+                status: status || undefined,
+                search: search.trim() || undefined,
+                allDays: allDays || undefined,
+                take: allDays ? take : undefined,
+            },
+            skipErrorPage: true,
+        }),
     );
-    return result.success ? ok(result.data.map(withClinicTimes)) : result;
+    return result.success ? ok({ ...result.data, items: result.data.items.map(withClinicTimes) }) : result;
 };
 
 // confirm (by hand, with the bank code) / reject / void need an open shift; report does not (the shift is closed by then)
@@ -283,9 +293,9 @@ export const voidReceipt = ({ patientId, receiptId, reason }) => receiptAction({
 export const reportReceipt = ({ patientId, receiptId, reason }) =>
     receiptAction({ patientId, receiptId, action: "report", body: { reason: reason.trim() }, needShift: false });
 
-// A PENDING transfer / QR receipt: the money arrived (CONFIRMED) or did not (REJECTED)
+// A PENDING transfer / QR receipt: the money arrived (CONFIRMED) or did not (FAILED)
 export const setReceiptStatus = async ({ patientId, receiptId, status }) => {
-    if (![RECEIPT_STATUS.CONFIRMED, RECEIPT_STATUS.REJECTED].includes(status)) return fail(errors.BAD_STATUS);
+    if (![RECEIPT_STATUS.CONFIRMED, RECEIPT_STATUS.FAILED].includes(status)) return fail(errors.BAD_STATUS);
     const shift = await checkShift();
     if (!shift.success) return shift;
     const action = status === RECEIPT_STATUS.CONFIRMED ? "confirm" : "reject";

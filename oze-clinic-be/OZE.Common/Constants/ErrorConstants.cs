@@ -937,7 +937,7 @@ namespace OZE.Common.Constants
             public const string AlreadyReported = "This receipt has already been reported to the manager.";
             public const string ReceiptVoided = "Receipt has been voided.";
             public const string ReceiptReported = "The mistake has been reported to the manager.";
-            public const string StatusInvalid = "Receipt status must be CONFIRMED, PENDING, REJECTED or VOIDED.";
+            public const string StatusInvalid = "Receipt status must be CONFIRMED, PENDING, FAILED, VOIDED, REFUNDED or REPORTED.";
             public const string DebtAgeInvalid = "Debt age must be lt7, 7to30 or gt30.";
             public const string DebtDateRangeInvalid = "From date must be on or before to date.";
         }

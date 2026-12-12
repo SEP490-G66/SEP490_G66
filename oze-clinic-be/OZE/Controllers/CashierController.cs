@@ -90,14 +90,14 @@ namespace OZE.Controllers
             return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptSaved));
         }
 
-        /// <summary>Quản lý phiếu thu: phiếu thu lập trong ngày (mặc định hôm nay), lọc theo trạng thái và bệnh nhân / mã phiếu.</summary>
+        /// <summary>Quản lý phiếu thu: phiếu thu lập trong ngày (mặc định hôm nay) kèm tổng của ngày, hoặc allDays=true để lấy các phiếu mới nhất của mọi ngày (take, mặc định 50); lọc theo trạng thái và bệnh nhân / mã phiếu.</summary>
         [HttpGet("receipts")]
-        public async Task<ActionResult<ApiResponse<List<CashierReceiptListItem>>>> GetReceiptsAsync(
+        public async Task<ActionResult<ApiResponse<CashierReceiptListResponse>>> GetReceiptsAsync(
             [FromQuery] CashierReceiptQuery query,
             CancellationToken cancellationToken)
         {
             var result = await _cashierService.GetReceiptsAsync(query, cancellationToken);
-            return Ok(ApiResponse<List<CashierReceiptListItem>>.SuccessResult(result));
+            return Ok(ApiResponse<CashierReceiptListResponse>.SuccessResult(result));
         }
 
         /// <summary>Xác nhận tay một phiếu chuyển khoản (dự phòng khi SePay không báo về): cần mã giao dịch trên sao kê.</summary>

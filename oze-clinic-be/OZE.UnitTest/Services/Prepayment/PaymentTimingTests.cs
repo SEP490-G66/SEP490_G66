@@ -112,13 +112,15 @@ namespace OZE.UnitTest.Services.Prepayment
 
         // UTCID08 (N): a session paid after is not asked for before it is done; one paid stage by stage is
         [Fact]
-        public void NextSession_IsCollectable_OnlyWhenPaidStageByStage()
+        public void NextSession_IsDue_OnlyWhenPaidStageByStage_OtherwiseMayBePaidAhead()
         {
             var after = CashierCalculator.ComputePlan(Plan(staged: false), new List<CashierCalculator.Line>());
             var staged = CashierCalculator.ComputePlan(Plan(staged: true), new List<CashierCalculator.Line>());
 
-            after.Periods[0].Collectable.Should().BeFalse();
+            after.Periods[0].Collectable.Should().BeTrue();
+            after.Periods[0].Ahead.Should().BeTrue();
             after.Periods[0].Status.Should().Be(CashierConstants.PeriodStatus.NotYet);
+            staged.Periods[0].Ahead.Should().BeFalse();
             staged.Periods[0].Collectable.Should().BeTrue();
             staged.Periods[0].Status.Should().Be(CashierConstants.PeriodStatus.Due);
         }

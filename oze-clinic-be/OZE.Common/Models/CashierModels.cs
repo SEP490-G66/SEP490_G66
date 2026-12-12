@@ -151,7 +151,7 @@ namespace OZE.Common.Models
         public string Id { get; set; } = string.Empty;
         public int PatientId { get; set; }
         public string Method { get; set; } = string.Empty;
-        // CONFIRMED | PENDING | REJECTED
+        // CONFIRMED | PENDING | FAILED | VOIDED | REFUNDED
         public string Status { get; set; } = string.Empty;
         public string? Ref { get; set; }
         public string? Note { get; set; }
@@ -187,8 +187,38 @@ namespace OZE.Common.Models
     public class CashierReceiptQuery
     {
         public DateOnly? Date { get; set; }
+        // A receipt status, or REPORTED (confirmed receipts reported to the manager)
         public string? Status { get; set; }
         public string? Search { get; set; }
+        // Tất cả các ngày: the newest receipts of every day, Take at a time (Date is ignored)
+        public bool AllDays { get; set; }
+        [Range(1, CashierConstants.ReceiptPage.Max)]
+        public int? Take { get; set; }
+    }
+
+    // Quản lý phiếu thu
+    public class CashierReceiptListResponse
+    {
+        public List<CashierReceiptListItem> Items { get; set; } = new();
+        // Tất cả các ngày: older receipts are left, ask again with a larger Take
+        public bool HasMore { get; set; }
+        // One day: what that day took, whatever the search and status filter (null for Tất cả các ngày)
+        public CashierReceiptDaySummary? Day { get; set; }
+    }
+
+    public class CashierReceiptDaySummary
+    {
+        public decimal ConfirmedTotal { get; set; }
+        public int ConfirmedCount { get; set; }
+        public decimal VoidedTotal { get; set; }
+        public int VoidedCount { get; set; }
+    }
+
+    // One receipt found by Tất cả các ngày, before its account is loaded
+    public class CashierReceiptKey
+    {
+        public int PatientId { get; set; }
+        public string ReceiptId { get; set; } = string.Empty;
     }
 
     // Body of reject / void / report

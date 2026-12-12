@@ -62,6 +62,11 @@ namespace OZE.Application.Interfaces
         Task<List<int>> GetPatientIdsWithPaymentsAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken = default);
 
         // Open cash sessions: who opened it -> when
+        // Tất cả các ngày: the newest receipts, at most take. patientIds and codeSearch narrow them (a receipt of one of
+        // those patients, or whose code contains codeSearch); paymentStatuses and reportedOnly filter what was paid.
+        Task<List<CashierReceiptKey>> GetRecentReceiptKeysAsync(IReadOnlyCollection<int>? patientIds, string? codeSearch,
+            IReadOnlyCollection<string>? paymentStatuses, bool reportedOnly, int take, CancellationToken cancellationToken = default);
+
         Task<Dictionary<string, DateTimeOffset>> GetOpenSessionStartsAsync(CancellationToken cancellationToken = default);
 
         Task<bool> TransactionReferenceExistsAsync(string reference, CancellationToken cancellationToken = default);
