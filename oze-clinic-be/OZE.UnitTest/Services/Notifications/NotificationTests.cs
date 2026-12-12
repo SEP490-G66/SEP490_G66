@@ -11,10 +11,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Notifications
 {
-    // User "user-1" with 3 unread notifications
+    // User "patient-user" with 3 unread notifications
     public abstract class NotificationTestBase
     {
-        protected const string UserId = "user-1";
+        protected const string UserId = "patient-user";
         protected readonly Mock<INotificationRepository> _repo = new();
         protected readonly NotificationService _service;
 

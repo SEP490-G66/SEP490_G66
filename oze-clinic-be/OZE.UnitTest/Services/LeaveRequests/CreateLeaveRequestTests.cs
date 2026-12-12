@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         {
             var leave = PendingLeave();
 
-            var act = () => _service.CancelAsync("someone-else", leave.Id);
+            var act = () => _service.CancelAsync(SubstituteUserId, leave.Id);
 
             await act.Should().ThrowAsync<ForbiddenException>();
         }
