@@ -811,8 +811,9 @@ namespace OZE.Application.Services
             var notes = request.Notes == null ? stage.Notes : (string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim());
             var result = ResultOf(request.Result, stage.Result);
             var procedures = await ProceduresOfAsync(request.Procedures, stage, cancellationToken);
-            // The procedures record what was done; the money stays what the agreed service costs
+            // With procedures the session costs their sum (ReplaceProcedures); a cost typed by hand is for a session without any
             var actualCost = request.ActualCost ?? stage.ActualCost;
+            var priced = (procedures ?? stage.Procedures.ToList()).Count > 0;
 
             if (request.ActualCost.HasValue)
             {
@@ -821,7 +822,7 @@ namespace OZE.Application.Services
                     ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
             }
 
-            if (actualCost.HasValue)
+            if (actualCost.HasValue && !priced)
             {
                 var costDiffers = actualCost.Value != stage.EstimatedCost;
                 ConditionGuard.ThrowIf(
@@ -873,6 +874,12 @@ namespace OZE.Application.Services
             {
                 ConditionGuard.Ensure(request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity,
                     ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+                ConditionGuard.Ensure(
+                    (description?.Length ?? 0) <= TreatmentPlanConstants.ProcedureDescriptionMaxLength
+                    && request.UnitPrice >= 0 && request.UnitPrice <= TreatmentPlanConstants.ProcedureMaxUnitPrice
+                    && request.UnitPrice == decimal.Truncate(request.UnitPrice),
+                    ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
                 if (request.ProcedureId.HasValue && _catalog != null)
                 {
                     var id = request.ProcedureId.Value;
@@ -886,7 +893,9 @@ namespace OZE.Application.Services
                         ProcedureCatalogItemId = id,
                         Name = item!.Name,
                         Unit = item.Unit,
-                        Quantity = request.Quantity
+                        Quantity = request.Quantity,
+                        Description = description,
+                        UnitPrice = request.UnitPrice
                     };
                 }
 
@@ -900,18 +909,27 @@ namespace OZE.Application.Services
                     SortOrder = index + 1,
                     Name = name,
                     Unit = unit,
-                    Quantity = request.Quantity
+                    Quantity = request.Quantity,
+                    Description = description,
+                    UnitPrice = request.UnitPrice
                 };
             }).ToList();
         }
 
-        // The session's procedures are replaced as a whole (the old rows are deleted with the stage's collection)
+        // The session's procedures are replaced as a whole (the old rows are deleted with the stage's collection). A session
+        // with procedures costs their sum; the plan's cost was only an estimate
         private static void ReplaceProcedures(TreatmentPlanStage stage, List<TreatmentStageProcedure>? procedures)
         {
-            if (procedures == null) return;
-            stage.Procedures.Clear();
-            foreach (var procedure in procedures) stage.Procedures.Add(procedure);
+            if (procedures != null)
+            {
+                stage.Procedures.Clear();
+                foreach (var procedure in procedures) stage.Procedures.Add(procedure);
+            }
+            if (stage.Procedures.Count > 0) stage.ActualCost = ProcedureCost(stage.Procedures);
         }
+
+        private static decimal ProcedureCost(IEnumerable<TreatmentStageProcedure> procedures) =>
+            procedures.Sum(p => p.UnitPrice * p.Quantity);
 
         private static void ApplyNextStageDate(
             TreatmentPlan plan,
@@ -973,7 +991,8 @@ namespace OZE.Application.Services
             var result = ResultOf(request?.Result, stage.Result);
             var procedures = await ProceduresOfAsync(request?.Procedures, stage, cancellationToken);
 
-            var costDiffers = actualCost.HasValue && actualCost.Value != stage.EstimatedCost;
+            var priced = (procedures ?? stage.Procedures.ToList()).Count > 0;
+            var costDiffers = !priced && actualCost.HasValue && actualCost.Value != stage.EstimatedCost;
             ConditionGuard.ThrowIf(
                 costDiffers && string.IsNullOrWhiteSpace(notes),
                 ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
@@ -981,8 +1000,8 @@ namespace OZE.Application.Services
             var now = ClinicClock.UtcNow;
             stage.Notes = notes;
             stage.Result = result;
-            ReplaceProcedures(stage, procedures);
             stage.ActualCost = actualCost;
+            ReplaceProcedures(stage, procedures);
             stage.StageStatus = TreatmentPlanConstants.StageStatus.Completed;
             stage.ActualDate = DateOnly.FromDateTime(ClinicClock.Now);
             stage.CompletedAt = now;
@@ -1274,7 +1293,11 @@ namespace OZE.Application.Services
                 Result = stage.Result,
                 Procedures = stage.Procedures
                     .OrderBy(p => p.SortOrder)
-                    .Select(p => new TreatmentProcedureResponse { Id = p.Id, ProcedureId = p.ProcedureCatalogItemId, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity })
+                    .Select(p => new TreatmentProcedureResponse
+                    {
+                        Id = p.Id, ProcedureId = p.ProcedureCatalogItemId, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity,
+                        Description = p.Description, UnitPrice = p.UnitPrice, Amount = p.UnitPrice * p.Quantity
+                    })
                     .ToList(),
                 CompletedAt = stage.CompletedAt,
                 AppointmentId = stage.AppointmentId

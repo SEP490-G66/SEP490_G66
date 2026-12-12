@@ -218,7 +218,10 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                 </div>
                 <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
                     <TreatmentProgressCard plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
-                    <SessionInvoiceCard estimated={Number.isFinite(session.cost) ? session.cost : null} />
+                    <SessionInvoiceCard
+                        estimated={Number.isFinite(session.cost) ? session.cost : null}
+                        actual={draft.items.length ? draft.items.reduce((sum, item) => sum + (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0), 0) : null}
+                    />
                 </div>
             </div>
 

@@ -3208,6 +3208,10 @@ namespace OZE.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -3230,6 +3234,11 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<decimal>("UnitPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.HasKey("Id");
 
                     b.HasIndex("TreatmentPlanStageId", "SortOrder")
@@ -3238,6 +3247,8 @@ namespace OZE.Persistence.Migrations
                     b.ToTable("TreatmentStageProcedures", null, t =>
                         {
                             t.HasCheckConstraint("CK_TreatmentStageProcedures_Quantity", "[Quantity] >= 1");
+
+                            t.HasCheckConstraint("CK_TreatmentStageProcedures_UnitPrice", "[UnitPrice] >= 0");
                         });
                 });
 

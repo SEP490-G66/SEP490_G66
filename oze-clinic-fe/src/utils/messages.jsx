@@ -2076,14 +2076,8 @@ export const CASHIER_POS_TEXT = {
     COL_TAKE: "Thu lần này",
     PICK: (name) => `Chọn ${name}`,
     TAKE_LABEL: (name) => `Số tiền thu ${name}`,
-<<<<<<< HEAD
-    GROUP: { PERIOD: "Theo đợt", VISIT: "Lượt khám lẻ" },
-=======
     DONE_ON: (date) => `Đã làm ${date}`,
     BOOKED_ON: (date) => `Hẹn ${date}`,
-    DEPOSIT_ITEM: (plan) => `Tiền cọc · ${plan}`,
-    FULL_ITEM: (plan) => `Thu toàn bộ · ${plan}`,
->>>>>>> main
     PERIOD_ITEM: (seq, name) => `Đợt ${seq} · ${name}`,
     VISIT_ITEM: (date, services) => `Lượt khám lẻ ${date} · ${services}`,
     ITEM_STATUS: { DUE: ["Cần thu", "badge-danger"], PAID: ["Đã thu đủ", "badge-success"], PENDING: ["Chờ xác nhận", "badge-info"], NOT_YET: ["Chưa đến", "badge-neutral"] },
@@ -2099,7 +2093,6 @@ export const CASHIER_POS_TEXT = {
     ERR_NONE: "Chọn ít nhất một khoản.",
     ERR_AMOUNT: "Số tiền phải là số nguyên lớn hơn 0.",
     ERR_OVER: "Số tiền vượt số còn phải thu.",
-    ERR_OVER_PLAN: "Tiền cọc và các đợt trả trước cộng lại vượt số còn lại của kế hoạch.",
     REVIEW: "Kiểm tra phiếu thu",
     MADE_BY: (name) => `Người lập: ${name}`,
     BACK: "Quay lại",
@@ -2212,17 +2205,9 @@ export const CASHIER_TEXT = {
         DUE: ["Cần thu", "badge-danger"],
     },
     PATIENT_STATUS: {
-<<<<<<< HEAD
-        OWED: ["Còn phải thu", "badge-warning"],
-        PENDING: ["Có khoản chờ xác nhận", "badge-warning"],
-        REFUND: ["Còn tiền cần hoàn", "badge-warning"],
-        UPCOMING: ["Chưa đến đợt thu", "badge-neutral"],
-        SETTLED: ["Đã thanh toán hết", "badge-success"],
-=======
         OWED: ["Chưa thu", "badge-neutral"],
         PENDING: ["Chờ xác nhận", "badge-warning"],
         SETTLED: ["Đã thanh toán", "badge-success"],
->>>>>>> main
     },
     RECEIPT_STATUS: {
         // Payment state diagram: UNPAID -> PENDING -> PAID | FAILED, cash straight to PAID; PAID -> VOIDED at the desk
@@ -2244,11 +2229,7 @@ export const CASHIER_TEXT = {
     STATUS_LABEL: "Trạng thái",
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
-<<<<<<< HEAD
-    ROW_ACTION: { COLLECT: "Thu tiền", VIEW: "Chi tiết" },
-=======
-    ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết", VIEW_FOR: (name) => `Xem chi tiết thanh toán của ${name}` },
->>>>>>> main
+    ROW_ACTION: { COLLECT: "Thu tiền", VIEW: "Chi tiết", VIEW_FOR: (name) => `Xem chi tiết thanh toán của ${name}` },
     // Patients at the desk now (CashierConstants.UrgentReason), always on top of the list
     URGENT: "Cần thu ngay",
     URGENT_REASON: { FINISHED: "Vừa khám xong" },
@@ -2361,13 +2342,9 @@ export const CASHIER_TEXT = {
     QR_CONTENT: "Nội dung",
     QR_WAITING: "Đang chờ tiền về. Phiếu tự xác nhận khi nhận đúng số tiền và nội dung.",
     QR_PAID: "Đã nhận tiền, phiếu đã được xác nhận.",
-<<<<<<< HEAD
     // Toast when SePay confirms the receipt shown on screen
     QR_RECEIVED_TOAST: "Đã nhận tiền thành công",
-    QR_FAILED: "Phiếu đã bị từ chối.",
-=======
     QR_FAILED: "Chuyển khoản thất bại, phiếu không được ghi nhận.",
->>>>>>> main
     QR_NOT_SET: "Chưa cấu hình tài khoản nhận chuyển khoản (SePay), không hiện được mã QR.",
     TRANSFER_RECEIVED: (id) => `Đã nhận chuyển khoản cho phiếu ${id}.`,
 

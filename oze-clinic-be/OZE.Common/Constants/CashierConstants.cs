@@ -60,11 +60,7 @@ namespace OZE.Common.Constants
             public const string Owed = "OWED";
             public const string Pending = "PENDING";
             public const string Settled = "SETTLED";
-<<<<<<< HEAD
-            public static readonly string[] All = { Owed, Pending, Refund, Upcoming, Settled };
-=======
             public static readonly string[] All = { Owed, Pending, Settled };
->>>>>>> main
         }
 
         // Công nợ filter: days since the debt started

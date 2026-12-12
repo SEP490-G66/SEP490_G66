@@ -3,7 +3,7 @@ import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
 import { newPlanSession, priceSessions, serviceCost, validatePlan } from "../utils/examination";
-import { formatClock, getClinicDateTimeParts, getClinicToday } from "../utils/format";
+import { formatClock, formatNumber, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
 import { toAddendum } from "../utils/medicalRecord";
@@ -690,9 +690,9 @@ export const getExamRecord = async (id) => {
 // Plan status (API) -> MEDICAL_RECORD_PLAN_STATUS key; a draft was never proposed and is not shown
 const VISIT_PLAN_STATUS = { Proposed: "proposed", Approved: "active", InProgress: "active", Completed: "done", Cancelled: "stopped", Superseded: "superseded", Rejected: "rejected" };
 
-// "Trám composite — 2 răng"
+// "Hàn răng (Hàn r37) — 320.000 ₫"
 const procedureText = (procedure) =>
-    [procedure.name, procedure.quantity ? `${procedure.quantity} ${String(procedure.unit ?? "").toLowerCase()}`.trim() : ""].filter(Boolean).join(" — ");
+    `${procedure.description ? `${procedure.name} (${procedure.description})` : procedure.name} — ${formatNumber((Number(procedure.unitPrice) || 0) * (Number(procedure.quantity) || 1))} ₫`;
 
 // One previous visit, everything done that day (medical-records/examinations/{id}): reason, services, diagnoses, the
 // sessions done with their procedures, the plans, the prescription, the reviewed X-ray images and the addenda.
@@ -1118,7 +1118,9 @@ function treatmentFromStage(stage) {
             procedureId: procedure.procedureId ?? null,
             name: procedure.name,
             unit: procedure.unit,
+            description: procedure.description ?? "",
             quantity: procedure.quantity,
+            unitPrice: Number(procedure.unitPrice) || 0,
             createdAt,
         }));
         return { items, result, note: stage.notes ?? "" };
@@ -1139,7 +1141,14 @@ const stageBody = (treatment) => ({
     notes: treatment.note?.trim() ?? "",
     result: treatment.result?.trim() ?? "",
     // Picked from the clinic's list (procedureId), or typed by the doctor when the list lacks it (name only)
-    procedures: treatment.items.map((item) => ({ procedureId: item.procedureId ?? null, name: item.name.trim(), unit: item.unit, quantity: item.quantity })),
+    procedures: treatment.items.map((item) => ({
+        procedureId: item.procedureId ?? null,
+        name: item.name.trim(),
+        unit: item.unit,
+        description: item.description?.trim() || null,
+        quantity: item.quantity,
+        unitPrice: Number(item.unitPrice) || 0,
+    })),
 });
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend

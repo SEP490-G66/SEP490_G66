@@ -10,14 +10,9 @@
 export const METHOD = { CASH: "CASH", BANK_TRANSFER: "BANK_TRANSFER", QR_TRANSFER: "QR_TRANSFER" };
 export const METHODS = Object.values(METHOD);
 export const PAY_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
-<<<<<<< HEAD
-export const RECEIPT_STATUS = { CONFIRMED: "CONFIRMED", PENDING: "PENDING", REJECTED: "REJECTED", VOIDED: "VOIDED" };
+export const RECEIPT_STATUS = { CONFIRMED: "CONFIRMED", PENDING: "PENDING", FAILED: "FAILED", VOIDED: "VOIDED", REFUNDED: "REFUNDED" };
 // PLAN: money taken on a plan as a whole by older receipts; it covers the sessions done, in order. Never taken now.
 export const LINE = { PLAN: "PLAN", PERIOD: "PERIOD", VISIT_SERVICE: "VISIT_SERVICE" };
-=======
-export const RECEIPT_STATUS = { CONFIRMED: "CONFIRMED", PENDING: "PENDING", FAILED: "FAILED", VOIDED: "VOIDED", REFUNDED: "REFUNDED" };
-export const LINE = { DEPOSIT: "DEPOSIT", FULL: "FULL", PERIOD: "PERIOD", VISIT_SERVICE: "VISIT_SERVICE" };
->>>>>>> main
 export const PERIOD_STATUS = {
     NOT_YET: "NOT_YET",
     PAID: "PAID",
@@ -87,34 +82,10 @@ export const computePlan = (plan, receipts) => {
     const heldAlloc = allocatePlan(plan, planTotals(plan, linesOf(receipts, HELD)));
     const pendingLines = linesOf(receipts, [RECEIPT_STATUS.PENDING]).filter((l) => l.planId === plan.id);
 
-<<<<<<< HEAD
     // Only a finished session takes money
     const periods = paidAlloc.rows.map((row, index) => {
         const due = row.period.finished ? row.left : 0;
         const ceiling = row.period.finished ? Math.max(0, heldAlloc.rows[index].left) : 0;
-=======
-    // A session not done yet may be paid ahead too (the whole plan at once), its plan part only; deposit not used yet goes
-    // to those sessions first, by seq, so the plan is never paid twice (CashierCalculator.ComputePlan)
-    let depositAhead = isDeposit ? Math.max(0, held.deposit - heldAlloc.depositUsed) : 0;
-    const periods = paidAlloc.rows.map((row, index) => {
-        const heldRow = heldAlloc.rows[index];
-        const due = row.planDue + row.extraDue;
-        const value = isFull ? row.extraDue : due;
-        // Still to pay once held money counts (the status reads it: zero means a transfer is waiting)
-        const heldLeft = Math.max(0, isFull ? heldRow.extraDue : heldRow.planDue + heldRow.extraDue);
-        const moneyIn = row.cover > 0 || row.paidPlan + row.paidExtra > 0 || row.depositPlan + row.depositExtra > 0;
-        // The next session of a service paid stage by stage is due before it is done; the others are due once done
-        const isNext = row.period.id === nextId && Boolean(row.period.prepayRequired);
-        let ceiling = heldLeft;
-        if (!row.period.finished) {
-            // The next staged session keeps its whole plan part: it opens only once session money covers it
-            const covered = isNext ? 0 : Math.min(depositAhead, heldRow.planDue);
-            depositAhead -= covered;
-            // On a FULL plan the plan part goes through "Thu toàn bộ"
-            ceiling = isFull ? 0 : Math.max(0, heldRow.planDue - covered);
-        }
-        const collectable = ceiling > 0;
->>>>>>> main
         return {
             ...row.period,
             amount: row.period.planAmount + row.period.extraAmount,
@@ -122,39 +93,17 @@ export const computePlan = (plan, receipts) => {
             covered: row.covered,
             due,
             ceiling,
-<<<<<<< HEAD
             collectable: ceiling > 0,
             status: periodStatus(row, ceiling),
-=======
-            collectable,
-            // Not due yet: may only be paid ahead
-            ahead: !row.period.finished && !isNext,
-            status: periodStatus({ period: row.period, isNext, due, part: { isFull, extraDue: row.extraDue, value }, ceiling: heldLeft, moneyIn }),
->>>>>>> main
         };
     });
     const finished = periods.filter((p) => p.finished);
     const currentDue = sum(periods, (p) => p.due);
     const allFinished = plan.periods.every((p) => p.finished);
-<<<<<<< HEAD
     // Plan money left once every session is done and paid: given back
     const refundable = allFinished && currentDue === 0 && pendingLines.length === 0 ? paidAlloc.planLeft : 0;
     const collectablePeriods = periods.filter((p) => p.collectable);
     const owedDates = periods.filter((p) => p.due > 0 && p.date).map((p) => p.date);
-=======
-    const refundableDeposit = isDeposit && allFinished && sumDue === 0 && pendingLines.length === 0 ? depositLeft : 0;
-
-    // Paying ahead is offered at the till; the plan asks for money only for what is due now
-    const collectablePeriods = periods.filter((p) => p.collectable && !p.ahead);
-    let action = ACTION.VIEW;
-    if (isDeposit && depositToPay > 0) action = ACTION.DEPOSIT;
-    else if (isFull && fullCeiling > 0) action = ACTION.FULL;
-    else if (collectablePeriods.length) action = ACTION.COLLECT;
-
-    const owedDates = finished.filter((p) => (isFull ? p.extraDue : p.due) > 0 && p.date).map((p) => p.date);
-    if (((isFull && fullDue > 0) || (isDeposit && depositOwed > 0)) && plan.optionChosenAt) owedDates.push(plan.optionChosenAt);
-    const owedSince = currentDue > 0 && owedDates.length ? owedDates.sort()[0] : null;
->>>>>>> main
 
     return {
         ...plan,
@@ -198,12 +147,7 @@ const statusOf = (planViews, visitViews, owedHeld, pending) => {
     if (owedHeld <= 0) return pending > 0 ? PATIENT_STATUS.PENDING : PATIENT_STATUS.SETTLED;
     const untouched =
         visitViews.some((v) => v.ceiling > 0 && v.paid <= 0) ||
-        planViews.some(
-            (p) =>
-                (p.depositToPay > 0 && p.depositPaid <= 0) ||
-                (p.fullCeiling > 0 && p.fullPaid <= 0) ||
-                p.periods.some((x) => x.finished && x.ceiling > 0 && x.paid + x.deposit <= 0),
-        );
+        planViews.some((p) => p.periods.some((x) => x.finished && x.ceiling > 0 && x.paid + x.covered <= 0));
     return untouched ? PATIENT_STATUS.OWED : PATIENT_STATUS.SETTLED;
 };
 

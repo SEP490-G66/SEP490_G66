@@ -182,7 +182,7 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
 
 // Units a procedure is counted in (the backend accepts only these: TreatmentPlanConstants.ProcedureUnits)
 export const PROCEDURE_UNITS = ["Răng", "Hàm", "Lần", "Buổi", "Gói", "Trụ", "Phim", "Bộ", "Ống", "Cái"];
-export const PROCEDURE_LIMITS = { name: 300, quantity: 1000, result: 2000 };
+export const PROCEDURE_LIMITS = { name: 300, description: 500, quantity: 1000, unitPrice: 1_000_000_000, result: 2000 };
 
 // Every session of the plan in treatment order, with its service: { ...session, serviceName, serviceIndex (1-based), number
 // (1-based in its service), sessionCount (of its service), service }.

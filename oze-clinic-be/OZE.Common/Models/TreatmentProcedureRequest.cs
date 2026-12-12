@@ -1,6 +1,6 @@
 namespace OZE.Common.Models
 {
-    // A procedure done in a treatment session: what was done and how much, no price
+    // A procedure done in a treatment session: what was done, how many, and the price of one
     public class TreatmentProcedureRequest
     {
         // The procedure picked from the clinic's list (ProcedureCatalog); its name and unit are used. Left out only for a
@@ -9,5 +9,7 @@ namespace OZE.Common.Models
         public string? Name { get; set; }
         public string? Unit { get; set; }
         public int Quantity { get; set; }
+        public string? Description { get; set; }
+        public decimal UnitPrice { get; set; }
     }
 }

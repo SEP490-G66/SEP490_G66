@@ -204,7 +204,10 @@ namespace OZE.Application.Services
                             ProcedureId = p.ProcedureCatalogItemId,
                             Name = p.Name,
                             Unit = p.Unit,
-                            Quantity = p.Quantity
+                            Quantity = p.Quantity,
+                            Description = p.Description,
+                            UnitPrice = p.UnitPrice,
+                            Amount = p.UnitPrice * p.Quantity
                         }).ToList(),
                     Result = s.Result,
                     Notes = s.Notes
@@ -389,7 +392,7 @@ namespace OZE.Application.Services
         {
             var lines = stage.Procedures
                 .OrderBy(p => p.SortOrder)
-                .Select(p => $"• {p.Name} — {p.Quantity} {p.Unit.ToLowerInvariant()}")
+                .Select(p => $"• {p.Name}{(string.IsNullOrWhiteSpace(p.Description) ? "" : $" ({p.Description})")} — {Money(p.UnitPrice * p.Quantity)} đ")
                 .ToList();
             if (!string.IsNullOrWhiteSpace(stage.Result)) lines.Add($"Kết quả: {stage.Result}");
             if (!string.IsNullOrWhiteSpace(stage.Notes)) lines.Add(stage.Notes);

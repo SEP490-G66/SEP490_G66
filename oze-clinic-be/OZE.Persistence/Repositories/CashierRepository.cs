@@ -159,7 +159,7 @@ namespace OZE.Persistence.Repositories
                 PatientId = plan.PatientId,
                 Name = string.IsNullOrWhiteSpace(plan.PlanName) ? $"Kế hoạch điều trị #{plan.Id}" : plan.PlanName.Trim(),
                 Status = plan.Status,
-                PlanPrice = stages.Count > 0 ? stages.Sum(s => s.EstimatedCost) : plan.EstimatedTotalCost,
+                PlanPrice = stages.Count > 0 ? stages.Sum(CashierCalculator.AmountOf) : plan.EstimatedTotalCost,
                 InvoiceId = invoice?.Id,
                 Periods = stages.Select(s => new CashierPeriodData
                 {
@@ -168,8 +168,8 @@ namespace OZE.Persistence.Repositories
                     Name = s.StageName,
                     AppointmentId = s.AppointmentId,
                     Date = s.ActualDate ?? s.ScheduledDate,
-                    PlanAmount = s.EstimatedCost,
-                    ExtraAmount = CashierCalculator.ExtraOf(s),
+                    PlanAmount = CashierCalculator.AmountOf(s),
+                    ExtraAmount = 0m,
                     Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
                 }).ToList()
             };

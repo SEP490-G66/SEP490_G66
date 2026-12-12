@@ -1035,7 +1035,7 @@ namespace OZE.Application.Services
 
             foreach (var (stage, index) in stages.Select((s, i) => (s, i + carried.Count)))
             {
-                var amount = MoneyHelper.Round(stage.EstimatedCost + CashierCalculator.ExtraOf(stage));
+                var amount = MoneyHelper.Round(CashierCalculator.AmountOf(stage));
                 var item = invoice.Items.FirstOrDefault(i => i.TreatmentPlanStageId == stage.Id);
                 if (item == null)
                 {

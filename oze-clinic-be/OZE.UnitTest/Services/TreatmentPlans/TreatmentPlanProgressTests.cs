@@ -227,7 +227,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
         }
 
-        // UTCID09 (N): the procedures replace the old ones and carry no price, the cost stays as planned, the result is kept
+        // UTCID09 (N): the procedures replace the old ones, the session costs their sum (price x quantity), the result is kept
         [Fact]
         public async Task UpdateStageAsync_ShouldSaveProceduresAndResult()
         {
@@ -237,27 +237,30 @@ namespace OZE.UnitTest.Services.TreatmentPlans
                 Result = " On dinh ",
                 Procedures = new List<TreatmentProcedureRequest>
                 {
-                    new() { Name = " Tram composite ", Unit = "Răng", Quantity = 2 },
-                    new() { Name = "Chup phim", Unit = "Phim", Quantity = 1 }
+                    new() { Name = " Tram composite ", Description = " Han r37 ", Unit = "Răng", Quantity = 2, UnitPrice = 320000 },
+                    new() { Name = "Kham tu van", Quantity = 1, UnitPrice = 0 }
                 }
             };
 
             await _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
 
-            _stage1.Procedures.Select(p => (p.SortOrder, p.Name, p.Quantity)).Should().Equal((1, "Tram composite", 2), (2, "Chup phim", 1));
-            _stage1.ActualCost.Should().BeNull();
+            _stage1.Procedures.Select(p => (p.SortOrder, p.Name, p.Description, p.Quantity, p.UnitPrice))
+                .Should().Equal((1, "Tram composite", "Han r37", 2, 320000m), (2, "Kham tu van", (string?)null, 1, 0m));
+            _stage1.ActualCost.Should().Be(640000);
             _stage1.Result.Should().Be("On dinh");
         }
 
-        // UTCID10 (B): a unit not in the list, or a quantity of 0, is refused
+        // UTCID10 (B): a unit not in the list, a quantity of 0, or a negative or fractional price is refused
         [Theory]
-        [InlineData("Viên", 1)]
-        [InlineData("Răng", 0)]
-        public async Task UpdateStageAsync_ShouldThrow_WhenProcedureInvalid(string unit, int quantity)
+        [InlineData("Viên", 1, 0)]
+        [InlineData("Răng", 0, 0)]
+        [InlineData("Răng", 1, -1)]
+        [InlineData("Răng", 1, 0.5)]
+        public async Task UpdateStageAsync_ShouldThrow_WhenProcedureInvalid(string unit, int quantity, decimal unitPrice)
         {
             var request = new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Tram", Unit = unit, Quantity = quantity } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Tram", Unit = unit, Quantity = quantity, UnitPrice = unitPrice } }
             };
 
             var act = () => _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
@@ -318,7 +321,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage2.ActualCost.Should().Be(2500000);
         }
 
-        // UTCID07 (N): the procedures and the result are saved; the procedures do not change what the session costs
+        // UTCID07 (N): the procedures and the result are saved; the session costs the sum of its procedures
         [Fact]
         public async Task CompleteStageAsync_ShouldComplete_WithProceduresAndNoNote()
         {
@@ -326,13 +329,13 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             var request = new CompleteTreatmentStageRequest
             {
                 Result = "Het dau",
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay tuy", Unit = "Răng", Quantity = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay tuy", Unit = "Răng", Quantity = 1, UnitPrice = 800000 } }
             };
 
             await _service.CompleteStageAsync(PlanId, 301, request, DoctorUserId);
 
             _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Completed);
-            _stage1.ActualCost.Should().BeNull();
+            _stage1.ActualCost.Should().Be(800000);
             _stage1.Result.Should().Be("Het dau");
             _stage1.Procedures.Should().ContainSingle();
         }

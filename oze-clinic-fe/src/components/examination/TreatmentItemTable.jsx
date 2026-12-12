@@ -3,12 +3,14 @@ import { formatNumber } from "@/utils/format";
 import ClinicalExamSection from "./ClinicalExamSection";
 import RowActions from "./RowActions";
 
-// "Thủ thuật đã thực hiện": what was done in this session, as on the clinic's treatment sheet: procedure, unit, quantity.
-// No price: the session costs what its service costs in the plan. items: see utils/examination (procedures).
+// "Thủ thuật đã thực hiện": what was done in this session: procedure, what exactly was done, its price, and the total the
+// session costs (the plan's cost was only an estimate). No discount.
 // onAdd / onEdit(item) / onRemove(item) open the dialogs (owned by the parent); without them the table is read-only.
 // error: shown under the table (e.g. no procedure when the session is completed).
 const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
     const editable = Boolean(onEdit || onRemove);
+    const amountOf = (item) => (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0);
+    const total = items.reduce((sum, item) => sum + amountOf(item), 0);
 
     return (
         <ClinicalExamSection
@@ -32,12 +34,10 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                     <table className="table table-stack-sm [&_td]:px-4 [&_th]:px-4">
                         <thead>
                             <tr>
-                                <th scope="col">Thủ thuật</th>
-                                <th scope="col" className="w-20">
-                                    ĐVT
-                                </th>
-                                <th scope="col" className="w-16 text-right">
-                                    SL
+                                <th scope="col">Tên thủ thuật</th>
+                                <th scope="col">Nội dung thủ thuật</th>
+                                <th scope="col" className="w-32 text-right">
+                                    Đơn giá
                                 </th>
                                 {editable && (
                                     <th scope="col" className="w-20">
@@ -52,11 +52,11 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                                     <td data-primary className="py-3 text-body-sm text-ink">
                                         {item.name}
                                     </td>
-                                    <td data-label="Đơn vị tính" className="text-body-sm text-body">
-                                        {item.unit}
+                                    <td data-label="Nội dung thủ thuật" className="text-body-sm text-body">
+                                        {item.description || "—"}
                                     </td>
-                                    <td data-label="Số lượng" className="num text-right text-body-sm text-body">
-                                        {formatNumber(item.quantity)}
+                                    <td data-label="Đơn giá" className="num text-right text-body-sm font-medium text-ink">
+                                        {formatNumber(amountOf(item))}
                                     </td>
                                     {editable && (
                                         <td data-actions className="text-right whitespace-nowrap">
@@ -66,6 +66,15 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                                 </tr>
                             ))}
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <th scope="row" colSpan={2} className="py-3 text-right text-body-sm font-medium text-body">
+                                    Tổng chi phí buổi điều trị
+                                </th>
+                                <td className="num py-3 text-right text-body font-semibold text-ink">{formatNumber(total)} ₫</td>
+                                {editable && <td />}
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             )}
