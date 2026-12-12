@@ -28,6 +28,7 @@ const statusOf = ({ ready, left, take }) => {
 
 // Every amount this patient can owe, as rows of the till: the deposit still to pay, a plan paid in full, each treatment
 // session (đợt, BR-TT-01), and each walk-in visit. take = the most that may be taken now (pending transfers are held).
+// A session not due yet may be paid ahead (the whole plan at once): it can be ticked but starts unticked.
 const rowsOf = (view) => {
     const rows = [];
     view.plans.forEach((plan) => {
@@ -47,12 +48,15 @@ const rowsOf = (view) => {
                     key: `period:${p.id}`,
                     group: "PERIOD",
                     name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
-                    sub: [plan.name, p.date && formatDate(p.date)].filter(Boolean).join(" · "),
+                    // Done: the day it was done; not yet: the day booked
+                    sub: [plan.name, p.date && (p.finished ? T.DONE_ON(formatDate(p.date)) : T.BOOKED_ON(formatDate(p.date)))].filter(Boolean).join(" · "),
                     value,
-                    // A session is paid before it is done: the next one is due now, like a finished one
-                    left: p.finished || p.collectable ? left : value,
+                    // Ahead: what is left once the deposit not used yet is counted
+                    left: p.ahead ? p.ceiling : left,
                     take: p.collectable ? p.ceiling : 0,
-                    ready: p.finished || p.collectable,
+                    // Due now: done, or the next session of a service paid stage by stage
+                    ready: !p.ahead,
+                    ahead: p.ahead,
                     line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
                 });
             });
@@ -138,13 +142,41 @@ const CashierPos = () => {
     const takeable = rows.filter((r) => r.take > 0);
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
-    const isPicked = (row) => picked[row.key] ?? (urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => (amounts[row.key] ?? String(row.take));
+    const isPicked = (row) => picked[row.key] ?? (!row.ahead && (urgentKeys.size === 0 || urgentKeys.has(row.key)));
+    // A deposit ticked with sessions paid ahead: the deposit already pays the first of them, so they start lower (by seq)
+    const depositLeft = new Map(
+        takeable.filter((r) => r.group === "DEPOSIT" && isPicked(r)).map((r) => [r.line.planId, Number(amounts[r.key] ?? r.take) || 0]),
+    );
+    const aheadTake = new Map(
+        takeable
+            .filter((r) => r.ahead)
+            .map((r) => {
+                const left = depositLeft.get(r.line.planId) ?? 0;
+                const covered = Math.min(left, r.take);
+                depositLeft.set(r.line.planId, left - covered);
+                return [r.key, r.take - covered];
+            }),
+    );
+    const amountOf = (row) => amounts[row.key] ?? String(aheadTake.get(row.key) ?? row.take);
     const lines = takeable.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
     const deposits = lines.filter((l) => l.group === "DEPOSIT").reduce((s, l) => s + l.amount, 0);
     // BR-TT-05: partial payments are fine, more than what is still owed is not
-    const error = !lines.length ? T.ERR_NONE : lines.some((l) => !Number.isInteger(l.amount) || l.amount <= 0) ? T.ERR_AMOUNT : lines.some((l) => l.amount > l.take) ? T.ERR_OVER : null;
+    // A deposit and sessions paid ahead together: never more than what is left of the plan (CashierCalculator.ReceiptError)
+    const overPlan = (view?.plans ?? []).some(
+        (plan) =>
+            plan.option === OPTION.DEPOSIT &&
+            lines.filter((l) => l.line.planId === plan.id).reduce((s, l) => s + l.amount, 0) > plan.periods.reduce((s, p) => s + p.ceiling, 0),
+    );
+    const error = !lines.length
+        ? T.ERR_NONE
+        : lines.some((l) => !Number.isInteger(l.amount) || l.amount <= 0)
+          ? T.ERR_AMOUNT
+          : lines.some((l) => l.amount > l.take)
+            ? T.ERR_OVER
+            : overPlan
+              ? T.ERR_OVER_PLAN
+              : null;
 
     const listSearch = safeListSearch(location.state?.listSearch);
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${listSearch}`;
@@ -247,10 +279,10 @@ const CashierPos = () => {
                                                             </td>
                                                             <td>
                                                                 <span className={cx("font-semibold", can ? "text-ink" : "text-muted")}>{row.name}</span>
-                                                                <span className="block text-caption text-muted">{[T.GROUP[row.group], row.sub].filter(Boolean).join(" · ")}</span>
+                                                                {row.sub && <span className="block text-caption text-muted">{row.sub}</span>}
                                                             </td>
                                                             <td className="num text-right whitespace-nowrap">{money(row.value)}</td>
-                                                            <td className="num text-right whitespace-nowrap">{row.ready ? money(row.left) : "—"}</td>
+                                                            <td className="num text-right whitespace-nowrap">{row.ready || can ? money(row.left) : "—"}</td>
                                                             <td>
                                                                 <LabelBadge map={T.ITEM_STATUS} value={row.status} />
                                                             </td>

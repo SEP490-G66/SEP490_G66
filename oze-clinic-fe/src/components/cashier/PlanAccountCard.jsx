@@ -4,7 +4,7 @@ import { money, dmy } from "@/components/reception/receptionUtils";
 import { ACTION } from "@/utils/cashier";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES, getCashierRoute } from "@/utils/routes";
-import { LabelBadge, OptionBadge } from "./cashierUi";
+import { LabelBadge } from "./cashierUi";
 import { actionOf } from "./planActions";
 
 // One treatment plan on the payment record: option, what is being collected, the main button, and its periods on demand
@@ -19,7 +19,6 @@ const PlanAccountCard = ({ patientId, plan }) => {
                 <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-heading text-title text-ink">{plan.name}</h3>
-                        <OptionBadge option={plan.option} />
                     </div>
                     <p className="text-body-sm text-body">{action.line}</p>
                     <p className="text-caption text-muted">

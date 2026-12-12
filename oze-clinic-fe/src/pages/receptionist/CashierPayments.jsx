@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Banknote, ChevronRight, Search } from "lucide-react";
+import { Banknote, Eye, Search } from "lucide-react";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import IconLinkButton from "@/components/ui/IconLinkButton";
 import Pagination from "@/components/ui/Pagination";
@@ -270,20 +270,17 @@ const CashierPayments = () => {
                                                       <div>
                                                           <span className="font-semibold text-ink">{money(p.owed)}</span>
                                                           {p.pending > 0 && <span className="block text-caption text-warning">{TEXT.OWED_PENDING(money(p.pending))}</span>}
-                                                          {p.refundable > 0 && <span className="block text-caption text-muted">{TEXT.OWED_REFUND(money(p.refundable))}</span>}
                                                       </div>
                                                   </td>
                                                   <td data-label={C.STATUS} className="whitespace-nowrap">
-                                                      {p.urgent ? (
-                                                          <div className="inline-flex flex-col items-end gap-0.5 lg:items-start">
-                                                              <span className="badge badge-danger">{TEXT.URGENT}</span>
-                                                              <span className="text-caption text-muted">
-                                                                  {p.urgentReasons.map((r) => TEXT.URGENT_REASON[r] ?? r).join(" · ")} · <span className="num">{money(p.urgentAmount)}</span>
-                                                              </span>
-                                                          </div>
-                                                      ) : (
+                                                      <div className="inline-flex flex-col items-end gap-0.5 lg:items-start">
                                                           <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
-                                                      )}
+                                                          {p.urgent && (
+                                                              <span className="text-caption font-medium text-danger">
+                                                                  {TEXT.URGENT}: {p.urgentReasons.map((r) => TEXT.URGENT_REASON[r] ?? r).join(" · ")} · <span className="num">{money(p.urgentAmount)}</span>
+                                                              </span>
+                                                          )}
+                                                      </div>
                                                   </td>
                                                   <td data-actions className="text-right whitespace-nowrap">
                                                       {p.owedHeld > 0 ? (
@@ -299,7 +296,7 @@ const CashierPayments = () => {
                                                       ) : (
                                                           <span onClick={(e) => e.stopPropagation()}>
                                                               <IconLinkButton
-                                                                  icon={ChevronRight}
+                                                                  icon={Eye}
                                                                   label={TEXT.ROW_ACTION.VIEW_FOR(p.name)}
                                                                   to={getCashierAccountRoute(p.id, p.urgentAdd)}
                                                                   state={accountState}

@@ -308,7 +308,7 @@ const CashierReceipts = () => {
             <section className="overflow-hidden rounded-lg border border-border bg-canvas">
                 <div className="space-y-4 p-6">
                     <div className="flex flex-wrap items-end gap-4">
-                        <div className="field w-full sm:w-80">
+                        <div className="field w-full sm:w-72">
                             <label htmlFor="receipt-search" className="label">
                                 {T.SEARCH}
                             </label>
@@ -327,6 +327,22 @@ const CashierReceipts = () => {
                                     }}
                                 />
                             </div>
+                        </div>
+                        <div className="field w-full sm:w-auto sm:min-w-48">
+                            <label htmlFor="receipt-status" className="label">
+                                {T.STATUS}
+                            </label>
+                            <select id="receipt-status" className="input w-full" value={filter} onChange={(e) => update({ status: e.target.value })}>
+                                {FILTERS.map(([value, label]) => {
+                                    // Counts are known only when the whole day is loaded
+                                    const count = allDays || !data ? null : all.filter((r) => matches(r, value)).length;
+                                    return (
+                                        <option key={value || "all"} value={value}>
+                                            {count === null ? label : `${label} (${count})`}
+                                        </option>
+                                    );
+                                })}
+                            </select>
                         </div>
                         <div className="field w-full sm:w-auto sm:min-w-44">
                             <label htmlFor="receipt-scope" className="label">
@@ -367,32 +383,6 @@ const CashierReceipts = () => {
                                 </div>
                             </div>
                         )}
-                    </div>
-                    <div className="flex flex-wrap gap-2" role="group" aria-label={T.STATUS}>
-                        {FILTERS.map(([value, label]) => {
-                            // Counts are known only when the whole day is loaded
-                            const count = allDays || !data ? null : all.filter((r) => matches(r, value)).length;
-                            const attention = value === RECEIPT_STATUS.PENDING && count > 0 && filter !== value;
-                            return (
-                                <button
-                                    key={value || "all"}
-                                    type="button"
-                                    aria-pressed={filter === value}
-                                    className={cx(
-                                        "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-body-sm",
-                                        filter === value
-                                            ? "border-primary bg-primary-softer font-semibold text-primary"
-                                            : attention
-                                              ? "border-warning-solid bg-warning-soft font-semibold text-warning"
-                                              : "border-border text-muted",
-                                    )}
-                                    onClick={() => update({ status: value })}
-                                >
-                                    {label}
-                                    {count !== null && <span className="num">{count}</span>}
-                                </button>
-                            );
-                        })}
                     </div>
                     {data?.day && (
                         <p className="text-body-sm text-muted">

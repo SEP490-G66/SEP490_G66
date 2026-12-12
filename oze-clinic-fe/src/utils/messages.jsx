@@ -2107,7 +2107,8 @@ export const CASHIER_POS_TEXT = {
     COL_TAKE: "Thu lần này",
     PICK: (name) => `Chọn ${name}`,
     TAKE_LABEL: (name) => `Số tiền thu ${name}`,
-    GROUP: { DEPOSIT: "Đặt cọc", FULL: "Thu toàn bộ", PERIOD: "Theo đợt", VISIT: "Lượt khám lẻ" },
+    DONE_ON: (date) => `Đã làm ${date}`,
+    BOOKED_ON: (date) => `Hẹn ${date}`,
     DEPOSIT_ITEM: (plan) => `Tiền cọc · ${plan}`,
     FULL_ITEM: (plan) => `Thu toàn bộ · ${plan}`,
     PERIOD_ITEM: (seq, name) => `Đợt ${seq} · ${name}`,
@@ -2128,6 +2129,7 @@ export const CASHIER_POS_TEXT = {
     ERR_NONE: "Chọn ít nhất một khoản.",
     ERR_AMOUNT: "Số tiền phải là số nguyên lớn hơn 0.",
     ERR_OVER: "Số tiền vượt số còn phải thu.",
+    ERR_OVER_PLAN: "Tiền cọc và các đợt trả trước cộng lại vượt số còn lại của kế hoạch.",
     REVIEW: "Kiểm tra phiếu thu",
     MADE_BY: (name) => `Người lập: ${name}`,
     BACK: "Quay lại",
@@ -2247,12 +2249,9 @@ export const CASHIER_TEXT = {
         DUE: ["Cần thu", "badge-danger"],
     },
     PATIENT_STATUS: {
-        SETUP: ["Chờ thiết lập", "badge-info"],
-        OWED: ["Còn phải thu", "badge-warning"],
-        PENDING: ["Có khoản chờ xác nhận", "badge-warning"],
-        REFUND: ["Còn cọc cần hoàn", "badge-warning"],
-        UPCOMING: ["Chưa đến đợt thu", "badge-neutral"],
-        SETTLED: ["Đã thanh toán hết", "badge-success"],
+        OWED: ["Chưa thu", "badge-neutral"],
+        PENDING: ["Chờ xác nhận", "badge-warning"],
+        SETTLED: ["Đã thanh toán", "badge-success"],
     },
     RECEIPT_STATUS: {
         // Payment state diagram: UNPAID -> PENDING -> PAID | FAILED, cash straight to PAID; PAID -> VOIDED at the desk
@@ -2271,7 +2270,7 @@ export const CASHIER_TEXT = {
     DAY_LABEL: "Ngày khám",
     DAYS: { today: "Hôm nay", all: "Tất cả", custom: "Chọn ngày" },
     DATE_LABEL: "Ngày",
-    STATUS_LABEL: "Tình trạng",
+    STATUS_LABEL: "Trạng thái",
     SEARCH_ALL_DAYS: "Đang tìm trên mọi ngày khám.",
     COLUMNS: { NO: "STT", PATIENT: "Bệnh nhân", LAST_VISIT: "Ngày khám gần nhất", SERVICES: "Dịch vụ", OWED: "Còn phải thu", STATUS: "Trạng thái", ACTIONS: "Thao tác" },
     ROW_ACTION: { SETUP: "Thiết lập", COLLECT: "Thu tiền", VIEW: "Chi tiết", VIEW_FOR: (name) => `Xem chi tiết thanh toán của ${name}` },
@@ -2287,7 +2286,6 @@ export const CASHIER_TEXT = {
     MORE: (n) => `+${n}`,
     // Under Còn phải thu: money sent but not yet confirmed (why the row shows Chi tiết, not Thu tiền), deposit to pay back
     OWED_PENDING: (amount) => `Chờ xác nhận ${amount}`,
-    OWED_REFUND: (amount) => `Cần hoàn ${amount}`,
     VISIT_ON: (date) => `Lượt khám lẻ ${date}`,
 
     // Hồ sơ thanh toán
