@@ -22,14 +22,26 @@ namespace OZE.Common.Constants
             public static readonly string[] All = { Deposit, Full, Period, VisitService };
         }
 
-        // Receipt status as the FE shows it; REJECTED is a FAILED payment
+        // Receipt status as the FE shows it, one per payment status
         public static class ReceiptStatus
         {
             public const string Confirmed = "CONFIRMED";
             public const string Pending = "PENDING";
-            public const string Rejected = "REJECTED";
+            // A transfer the receptionist marked as not received (wrong amount, no money); SePay never sets it
+            public const string Failed = "FAILED";
             public const string Voided = "VOIDED";
-            public static readonly string[] All = { Confirmed, Pending, Rejected, Voided };
+            // Legacy payment status, no flow writes it any more
+            public const string Refunded = "REFUNDED";
+            public static readonly string[] All = { Confirmed, Pending, Failed, Voided, Refunded };
+            // Filter only: confirmed receipts reported to the manager (BR-TT-13)
+            public const string Reported = "REPORTED";
+        }
+
+        // Quản lý phiếu thu, Tất cả các ngày: receipts loaded at a time
+        public static class ReceiptPage
+        {
+            public const int Default = 50;
+            public const int Max = 500;
         }
 
         public static class PeriodStatus

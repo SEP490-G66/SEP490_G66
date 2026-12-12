@@ -329,29 +329,104 @@ namespace OZE.Application.Services
 
         // ---------- Quản lý phiếu thu ----------
 
-        // Receipts made on one clinic day (default today), newest first, with what each line pays and whether the shift
-        // that took the money is still open
-        public async Task<List<CashierReceiptListItem>> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default)
+        // Receipts made on one clinic day (default today), or the newest ones of every day (Tất cả các ngày), newest first,
+        // with what each line pays and whether the shift that took the money is still open. The search finds a patient
+        // (name, code, phone) or a receipt code.
+        public async Task<CashierReceiptListResponse> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default)
         {
             var status = Clean(query.Status)?.ToUpperInvariant();
-            ConditionGuard.ThrowIf(status != null && !CashierConstants.ReceiptStatus.All.Contains(status), ErrorConstants.CashierMessage.StatusInvalid);
+            ConditionGuard.ThrowIf(status != null && status != CashierConstants.ReceiptStatus.Reported && !CashierConstants.ReceiptStatus.All.Contains(status),
+                ErrorConstants.CashierMessage.StatusInvalid);
             var search = Clean(query.Search);
 
-            var day = query.Date ?? ClinicClock.TodayDate;
+            return query.AllDays
+                ? await GetRecentReceiptsAsync(status, search, Math.Clamp(query.Take ?? CashierConstants.ReceiptPage.Default, 1, CashierConstants.ReceiptPage.Max), cancellationToken)
+                : await GetDayReceiptsAsync(query.Date ?? ClinicClock.TodayDate, status, search, cancellationToken);
+        }
+
+        private async Task<CashierReceiptListResponse> GetDayReceiptsAsync(DateOnly day, string? status, string? search, CancellationToken cancellationToken)
+        {
             var from = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), ClinicClock.TimeZone), TimeSpan.Zero);
             var to = from.AddDays(1);
 
+            // Every patient paid that day is kept: a receipt code typed in the search matches none of them by name, and
+            // the day summary counts them all
             var patientIds = await _cashierRepository.GetPatientIdsWithPaymentsAsync(from, to, cancellationToken);
+            var patients = await GetPatientsByIdAsync(patientIds, cancellationToken);
+            var found = patients.Where(p => MatchesSearch(p, search)).Select(p => p.Id).ToHashSet();
+
+            var receipts = await ToListItemsAsync(patients, r => r.CreatedAt >= from && r.CreatedAt < to, cancellationToken);
+            var confirmed = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Confirmed).ToList();
+            var voided = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Voided).ToList();
+
+            return new CashierReceiptListResponse
+            {
+                Items = receipts
+                    .Where(r => HasStatus(r, status))
+                    .Where(r => search == null || found.Contains(r.PatientId) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
+                    .ToList(),
+                Day = new CashierReceiptDaySummary
+                {
+                    ConfirmedTotal = confirmed.Sum(r => r.Total),
+                    ConfirmedCount = confirmed.Count,
+                    VoidedTotal = voided.Sum(r => r.Total),
+                    VoidedCount = voided.Count
+                }
+            };
+        }
+
+        // Tất cả các ngày: the database picks the newest receipts that match (one more than asked, to know if more are left),
+        // then only those patients' accounts are worked out
+        private async Task<CashierReceiptListResponse> GetRecentReceiptsAsync(string? status, string? search, int take, CancellationToken cancellationToken)
+        {
+            List<int>? searchedPatients = null;
+            if (search != null)
+            {
+                searchedPatients = (await _cashierRepository.GetCandidatePatientsAsync(cancellationToken))
+                    .Where(p => MatchesSearch(p, search))
+                    .Select(p => p.Id)
+                    .ToList();
+            }
+            var paymentStatuses = status switch
+            {
+                null => null,
+                CashierConstants.ReceiptStatus.Confirmed or CashierConstants.ReceiptStatus.Reported => new[] { PaymentConstants.Confirmed },
+                CashierConstants.ReceiptStatus.Pending => new[] { PaymentConstants.Pending },
+                CashierConstants.ReceiptStatus.Voided => new[] { PaymentConstants.Voided },
+                CashierConstants.ReceiptStatus.Refunded => new[] { PaymentConstants.Refunded },
+                _ => new[] { PaymentConstants.Failed }
+            };
+
+            var keys = await _cashierRepository.GetRecentReceiptKeysAsync(searchedPatients, search, paymentStatuses,
+                status == CashierConstants.ReceiptStatus.Reported, take + 1, cancellationToken);
+            var shown = keys.Take(take).Select(k => (k.PatientId, k.ReceiptId)).ToHashSet();
+            var patients = await GetPatientsByIdAsync(shown.Select(k => k.PatientId).Distinct(), cancellationToken);
+            var receipts = await ToListItemsAsync(patients, _ => true, cancellationToken);
+
+            return new CashierReceiptListResponse
+            {
+                Items = receipts.Where(r => shown.Contains((r.PatientId, r.Id)) && HasStatus(r, status)).ToList(),
+                HasMore = keys.Count > take
+            };
+        }
+
+        private async Task<List<CashierPatientInfo>> GetPatientsByIdAsync(IEnumerable<int> patientIds, CancellationToken cancellationToken)
+        {
             var patients = new List<CashierPatientInfo>();
             foreach (var id in patientIds)
             {
                 var patient = await _cashierRepository.GetPatientAsync(id, cancellationToken);
-                if (patient != null && MatchesSearch(patient, search))
+                if (patient != null)
                 {
                     patients.Add(patient);
                 }
             }
+            return patients;
+        }
 
+        // The receipts of these patients that pass the filter, as list rows, newest first
+        private async Task<List<CashierReceiptListItem>> ToListItemsAsync(List<CashierPatientInfo> patients, Func<CashierReceiptData, bool> keep, CancellationToken cancellationToken)
+        {
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
             var sessions = await _cashierRepository.GetOpenSessionStartsAsync(cancellationToken);
             var visitInvoiceIds = accounts.SelectMany(a => a.Visits).Where(v => v.InvoiceId.HasValue).Select(v => v.InvoiceId!.Value).Distinct().ToList();
@@ -359,18 +434,23 @@ namespace OZE.Application.Services
 
             return accounts
                 .SelectMany(account => account.Receipts
-                    .Where(r => r.CreatedAt >= from && r.CreatedAt < to)
-                    .Where(r => status == null || r.Status == status)
+                    .Where(keep)
                     .Select(r =>
                     {
                         var item = ToListItem(account, r, sessions);
                         item.Locked = IsLocked(account, r, imagingInvoices);
                         return item;
                     }))
-                .Where(r => search == null || MatchesSearch(new CashierPatientInfo { Code = r.PatientCode, Name = r.PatientName }, search) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(r => r.CreatedAt)
                 .ToList();
         }
+
+        // REPORTED: confirmed receipts reported to the manager
+        private static bool HasStatus(CashierReceiptListItem receipt, string? status) =>
+            status == null
+            || (status == CashierConstants.ReceiptStatus.Reported
+                ? receipt.Report != null && receipt.Status == CashierConstants.ReceiptStatus.Confirmed
+                : receipt.Status == status);
 
         // BR-TT-09: a receipt taken by mistake is voided while the shift that took it is open (a manager may void it later).
         // It only corrects what was recorded: no money is paid back, the payment option stays as it is.

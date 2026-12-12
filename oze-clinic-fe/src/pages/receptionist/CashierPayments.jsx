@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Banknote, ChevronRight, Search } from "lucide-react";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
+import IconLinkButton from "@/components/ui/IconLinkButton";
 import Pagination from "@/components/ui/Pagination";
 import { money, dmy, phoneText } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError } from "@/components/cashier/cashierUi";
+import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
+import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import { getPaymentPatients } from "@/services/cashierService";
@@ -18,15 +21,10 @@ const DAYS = ["all", "today", "custom"];
 const DEFAULT_DAY = "all";
 const C = TEXT.COLUMNS;
 
-const PAGE_SIZE_MIN = 10;
-const PAGE_SIZE_MAX = 30;
+const PAGE_SIZES = [10, 20, 30];
 const PAGE_SIZE_DEFAULT = 10;
 
-const sizeFromUrl = (raw) => {
-    if (!/^\d+$/.test(raw ?? "")) return PAGE_SIZE_DEFAULT;
-    const n = Number(raw);
-    return n >= PAGE_SIZE_MIN && n <= PAGE_SIZE_MAX ? n : PAGE_SIZE_DEFAULT;
-};
+const sizeFromUrl = (raw) => (PAGE_SIZES.includes(Number(raw)) ? Number(raw) : PAGE_SIZE_DEFAULT);
 
 // "Cấy ghép Implant răng 36 +1": plans by name first, then walk-ins by the services done in them
 const servicesText = (patient) => {
@@ -39,6 +37,8 @@ const servicesText = (patient) => {
 // Thanh toán: patients by visit day and payment state; a typed search looks at every day (R1)
 const CashierPayments = () => {
     const navigate = useNavigate();
+    // Only warns here: Thu tiền itself refuses to save while no shift is open
+    const lock = useCashShiftLock();
     const [params, setParams] = useSearchParams();
     const accountState = { from: ROUTES.RECEPTION_PAYMENTS, listSearch: `?${params}` };
     const q = params.get("q") ?? "";
@@ -50,7 +50,6 @@ const CashierPayments = () => {
     const rawSize = params.get("size");
     const size = sizeFromUrl(rawSize);
     const [box, setBox] = useState(q);
-    const [sizeBox, setSizeBox] = useState(String(size));
     const [result, setResult] = useState(null);
     const [version, setVersion] = useState(0);
     // A notification (a patient sent to the desk, a payment...) reloads the list in place, without the skeleton
@@ -85,23 +84,6 @@ const CashierPayments = () => {
         setShownQ(q);
         if (box.trim() !== q) setBox(q);
     }
-
-    const [shownSize, setShownSize] = useState(size);
-    if (shownSize !== size) {
-        setShownSize(size);
-        setSizeBox(String(size));
-    }
-
-    const commitSize = () => {
-        const typed = Number(sizeBox);
-        if (!sizeBox.trim() || !Number.isFinite(typed)) {
-            setSizeBox(String(size));
-            return;
-        }
-        const next = Math.min(PAGE_SIZE_MAX, Math.max(PAGE_SIZE_MIN, Math.round(typed)));
-        setSizeBox(String(next));
-        if (next !== size) update({ size: next === PAGE_SIZE_DEFAULT ? "" : String(next) });
-    };
 
     const clearFilters = () => {
         cancel();
@@ -143,6 +125,7 @@ const CashierPayments = () => {
                 <Breadcrumb items={CRUMBS} className="mb-2" />
                 <h1 className="page-title">{TEXT.LIST_TITLE}</h1>
             </div>
+            <ShiftLockAlert lock={lock} quiet />
             <section className="overflow-hidden rounded-lg border border-border bg-canvas">
                 <div className="p-6">
                     <div className="flex flex-wrap items-end gap-4">
@@ -227,13 +210,21 @@ const CashierPayments = () => {
                             <table className="table table-stack">
                                 <thead>
                                     <tr className="whitespace-nowrap">
-                                        <th className="w-14 text-right">{C.NO}</th>
-                                        <th>{C.PATIENT}</th>
-                                        <th>{C.LAST_VISIT}</th>
-                                        <th className="w-full">{C.SERVICES}</th>
-                                        <th className="text-right">{C.OWED}</th>
-                                        <th>{C.STATUS}</th>
-                                        <th className="text-right">{C.ACTIONS}</th>
+                                        <th scope="col" className="w-14 text-right">
+                                            {C.NO}
+                                        </th>
+                                        <th scope="col">{C.PATIENT}</th>
+                                        <th scope="col">{C.LAST_VISIT}</th>
+                                        <th scope="col" className="w-full">
+                                            {C.SERVICES}
+                                        </th>
+                                        <th scope="col" className="text-right">
+                                            {C.OWED}
+                                        </th>
+                                        <th scope="col">{C.STATUS}</th>
+                                        <th scope="col" className="text-right">
+                                            {C.ACTIONS}
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -248,7 +239,7 @@ const CashierPayments = () => {
                                         : rows.map((p, index) => (
                                               <tr
                                                   key={p.id}
-                                                  className={cx("cursor-pointer", p.urgent && "bg-danger-soft")}
+                                                  className={cx("cursor-pointer", p.urgent && "bg-danger-soft hover:bg-danger-soft")}
                                                   onClick={() => navigate(getCashierAccountRoute(p.id, p.urgentAdd), { state: accountState })}
                                               >
                                                   <td data-label={C.NO} data-hide-stack className="num text-right text-muted">
@@ -256,7 +247,7 @@ const CashierPayments = () => {
                                                   </td>
                                                   <td data-primary>
                                                       <Link
-                                                          to={getCashierAccountRoute(p.id)}
+                                                          to={getCashierAccountRoute(p.id, p.urgentAdd)}
                                                           state={accountState}
                                                           className="whitespace-nowrap font-semibold text-ink hover:text-primary"
                                                           onClick={(e) => e.stopPropagation()}
@@ -275,8 +266,12 @@ const CashierPayments = () => {
                                                           {servicesText(p)}
                                                       </span>
                                                   </td>
-                                                  <td data-label={C.OWED} className="num whitespace-nowrap text-right font-semibold text-ink">
-                                                      {money(p.owed)}
+                                                  <td data-label={C.OWED} className="num whitespace-nowrap text-right">
+                                                      <div>
+                                                          <span className="font-semibold text-ink">{money(p.owed)}</span>
+                                                          {p.pending > 0 && <span className="block text-caption text-warning">{TEXT.OWED_PENDING(money(p.pending))}</span>}
+                                                          {p.refundable > 0 && <span className="block text-caption text-muted">{TEXT.OWED_REFUND(money(p.refundable))}</span>}
+                                                      </div>
                                                   </td>
                                                   <td data-label={C.STATUS} className="whitespace-nowrap">
                                                       {p.urgent ? (
@@ -291,14 +286,27 @@ const CashierPayments = () => {
                                                       )}
                                                   </td>
                                                   <td data-actions className="text-right whitespace-nowrap">
-                                                      <Link
-                                                          to={getCashierAccountRoute(p.id, p.urgentAdd)}
-                                                          state={accountState}
-                                                          className={cx("btn h-8 px-3 text-sm", p.owedHeld > 0 ? "btn-primary" : "btn-secondary")}
-                                                          onClick={(e) => e.stopPropagation()}
-                                                      >
-                                                          {p.owedHeld > 0 ? TEXT.ROW_ACTION.COLLECT : TEXT.ROW_ACTION.VIEW}
-                                                      </Link>
+                                                      {p.owedHeld > 0 ? (
+                                                          <Link
+                                                              to={getCashierAccountRoute(p.id, p.urgentAdd)}
+                                                              state={accountState}
+                                                              className="btn btn-primary h-9 gap-1.5 px-3 text-sm max-md:h-11"
+                                                              onClick={(e) => e.stopPropagation()}
+                                                          >
+                                                              <Banknote className="size-4" aria-hidden="true" />
+                                                              {TEXT.ROW_ACTION.COLLECT}
+                                                          </Link>
+                                                      ) : (
+                                                          <span onClick={(e) => e.stopPropagation()}>
+                                                              <IconLinkButton
+                                                                  icon={ChevronRight}
+                                                                  label={TEXT.ROW_ACTION.VIEW_FOR(p.name)}
+                                                                  to={getCashierAccountRoute(p.id, p.urgentAdd)}
+                                                                  state={accountState}
+                                                                  stackLabel={TEXT.ROW_ACTION.VIEW}
+                                                              />
+                                                          </span>
+                                                      )}
                                                   </td>
                                               </tr>
                                           ))}
@@ -322,19 +330,18 @@ const CashierPayments = () => {
                                     <label htmlFor="cashier-size" className="text-body-sm text-muted">
                                         {TEXT.PAGE_SIZE_LABEL}
                                     </label>
-                                    <input
+                                    <select
                                         id="cashier-size"
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={PAGE_SIZE_MIN}
-                                        max={PAGE_SIZE_MAX}
-                                        step={1}
-                                        className="input num w-20 text-right"
-                                        value={sizeBox}
-                                        onChange={(e) => setSizeBox(e.target.value)}
-                                        onBlur={commitSize}
-                                        onKeyDown={(e) => e.key === "Enter" && commitSize()}
-                                    />
+                                        className="input num w-24"
+                                        value={size}
+                                        onChange={(e) => update({ size: Number(e.target.value) === PAGE_SIZE_DEFAULT ? "" : e.target.value })}
+                                    >
+                                        {PAGE_SIZES.map((n) => (
+                                            <option key={n} value={n}>
+                                                {n}
+                                            </option>
+                                        ))}
+                                    </select>
                                 </div>
                                 {totalPages > 1 && (
                                     <Pagination

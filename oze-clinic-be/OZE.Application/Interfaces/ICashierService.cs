@@ -46,8 +46,9 @@ namespace OZE.Application.Interfaces
         /// <summary>Hủy hoặc từ chối phiếu thu tiền với lý do cụ thể.</summary>
         Task<CashierReceiptData> RejectReceiptAsync(int patientId, string receiptId, string userId, string? reason, CancellationToken cancellationToken = default);
 
-        /// <summary>Quản lý phiếu thu: phiếu thu lập trong một ngày, kèm nội dung từng dòng và ca thu còn mở hay không.</summary>
-        Task<List<CashierReceiptListItem>> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default);
+        /// <summary>Quản lý phiếu thu: phiếu thu lập trong một ngày (kèm tổng của ngày) hoặc các phiếu mới nhất của mọi ngày,
+        /// kèm nội dung từng dòng và ca thu còn mở hay không.</summary>
+        Task<CashierReceiptListResponse> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default);
 
         /// <summary>Huỷ phiếu đã thu ghi sai (lễ tân: khi ca thu còn mở; quản lý: bất cứ lúc nào).</summary>
         Task<CashierReceiptData> VoidReceiptAsync(int patientId, string receiptId, string userId, bool byManager, string? reason, CancellationToken cancellationToken = default);

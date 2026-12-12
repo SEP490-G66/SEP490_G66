@@ -34,8 +34,13 @@ const CashierAccount = () => {
     const from = location.state?.from;
     const listSearch = safeListSearch(location.state?.listSearch);
     const fromDebts = from === ROUTES.RECEPTION_DEBTS;
+    const fromReceipts = from === ROUTES.RECEPTION_RECEIPTS;
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${from === ROUTES.RECEPTION_PAYMENTS ? listSearch : ""}`;
-    const back = fromDebts ? { to: `${ROUTES.RECEPTION_DEBTS}${listSearch}`, label: TEXT.BACK_DEBTS_LABEL } : { to: listHref, label: TEXT.BACK_LIST_LABEL };
+    const back = fromDebts
+        ? { to: `${ROUTES.RECEPTION_DEBTS}${listSearch}`, label: TEXT.BACK_DEBTS_LABEL }
+        : fromReceipts
+          ? { to: `${ROUTES.RECEPTION_RECEIPTS}${listSearch}`, label: TEXT.BACK_RECEIPTS_LABEL }
+          : { to: listHref, label: TEXT.BACK_LIST_LABEL };
     const crumbs = [{ label: TEXT.CRUMB }, { label: TEXT.LIST_TITLE, href: listHref }, { label: p?.name ?? TEXT.ACCOUNT_TITLE }];
     const owingVisits = p?.visits.filter((v) => v.remaining > 0) ?? [];
 

@@ -297,7 +297,8 @@ namespace OZE.Persistence.Repositories
             PaymentConstants.Confirmed => CashierConstants.ReceiptStatus.Confirmed,
             PaymentConstants.Pending => CashierConstants.ReceiptStatus.Pending,
             PaymentConstants.Voided => CashierConstants.ReceiptStatus.Voided,
-            _ => CashierConstants.ReceiptStatus.Rejected
+            PaymentConstants.Refunded => CashierConstants.ReceiptStatus.Refunded,
+            _ => CashierConstants.ReceiptStatus.Failed
         };
 
         // The kind is not stored: deposit by purpose, a session by its stage, otherwise by what the invoice is for
@@ -418,6 +419,37 @@ namespace OZE.Persistence.Repositories
                 .Select(p => p.Invoice.PatientId)
                 .Distinct()
                 .ToListAsync(cancellationToken);
+        }
+
+        public async Task<List<CashierReceiptKey>> GetRecentReceiptKeysAsync(IReadOnlyCollection<int>? patientIds, string? codeSearch,
+            IReadOnlyCollection<string>? paymentStatuses, bool reportedOnly, int take, CancellationToken cancellationToken = default)
+        {
+            var payments = _context.Payments.AsNoTracking();
+            if (patientIds != null || codeSearch != null)
+            {
+                var ids = patientIds ?? Array.Empty<int>();
+                payments = payments.Where(p => ids.Contains(p.Invoice.PatientId) || (codeSearch != null && p.ReceiptCode != null && p.ReceiptCode.Contains(codeSearch)));
+            }
+            if (paymentStatuses != null)
+            {
+                payments = payments.Where(p => paymentStatuses.Contains(p.PaymentStatus));
+            }
+            if (reportedOnly)
+            {
+                payments = payments.Where(p => p.ReportNote != null);
+            }
+
+            // Lines of one receipt share its code; a payment without a code is a receipt on its own
+            var rows = await payments
+                .GroupBy(p => new { p.Invoice.PatientId, p.ReceiptCode, Single = p.ReceiptCode == null ? p.Id : 0 })
+                .Select(g => new { g.Key.PatientId, g.Key.ReceiptCode, Id = g.Min(p => p.Id), CreatedAt = g.Max(p => p.CreatedAt) })
+                .OrderByDescending(r => r.CreatedAt)
+                .ThenByDescending(r => r.Id)
+                .Take(take)
+                .ToListAsync(cancellationToken);
+            return rows
+                .Select(r => new CashierReceiptKey { PatientId = r.PatientId, ReceiptId = r.ReceiptCode ?? $"{CashierConstants.SinglePaymentPrefix}{r.Id}" })
+                .ToList();
         }
 
         public Task<Dictionary<string, DateTimeOffset>> GetOpenSessionStartsAsync(CancellationToken cancellationToken = default)
