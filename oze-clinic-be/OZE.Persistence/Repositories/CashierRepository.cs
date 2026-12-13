@@ -54,6 +54,7 @@ namespace OZE.Persistence.Repositories
             var plans = await _context.TreatmentPlans
                 .AsNoTracking()
                 .Include(t => t.Stages)
+                    .ThenInclude(s => s.Appointment)
                 .Where(t => ids.Contains(t.PatientId) && CashierConstants.PlanStatuses.Contains(t.Status))
                 .ToListAsync(cancellationToken);
             var planIds = plans.Select(t => t.Id).ToList();
@@ -168,6 +169,7 @@ namespace OZE.Persistence.Repositories
                     Name = s.StageName,
                     AppointmentId = s.AppointmentId,
                     Date = s.ActualDate ?? s.ScheduledDate,
+                    Time = TimeOf(s.Appointment),
                     PlanAmount = CashierCalculator.AmountOf(s),
                     ExtraAmount = 0m,
                     Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
@@ -176,6 +178,14 @@ namespace OZE.Persistence.Repositories
         }
 
         // A walk-in visit: the lines of its invoice, or its booked services that are not a plan session done in it
+        // Booked start of an appointment, or when the patient checked in, as clinic local HH:mm
+        private static string? TimeOf(Appointment? appointment)
+        {
+            var time = appointment?.TimeSlotStart
+                ?? (appointment?.CheckInAt is { } checkIn ? TimeOnly.FromDateTime(ClinicClock.ToClinicTime(checkIn)) : null);
+            return time?.ToString("HH:mm", CultureInfo.InvariantCulture);
+        }
+
         private static CashierVisitData? ToVisit(Appointment appointment, Invoice? invoice, Dictionary<long, HashSet<int>> sessionServices)
         {
             List<CashierVisitServiceData> services;
@@ -380,8 +390,8 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<List<CashierReceiptKey>> GetRecentReceiptKeysAsync(IReadOnlyCollection<int>? patientIds, string? codeSearch,
-            IReadOnlyCollection<string>? paymentStatuses, bool reportedOnly, int take, CancellationToken cancellationToken = default)
+        public async Task<CashierReceiptKeyPage> GetRecentReceiptKeysAsync(IReadOnlyCollection<int>? patientIds, string? codeSearch,
+            IReadOnlyCollection<string>? paymentStatuses, bool reportedOnly, int skip, int take, CancellationToken cancellationToken = default)
         {
             var payments = _context.Payments.AsNoTracking();
             if (patientIds != null || codeSearch != null)
@@ -399,16 +409,31 @@ namespace OZE.Persistence.Repositories
             }
 
             // Lines of one receipt share its code; a payment without a code is a receipt on its own
-            var rows = await payments
+            var receipts = payments
                 .GroupBy(p => new { p.Invoice.PatientId, p.ReceiptCode, Single = p.ReceiptCode == null ? p.Id : 0 })
-                .Select(g => new { g.Key.PatientId, g.Key.ReceiptCode, Id = g.Min(p => p.Id), CreatedAt = g.Max(p => p.CreatedAt) })
-                .OrderByDescending(r => r.CreatedAt)
+                .Select(g => new
+                {
+                    g.Key.PatientId,
+                    g.Key.ReceiptCode,
+                    Id = g.Min(p => p.Id),
+                    CreatedAt = g.Max(p => p.CreatedAt),
+                    Waiting = g.Max(p => p.PaymentStatus == PaymentConstants.Pending ? 1 : 0)
+                });
+            var total = await receipts.CountAsync(cancellationToken);
+            var rows = await receipts
+                .OrderByDescending(r => r.Waiting)
+                .ThenByDescending(r => r.CreatedAt)
                 .ThenByDescending(r => r.Id)
+                .Skip(skip)
                 .Take(take)
                 .ToListAsync(cancellationToken);
-            return rows
-                .Select(r => new CashierReceiptKey { PatientId = r.PatientId, ReceiptId = r.ReceiptCode ?? $"{CashierConstants.SinglePaymentPrefix}{r.Id}" })
-                .ToList();
+            return new CashierReceiptKeyPage
+            {
+                Keys = rows
+                    .Select(r => new CashierReceiptKey { PatientId = r.PatientId, ReceiptId = r.ReceiptCode ?? $"{CashierConstants.SinglePaymentPrefix}{r.Id}" })
+                    .ToList(),
+                Total = total
+            };
         }
 
         public Task<Dictionary<string, DateTimeOffset>> GetOpenSessionStartsAsync(CancellationToken cancellationToken = default)

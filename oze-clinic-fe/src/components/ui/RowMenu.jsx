@@ -5,13 +5,14 @@ import { cx } from "@/utils/cx";
 
 const MENU_ROOM = 260;
 
-// items: [{ label, onSelect, danger }], null draws a divider.
+// items: [{ label, onSelect, danger, disabled }], null draws a divider.
 // The menu is portalled to <body> and fixed to the viewport, so neither a scrolling table box nor a sticky cell clips or covers it.
 const RowMenu = ({ label, items }) => {
     const menuId = useId();
     const buttonRef = useRef(null);
     const [place, setPlace] = useState(null);
     const open = Boolean(place);
+    const first = items.findIndex((item) => item && !item.disabled);
     const placeOf = () => {
         const box = buttonRef.current.getBoundingClientRect();
         const up = window.innerHeight - box.bottom < MENU_ROOM && box.top > MENU_ROOM;
@@ -34,7 +35,7 @@ const RowMenu = ({ label, items }) => {
         };
     }, [open]);
     const move = (event) => {
-        const list = [...event.currentTarget.querySelectorAll("[role=menuitem]")];
+        const list = [...event.currentTarget.querySelectorAll("[role=menuitem]:not(:disabled)")];
         const index = list.indexOf(document.activeElement);
         if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
@@ -89,15 +90,16 @@ const RowMenu = ({ label, items }) => {
                                     type="button"
                                     role="menuitem"
                                     tabIndex={-1}
-                                    autoFocus={index === 0}
+                                    disabled={item.disabled}
+                                    autoFocus={index === first}
                                     onClick={() => {
                                         // Focus goes back to the ⋯ button first, so a dialog opened by the item returns focus there when it closes
                                         close(true);
                                         item.onSelect();
                                     }}
                                     className={cx(
-                                        "block w-full px-3 py-2 text-left text-body-sm hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none",
-                                        item.danger ? "text-danger" : "text-ink",
+                                        "block w-full px-3 py-2 text-left text-body-sm hover:bg-surface-muted focus-visible:bg-surface-muted focus-visible:outline-none disabled:cursor-not-allowed disabled:text-muted disabled:hover:bg-transparent",
+                                        item.danger && !item.disabled ? "text-danger" : "text-ink",
                                     )}
                                 >
                                     {item.label}
