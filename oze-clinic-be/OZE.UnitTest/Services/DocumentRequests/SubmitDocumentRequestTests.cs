@@ -35,7 +35,7 @@ namespace OZE.UnitTest.Services.DocumentRequests
             request.UpdatedAt.Should().NotBeNull();
             added.Should().HaveCount(2);
             added!.Should().OnlyContain(d => d.PatientId == PatientId && d.DocumentRequestId == RequestId && d.UploadedByUserId == PatientUserId);
-            added[0].MimeType.Should().Be("application/pdf");
+            added![0].MimeType.Should().Be("application/pdf");
             added[1].MimeType.Should().Be("image/jpeg");
             added[1].FileName.Should().Be("phim.jpeg");
             // The stored name is made by the server; only the checked extension is kept

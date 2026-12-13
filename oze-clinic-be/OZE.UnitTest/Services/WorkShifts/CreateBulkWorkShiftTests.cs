@@ -57,7 +57,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.Skipped.Should().BeEmpty();
             saved.Should().NotBeNull();
             saved!.Should().HaveCount(1);
-            saved[0].StaffProfileId.Should().Be(ValidStaffProfileId);
+            saved![0].StaffProfileId.Should().Be(ValidStaffProfileId);
             saved[0].RoomId.Should().Be(ValidRoomId);
             saved[0].Assignment.Should().Be("Kham rang tong quat");
             saved[0].Notes.Should().Be("Bulk note");

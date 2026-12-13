@@ -17,9 +17,6 @@ namespace OZE.UnitTest.Services.WorkShifts
     {
         private const long ShiftId = 1;
 
-        private void SetupSlotMinutes(string? value) =>
-            _workShiftRepositoryMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.SlotDurationMinutes)).ReturnsAsync(value);
-
         private CreateWorkShiftRequest CreateRequest(TimeOnly start, TimeOnly end)
         {
             var request = CreateValidRequest();

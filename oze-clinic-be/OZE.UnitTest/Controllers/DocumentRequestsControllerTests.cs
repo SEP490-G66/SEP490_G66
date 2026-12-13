@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Controllers
             result.Result.Should().BeOfType<OkObjectResult>();
             received.Should().NotBeNull();
             received!.Select(f => f.FileName).Should().Equal("ket-qua.pdf", "phim.png");
-            received[0].Data.Should().Equal(Encoding.UTF8.GetBytes("PDF"));
+            received![0].Data.Should().Equal(Encoding.UTF8.GetBytes("PDF"));
             received[1].Data.Should().Equal(Encoding.UTF8.GetBytes("PNG!"));
             received[1].ContentType.Should().Be("image/png");
         }

@@ -125,7 +125,7 @@ namespace OZE.UnitTest.Services.Appointments
 
             saved.Should().NotBeNull();
             saved!.Select(i => i.ServiceId).Should().Equal(_generalExamService.Id, 7);
-            saved[1].PriceAtBooking.Should().Be(300000);
+            saved![1].PriceAtBooking.Should().Be(300000);
         }
 
         // UTCID05 (A): the patient's treatment plan is being carried out, so a visit outside the plan cannot be moved

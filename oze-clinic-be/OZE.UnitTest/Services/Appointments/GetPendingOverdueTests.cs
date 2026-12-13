@@ -7,8 +7,8 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APT-10 PENDING appointments past their confirmation deadline (F-APT-10)
-    [Trait("Tab", "OZ-APT-10")]
+    // OZ-APPT-26 PENDING appointments past their confirmation deadline (F-APT-10)
+    [Trait("Tab", "OZ-APPT-26")]
     public class GetPendingOverdueTests : AppointmentFollowUpTestBase
     {
         public GetPendingOverdueTests()

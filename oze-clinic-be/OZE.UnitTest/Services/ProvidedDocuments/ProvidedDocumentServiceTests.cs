@@ -76,7 +76,7 @@ namespace OZE.UnitTest.Services.ProvidedDocuments
                 d.PatientId == PatientId && d.DocumentRequestId == null && d.DocumentType == ProvidedDocumentConstants.DocumentType &&
                 d.Description == "Xét nghiệm máu" && d.ProviderAddress == "BV Bạch Mai" && d.PerformedOn == performedOn && d.UploadedByUserId == PatientUserId &&
                 d.Category == ProvidedDocumentConstants.Category.LabResult && d.Note == "Chụp trước khi nhổ răng" && d.SeenAt == null);
-            added[1].FileName.Should().Be("phim.dcm");
+            added![1].FileName.Should().Be("phim.dcm");
             added[1].MimeType.Should().Be("application/dicom");
             savedPaths.Should().OnlyContain(p => p.StartsWith("documents/") && p.Contains("/PD-") && !p.Contains(".."));
             result.DocumentName.Should().Be("Xét nghiệm máu");
