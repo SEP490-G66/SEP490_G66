@@ -1,3 +1,4 @@
+using System.Globalization;
 using OZE.Common.Constants;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
@@ -6,8 +7,8 @@ namespace OZE.Application.Helpers
 {
     /// <summary>
     /// Bộ tính toán quy tắc tài chính thuần túy cho quầy thu ngân (Cashier Calculator).
-    /// Đồng bộ với logic frontend utils/cashier.js. Bệnh nhân luôn thanh toán sau khi làm: một buổi điều trị
-    /// chỉ thu tiền khi đã xong, một lượt khám thu khi đã khám.
+    /// Đồng bộ với logic frontend utils/cashier.js. Một buổi điều trị đến hạn thu khi đã xong, một lượt khám khi đã khám;
+    /// buổi chưa làm vẫn thu trước được nếu bệnh nhân muốn trả trước (không tính là nợ).
     /// </summary>
     public static class CashierCalculator
     {
@@ -21,7 +22,9 @@ namespace OZE.Application.Helpers
             decimal Due,
             decimal Ceiling,
             bool Collectable,
-            string Status);
+            string Status,
+            // Not done yet: may be paid ahead, never owed
+            bool Ahead);
 
         public sealed record PlanView(
             CashierPlanData Plan,
@@ -45,6 +48,7 @@ namespace OZE.Application.Helpers
             decimal Pending,
             decimal Refundable,
             DateOnly? LastVisit,
+            string? LastVisitAt,
             IReadOnlyList<DateOnly> Dates,
             IReadOnlyList<string> Statuses,
             IReadOnlyList<CashierOpenItem> Open,
@@ -95,6 +99,10 @@ namespace OZE.Application.Helpers
             return (rows, planLeft);
         }
 
+        private static decimal PeriodPaidOf(CashierPlanData plan, IEnumerable<Line> lines, long periodId) =>
+            lines.Where(l => l.PlanId == plan.Id && l.Kind == CashierConstants.LineKind.Period && l.PeriodId == periodId && PaidStatuses.Contains(l.Status))
+                .Sum(l => l.Amount);
+
         private static string PeriodStatusOf(Row row, decimal ceiling)
         {
             if (!row.Period.Finished)
@@ -113,22 +121,34 @@ namespace OZE.Application.Helpers
             var heldAlloc = Allocate(plan, TotalsOf(plan, lines, HeldStatuses));
             var pendingLines = lines.Where(l => l.PlanId == plan.Id && l.Status == CashierConstants.ReceiptStatus.Pending).ToList();
 
-            // Only a finished session takes money
+            // A finished session is due; one not done yet may be paid ahead, its planned price. Plan money not used yet
+            // (older receipts) goes to those sessions first, by seq, so nothing is paid twice
+            var planAhead = heldAlloc.PlanLeft;
             var periods = new List<PeriodView>();
             for (var i = 0; i < paidAlloc.Rows.Count; i++)
             {
                 var row = paidAlloc.Rows[i];
-                var due = row.Period.Finished ? row.Left : 0m;
-                var ceiling = row.Period.Finished ? Math.Max(0m, heldAlloc.Rows[i].Left) : 0m;
-                periods.Add(new PeriodView(row.Period, row.Paid, row.Covered, due, ceiling, ceiling > 0, PeriodStatusOf(row, ceiling)));
+                var heldLeft = Math.Max(0m, heldAlloc.Rows[i].Left);
+                if (row.Period.Finished)
+                {
+                    periods.Add(new PeriodView(row.Period, row.Paid, row.Covered, row.Left, heldLeft, heldLeft > 0, PeriodStatusOf(row, heldLeft), false));
+                    continue;
+                }
+                var fromPlan = Math.Min(planAhead, heldLeft);
+                planAhead -= fromPlan;
+                var ceiling = heldLeft - fromPlan;
+                periods.Add(new PeriodView(row.Period, row.Paid, row.Covered, 0m, ceiling, ceiling > 0, PeriodStatusOf(row, ceiling), true));
             }
 
             var currentDue = periods.Sum(p => p.Due);
-            var currentDueHeld = periods.Sum(p => p.Ceiling);
+            // Owed counts what is due only, never what may be paid ahead
+            var currentDueHeld = periods.Where(p => !p.Ahead).Sum(p => p.Ceiling);
             var allFinished = plan.Periods.All(p => p.Finished);
-            // Plan money left once every session is done and paid: given back
-            var refundable = allFinished && currentDue == 0 && pendingLines.Count == 0 ? paidAlloc.PlanLeft : 0m;
-            var action = periods.Any(p => p.Collectable) ? CashierConstants.Action.Collect : CashierConstants.Action.View;
+            // Money left once every session is done and paid: plan money not used, and what was paid ahead over a
+            // session that cost less than planned
+            var overpaid = plan.Periods.Sum(p => Math.Max(0m, PeriodPaidOf(plan, lines, p.Id) - (p.PlanAmount + p.ExtraAmount)));
+            var refundable = allFinished && currentDue == 0 && pendingLines.Count == 0 ? paidAlloc.PlanLeft + overpaid : 0m;
+            var action = periods.Any(p => p.Collectable && !p.Ahead) ? CashierConstants.Action.Collect : CashierConstants.Action.View;
 
             // Since when the confirmed debt of the plan runs: the earliest finished session still owing
             var owedDates = periods
@@ -186,12 +206,18 @@ namespace OZE.Application.Helpers
             var pending = lines.Where(l => l.Status == CashierConstants.ReceiptStatus.Pending).Sum(l => l.Amount);
             var refundable = plans.Sum(p => p.Refundable);
 
-            var visitDates = plans
-                .SelectMany(p => p.Periods.Where(x => x.Period.Finished && x.Period.Date.HasValue).Select(x => x.Period.Date!.Value))
-                .Concat(visits.Select(v => v.Date))
-                .Where(d => d <= today)
+            // Last visit with its time: a finished session (its appointment's time) or a walk-in visit (its start)
+            var visitTimes = plans
+                .SelectMany(p => p.Periods.Where(x => x.Period.Finished && x.Period.Date.HasValue).Select(x => (Date: x.Period.Date!.Value, x.Period.Time)))
+                .Concat(visits.Select(v => (v.Date, Time: v.Visit.StartAt.Length >= 16 ? v.Visit.StartAt.Substring(11, 5) : (string?)null)))
+                .Where(x => x.Date <= today)
+                .OrderByDescending(x => x.Date)
+                .ThenByDescending(x => x.Time)
                 .ToList();
-            DateOnly? lastVisit = visitDates.Count > 0 ? visitDates.Max() : null;
+            DateOnly? lastVisit = visitTimes.Count > 0 ? visitTimes[0].Date : null;
+            var lastVisitAt = visitTimes.Count > 0
+                ? visitTimes[0].Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + (visitTimes[0].Time is { } t ? $"T{t}" : "")
+                : null;
 
             var statuses = new List<string> { StatusOf(plans, visits, lines, owedHeld, pending) };
 
@@ -231,11 +257,11 @@ namespace OZE.Application.Helpers
                 .ToList();
             DateOnly? owedSince = owedDates.Count > 0 ? owedDates.Min() : null;
 
-            return new PatientView(plans, visits, owed, owedHeld, pending, refundable, lastVisit, dates, statuses, open, owedSince);
+            return new PatientView(plans, visits, owed, owedHeld, pending, refundable, lastVisit, lastVisitAt, dates, statuses, open, owedSince);
         }
 
         // Checks of a new receipt on the data as it is now. Returns an error text, or null when the receipt may be saved.
-        // Same rules as collectError of the FE; the ceilings use held money. Only a finished session or a visit takes money.
+        // Same rules as collectError of the FE; the ceilings use held money. A session not done yet takes its planned price ahead.
         public static string? ReceiptError(CashierAccountResponse account, IReadOnlyList<CreateReceiptLineRequest> requestLines)
         {
             if (requestLines.Count == 0) return ErrorConstants.CashierMessage.NoLines;
@@ -293,6 +319,7 @@ namespace OZE.Application.Helpers
             Pending = view.Pending,
             Refundable = view.Refundable,
             LastVisit = view.LastVisit,
+            LastVisitAt = view.LastVisitAt,
             Statuses = view.Statuses.ToList(),
             Status = view.Statuses[0],
             Open = view.Open.ToList()
@@ -332,6 +359,7 @@ namespace OZE.Application.Helpers
             Pending = view.Pending,
             Refundable = view.Refundable,
             LastVisit = view.LastVisit,
+            LastVisitAt = view.LastVisitAt,
             Statuses = view.Statuses.ToList(),
             Status = view.Statuses[0],
             Open = view.Open.ToList(),

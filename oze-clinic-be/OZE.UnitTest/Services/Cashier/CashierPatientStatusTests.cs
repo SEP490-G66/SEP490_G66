@@ -113,5 +113,20 @@ namespace OZE.UnitTest.Services.Cashier
 
             StatusOf(plan, null).Should().Be(CashierConstants.PatientStatus.Settled);
         }
+
+        [Fact]
+        public void LastVisitAt_IsTheLatestFinishedSessionOrVisit_WithItsTime()
+        {
+            var session = Period(3, 11, 1_000_000m, true);
+            session.Time = "14:30";
+            var account = new CashierAccountResponse { Patient = new CashierPatientInfo { Id = 1, Code = "BN1", Name = "A" } };
+            account.Plans.Add(Plan(session, Period(4, 12, 1_000_000m, false)));
+            account.Visits.Add(Visit(7, 500_000m));
+
+            var view = CashierCalculator.ComputePatient(account, Today);
+
+            view.LastVisit.Should().Be(new DateOnly(2026, 12, 11));
+            view.LastVisitAt.Should().Be("2026-12-11T14:30");
+        }
     }
 }

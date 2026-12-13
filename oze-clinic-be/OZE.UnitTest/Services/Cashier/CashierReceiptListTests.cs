@@ -105,7 +105,26 @@ namespace OZE.UnitTest.Services.Cashier
             result.Items.Should().BeEmpty();
             result.Day!.ConfirmedCount.Should().Be(3);
             result.Day.ConfirmedTotal.Should().Be(0);
-            result.HasMore.Should().BeFalse();
+            result.TotalCount.Should().Be(0);
+        }
+
+        [Fact]
+        public async Task GetReceiptsAsync_ShouldPutAWaitingTransferFirst_AndGiveOnePageWithTheTotal()
+        {
+            _repo.Setup(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((IReadOnlyCollection<CashierPatientInfo> patients, CancellationToken _) => patients.Select(p =>
+                {
+                    var account = AccountOf(p);
+                    account.Receipts.Where(r => r.Id == "PT-261201-000124").ToList().ForEach(r => r.Status = CashierConstants.ReceiptStatus.Pending);
+                    return account;
+                }).ToList());
+
+            var first = await _service.GetReceiptsAsync(new CashierReceiptQuery { Date = Day, Page = 1, PageSize = 2 });
+            var second = await _service.GetReceiptsAsync(new CashierReceiptQuery { Date = Day, Page = 2, PageSize = 2 });
+
+            first.Items.Select(r => r.Id).Should().Equal("PT-261201-000124", "PT-261201-000130");
+            second.Items.Select(r => r.Id).Should().Equal("PT-261201-000125");
+            first.TotalCount.Should().Be(3);
         }
 
         [Fact]
@@ -117,20 +136,23 @@ namespace OZE.UnitTest.Services.Cashier
         }
 
         [Fact]
-        public async Task GetReceiptsAsync_AllDays_ShouldShowTheNewestAskedFor_AndSayMoreAreLeft()
+        public async Task GetReceiptsAsync_AllDays_ShouldAskForThePage_AndKeepTheDatabaseOrder()
         {
-            _repo.Setup(r => r.GetRecentReceiptKeysAsync(null, null, null, false, 3, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<CashierReceiptKey>
+            _repo.Setup(r => r.GetRecentReceiptKeysAsync(null, null, null, false, 2, 2, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new CashierReceiptKeyPage
                 {
-                    new() { PatientId = _mai.Id, ReceiptId = "PT-261201-000130" },
-                    new() { PatientId = _ha.Id, ReceiptId = "PT-261201-000125" },
-                    new() { PatientId = _ha.Id, ReceiptId = "PT-261201-000124" }
+                    Keys = new List<CashierReceiptKey>
+                    {
+                        new() { PatientId = _ha.Id, ReceiptId = "PT-261201-000124" },
+                        new() { PatientId = _mai.Id, ReceiptId = "PT-261201-000130" }
+                    },
+                    Total = 5
                 });
 
-            var result = await _service.GetReceiptsAsync(new CashierReceiptQuery { AllDays = true, Take = 2 });
+            var result = await _service.GetReceiptsAsync(new CashierReceiptQuery { AllDays = true, Page = 2, PageSize = 2 });
 
-            result.Items.Select(r => r.Id).Should().Equal("PT-261201-000130", "PT-261201-000125");
-            result.HasMore.Should().BeTrue();
+            result.Items.Select(r => r.Id).Should().Equal("PT-261201-000124", "PT-261201-000130");
+            result.TotalCount.Should().Be(5);
             result.Day.Should().BeNull();
         }
 
@@ -139,8 +161,8 @@ namespace OZE.UnitTest.Services.Cashier
         {
             _repo.Setup(r => r.GetCandidatePatientsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<CashierPatientInfo> { _ha, _mai });
             _repo.Setup(r => r.GetRecentReceiptKeysAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
-                    It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<CashierReceiptKey> { new() { PatientId = _mai.Id, ReceiptId = "PT-261201-000130" } });
+                    It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new CashierReceiptKeyPage { Keys = new() { new() { PatientId = _mai.Id, ReceiptId = "PT-261201-000130" } }, Total = 1 });
 
             var result = await _service.GetReceiptsAsync(new CashierReceiptQuery { AllDays = true, Search = "Mai", Status = CashierConstants.ReceiptStatus.Reported });
 
@@ -148,7 +170,7 @@ namespace OZE.UnitTest.Services.Cashier
             _repo.Verify(r => r.GetRecentReceiptKeysAsync(
                 It.Is<IReadOnlyCollection<int>>(ids => ids.SequenceEqual(new[] { _mai.Id })), "Mai",
                 It.Is<IReadOnlyCollection<string>>(s => s.SequenceEqual(new[] { PaymentConstants.Confirmed })),
-                true, CashierConstants.ReceiptPage.Default + 1, It.IsAny<CancellationToken>()), Times.Once);
+                true, 0, CashierConstants.ReceiptPage.Default, It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

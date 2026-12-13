@@ -1,24 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Banknote, Eye, Search } from "lucide-react";
+import { Banknote, ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import IconLinkButton from "@/components/ui/IconLinkButton";
 import Pagination from "@/components/ui/Pagination";
 import { money, dmy, phoneText } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError } from "@/components/cashier/cashierUi";
+import { dateTimeText } from "@/components/cashier/cashierFormat";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import { getPaymentPatients } from "@/services/cashierService";
+import { clinicToday } from "@/services/receptionService";
 import { PATIENT_STATUS_ORDER } from "@/utils/cashier";
+import { addDays } from "@/utils/calendar";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
-import { cx } from "@/utils/cx";
 import { ROUTES, getCashierAccountRoute } from "@/utils/routes";
 
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.LIST_TITLE }];
-const DAYS = ["all", "today", "custom"];
-const DEFAULT_DAY = "all";
 const C = TEXT.COLUMNS;
 
 const PAGE_SIZES = [10, 20, 30];
@@ -34,7 +34,8 @@ const servicesText = (patient) => {
     return rest.length ? `${label} ${TEXT.MORE(rest.length)}` : label;
 };
 
-// Thanh toán: patients by visit day and payment state; a typed search looks at every day (R1)
+// Thanh toán: the patients who came on one day (today by default) and their payment state; a typed search stays in
+// that day. Earlier money is looked up in Hóa đơn, what was not paid goes to Công nợ
 const CashierPayments = () => {
     const navigate = useNavigate();
     // Only warns here: Thu tiền itself refuses to save while no shift is open
@@ -42,9 +43,10 @@ const CashierPayments = () => {
     const [params, setParams] = useSearchParams();
     const accountState = { from: ROUTES.RECEPTION_PAYMENTS, listSearch: `?${params}` };
     const q = params.get("q") ?? "";
-    const rawDay = params.get("day");
-    const day = DAYS.includes(rawDay) ? rawDay : DEFAULT_DAY;
-    const date = params.get("date") ?? "";
+    const today = clinicToday();
+    const rawDate = params.get("date");
+    const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(rawDate ?? "") && rawDate < today;
+    const date = dateOk ? rawDate : today;
     const status = PATIENT_STATUS_ORDER.includes(params.get("status")) ? params.get("status") : "";
     const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
     const rawSize = params.get("size");
@@ -68,15 +70,19 @@ const CashierPayments = () => {
     };
 
     useEffect(() => {
-        const dayInvalid = rawDay !== null && (!DAYS.includes(rawDay) || rawDay === DEFAULT_DAY);
+        // Today is the default: no date in the URL; an old ?day= is dropped
+        const dayInvalid = params.has("day") || (rawDate !== null && !dateOk);
         const sizeInvalid = rawSize !== null && String(sizeFromUrl(rawSize)) !== rawSize;
         const sizeDefault = rawSize !== null && !sizeInvalid && Number(rawSize) === PAGE_SIZE_DEFAULT;
         if (!dayInvalid && !sizeInvalid && !sizeDefault) return;
         const next = new URLSearchParams(window.location.search);
-        if (dayInvalid) next.delete("day");
+        if (dayInvalid) {
+            next.delete("day");
+            if (!dateOk) next.delete("date");
+        }
         if (sizeInvalid || sizeDefault) next.delete("size");
         setParams(next, { replace: true });
-    }, [rawDay, rawSize, setParams]);
+    }, [params, rawDate, dateOk, rawSize, setParams]);
 
     // Back / Forward change q without typing: keep the box in step with the URL
     const [shownQ, setShownQ] = useState(q);
@@ -95,13 +101,13 @@ const CashierPayments = () => {
 
     useEffect(() => {
         let active = true;
-        getPaymentPatients({ q, day, date, status, page, pageSize: size }).then(
-            (response) => active && setResult({ key: `${q}|${day}|${date}|${status}|${page}|${size}|${version}`, ...response }),
+        getPaymentPatients({ q, date, status, page, pageSize: size }).then(
+            (response) => active && setResult({ key: `${q}|${date}|${status}|${page}|${size}|${version}`, ...response }),
         );
         return () => {
             active = false;
         };
-    }, [q, day, date, status, page, size, version, refresh]);
+    }, [q, date, status, page, size, version, refresh]);
 
     useEffect(() => {
         const reload = () => setRefresh((n) => n + 1);
@@ -109,13 +115,14 @@ const CashierPayments = () => {
         return () => window.removeEventListener(LIVE_NOTIFICATION_EVENT, reload);
     }, []);
 
-    const loading = result?.key !== `${q}|${day}|${date}|${status}|${page}|${size}|${version}`;
+    const loading = result?.key !== `${q}|${date}|${status}|${page}|${size}|${version}`;
     const rows = result?.data?.items ?? [];
     const total = result?.data?.totalCount ?? 0;
     const totalPages = result?.data?.totalPages ?? 1;
     const firstNo = (page - 1) * size + 1;
     const lastNo = Math.min(firstNo + rows.length - 1, total);
-    const filtered = Boolean(q || status || day !== DEFAULT_DAY);
+    const filtered = Boolean(q || status || date !== today);
+    const setDay = (value) => update({ date: value && value < today ? value : "" });
     const failed = !loading && result && !result.success;
     const empty = !loading && !failed && !rows.length;
 
@@ -149,38 +156,32 @@ const CashierPayments = () => {
                                 />
                             </div>
                         </div>
-                        <div className="field w-full sm:w-auto sm:min-w-48">
-                            <label htmlFor="cashier-day" className="label">
+                        <div className="field w-full sm:w-auto">
+                            <label htmlFor="cashier-date" className="label">
                                 {TEXT.DAY_LABEL}
                             </label>
-                            <select
-                                id="cashier-day"
-                                className="input w-full"
-                                value={day}
-                                disabled={Boolean(q)}
-                                onChange={(e) => update({ day: e.target.value === DEFAULT_DAY ? "" : e.target.value, date: e.target.value === "custom" ? date : "" })}
-                            >
-                                {DAYS.map((d) => (
-                                    <option key={d} value={d}>
-                                        {TEXT.DAYS[d]}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-                        {day === "custom" && (
-                            <div className="field w-full sm:w-auto">
-                                <label htmlFor="cashier-date" className="label">
-                                    {TEXT.DATE_LABEL}
-                                </label>
-                                <input id="cashier-date" type="date" className="input w-full sm:w-auto" value={date} disabled={Boolean(q)} onChange={(e) => update({ date: e.target.value })} />
+                            <div className="flex flex-wrap items-center gap-2">
+                                <IconLinkButton icon={ChevronLeft} label={TEXT.PREVIOUS_DAY} onClick={() => setDay(addDays(date, -1))} />
+                                <input
+                                    id="cashier-date"
+                                    type="date"
+                                    className="input min-w-40 flex-1 sm:w-auto sm:flex-none"
+                                    value={date}
+                                    max={today}
+                                    onChange={(e) => setDay(e.target.value)}
+                                />
+                                <IconLinkButton icon={ChevronRight} label={TEXT.NEXT_DAY} disabled={date >= today} onClick={() => setDay(addDays(date, 1))} />
+                                <button type="button" className="btn btn-secondary" disabled={date === today} onClick={() => setDay("")}>
+                                    {TEXT.TODAY}
+                                </button>
                             </div>
-                        )}
+                        </div>
                         <div className="field w-full sm:w-auto sm:min-w-48">
                             <label htmlFor="cashier-status" className="label">
                                 {TEXT.STATUS_LABEL}
                             </label>
                             <select id="cashier-status" className="input w-full" value={status} onChange={(e) => update({ status: e.target.value })}>
-                                <option value="">{TEXT.DAYS.all}</option>
+                                <option value="">{TEXT.STATUS_ALL}</option>
                                 {PATIENT_STATUS_ORDER.map((value) => (
                                     <option key={value} value={value}>
                                         {TEXT.PATIENT_STATUS[value][0]}
@@ -189,7 +190,6 @@ const CashierPayments = () => {
                             </select>
                         </div>
                     </div>
-                    {q && <p className="help-text mt-2">{TEXT.SEARCH_ALL_DAYS}</p>}
                 </div>
                 {failed ? (
                     <div className="border-t border-border p-6">
@@ -197,7 +197,7 @@ const CashierPayments = () => {
                     </div>
                 ) : empty ? (
                     <div className="empty-state border-t border-border">
-                        <p className="empty-state-text">{!q && day === "custom" && !date ? TEXT.PICK_DATE : TEXT.EMPTY}</p>
+                        <p className="empty-state-text">{TEXT.EMPTY}</p>
                         {filtered && (
                             <button type="button" className="btn btn-secondary mt-4" onClick={clearFilters}>
                                 {TEXT.CLEAR_FILTERS}
@@ -207,12 +207,9 @@ const CashierPayments = () => {
                 ) : (
                     <>
                         <div className="table-wrap rounded-none border-x-0 border-b-0" aria-busy={loading ? "true" : undefined}>
-                            <table className="table table-stack">
+                            <table className="table table-stack [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
                                 <thead>
                                     <tr className="whitespace-nowrap">
-                                        <th scope="col" className="w-14 text-right">
-                                            {C.NO}
-                                        </th>
                                         <th scope="col">{C.PATIENT}</th>
                                         <th scope="col">{C.LAST_VISIT}</th>
                                         <th scope="col" className="w-full">
@@ -231,20 +228,17 @@ const CashierPayments = () => {
                                     {loading
                                         ? [1, 2, 3, 4].map((n) => (
                                               <tr key={n}>
-                                                  <td colSpan={7}>
+                                                  <td colSpan={6}>
                                                       <span className="skeleton block h-5 w-full" />
                                                   </td>
                                               </tr>
                                           ))
-                                        : rows.map((p, index) => (
+                                        : rows.map((p) => (
                                               <tr
                                                   key={p.id}
-                                                  className={cx("cursor-pointer", p.urgent && "bg-danger-soft hover:bg-danger-soft")}
+                                                  className="cursor-pointer"
                                                   onClick={() => navigate(getCashierAccountRoute(p.id, p.urgentAdd), { state: accountState })}
                                               >
-                                                  <td data-label={C.NO} data-hide-stack className="num text-right text-muted">
-                                                      {firstNo + index}
-                                                  </td>
                                                   <td data-primary>
                                                       <Link
                                                           to={getCashierAccountRoute(p.id, p.urgentAdd)}
@@ -259,7 +253,7 @@ const CashierPayments = () => {
                                                       </span>
                                                   </td>
                                                   <td data-label={C.LAST_VISIT} className="num whitespace-nowrap">
-                                                      {p.lastVisit ? dmy(p.lastVisit) : TEXT.DASH}
+                                                      {p.lastVisitAt ? dateTimeText(p.lastVisitAt) : p.lastVisit ? dmy(p.lastVisit) : TEXT.DASH}
                                                   </td>
                                                   <td data-label={C.SERVICES} className="min-w-48">
                                                       <span className="line-clamp-2" title={p.open.map((o) => o.label).filter(Boolean).join(" · ")}>
@@ -267,20 +261,20 @@ const CashierPayments = () => {
                                                       </span>
                                                   </td>
                                                   <td data-label={C.OWED} className="num whitespace-nowrap text-right">
-                                                      <div>
-                                                          <span className="font-semibold text-ink">{money(p.owed)}</span>
-                                                          {p.pending > 0 && <span className="block text-caption text-warning">{TEXT.OWED_PENDING(money(p.pending))}</span>}
-                                                      </div>
+                                                      {p.owed > 0 ? (
+                                                          <div>
+                                                              <span className="font-semibold text-ink">{money(p.owed)}</span>
+                                                              {/* Only when part of it waits: all of it waiting is the status already */}
+                                                              {p.pending > 0 && p.pending < p.owed && (
+                                                                  <span className="block text-caption text-warning">{TEXT.OWED_PENDING(money(p.pending))}</span>
+                                                              )}
+                                                          </div>
+                                                      ) : (
+                                                          <span className="text-muted">{TEXT.DASH}</span>
+                                                      )}
                                                   </td>
                                                   <td data-label={C.STATUS} className="whitespace-nowrap">
-                                                      <div className="inline-flex flex-col items-end gap-0.5 lg:items-start">
-                                                          <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
-                                                          {p.urgent && (
-                                                              <span className="text-caption font-medium text-danger">
-                                                                  {TEXT.URGENT}: {p.urgentReasons.map((r) => TEXT.URGENT_REASON[r] ?? r).join(" · ")} · <span className="num">{money(p.urgentAmount)}</span>
-                                                              </span>
-                                                          )}
-                                                      </div>
+                                                      <LabelBadge map={TEXT.PATIENT_STATUS} value={p.status} />
                                                   </td>
                                                   <td data-actions className="text-right whitespace-nowrap">
                                                       {p.owedHeld > 0 ? (

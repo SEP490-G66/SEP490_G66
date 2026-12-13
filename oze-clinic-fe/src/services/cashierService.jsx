@@ -98,14 +98,13 @@ export const checkShift = async () => {
 
 // Thanh toán: one row per patient, one page at a time. A typed search looks at every day; otherwise day = "today" | "all" | "custom".
 // data = { items, totalCount, totalPages }
-export const getPaymentPatients = async ({ q = "", day = "today", date = "", status = "", page = 1, pageSize = 20 } = {}) => {
-    const searching = q.trim() !== "";
-    if (!searching && day === "custom" && !date) return ok({ items: [], totalCount: 0, totalPages: 1 });
+// One day of the Thanh toán list (today when no date), a typed search within that day
+export const getPaymentPatients = async ({ q = "", date = "", status = "", page = 1, pageSize = 20 } = {}) => {
     const result = await request(() =>
         api.get("/api/cashier/patients", {
             params: {
-                searchKeyword: searching ? q.trim() : undefined,
-                date: searching || day === "all" ? undefined : day === "today" ? clinicToday() : date,
+                searchKeyword: q.trim() || undefined,
+                date: date || clinicToday(),
                 status: status || undefined,
                 pageNumber: page,
                 pageSize,
@@ -241,7 +240,7 @@ const withClinicTimes = (r) => ({
 
 // Receipts made on one clinic day (YYYY-MM-DD, default today), or with allDays the newest `take` of every day; newest first.
 // data = { items, hasMore (allDays: older ones are left), day (one day: { confirmedTotal, confirmedCount, voidedTotal, voidedCount }) }
-export const getReceiptList = async ({ date = "", status = "", search = "", allDays = false, take } = {}) => {
+export const getReceiptList = async ({ date = "", status = "", search = "", allDays = false, page = 1, pageSize } = {}) => {
     const result = await request(() =>
         api.get("/api/cashier/receipts", {
             params: {
@@ -249,7 +248,8 @@ export const getReceiptList = async ({ date = "", status = "", search = "", allD
                 status: status || undefined,
                 search: search.trim() || undefined,
                 allDays: allDays || undefined,
-                take: allDays ? take : undefined,
+                page,
+                pageSize,
             },
             skipErrorPage: true,
         }),
@@ -271,6 +271,7 @@ export const confirmTransferByHand = ({ patientId, receiptId, reference }) =>
     receiptAction({ patientId, receiptId, action: "confirm", body: { transactionReference: reference.trim() } });
 
 export const rejectTransfer = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "reject", body: { reason: reason.trim() } });
+
 
 export const voidReceipt = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "void", body: { reason: reason.trim() } });
 

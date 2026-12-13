@@ -49,15 +49,16 @@ namespace OZE.Application.Services
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
             var today = DateOnly.FromDateTime(ClinicClock.Today);
 
-            // Cần thu ngay rows come first whatever the day picked; a typed search looks at every day; otherwise only
-            // patients with a session or visit on that day
+            // Patients with a session or visit on the day picked (the FE always sends one, today by default), a typed
+            // search within that day; earlier money is looked up in Hóa đơn and what was not paid goes to Công nợ.
+            // Cần thu ngay rows come first
             var rows = accounts
                 .Select(a =>
                 {
                     var view = CashierCalculator.ComputePatient(a, today);
                     return (Account: a, View: view, Urgent: CashierCalculator.Urgent(view, today));
                 })
-                .Where(x => x.Urgent != null || search != null || !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
+                .Where(x => !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
                 .Where(x => status == null || x.View.Statuses.Contains(status))
                 .Select(x =>
                 {
@@ -315,22 +316,25 @@ namespace OZE.Application.Services
 
         // ---------- Quản lý phiếu thu ----------
 
-        // Receipts made on one clinic day (default today), or the newest ones of every day (Tất cả các ngày), newest first,
-        // with what each line pays and whether the shift that took the money is still open. The search finds a patient
-        // (name, code, phone) or a receipt code.
+        // One page of the receipts made on one clinic day (default today) or on every day (Tất cả các ngày): transfers
+        // waiting to be confirmed first, then the newest, with what each line pays and whether the shift that took the money
+        // is still open. The search finds a patient (name, code, phone) or a receipt code.
         public async Task<CashierReceiptListResponse> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default)
         {
             var status = Clean(query.Status)?.ToUpperInvariant();
             ConditionGuard.ThrowIf(status != null && status != CashierConstants.ReceiptStatus.Reported && !CashierConstants.ReceiptStatus.All.Contains(status),
                 ErrorConstants.CashierMessage.StatusInvalid);
             var search = Clean(query.Search);
+            var size = Math.Clamp(query.PageSize ?? CashierConstants.ReceiptPage.Default, 1, CashierConstants.ReceiptPage.Max);
+            var skip = (Math.Max(1, query.Page ?? 1) - 1) * size;
 
             return query.AllDays
-                ? await GetRecentReceiptsAsync(status, search, Math.Clamp(query.Take ?? CashierConstants.ReceiptPage.Default, 1, CashierConstants.ReceiptPage.Max), cancellationToken)
-                : await GetDayReceiptsAsync(query.Date ?? ClinicClock.TodayDate, status, search, cancellationToken);
+                ? await GetRecentReceiptsAsync(status, search, skip, size, cancellationToken)
+                : await GetDayReceiptsAsync(query.Date ?? ClinicClock.TodayDate, status, search, skip, size, cancellationToken);
         }
 
-        private async Task<CashierReceiptListResponse> GetDayReceiptsAsync(DateOnly day, string? status, string? search, CancellationToken cancellationToken)
+        private async Task<CashierReceiptListResponse> GetDayReceiptsAsync(DateOnly day, string? status, string? search, int skip, int take,
+            CancellationToken cancellationToken)
         {
             var from = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), ClinicClock.TimeZone), TimeSpan.Zero);
             var to = from.AddDays(1);
@@ -344,13 +348,17 @@ namespace OZE.Application.Services
             var receipts = await ToListItemsAsync(patients, r => r.CreatedAt >= from && r.CreatedAt < to, cancellationToken);
             var confirmed = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Confirmed).ToList();
             var voided = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Voided).ToList();
+            var matching = receipts
+                .Where(r => HasStatus(r, status))
+                .Where(r => search == null || found.Contains(r.PatientId) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(r => r.Status == CashierConstants.ReceiptStatus.Pending)
+                .ThenByDescending(r => r.CreatedAt)
+                .ToList();
 
             return new CashierReceiptListResponse
             {
-                Items = receipts
-                    .Where(r => HasStatus(r, status))
-                    .Where(r => search == null || found.Contains(r.PatientId) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    .ToList(),
+                Items = matching.Skip(skip).Take(take).ToList(),
+                TotalCount = matching.Count,
                 Day = new CashierReceiptDaySummary
                 {
                     ConfirmedTotal = confirmed.Sum(r => r.Total),
@@ -361,9 +369,9 @@ namespace OZE.Application.Services
             };
         }
 
-        // Tất cả các ngày: the database picks the newest receipts that match (one more than asked, to know if more are left),
-        // then only those patients' accounts are worked out
-        private async Task<CashierReceiptListResponse> GetRecentReceiptsAsync(string? status, string? search, int take, CancellationToken cancellationToken)
+        // Tất cả các ngày: the database picks one page of the receipts that match and counts them all, then only those
+        // patients' accounts are worked out
+        private async Task<CashierReceiptListResponse> GetRecentReceiptsAsync(string? status, string? search, int skip, int take, CancellationToken cancellationToken)
         {
             List<int>? searchedPatients = null;
             if (search != null)
@@ -383,16 +391,20 @@ namespace OZE.Application.Services
                 _ => new[] { PaymentConstants.Failed }
             };
 
-            var keys = await _cashierRepository.GetRecentReceiptKeysAsync(searchedPatients, search, paymentStatuses,
-                status == CashierConstants.ReceiptStatus.Reported, take + 1, cancellationToken);
-            var shown = keys.Take(take).Select(k => (k.PatientId, k.ReceiptId)).ToHashSet();
-            var patients = await GetPatientsByIdAsync(shown.Select(k => k.PatientId).Distinct(), cancellationToken);
+            var found = await _cashierRepository.GetRecentReceiptKeysAsync(searchedPatients, search, paymentStatuses,
+                status == CashierConstants.ReceiptStatus.Reported, skip, take, cancellationToken);
+            // Keep the order the database chose
+            var order = found.Keys.Select((k, i) => (Key: (k.PatientId, k.ReceiptId), i)).ToDictionary(x => x.Key, x => x.i);
+            var patients = await GetPatientsByIdAsync(found.Keys.Select(k => k.PatientId).Distinct(), cancellationToken);
             var receipts = await ToListItemsAsync(patients, _ => true, cancellationToken);
 
             return new CashierReceiptListResponse
             {
-                Items = receipts.Where(r => shown.Contains((r.PatientId, r.Id)) && HasStatus(r, status)).ToList(),
-                HasMore = keys.Count > take
+                Items = receipts
+                    .Where(r => order.ContainsKey((r.PatientId, r.Id)) && HasStatus(r, status))
+                    .OrderBy(r => order[(r.PatientId, r.Id)])
+                    .ToList(),
+                TotalCount = found.Total
             };
         }
 
