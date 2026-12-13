@@ -17,7 +17,7 @@ export const STATUS_LABEL = {
     NO_SHOW: ["Không đến", "badge-danger"],
 };
 
-export const PRIORITY_LABEL = { [PRIORITY.NORMAL]: "Thường", [PRIORITY.HIGH]: "Ưu tiên", [PRIORITY.URGENT]: "Khẩn" };
+export const PRIORITY_LABEL = { [PRIORITY.NORMAL]: "Thường", [PRIORITY.HIGH]: "Ưu tiên", [PRIORITY.URGENT]: "Khẩn cấp" };
 export const PRIORITY_BADGE = { [PRIORITY.NORMAL]: "badge-neutral", [PRIORITY.HIGH]: "badge-warning", [PRIORITY.URGENT]: "badge-danger" };
 
 export const INVOICE_LABEL = {
@@ -139,6 +139,10 @@ export const useDoctorsOnDuty = (refreshKey = 0) => {
                 id: s.doctorId,
                 name: s.doctorName,
                 room: s.roomName,
+                // Two doctors in the same room at the same time are the chairs of one room on the queue board
+                roomId: s.roomId ?? null,
+                // Kind of room of that shift: a minor-surgery doctor's room is not an exam room on the queue board
+                roomType: s.roomType ?? null,
                 status: s.status,
                 rank: rankOf(s),
                 shift: `${hhmm(s.shiftStart)}–${hhmm(s.shiftEnd)}`,

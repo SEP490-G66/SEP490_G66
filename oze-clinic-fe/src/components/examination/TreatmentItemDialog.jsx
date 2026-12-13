@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import Modal from "@/components/ui/Modal";
 import SuggestInput from "@/components/ui/SuggestInput";
 import useAsync from "@/hooks/useAsync";
-import { getActiveProcedures } from "@/services/catalogService";
+import { findProcedureByName, getActiveProcedures } from "@/services/catalogService";
 import { PROCEDURE_LIMITS } from "@/utils/examination";
 import { formatDateTime, formatNumber } from "@/utils/format";
 
@@ -16,7 +16,9 @@ const FieldError = ({ id, message }) =>
 const Required = () => <span className="text-danger-solid"> *</span>;
 
 // "Thêm thủ thuật" / "Sửa thủ thuật": procedure name (suggested from the clinic's list, admin "Thủ thuật", or typed freely),
-// what exactly was done, and its price. No quantity or discount: the session costs the sum of its procedures' prices.
+// what exactly was done, and its price. A name of the list (same name, case and spaces ignored, accents must match) takes
+// the list's price, which cannot be changed here; a name the list lacks is priced by the doctor.
+// No quantity or discount: the session costs the sum of its procedures' prices.
 // item: the one being edited, or null to add.
 // subtitle: "Nguyễn Văn A · Lượt khám LK-1019-012" when adding (editing shows when the item was added).
 // onSave receives { ...item, procedureId, name, unit, description, quantity: 1, unitPrice }.
@@ -28,6 +30,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
         descriptionError: useId(),
         unitPrice: useId(),
         unitPriceError: useId(),
+        unitPriceHint: useId(),
     };
     const [form, setForm] = useState({
         name: item?.name ?? "",
@@ -37,7 +40,7 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
     const { loading, value: catalog } = useAsync(getActiveProcedures, []);
     const procedures = catalog?.success ? catalog.data : [];
     const options = procedures.map((procedure) => ({ value: procedure.name }));
-    const picked = procedures.find((procedure) => procedure.name === form.name.trim());
+    const picked = findProcedureByName(procedures, form.name);
     // Unchanged procedure kept from before (typed before the list, or turned off since)
     const kept = !picked && item && form.name.trim() === item.name ? item : null;
     const unit = picked?.unit ?? kept?.unit ?? "";
@@ -56,19 +59,24 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
             name: !name ? "Nhập thủ thuật." : name.length > PROCEDURE_LIMITS.name ? `Tên thủ thuật tối đa ${formatNumber(PROCEDURE_LIMITS.name)} ký tự.` : null,
             description:
                 form.description.trim().length > PROCEDURE_LIMITS.description ? `Nội dung thủ thuật tối đa ${formatNumber(PROCEDURE_LIMITS.description)} ký tự.` : null,
-            unitPrice:
-                form.unitPrice == null ? "Nhập đơn giá (nhập 0 nếu không tính tiền)." : form.unitPrice > PROCEDURE_LIMITS.unitPrice ? "Đơn giá quá lớn." : null,
+            unitPrice: picked
+                ? null
+                : form.unitPrice == null
+                  ? "Nhập đơn giá (nhập 0 nếu không tính tiền)."
+                  : form.unitPrice > PROCEDURE_LIMITS.unitPrice
+                    ? "Đơn giá quá lớn."
+                    : null,
         };
         setErrors(nextErrors);
         if (Object.values(nextErrors).some(Boolean)) return;
         onSave({
             ...item,
             procedureId: picked?.id ?? kept?.procedureId ?? null,
-            name,
+            name: picked?.name ?? name,
             unit,
             description: form.description.trim(),
             quantity: 1,
-            unitPrice: form.unitPrice,
+            unitPrice: picked ? picked.price : form.unitPrice,
         });
     };
 
@@ -121,18 +129,25 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, busy = false,
                     </label>
                     <input
                         id={ids.unitPrice}
-                        className="input num"
+                        className={picked ? "input input-readonly num" : "input num"}
                         inputMode="numeric"
                         placeholder="Ví dụ: 320.000"
-                        value={form.unitPrice == null ? "" : formatNumber(form.unitPrice)}
+                        readOnly={Boolean(picked)}
+                        value={picked ? formatNumber(picked.price) : form.unitPrice == null ? "" : formatNumber(form.unitPrice)}
                         aria-invalid={errors.unitPrice ? true : undefined}
-                        aria-describedby={errors.unitPrice ? ids.unitPriceError : undefined}
+                        aria-describedby={errors.unitPrice ? ids.unitPriceError : picked ? ids.unitPriceHint : undefined}
                         onChange={(event) => {
+                            if (picked) return;
                             const digits = event.target.value.replace(/\D/g, "").slice(0, 10);
                             update({ unitPrice: digits ? Number(digits) : null }, "unitPrice");
                         }}
                     />
                     <FieldError id={ids.unitPriceError} message={errors.unitPrice} />
+                    {picked && (
+                        <p id={ids.unitPriceHint} className="text-caption text-muted">
+                            Đơn giá theo danh mục thủ thuật, không sửa được.
+                        </p>
+                    )}
                 </div>
 
                 <div className="modal-actions -mx-5 mt-2 border-t border-border px-5 pt-4 sm:-mx-6 sm:px-6">

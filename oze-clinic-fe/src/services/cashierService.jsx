@@ -35,11 +35,11 @@ const backendErrors = {
     "Please enter a reason.": errors.REASON_REQUIRED,
     "Enter the bank transaction code after checking the bank statement.": errors.REFERENCE_REQUIRED,
     "This bank transaction code has already been recorded on another receipt.": errors.REFERENCE_USED,
-    "Only a receipt already taken can be voided.": errors.NOT_VOIDABLE,
+    "Only a receipt already taken can be undone.": errors.NOT_VOIDABLE,
+    "Only the receptionist who took this receipt can undo it.": errors.NOT_YOUR_RECEIPT,
     "The shift that took this receipt is closed. Report it to the manager.": errors.SHIFT_OF_RECEIPT_CLOSED,
-    "The shift that took this receipt is still open. Void it instead.": errors.SHIFT_OF_RECEIPT_OPEN,
+    "The shift that took this receipt is still open. Undo it instead.": errors.SHIFT_OF_RECEIPT_OPEN,
     "This receipt has already been reported to the manager.": errors.ALREADY_REPORTED,
-    "This receipt pays a treatment session or an X-ray and cannot be voided or reported.": errors.RECEIPT_LOCKED,
 };
 
 const translate = (result) => {
@@ -257,7 +257,15 @@ export const getReceiptList = async ({ date = "", status = "", search = "", allD
     return result.success ? ok({ ...result.data, items: result.data.items.map(withClinicTimes) }) : result;
 };
 
-// confirm (by hand, with the bank code) / reject / void need an open shift; report does not (the shift is closed by then)
+// Manager (read only): receipts undone at the desk (Hoàn tác) on one clinic day, with who undid them, when and why
+export const getUndoneReceipts = async (date) => {
+    const result = await request(() =>
+        api.get("/api/cashier-manager/receipts", { params: { date: date || undefined, status: RECEIPT_STATUS.VOIDED }, skipErrorPage: true }),
+    );
+    return result.success ? ok(result.data.items.map(withClinicTimes)) : result;
+};
+
+// confirm (by hand, with the bank code) / reject / undo need an open shift; report does not (the shift is closed by then)
 const receiptAction = async ({ patientId, receiptId, action, body, needShift = true }) => {
     if (needShift) {
         const shift = await checkShift();
@@ -272,7 +280,8 @@ export const confirmTransferByHand = ({ patientId, receiptId, reference }) =>
 
 export const rejectTransfer = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "reject", body: { reason: reason.trim() } });
 
-export const voidReceipt = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "void", body: { reason: reason.trim() } });
+// Hoàn tác: a receipt taken by mistake in the receptionist's open shift goes back to Còn phải thu, to be issued again
+export const undoReceipt = ({ patientId, receiptId, reason }) => receiptAction({ patientId, receiptId, action: "undo", body: { reason: reason.trim() } });
 
 export const reportReceipt = ({ patientId, receiptId, reason }) =>
     receiptAction({ patientId, receiptId, action: "report", body: { reason: reason.trim() }, needShift: false });

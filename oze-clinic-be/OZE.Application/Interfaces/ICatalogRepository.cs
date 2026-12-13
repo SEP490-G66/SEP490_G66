@@ -12,7 +12,6 @@ namespace OZE.Application.Interfaces
         Task<List<ProcedureCatalogItem>> GetProceduresAsync(bool includeInactive, CancellationToken cancellationToken = default);
         Task<ProcedureCatalogItem?> GetTrackedProcedureAsync(int id, CancellationToken cancellationToken = default);
         Task<ProcedureCatalogItem?> FindProcedureByNameAsync(string name, CancellationToken cancellationToken = default);
-        Task<List<ProcedureCatalogItem>> GetProceduresByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default);
         Task AddProcedureAsync(ProcedureCatalogItem item, CancellationToken cancellationToken = default);
 
         Task SaveChangesAsync(CancellationToken cancellationToken = default);

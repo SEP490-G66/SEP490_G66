@@ -26,7 +26,7 @@ import { addDays, hhmm, mondayOf } from "@/utils/calendar";
 import { summarize, transactionsOf } from "@/utils/cashShift";
 import { isLate as lateAt, stateOf } from "@/utils/checkIn";
 import { CHECK_IN_TEXT, DASHBOARD_TEXT as TEXT, QUEUE_TEXT } from "@/utils/messages";
-import { NO_DOCTOR_KEY, entryRows, examRooms, examRows, orderRows, otherRooms, waitingCount } from "@/utils/queueBoard";
+import { NO_DOCTOR_KEY, entryRows, examRooms, examRows, orderRows, otherRooms, splitDoctors, waitingCount } from "@/utils/queueBoard";
 import { weekDays } from "@/utils/receptionDashboard";
 import { RECEPTION_PATIENT_CREATE_ROUTE, ROUTES } from "@/utils/routes";
 import { cx } from "@/utils/cx";
@@ -99,7 +99,8 @@ const ReceptionistDashboard = () => {
     const range = data?.range ?? [];
 
     const serving = todays.filter((a) => a.status === "IN_SERVICE");
-    const rooms = [...examRooms(doctors, data?.waiting ?? [], serving), ...otherRooms(data?.entries ?? [])];
+    const { examDoctors, surgeons } = splitDoctors(doctors);
+    const rooms = [...examRooms(examDoctors, data?.waiting ?? [], serving), ...otherRooms(data?.entries ?? [], surgeons)];
     const rows = orderRows([...examRows(data?.waiting ?? [], serving, data?.entries ?? []), ...entryRows(data?.entries ?? [])], rooms);
     const laterOf = (room) => todays.filter((a) => a.doctorId === room.doctorId && stateOf(a) === "notyet").length;
     const roomBars = rooms

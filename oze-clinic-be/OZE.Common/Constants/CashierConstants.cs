@@ -89,6 +89,8 @@ namespace OZE.Common.Constants
 
         // Notes of a visit invoice opened at check-in for the exam fee (phí khám), paid after the visit
         public const string ExamFeeInvoiceNote = "Hóa đơn lượt khám, mở khi check-in để thu phí khám";
+        // Notes of a visit invoice opened when the minor surgery of the visit was finished (no invoice before)
+        public const string MinorSurgeryInvoiceNote = "Hóa đơn lượt khám, mở khi hoàn thành tiểu phẫu";
 
         // Lines of one receipt share PT-yyMMdd-xxxxxx; a payment recorded on its own reads as P{id}
         public const string ReceiptCodePrefix = "PT";

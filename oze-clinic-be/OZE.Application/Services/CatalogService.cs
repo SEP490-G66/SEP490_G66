@@ -65,10 +65,10 @@ namespace OZE.Application.Services
 
         public async Task<ProcedureCatalogItemResponse> CreateProcedureAsync(SaveProcedureCatalogItemRequest request, CancellationToken cancellationToken = default)
         {
-            var (name, unit) = ValidateProcedure(request);
+            var (name, price, unit) = ValidateProcedure(request);
             ConditionGuard.ThrowIf(await _catalogRepository.FindProcedureByNameAsync(name, cancellationToken) != null, ErrorConstants.CatalogMessage.ProcedureExists);
 
-            var entity = new ProcedureCatalogItem { Name = name, Unit = unit, IsActive = request.IsActive };
+            var entity = new ProcedureCatalogItem { Name = name, Price = price, Unit = unit, IsActive = request.IsActive };
             await _catalogRepository.AddProcedureAsync(entity, cancellationToken);
             return ToResponse(entity);
         }
@@ -77,11 +77,12 @@ namespace OZE.Application.Services
         {
             var entity = await _catalogRepository.GetTrackedProcedureAsync(id, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(entity != null, ErrorConstants.CatalogMessage.ProcedureNotFound);
-            var (name, unit) = ValidateProcedure(request);
+            var (name, price, unit) = ValidateProcedure(request);
             var other = await _catalogRepository.FindProcedureByNameAsync(name, cancellationToken);
             ConditionGuard.ThrowIf(other != null && other.Id != id, ErrorConstants.CatalogMessage.ProcedureExists);
 
             entity!.Name = name;
+            entity.Price = price;
             entity.Unit = unit;
             entity.IsActive = request.IsActive;
             await _catalogRepository.SaveChangesAsync(cancellationToken);
@@ -99,13 +100,18 @@ namespace OZE.Application.Services
             return (code, name, groupName);
         }
 
-        private static (string Name, string Unit) ValidateProcedure(SaveProcedureCatalogItemRequest request)
+        // The price is required (0 = free); the unit is optional
+        private static (string Name, decimal Price, string Unit) ValidateProcedure(SaveProcedureCatalogItemRequest request)
         {
             var name = request?.Name?.Trim() ?? string.Empty;
             var unit = request?.Unit?.Trim() ?? string.Empty;
+            var price = request?.Price;
             ConditionGuard.Ensure(name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength, ErrorConstants.CatalogMessage.ProcedureNameInvalid);
-            ConditionGuard.Ensure(TreatmentPlanConstants.ProcedureUnits.Contains(unit), ErrorConstants.CatalogMessage.ProcedureUnitInvalid);
-            return (name, unit);
+            ConditionGuard.Ensure(
+                price.HasValue && price.Value >= 0 && price.Value <= TreatmentPlanConstants.ProcedureMaxUnitPrice && price.Value == decimal.Truncate(price.Value),
+                ErrorConstants.CatalogMessage.ProcedurePriceInvalid);
+            ConditionGuard.Ensure(unit.Length == 0 || TreatmentPlanConstants.ProcedureUnits.Contains(unit), ErrorConstants.CatalogMessage.ProcedureUnitInvalid);
+            return (name, price!.Value, unit);
         }
 
         // Case- and diacritic-insensitive search text
@@ -118,7 +124,7 @@ namespace OZE.Application.Services
 
         private static ProcedureCatalogItemResponse ToResponse(ProcedureCatalogItem x) => new()
         {
-            Id = x.Id, Name = x.Name, Unit = x.Unit, IsActive = x.IsActive
+            Id = x.Id, Name = x.Name, Price = x.Price, Unit = x.Unit, IsActive = x.IsActive
         };
     }
 }

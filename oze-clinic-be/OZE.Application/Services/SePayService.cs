@@ -105,11 +105,11 @@ namespace OZE.Application.Services
             var content = result.Status switch
             {
                 SePayConstants.Status.Matched => new NotificationContent(NotificationConstants.Text.TransferReceivedTitle,
-                    string.Format(NotificationConstants.Text.TransferReceivedMessage, result.ReceiptCode, Money(amount))),
+                    string.Format(NotificationConstants.Text.TransferReceivedMessage, Money(amount))),
                 SePayConstants.Status.AmountMismatch => new NotificationContent(NotificationConstants.Text.TransferCheckTitle,
-                    string.Format(NotificationConstants.Text.TransferAmountMismatchMessage, result.ReceiptCode, Money(amount), Money(result.ReceiptAmount))),
+                    string.Format(NotificationConstants.Text.TransferAmountMismatchMessage, Money(amount), Money(result.ReceiptAmount))),
                 SePayConstants.Status.ReceiptNotPending => new NotificationContent(NotificationConstants.Text.TransferCheckTitle,
-                    string.Format(NotificationConstants.Text.TransferNotPendingMessage, result.ReceiptCode, Money(amount))),
+                    string.Format(NotificationConstants.Text.TransferNotPendingMessage, Money(amount))),
                 _ => null
             };
             if (content == null)

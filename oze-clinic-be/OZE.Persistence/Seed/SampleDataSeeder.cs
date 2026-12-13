@@ -384,6 +384,7 @@ namespace OZE.Persistence.Seed
             ("CheckIn.EarlyMinutes", "30", "Int", "Cho check-in sớm tối đa (phút)"),
             (ConfigKeyConstants.CheckInLateMinutes, "15", "Int", "Đến trễ quá số phút này thì vẫn check-in, xếp sau người đến đúng giờ (phút)"),
             ("Queue.AutoExpireMinutes", "60", "Int", "Chờ quá thì tự huỷ khỏi hàng chờ (phút)"),
+            (ConfigKeyConstants.QueueMaxSkips, "3", "Int", "Bệnh nhân được gọi mà vắng mặt quá số lần này thì lượt khám thành không đến"),
             ("Clinic.WorkStartTime", "08:00", "String", "Giờ mở cửa"),
             ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
             (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),

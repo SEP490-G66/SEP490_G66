@@ -28,6 +28,10 @@ const MESSAGES = [
     [/Patient is not in the waiting queue|not WAITING|is not waiting/i, "Bệnh nhân không còn trong hàng chờ."],
     [/already has an appointment in service|another .*in service/i, "Đang có bệnh nhân trong phòng. Kết thúc lượt khám trước khi gọi người tiếp theo."],
     [/You already have a patient/i, "Bạn đang có bệnh nhân. Báo vắng mặt hoặc kết thúc lượt khám trước khi gọi người tiếp theo."],
+    [/Mark the patient present before starting/i, "Bấm “Có mặt” khi bệnh nhân vào phòng, rồi mới bắt đầu."],
+    [/Only a called patient can be marked present/i, "Chỉ báo có mặt được bệnh nhân vừa gọi."],
+    [/only mark your own patients/i, "Bạn chỉ thao tác được với bệnh nhân của mình."],
+    [/Only a waiting patient can be called|Only WAITING/i, "Bệnh nhân không còn trong hàng chờ."],
     [/This patient is at imaging/i, "Bệnh nhân đang ở phòng chụp chiếu, sẽ quay lại hàng chờ khi có kết quả chụp."],
     [/off duty|not on shift|start your shift/i, "Bạn chưa bắt đầu ca làm. Bấm “Bắt đầu ca” trước khi khám."],
     [/treatment plan of this examination is still a draft/i, "Phương án điều trị còn là bản nháp. Bấm Lưu phương án điều trị, hoặc bỏ hết dịch vụ khỏi phương án, trước khi kết thúc lượt khám."],
@@ -68,6 +72,7 @@ const MESSAGES = [
     [/not available for booking|Service not found/i, "Có dịch vụ trong phương án không còn hoạt động."],
     [/treatment stage is listed more than once/i, "Một buổi điều trị bị lặp. Tải lại trang rồi thử lại."],
     [/Only a draft treatment plan can be proposed|Only a proposed treatment plan can be approved/i, "Trạng thái phương án vừa thay đổi. Tải lại trang rồi thử lại."],
+    [/Enter the price of each procedure that is not in the clinic's list/i, "Nhập đơn giá cho thủ thuật chưa có trong danh mục (nhập 0 nếu không tính tiền)."],
     [/Each procedure needs a name/i, "Thủ thuật chưa hợp lệ: cần tên (tối đa 300 ký tự), đơn vị tính trong danh sách, số lượng từ 1 đến 1.000 và đơn giá không âm."],
     [/treatment result is at most/i, "Kết quả điều trị tối đa 2.000 ký tự."],
     [/no free time left on the follow-up date/i, "Ngày tái khám vừa hết chỗ trống. Chọn ngày khác."],
@@ -81,8 +86,14 @@ const MESSAGES = [
     [/time slot is no longer available/i, "Giờ tái khám này vừa có người đặt. Vui lòng chọn giờ khác."],
     [/too far in advance/i, "Ngày tái khám vượt quá thời gian mở lịch."],
     [/No doctor profile is linked/i, "Tài khoản chưa được gắn hồ sơ bác sĩ."],
-    // "Chỉ định chuyển phòng · tiểu phẫu"
-    [/Only the patient you are examining can be referred/i, "Chỉ chuyển phòng được bệnh nhân bạn đang khám."],
+    // "Kết thúc khám & chuyển tiểu phẫu"
+    [/Only the patient you are examining can be referred/i, "Chỉ chuyển tiểu phẫu được bệnh nhân bạn đang khám."],
+    // Minor surgery room
+    [/Start the minor surgery before/i, "Bấm “Bắt đầu tiểu phẫu” trước khi ghi thủ thuật hoặc hoàn thành."],
+    [/Record at least one procedure before finishing/i, "Ghi ít nhất một thủ thuật trước khi hoàn thành tiểu phẫu."],
+    [/serve your own patients of the minor surgery room/i, "Bệnh nhân này thuộc hàng chờ tiểu phẫu của bác sĩ khác."],
+    [/This visit is no longer in progress/i, "Lượt khám này đã kết thúc. Tải lại trang để xem."],
+    [/content of at most 500 characters/i, "Thủ thuật chưa hợp lệ: cần tên (tối đa 300 ký tự), nội dung tối đa 500 ký tự và đơn giá không âm."],
     [/waiting for an X-ray\. Refer/i, "Bệnh nhân đang chờ chụp chiếu. Chuyển phòng sau khi có kết quả chụp."],
     [/You work in the minor surgery room today/i, "Hôm nay bạn trực phòng tiểu phẫu, không cần chuyển bệnh nhân."],
     [/No doctor works in the minor surgery room today/i, "Hôm nay phòng tiểu phẫu không có lịch trực."],
@@ -100,7 +111,17 @@ const translate = (response) => {
     return match ? { ...response, message: match[1] } : response;
 };
 
-const queueStatusByApi = { WAITING: QUEUE_STATUS.WAITING, CALLED: QUEUE_STATUS.CALLED, IN_PROGRESS: QUEUE_STATUS.IN_EXAMINATION };
+// PAUSED (at imaging) is not sent in the doctor's queue
+const queueStatusByApi = {
+    WAITING: QUEUE_STATUS.WAITING,
+    SKIPPED: QUEUE_STATUS.SKIPPED,
+    CALLED: QUEUE_STATUS.CALLED,
+    ATTENDED: QUEUE_STATUS.ATTENDED,
+    IN_PROGRESS: QUEUE_STATUS.IN_EXAMINATION,
+};
+
+// Queue of a row: the examination room, or the minor surgery room (patients sent here after their examination)
+export const QUEUE_TYPE = { EXAMINATION: "Examination", MINOR_SURGERY: "MinorSurgery" };
 
 // ---- Kept in the browser: the room as last loaded, step reached, drafts of the steps without an API ----
 
@@ -370,14 +391,20 @@ const imagingBadge = (item) => (item.imagingStage === "DONE" && !item.note ? "IM
 const toQueueItem = (item) => {
     const status = queueStatusByApi[item.status] ?? QUEUE_STATUS.WAITING;
     // A visit handed over from another room (item.note "Chuyển từ…") is resumed too, but it is not back from an X-ray
-    const badge = status === QUEUE_STATUS.WAITING ? imagingBadge(item) : undefined;
+    const surgery = item.queueType === QUEUE_TYPE.MINOR_SURGERY;
+    const badge = status === QUEUE_STATUS.WAITING && !surgery ? imagingBadge(item) : undefined;
     return {
         id: item.appointmentId,
+        queueEntryId: item.queueEntryId,
+        queueType: item.queueType ?? QUEUE_TYPE.EXAMINATION,
+        surgery,
+        // Minor surgery: the procedures recorded so far ({ id, procedureId, name, description, unitPrice, createdAt })
+        procedures: (item.procedures ?? []).map((procedure) => ({ ...procedure, unit: "", quantity: 1, description: procedure.description ?? "" })),
         queueNumber: item.queueNumber,
         patientName: item.patientName,
         status,
         badge,
-        step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId ? readStep(item.examinationId) : undefined,
+        step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId && !surgery ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
         // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
         slotStart: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
@@ -387,6 +414,9 @@ const toQueueItem = (item) => {
         patientCode: item.patientCode ?? "",
         services: (item.services ?? []).map((service) => service.name),
         priority: item.priority > 0,
+        // 1 Ưu tiên, 2 Khẩn cấp, set at check-in or by the receptionist, and why
+        priorityLevel: item.priority ?? 0,
+        priorityReason: item.priorityReason ?? "",
         skipCount: item.skipCount ?? 0,
         // "Chuyển từ Phòng khám · BS. Lê Thu Hà · Nhổ răng 38" when referred from another room
         note: item.note ?? "",
@@ -409,6 +439,7 @@ const loadWorkspace = async () => {
         queue: room.queue.map(toQueueItem),
         done: [...room.done].reverse().map((item) => ({
             id: item.appointmentId,
+            surgery: item.queueType === QUEUE_TYPE.MINOR_SURGERY,
             queueNumber: item.queueNumber,
             patientName: item.patientName,
             finishedAt: formatClock(item.completedAt),
@@ -433,22 +464,42 @@ export const examinationIdOf = (id) => itemOf(id)?.examinationId ?? null;
 // Queue of the doctor's room for the current shift: { shift, queue, done }.
 export const getExamWorkspace = () => loadWorkspace();
 
+const roomOf = (item) => (item.queueType === QUEUE_TYPE.MINOR_SURGERY ? "phòng tiểu phẫu" : "phòng khám");
+
+// "Gọi": a waiting patient, or one skipped earlier (at the end of the queue)
 export const callPatient = async (id) => {
     const item = itemOf(id);
-    if (!item || item.status !== "WAITING") return failure("Bệnh nhân không còn trong hàng chờ.");
-    return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/call`), `Đã gọi số ${item.queueNumber} · ${item.patientName} vào phòng khám.`);
+    if (!item || (item.status !== "WAITING" && item.status !== "SKIPPED")) return failure("Bệnh nhân không còn trong hàng chờ.");
+    return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/call`), `Đã gọi số ${item.queueNumber} · ${item.patientName} vào ${roomOf(item)}.`);
 };
 
-// The doctor's "Báo vắng mặt": the patient goes to the end of the queue (only reception can mark a no-show).
+// "Có mặt": the called patient is in the room (then "Bắt đầu")
+export const attendPatient = async (id) => {
+    const item = itemOf(id);
+    if (!item || item.status !== "CALLED") return failure("Chỉ báo có mặt được bệnh nhân vừa gọi.");
+    return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/attend`), `Số ${item.queueNumber} · ${item.patientName} đã có mặt.`);
+};
+
+// "Vắng mặt": the patient is SKIPPED, to the end of the queue. Missed more often than the clinic allows, a patient not
+// examined yet is closed as "Không đến" (the API says so in its message).
 export const markAbsent = async (id) => {
     const item = itemOf(id);
     if (!item || item.status !== "CALLED") return failure("Chỉ báo vắng mặt được bệnh nhân đã gọi.");
-    return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/skip`), `Đã chuyển số ${item.queueNumber} · ${item.patientName} xuống cuối hàng chờ.`);
+    const response = translate(await call(() => api.post(`/api/queues/${item.queueEntryId}/skip`)));
+    if (!response.success) return response;
+    const message =
+        response.data?.status === "NO_SHOW"
+            ? `Số ${item.queueNumber} · ${item.patientName} vắng mặt quá số lần cho phép, lượt khám chuyển sang Không đến.`
+            : `Đã chuyển số ${item.queueNumber} · ${item.patientName} xuống cuối hàng chờ.`;
+    const reloaded = await loadWorkspace();
+    return reloaded.success ? success(reloaded.data, message) : reloaded;
 };
 
+// "Bắt đầu khám": only the patient marked present ("Có mặt")
 export const startExamination = async (id) => {
     const item = itemOf(id);
     if (!item) return failure("Bệnh nhân không còn trong hàng chờ.");
+    if (item.status !== "ATTENDED" && item.status !== "IN_PROGRESS") return failure("Bấm “Có mặt” khi bệnh nhân vào phòng, rồi mới bắt đầu.");
     const response = translate(await call(() => api.post(`/api/appointments/${id}/start-examination`)));
     if (!response.success) return response;
     // A new examination starts at step 1; one resumed after an X-ray keeps the step it had reached
@@ -457,13 +508,56 @@ export const startExamination = async (id) => {
     return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Khám tiếp" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
 };
 
-// "Chỉ định chuyển phòng · tiểu phẫu": the visit (with its diagnoses and plan) goes to the minor surgery room's queue
+// "Kết thúc khám & chuyển tiểu phẫu": the examination ends here as with "Kết thúc lượt khám" (same checks), and the patient
+// waits in the minor surgery room's queue. The visit stays open until the surgery is done; it is paid once after that.
 export const referToMinorSurgery = async (id, { note }) => {
     const item = itemOf(id);
-    if (!item || item.status !== "IN_PROGRESS") return failure("Chỉ chuyển phòng được bệnh nhân đang khám.");
-    return thenReload(
+    if (!item || item.status !== "IN_PROGRESS") return failure("Chỉ chuyển tiểu phẫu được bệnh nhân đang khám.");
+    const response = await thenReload(
         () => api.post(`/api/appointments/${id}/refer-minor-surgery`, { note: note?.trim() || null }),
-        `Đã chuyển ${item.patientName} sang phòng tiểu phẫu.`,
+        `Đã kết thúc khám và chuyển ${item.patientName} sang phòng tiểu phẫu.`,
+    );
+    if (response.success && item.examinationId) forgetExamination(id, item.examinationId);
+    return response;
+};
+
+// ---- Minor surgery room (the surgery doctor; the queue entry is the row's queueEntryId) ----
+
+const surgeryItemOf = (id) => {
+    const item = itemOf(id);
+    return item?.queueType === QUEUE_TYPE.MINOR_SURGERY ? item : null;
+};
+
+// "Bắt đầu tiểu phẫu": the patient marked present is taken in
+export const startMinorSurgery = async (id) => {
+    const item = surgeryItemOf(id);
+    if (!item || item.status !== "ATTENDED") return failure("Bấm “Có mặt” khi bệnh nhân vào phòng, rồi mới bắt đầu.");
+    return thenReload(() => api.post(`/api/minor-surgeries/${item.queueEntryId}/start`), `Bắt đầu tiểu phẫu ${item.patientName}.`);
+};
+
+// Saves the whole list of procedures of the surgery in progress (same fields as a treatment session's procedure)
+export const saveMinorSurgeryProcedures = async (id, procedures) => {
+    const item = surgeryItemOf(id);
+    if (!item || item.status !== "IN_PROGRESS") return failure("Bấm “Bắt đầu tiểu phẫu” trước khi ghi thủ thuật hoặc hoàn thành.");
+    const body = {
+        procedures: procedures.map((procedure) => ({
+            procedureId: procedure.procedureId ?? null,
+            name: procedure.name,
+            description: procedure.description?.trim() || null,
+            quantity: 1,
+            unitPrice: procedure.unitPrice ?? null,
+        })),
+    };
+    return thenReload(() => api.put(`/api/minor-surgeries/${item.queueEntryId}/procedures`, body), "Đã lưu thủ thuật.");
+};
+
+// "Hoàn thành tiểu phẫu": the procedures go on the visit's invoice and the visit is done (paid at the desk)
+export const completeMinorSurgery = async (id) => {
+    const item = surgeryItemOf(id);
+    if (!item || item.status !== "IN_PROGRESS") return failure("Bấm “Bắt đầu tiểu phẫu” trước khi ghi thủ thuật hoặc hoàn thành.");
+    return thenReload(
+        () => api.post(`/api/minor-surgeries/${item.queueEntryId}/complete`),
+        `Đã hoàn thành tiểu phẫu của ${item.patientName}. Bệnh nhân ra quầy lễ tân thanh toán.`,
     );
 };
 
@@ -479,18 +573,21 @@ export const endExamination = async (id) => {
     const item = itemOf(id);
     if (!item) return failure("Lượt khám này không còn mở.");
     const response = await thenReload(() => api.post(`/api/appointments/${id}/complete-examination`), `Đã kết thúc lượt khám của ${item.patientName}.`);
-    if (response.success && item.examinationId) {
-        clearStep(item.examinationId);
-        state.saved.delete(item.examinationId);
-        state.plans.delete(item.examinationId);
-        state.planSaves.delete(item.examinationId);
-        state.treatmentSaves.delete(item.examinationId);
-        state.prescriptions.delete(item.examinationId);
-        state.prescriptionSaves.delete(item.examinationId);
-        state.local.delete(id);
-    }
+    if (response.success && item.examinationId) forgetExamination(id, item.examinationId);
     return response;
 };
+
+// The examination is over: what the browser kept for it goes
+function forgetExamination(id, examinationId) {
+    clearStep(examinationId);
+    state.saved.delete(examinationId);
+    state.plans.delete(examinationId);
+    state.planSaves.delete(examinationId);
+    state.treatmentSaves.delete(examinationId);
+    state.prescriptions.delete(examinationId);
+    state.prescriptionSaves.delete(examinationId);
+    state.local.delete(id);
+}
 
 // ---- The record shown for one patient ----
 

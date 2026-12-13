@@ -108,9 +108,8 @@ namespace OZE.UnitTest.Services.Appointments
                 It.Is<IReadOnlyCollection<string>>(roles => roles.Contains(RoleConstants.ReceptionistRole)),
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientCancelledTitle),
                 It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentCancelledForDoctorTitle),
-                It.IsAny<CancellationToken>()), Times.Once);
+            // The doctor is never told about a cancelled appointment
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID07 (B): less than 24 hours before the visit, a patient cannot cancel online
@@ -164,12 +163,11 @@ namespace OZE.UnitTest.Services.Appointments
 
         private static RescheduleAppointmentRequest To(TimeOnly slot) => new() { Date = NewDate, SlotStart = slot, DoctorId = DoctorId };
 
-        // UTCID02 (N): a new patient (never seen) moves their own booking; it goes back to PENDING for the desk to confirm
+        // UTCID02 (N): the patient moves their own booking; it goes back to PENDING for the desk to confirm
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveAndKeepPending_WhenPatientReschedules()
         {
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(0);
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
@@ -178,19 +176,37 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
 
-        // UTCID02b (N): a returning patient (seen at least once) moves their own booking; it stays CONFIRMED and the doctor is told
+        // UTCID02b (N): a patient who has been seen before moves a confirmed booking: back to PENDING too (no returning-patient
+        // shortcut). The desk is asked to call with a text naming nobody; the doctor is told nothing (no new visit, no visit moved away)
         [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldStayConfirmed_WhenReturningPatientReschedules()
+        public async Task RescheduleAppointmentAsync_ShouldGoBackToPending_AndNotTellTheDoctor_WhenPatientReschedules()
         {
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
             appointment.AppointmentDate.Should().Be(NewDate);
+            appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientRescheduledTitle
+                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)
+                    && c.ReferenceType == NotificationConstants.Reference.Appointment && c.ReferenceId == Id.ToString()),
+                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID02c (N): the receptionist moves the booking for the patient: CONFIRMED at once; the patient's text names no doctor
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldConfirmAndTellPatientWithoutDoctorName_WhenStaffReschedules()
+        {
+            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
+
+            await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), null);
+
             appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentRescheduledTitle && !c.Message.Contains("Le Thu Ha")),
+                It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID09 (A): the new time overlaps another appointment of the same patient (a plan session, say)
@@ -244,7 +260,8 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.ReplaceServiceItems(It.IsAny<Appointment>(), It.IsAny<IEnumerable<AppointmentServiceItem>>()), Times.Once);
         }
 
-        // UTCID04 (N): a patient can move a confirmed appointment online before the cutoff; it goes back to PENDING
+        // UTCID04 (N): a patient can move a confirmed appointment online before the cutoff; it goes back to PENDING. The desk
+        // is told; the doctor is not (a visit the patient moves is never announced to the doctor)
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveToPending_WhenPatientReschedulesConfirmed()
         {
@@ -259,9 +276,7 @@ namespace OZE.UnitTest.Services.Appointments
                 It.Is<IReadOnlyCollection<string>>(roles => roles.Contains(RoleConstants.ReceptionistRole)),
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientRescheduledTitle),
                 It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentMovedAwayTitle),
-                It.IsAny<CancellationToken>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID05 (A): a cancelled appointment cannot be moved

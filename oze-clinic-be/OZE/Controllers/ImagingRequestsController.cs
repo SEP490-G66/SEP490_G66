@@ -145,8 +145,22 @@ namespace OZE.Controllers
             long id,
             CancellationToken cancellationToken)
         {
-            var rows = await _imagingRequestService.CallPatientAsync(id, cancellationToken);
+            var rows = await _imagingRequestService.CallPatientAsync(id, CurrentUserId, cancellationToken);
             return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(rows, "Patient called to the imaging room."));
+        }
+
+        /// <summary>
+        /// "Có mặt": the called patient is in the imaging room (all open orders of the visit at once). The technician then
+        /// checks the patient's identity and starts ("Tiếp nhận", receive).
+        /// </summary>
+        [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
+        [HttpPost("imaging-requests/{id:long}/attend")]
+        public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> AttendAsync(
+            long id,
+            CancellationToken cancellationToken)
+        {
+            var rows = await _imagingRequestService.MarkPresentAsync(id, cancellationToken);
+            return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(rows, "Patient is in the imaging room."));
         }
 
         /// <summary>

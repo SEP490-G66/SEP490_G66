@@ -95,6 +95,8 @@ namespace OZE.Common.Models
         public decimal ExtraAmount { get; set; }
         // Paid once it is done, for its estimate plus phát sinh
         public bool Finished { get; set; }
+        // What the doctor did in the session (procedure name, quantity x price); empty before it is done
+        public List<CashierVisitServiceData> Items { get; set; } = new();
     }
 
     // A visit with services outside the plans (lượt lẻ); money is counted for the whole visit. A visit still going on
@@ -157,10 +159,8 @@ namespace OZE.Common.Models
         public string PatientName { get; set; } = string.Empty;
         public decimal Total { get; set; }
         public List<string> Items { get; set; } = new();
-        // The shift of whoever took the money is still open: the receptionist may void it; otherwise only report it
+        // The shift of whoever took the money is still open: the receptionist may undo it; otherwise only report it
         public bool ShiftOpen { get; set; }
-        // Pays a treatment session or a visit with imaging charges: never voided nor reported
-        public bool Locked { get; set; }
     }
 
     public class CashierReceiptQuery
@@ -223,6 +223,17 @@ namespace OZE.Common.Models
         public long? PlanId { get; set; }
         public long? PeriodId { get; set; }
         public long? VisitId { get; set; }
+        public decimal Amount { get; set; }
+        // What the patient paid for with this line, one row per item with its own amount (ReceiptBreakdown): the invoice
+        // lines of the visit, or the procedures of the session
+        public List<CashierReceiptItemData> Items { get; set; } = new();
+        // The line pays only part of the items: their amounts are the full prices and Amount is what was taken this time
+        public bool Partial { get; set; }
+    }
+
+    public class CashierReceiptItemData
+    {
+        public string Name { get; set; } = string.Empty;
         public decimal Amount { get; set; }
     }
 

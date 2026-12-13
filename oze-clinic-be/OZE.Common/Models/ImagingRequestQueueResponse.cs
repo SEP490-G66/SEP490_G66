@@ -30,6 +30,11 @@ namespace OZE.Common.Models
         public string? QueueStatus { get; set; }
         // Times the patient was called and not there: such a patient goes after the others
         public int SkipCount { get; set; }
+        // Priority of the patient in the imaging queue (0 Thường, 1 Ưu tiên, 2 Khẩn cấp) and why (staff only)
+        public int Priority { get; set; }
+        public string? PriorityReason { get; set; }
+        // Number of the patient in the imaging queue (the lowest of the visit's entries); null when not queued
+        public int? QueueNumber { get; set; }
         public DateTimeOffset? CalledAt { get; set; }
         // Null while the request waits to be received
         public string? ReceivedByName { get; set; }

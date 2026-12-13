@@ -103,7 +103,7 @@ namespace OZE.Application.Services
                     });
                 await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ClinicManagerRole },
                     new NotificationContent(NotificationConstants.Text.NewRefundRequestTitle,
-                        string.Format(NotificationConstants.Text.NewRefundRequestMessage, NotificationFormat.Money(refundRequest.Amount), invoice.InvoiceNumber, reason),
+                        string.Format(NotificationConstants.Text.NewRefundRequestMessage, NotificationFormat.Money(refundRequest.Amount), reason),
                         NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken: cancellationToken));
 
                 return ToResponse(refundRequest, invoice);
@@ -225,13 +225,13 @@ namespace OZE.Application.Services
                     });
 
                 await NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
-                    new NotificationContent(NotificationConstants.Text.RefundApprovedTitle, string.Format(NotificationConstants.Text.RefundApprovedMessage, NotificationFormat.Money(refundRequest.Amount), invoice.InvoiceNumber),
+                    new NotificationContent(NotificationConstants.Text.RefundApprovedTitle, string.Format(NotificationConstants.Text.RefundApprovedMessage, NotificationFormat.Money(refundRequest.Amount)),
                         NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken));
                 if (!IsSentByPatient(refundRequest, invoice))
                 {
                     await NotifyAsync(n => n.NotifyUsersAsync(new[] { refundRequest.RequestedByUserId },
                         new NotificationContent(NotificationConstants.Text.RefundDecidedForRequesterTitle,
-                            string.Format(NotificationConstants.Text.RefundDecidedForRequesterMessage, invoice.InvoiceNumber, "đã duyệt, hoàn " + NotificationFormat.Money(refundRequest.Amount)),
+                            string.Format(NotificationConstants.Text.RefundDecidedForRequesterMessage, "đã duyệt, hoàn " + NotificationFormat.Money(refundRequest.Amount)),
                             NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken));
                 }
 
@@ -284,13 +284,13 @@ namespace OZE.Application.Services
                         rejectedByUserId
                     });
                 await NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
-                    new NotificationContent(NotificationConstants.Text.RefundRejectedTitle, string.Format(NotificationConstants.Text.RefundRejectedMessage, invoice.InvoiceNumber, rejectionReason),
+                    new NotificationContent(NotificationConstants.Text.RefundRejectedTitle, string.Format(NotificationConstants.Text.RefundRejectedMessage, rejectionReason),
                         NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken));
                 if (!IsSentByPatient(refundRequest, invoice))
                 {
                     await NotifyAsync(n => n.NotifyUsersAsync(new[] { refundRequest.RequestedByUserId },
                         new NotificationContent(NotificationConstants.Text.RefundDecidedForRequesterTitle,
-                            string.Format(NotificationConstants.Text.RefundDecidedForRequesterMessage, invoice.InvoiceNumber, "bị từ chối, lý do: " + rejectionReason),
+                            string.Format(NotificationConstants.Text.RefundDecidedForRequesterMessage, "bị từ chối, lý do: " + rejectionReason),
                             NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken));
                 }
 
@@ -333,7 +333,7 @@ namespace OZE.Application.Services
                     new { refundRequest.InvoiceId, refundRequest.Amount, refundRequest.ProcessedAt, paidOutByUserId });
                 await NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
                     new NotificationContent(NotificationConstants.Text.RefundPaidOutTitle,
-                        string.Format(NotificationConstants.Text.RefundPaidOutMessage, NotificationFormat.Money(refundRequest.Amount), invoice.InvoiceNumber),
+                        string.Format(NotificationConstants.Text.RefundPaidOutMessage, NotificationFormat.Money(refundRequest.Amount)),
                         NotificationConstants.Reference.RefundRequest, refundRequest.Id.ToString()), cancellationToken));
 
                 return ToResponse(refundRequest, invoice);

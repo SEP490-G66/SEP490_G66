@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { Ban, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Flag, Lock, ReceiptText, Search } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Flag, ReceiptText, Search, Undo2 } from "lucide-react";
 import { toast } from "react-toastify";
 import { money } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError, PageSkeleton } from "@/components/cashier/cashierUi";
@@ -13,12 +13,15 @@ import IconLinkButton from "@/components/ui/IconLinkButton";
 import Modal from "@/components/ui/Modal";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { clinicToday } from "@/services/receptionService";
-import { confirmTransferByHand, getReceiptList, rejectTransfer, reportReceipt, voidReceipt } from "@/services/cashierService";
+import { confirmTransferByHand, getReceiptList, rejectTransfer, reportReceipt, undoReceipt } from "@/services/cashierService";
 import { METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { addDays, dmy } from "@/utils/calendar";
 import { cx } from "@/utils/cx";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { ROUTES, getCashierAccountRoute } from "@/utils/routes";
+
+// Every item a receipt line paid for; the list shows the first ones and "+N" (the tooltip has them all)
+const itemNames = (line) => (line?.items ?? []).map((x) => x.name).filter(Boolean).join(", ");
 
 const CRUMBS = [{ label: CASHIER_TEXT.CRUMB }, { label: T.LIST_TITLE }];
 const REPORTED = "REPORTED";
@@ -33,11 +36,11 @@ const FILTERS = [
     [REPORTED, T.REPORTED_FILTER],
 ];
 
-// What a reason dialog does: reject a waiting transfer (BR-TT-08), void a receipt taken by mistake while its shift is
-// open (BR-TT-09), or report it to the manager once that shift is closed (BR-TT-13)
+// What a reason dialog does: reject a waiting transfer (BR-TT-08), undo (Hoàn tác) a receipt taken by mistake while the
+// receptionist's shift is open (BR-TT-09), or report it to the manager once that shift is closed (BR-TT-13)
 const REASON_ACTION = {
     reject: { title: T.REJECT_TITLE, label: T.REJECT_REASON, note: T.REJECT_NOTE, hint: T.REJECT_HINT, submit: T.REJECT, run: rejectTransfer, done: T.DONE.REJECT, primary: false },
-    void: { title: T.VOID_TITLE, label: T.VOID_REASON, note: T.VOID_NOTE, submit: T.VOID, run: voidReceipt, done: T.DONE.VOID, primary: false },
+    void: { title: T.VOID_TITLE, label: T.VOID_REASON, note: T.VOID_NOTE, hint: T.VOID_HINT, submit: T.VOID, run: undoReceipt, done: T.DONE.VOID, primary: false },
     report: { title: T.REPORT_TITLE, label: T.REPORT_REASON, note: T.REPORT_NOTE, submit: T.REPORT, run: reportReceipt, done: T.DONE.REPORT, primary: true },
 };
 
@@ -91,7 +94,7 @@ const ReasonDialog = ({ kind, receipt, onClose, onDone }) => {
             return;
         }
         toast.success(action.done);
-        onDone();
+        onDone(kind);
     };
     return (
         <Modal title={action.title(receipt.id)} onClose={() => !saving && onClose()} closeDisabled={saving}>
@@ -236,8 +239,20 @@ const CashierReceipts = () => {
         from: ROUTES.RECEPTION_RECEIPTS,
         listSearch: `?${params}`,
     };
-    const done = () => {
+    const navigate = useNavigate();
+    // After Hoàn tác the receptionist issues the receipt again: the till of that patient opens with what the undone
+    // receipt held (items, amounts, method), and from there another patient can be picked
+    const done = (kind) => {
+        const undone = kind === "void" ? dialog?.receipt : null;
         setDialog(null);
+        if (undone) {
+            navigate(getCashierAccountRoute(undone.patientId), {
+                state: {
+                    redo: { id: undone.id, method: undone.method, total: undone.total, patientName: undone.patientName, lines: undone.lines },
+                },
+            });
+            return;
+        }
         setVersion((v) => v + 1);
     };
     const clearFilters = () => {
@@ -273,11 +288,9 @@ const CashierReceipts = () => {
             );
         }
         if (r.status !== RECEIPT_STATUS.CONFIRMED) return view;
-        const fix = r.locked ? (
-            <ActionNote icon={Lock} label={T.LOCKED} />
-        ) : r.shiftOpen ? (
+        const fix = r.shiftOpen ? (
             <IconLinkButton
-                icon={Ban}
+                icon={Undo2}
                 label={shiftAction(T.VOID)}
                 stackLabel
                 className={cx(lock.open && "text-danger")}
@@ -467,7 +480,7 @@ const CashierReceipts = () => {
                                             <td data-label={T.COLS.ITEMS} className="min-w-36">
                                                 <div>
                                                     {r.items.map((item, i) => (
-                                                        <span key={i} className="block">
+                                                        <span key={i} className="block" title={itemNames(r.lines?.[i]) || undefined}>
                                                             {item}
                                                         </span>
                                                     ))}

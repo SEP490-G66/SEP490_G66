@@ -21,6 +21,7 @@ import {
     getImagingServiceList,
     inspectDicomFiles,
     markImagingAbsent,
+    markImagingPresent,
     receiveImagingRequests,
     uploadManualImages,
 } from "@/services/imagingTechnicianService";
@@ -60,6 +61,10 @@ const groupQueue = (rows) => {
                 appointmentId: row.appointmentId,
                 queueStatus: row.queueStatus,
                 skipCount: row.skipCount ?? 0,
+                // 0 Thường, 1 Ưu tiên, 2 Khẩn cấp (a retake is Ưu tiên; the receptionist may change it) and why
+                priority: Number(row.priority) || 0,
+                priorityReason: row.priorityReason ?? "",
+                queueNumber: row.queueNumber ?? null,
                 calledAt: row.calledAt,
                 patientName: row.patientName,
                 patientCode: row.patientCode,
@@ -79,10 +84,15 @@ const groupQueue = (rows) => {
             status: group.orders.some((order) => order.receivedAt) ? IMAGING_REQUEST_STATUSES.IN_PROGRESS : IMAGING_REQUEST_STATUSES.PENDING,
             retake: group.orders.some((order) => order.isRetake),
         }))
-        // A patient called and not there goes after the others; then a retake the doctor asked for, then by the time the order was sent
+        // Same order as every queue: the higher priority first, then a patient called and not there after the others,
+        // then a retake the doctor asked for, then the queue number (then the time the order was sent)
         .sort(
             (a, b) =>
-                a.skipCount - b.skipCount || Number(b.retake) - Number(a.retake) || (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
+                b.priority - a.priority ||
+                a.skipCount - b.skipCount ||
+                Number(b.retake) - Number(a.retake) ||
+                (a.queueNumber ?? Infinity) - (b.queueNumber ?? Infinity) ||
+                (a.createdAt ?? "").localeCompare(b.createdAt ?? ""),
         );
 };
 
@@ -211,7 +221,11 @@ const ImagingCapturePage = () => {
         reload();
     };
     const callIn = () => queueAction(callImagingPatient, `Đã gọi ${patient.patientName} vào phòng chụp.`);
+    const markPresent = () => queueAction(markImagingPresent, `${patient.patientName} đã có mặt ở phòng chụp.`);
     const markAbsent = () => queueAction(markImagingAbsent, `Đã chuyển ${patient.patientName} xuống cuối hàng chờ chụp.`);
+    // "Tiếp nhận" only once the patient is called and marked present (the backend refuses otherwise)
+    const present = patient?.queueStatus === IMAGING_QUEUE_STATUSES.ATTENDED || patient?.queueStatus === IMAGING_QUEUE_STATUSES.IN_PROGRESS;
+    const callable = patient?.queueStatus === IMAGING_QUEUE_STATUSES.WAITING || patient?.queueStatus === IMAGING_QUEUE_STATUSES.SKIPPED;
 
     // ---- Step 3: choose .dcm files; the backend reads them and names the request of each one
     const choose = async (event) => {
@@ -395,25 +409,31 @@ const ImagingCapturePage = () => {
                 </dl>
                 {patient.queueStatus === IMAGING_QUEUE_STATUSES.CALLED && (
                     <p className="text-body-sm text-ink">
-                        Đã gọi vào phòng chụp{patient.calledAt ? ` lúc ${formatClock(patient.calledAt)}` : ""}. Bệnh nhân không có mặt thì bấm Vắng mặt.
+                        Đã gọi vào phòng chụp{patient.calledAt ? ` lúc ${formatClock(patient.calledAt)}` : ""}. Bấm Có mặt khi bệnh nhân vào phòng, không có mặt thì bấm Vắng mặt.
                     </p>
                 )}
+                {callable && <p className="text-body-sm text-muted">Gọi bệnh nhân vào phòng chụp, bấm Có mặt khi bệnh nhân vào, rồi tiếp nhận.</p>}
                 <label className="flex cursor-pointer items-center gap-2.5 text-body-sm text-ink">
-                    <input type="checkbox" className="size-4" checked={verified} disabled={busy} onChange={(event) => setVerified(event.target.checked)} />
+                    <input type="checkbox" className="size-4" checked={verified} disabled={busy || !present} onChange={(event) => setVerified(event.target.checked)} />
                     Đã tiếp nhận và xác minh danh tính bệnh nhân.
                 </label>
                 <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
-                    {patient.queueStatus === IMAGING_QUEUE_STATUSES.WAITING && (
+                    {callable && (
                         <button type="button" className="btn btn-secondary" disabled={busy} onClick={callIn}>
-                            Gọi vào chụp
+                            {patient.queueStatus === IMAGING_QUEUE_STATUSES.SKIPPED ? "Gọi lại" : "Gọi vào chụp"}
                         </button>
                     )}
                     {patient.queueStatus === IMAGING_QUEUE_STATUSES.CALLED && (
-                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={markAbsent}>
-                            Vắng mặt
-                        </button>
+                        <>
+                            <button type="button" className="btn btn-secondary" disabled={busy} onClick={markAbsent}>
+                                Vắng mặt
+                            </button>
+                            <button type="button" className="btn btn-primary" disabled={busy} onClick={markPresent}>
+                                Có mặt
+                            </button>
+                        </>
                     )}
-                    <button type="button" className="btn btn-primary" disabled={busy || !verified} onClick={receive}>
+                    <button type="button" className="btn btn-primary" disabled={busy || !verified || !present} onClick={receive}>
                         {busy && <span className="btn-spinner" aria-hidden="true" />}
                         Tiếp nhận
                     </button>

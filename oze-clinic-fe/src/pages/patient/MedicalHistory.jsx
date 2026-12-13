@@ -43,6 +43,7 @@ const toRow = (visit) => {
     return {
         examinationId: visit.id,
         isoDate: visit.isoDate,
+        sortKey: visit.sortKey,
         day,
         monthYear: `${month}/${year}`,
         code: visit.code,
@@ -100,10 +101,11 @@ const MedicalHistory = () => {
                 (!kind || visit.kind === kind) &&
                 (!period || (today - Date.parse(visit.isoDate)) / DAY_MS <= Number(period)),
         )
-        .sort((a, b) => (sort === "new" ? b.isoDate.localeCompare(a.isoDate) : a.isoDate.localeCompare(b.isoDate)));
+        // By day and then time: of two visits on the same day the later one is first when newest first
+        .sort((a, b) => (sort === "new" ? b.sortKey.localeCompare(a.sortKey) : a.sortKey.localeCompare(b.sortKey)));
     const list = usePagedList(rows, { resetKey: `${keyword}|${doctor}|${kind}|${period}|${sort}` });
     const filtered = Boolean(keyword || doctor || kind || period || sort !== "new");
-    const latest = [...visits].sort((a, b) => b.isoDate.localeCompare(a.isoDate))[0];
+    const latest = [...visits].sort((a, b) => b.sortKey.localeCompare(a.sortKey))[0];
     const doneCount = visits.reduce((sum, visit) => sum + visit.doneCount, 0);
 
     const clear = () => {

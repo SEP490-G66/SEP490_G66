@@ -88,9 +88,6 @@ namespace OZE.Application.Interfaces
 
         // The not cancelled invoice line charging an imaging order, with its invoice (lines, payments, refunds), tracked
         Task<InvoiceItem?> GetTrackedImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
-
-        // Imaging orders that have a line on the given invoices (receipts paying them cannot be voided)
-        Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default);
     }
 }
 

@@ -115,8 +115,8 @@ namespace OZE.Persistence.Repositories
             }
 
             return await query
-                .OrderBy(x => x.SkipCount)
-                .ThenByDescending(x => x.Priority)
+                .OrderByDescending(x => x.Priority)
+                .ThenBy(x => x.SkipCount)
                 .ThenBy(x => x.QueueNumber)
                 .ToListAsync(cancellationToken);
         }
@@ -134,6 +134,16 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public Task<List<MinorSurgeryProcedure>> GetMinorSurgeryProceduresAsync(IReadOnlyCollection<long> queueEntryIds, CancellationToken cancellationToken = default)
+        {
+            return _context.MinorSurgeryProcedures
+                .AsNoTracking()
+                .Where(x => queueEntryIds.Contains(x.QueueEntryId))
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Id)
+                .ToListAsync(cancellationToken);
+        }
+
         public Task<List<AppointmentServiceItem>> GetServiceItemsAsync(IReadOnlyCollection<long> appointmentIds, CancellationToken cancellationToken = default)
         {
             return _context.AppointmentServiceItems
@@ -146,26 +156,57 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
-        public async Task<bool> TryMarkCalledAsync(long id, int? roomId, DateTimeOffset calledAt, CancellationToken cancellationToken = default)
+        public async Task<bool> TryMarkCalledAsync(long id, int? roomId, int? staffId, DateTimeOffset calledAt, CancellationToken cancellationToken = default)
         {
-            // One statement that only succeeds while the entry is still waiting, so two callers cannot both get it
+            // One statement that only succeeds while the entry can still be called, so two callers cannot both get it
             var rows = await _context.QueueEntries
-                .Where(x => x.Id == id && x.Status == QueueConstants.Waiting)
+                .Where(x => x.Id == id && (x.Status == QueueConstants.Waiting || x.Status == QueueConstants.Skipped))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.Called)
                     .SetProperty(x => x.CalledAt, calledAt)
-                    .SetProperty(x => x.RoomId, x => roomId ?? x.RoomId), cancellationToken);
+                    .SetProperty(x => x.RoomId, x => roomId ?? x.RoomId)
+                    .SetProperty(x => x.AssignedStaffId, x => staffId ?? x.AssignedStaffId), cancellationToken);
             return rows == 1;
         }
 
-        public async Task<bool> TryMoveBackAsync(long id, CancellationToken cancellationToken = default)
+        public async Task<bool> TryUpdatePriorityAsync(long id, int priority, string? reason, CancellationToken cancellationToken = default)
+        {
+            // Only while the patient is still waiting in line: a patient called a moment ago keeps the turn
+            var rows = await _context.QueueEntries
+                .Where(x => x.Id == id && (x.Status == QueueConstants.Waiting || x.Status == QueueConstants.Skipped))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Priority, priority)
+                    .SetProperty(x => x.PriorityReason, reason), cancellationToken);
+            return rows == 1;
+        }
+
+        public async Task UpdateAppointmentPriorityAsync(long appointmentId, int priority, string? reason, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            await _context.Appointments
+                .Where(x => x.Id == appointmentId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Priority, priority)
+                    .SetProperty(x => x.PriorityReason, reason)
+                    .SetProperty(x => x.UpdatedAt, at), cancellationToken);
+        }
+
+        public async Task<bool> TryMarkAttendedAsync(long id, CancellationToken cancellationToken = default)
+        {
+            var rows = await _context.QueueEntries
+                .Where(x => x.Id == id && x.Status == QueueConstants.Called)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, QueueConstants.Attended), cancellationToken);
+            return rows == 1;
+        }
+
+        public async Task<bool> TryMoveBackAsync(long id, bool noShow, DateTimeOffset at, CancellationToken cancellationToken = default)
         {
             // Only succeeds while the patient is still called, so it cannot undo a patient who has just come in
             var rows = await _context.QueueEntries
                 .Where(x => x.Id == id && x.Status == QueueConstants.Called)
                 .ExecuteUpdateAsync(setters => setters
-                    .SetProperty(x => x.Status, QueueConstants.Waiting)
+                    .SetProperty(x => x.Status, noShow ? QueueConstants.NoShow : QueueConstants.Skipped)
                     .SetProperty(x => x.CalledAt, (DateTimeOffset?)null)
+                    .SetProperty(x => x.CompletedAt, x => noShow ? at : x.CompletedAt)
                     .SetProperty(x => x.SkipCount, x => x.SkipCount + 1), cancellationToken);
             return rows == 1;
         }
@@ -173,10 +214,21 @@ namespace OZE.Persistence.Repositories
         public async Task<bool> TryMarkStartedAsync(long id, DateTimeOffset startedAt, CancellationToken cancellationToken = default)
         {
             var rows = await _context.QueueEntries
-                .Where(x => x.Id == id && (x.Status == QueueConstants.Waiting || x.Status == QueueConstants.Called))
+                .Where(x => x.Id == id && (x.Status == QueueConstants.Waiting || x.Status == QueueConstants.Skipped
+                    || x.Status == QueueConstants.Called || x.Status == QueueConstants.Attended))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.InProgress)
                     .SetProperty(x => x.StartedAt, startedAt), cancellationToken);
+            return rows == 1;
+        }
+
+        public async Task<bool> TryMarkAppointmentNoShowAsync(long appointmentId, DateTimeOffset at, CancellationToken cancellationToken = default)
+        {
+            var rows = await _context.Appointments
+                .Where(x => x.Id == appointmentId && x.Status == AppointmentConstants.CheckedInStatus && x.Examination == null)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Status, AppointmentConstants.NoShowStatus)
+                    .SetProperty(x => x.UpdatedAt, at), cancellationToken);
             return rows == 1;
         }
 
@@ -187,6 +239,31 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .AnyAsync(x => x.StaffProfileId == staffId && x.ScheduleDate == date
                     && x.ActualStartTime != null && x.ActualEndTime == null, cancellationToken);
+        }
+
+        public async Task<Room?> GetShiftRoomAsync(int staffId, DateOnly date, CancellationToken cancellationToken = default)
+        {
+            // The shift being worked now comes first, then the earliest shift of the day that has a room
+            var shifts = await _context.StaffSchedules
+                .AsNoTracking()
+                .Include(x => x.Room)
+                .Where(x => x.StaffProfileId == staffId && x.ScheduleDate == date && x.RoomId != null)
+                .ToListAsync(cancellationToken);
+            return shifts
+                .OrderByDescending(x => x.ActualStartTime != null && x.ActualEndTime == null)
+                .ThenBy(x => x.ShiftStart)
+                .Select(x => x.Room)
+                .FirstOrDefault(x => x != null);
+        }
+
+        public async Task<Room?> GetOnlyRoomOfTypeAsync(string roomType, CancellationToken cancellationToken = default)
+        {
+            var rooms = await _context.Rooms
+                .AsNoTracking()
+                .Where(x => x.RoomType == roomType && x.Status == RoomConstants.ActiveStatus)
+                .Take(2)
+                .ToListAsync(cancellationToken);
+            return rooms.Count == 1 ? rooms[0] : null;
         }
 
         public async Task<int?> GetStaffProfileIdByUserIdAsync(string userId, CancellationToken cancellationToken = default)

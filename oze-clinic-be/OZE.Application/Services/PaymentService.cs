@@ -155,48 +155,8 @@ namespace OZE.Application.Services
         // The patient sees the money was received
         private Task NotifyPaidAsync(Invoice invoice, Payment payment, CancellationToken cancellationToken) =>
             NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
-                new NotificationContent(NotificationConstants.Text.PaymentConfirmedTitle, string.Format(NotificationConstants.Text.PaymentConfirmedMessage, NotificationFormat.Money(payment.Amount), invoice.InvoiceNumber),
+                new NotificationContent(NotificationConstants.Text.PaymentConfirmedTitle, string.Format(NotificationConstants.Text.PaymentConfirmedMessage, NotificationFormat.Money(payment.Amount)),
                     NotificationConstants.Reference.Payment, payment.Id.ToString()), cancellationToken));
-
-        public Task<PaymentResponse> VoidAsync(
-            long paymentId,
-            string voidedByUserId,
-            CancellationToken cancellationToken = default)
-        {
-            return _paymentRepository.ExecuteInTransactionAsync(async () =>
-            {
-                var payment = await _paymentRepository.GetByIdWithInvoiceAsync(paymentId, cancellationToken);
-                ConditionGuard.Ensure<NotFoundException>(payment != null, ErrorConstants.PaymentMessage.PaymentNotFound);
-
-                var invoice = payment!.Invoice;
-                ConditionGuard.ThrowIf(
-                    invoice.PaymentStatus == InvoiceConstants.Cancelled,
-                    ErrorConstants.PaymentMessage.InvoiceNotPayable);
-
-                ConditionGuard.Ensure(
-                    payment.PaymentStatus == PaymentConstants.Confirmed,
-                    ErrorConstants.PaymentMessage.PaymentNotVoidable);
-                // Money of a treatment session or of a visit with imaging is never voided (the patient was let through on it)
-                ConditionGuard.ThrowIf(
-                    payment.TreatmentPlanStageId != null || invoice.Items.Any(i => i.ImagingRequestId != null),
-                    ErrorConstants.CashierMessage.ReceiptLocked);
-
-                payment.PaymentStatus = PaymentConstants.Failed;
-
-                InvoiceMoneyHelper.Recalculate(invoice);
-                invoice.UpdatedAt = ClinicClock.UtcNow;
-                _invoiceRepository.Update(invoice);
-                await _paymentRepository.SaveChangesAsync(cancellationToken);
-
-                await SafeAuditAsync(
-                    AuditConstants.PaymentVoided,
-                    payment.Id.ToString(),
-                    null,
-                    new { payment.InvoiceId, payment.Amount, voidedByUserId });
-
-                return ToResponse(payment, invoice);
-            }, cancellationToken);
-        }
 
         private static void EnsureInvoicePayable(Invoice invoice)
         {

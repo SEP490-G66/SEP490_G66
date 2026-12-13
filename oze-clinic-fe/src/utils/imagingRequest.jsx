@@ -9,7 +9,9 @@ export const IMAGING_REQUEST_STATUSES = {
 };
 
 // Where the patient is in the imaging queue (one state for all the orders of the visit)
-export const IMAGING_QUEUE_STATUSES = { WAITING: "WAITING", CALLED: "CALLED", IN_PROGRESS: "IN_PROGRESS" };
+// Status of the patient in the imaging queue (all orders of the visit move together): Gọi -> Có mặt / Vắng mặt ->
+// Tiếp nhận (IN_PROGRESS) -> Gửi bác sĩ (COMPLETED, the row leaves the queue)
+export const IMAGING_QUEUE_STATUSES = { WAITING: "WAITING", SKIPPED: "SKIPPED", CALLED: "CALLED", ATTENDED: "ATTENDED", IN_PROGRESS: "IN_PROGRESS" };
 
 export const IMAGING_REQUEST_STATUS_LABELS = {
     Pending: { label: "Chờ chụp", badge: "badge-neutral" },

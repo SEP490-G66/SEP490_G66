@@ -4,10 +4,11 @@ import { money } from "@/components/reception/receptionUtils";
 import { METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 import { LabelBadge } from "./cashierUi";
+import ReceiptLines from "./ReceiptLines";
 import { dateTimeText } from "./cashierFormat";
 import TransferQrPanel from "./TransferQrPanel";
 
-// The receipt just saved (or a waiting transfer reopened from the history): its lines (named by the page) and totals.
+// The receipt just saved (or a waiting transfer reopened from the history): what it paid for, item by item, and totals.
 // A transfer still waiting shows the VietQR to scan; onSettled(status) when SePay (or a colleague) settles it.
 const ReceiptView = ({ receipt, patientId, patientName, describe, onClose, onSettled }) => {
     const total = receipt.lines.reduce((t, l) => t + l.amount, 0);
@@ -20,14 +21,7 @@ const ReceiptView = ({ receipt, patientId, patientName, describe, onClose, onSet
     };
     return (
         <Modal title={TEXT.RECEIPT_TITLE(receipt.id)} description={`${patientName} · ${dateTimeText(receipt.createdAt)}`} size="md" onClose={onClose}>
-            <ul className="divide-y divide-border rounded-lg border border-border">
-                {receipt.lines.map((line, index) => (
-                    <li key={index} className="flex items-start justify-between gap-4 px-4 py-2.5 text-body-sm">
-                        <span className="text-ink">{describe(line)}</span>
-                        <b className="num whitespace-nowrap text-ink">{money(line.amount)}</b>
-                    </li>
-                ))}
-            </ul>
+            <ReceiptLines lines={receipt.lines} describe={describe} />
             <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1.5 text-body-sm">
                 <dt className="font-semibold text-ink">{TEXT.TOTAL}</dt>
                 <dd className="num m-0 text-right font-heading text-heading-3 font-bold text-ink">{money(total)}</dd>

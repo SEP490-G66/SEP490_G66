@@ -31,10 +31,13 @@ namespace OZE.UnitTest.Services.Imaging
             _imagingRequestRepository.Setup(r => r.GetExaminationAsync(ExaminationId, It.IsAny<CancellationToken>())).ReturnsAsync(examination);
             _imagingRequestRepository.Setup(r => r.GetByExaminationIdAsync(ExaminationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<ImagingRequest> { _request });
+            // The patient is at imaging: the examination entry is PAUSED (hidden from the doctor's queue)
+            _queueService.Setup(q => q.GetActiveEntryAsync(7, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = 7, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Paused });
         }
 
-        // UTCID01 (N): the film is done, the doctor is told and the waiting patient goes back to the examination queue,
-        // keeping the priority of the appointment (no jump to High)
+        // UTCID01 (N): the film is done (imaging entry COMPLETED), the doctor is told and the PAUSED examination entry is
+        // WAITING again, keeping the priority of the appointment (no jump to High)
         [Fact]
         public async Task CompleteAsync_ShouldCompleteAndReturnPatientToDoctor()
         {
@@ -60,6 +63,8 @@ namespace OZE.UnitTest.Services.Imaging
             await _fullService.CompleteAsync(99);
 
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ImagingType, QueueConstants.Completed, It.IsAny<CancellationToken>()), Times.Never);
+            // Still PAUSED: the patient returns to the doctor only once every film is done
+            _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID06 (N): the last of two films is done: both entries of the imaging queue are closed, so the patient
@@ -94,13 +99,11 @@ namespace OZE.UnitTest.Services.Imaging
             _queueService.Verify(q => q.UpdateStatusAsync(7, QueueConstants.ExaminationType, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03b (N): the appointment stays IN_SERVICE while the patient is at imaging; the examination queue says waiting
+        // UTCID03b (N): the appointment stays IN_SERVICE while the patient is at imaging; the PAUSED examination is WAITING again
         [Fact]
         public async Task CompleteAsync_ShouldRequeueWithOwnPriority_WhenInServicePatientWaitsInExamQueue()
         {
             _appointment.Status = AppointmentConstants.InServiceStatus;
-            _queueService.Setup(q => q.GetActiveEntryAsync(7, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = 7, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Waiting });
 
             await _fullService.CompleteAsync(99);
 

@@ -45,7 +45,7 @@ const shiftOfToday = (shifts) => {
     return shift ? toShift(shift) : null;
 };
 
-const STATUS_ORDER = { IN_PROGRESS: 0, CALLED: 1, WAITING: 2 };
+const STATUS_ORDER = { IN_PROGRESS: 0, ATTENDED: 1, CALLED: 2, WAITING: 3, SKIPPED: 4 };
 
 // A patient in the room's queue (waiting, called or being seen), as the dashboard shows it
 const toQueueRow = (item) => ({
@@ -57,6 +57,8 @@ const toQueueRow = (item) => ({
     appointmentTime: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
     checkInAt: item.checkInAt ? formatClock(item.checkInAt) : "",
     status: item.status,
+    // Patient sent to this doctor's minor surgery room after the examination
+    surgery: item.queueType === "MinorSurgery",
     imagingStage: item.imagingStage ?? null,
     services: item.services?.map((service) => service.name).filter(Boolean).join(", ") || item.reason || "",
     reason: item.reason || item.services?.map((service) => service.name).join(", ") || "",
@@ -83,8 +85,8 @@ export const getDoctorDashboard = async () => {
         weekFailed: !shifts.success,
         stats: {
             total: queue.length + done.length,
-            waiting: queue.filter((item) => item.status === "WAITING").length,
-            inExamination: queue.filter((item) => item.status === "CALLED" || item.status === "IN_PROGRESS").length,
+            waiting: queue.filter((item) => item.status === "WAITING" || item.status === "SKIPPED").length,
+            inExamination: queue.filter((item) => ["CALLED", "ATTENDED", "IN_PROGRESS"].includes(item.status)).length,
             completed: done.length,
         },
         queue: queue.map(toQueueRow).sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9)),
@@ -95,7 +97,7 @@ export const getDoctorDashboard = async () => {
 export const callNextPatient = async () => {
     const workspace = await getExamWorkspace();
     if (!workspace.success) return workspace;
-    const next = workspace.data.queue.find((item) => item.status === QUEUE_STATUS.WAITING);
+    const next = workspace.data.queue.find((item) => item.status === QUEUE_STATUS.WAITING || item.status === QUEUE_STATUS.SKIPPED);
     if (!next) return failure("Không còn bệnh nhân nào chờ gọi.");
     return callPatient(next.id);
 };

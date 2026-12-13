@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import BackLink from "@/components/navigation/BackLink";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import { money } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError, PageSkeleton, Stat, Stats } from "@/components/cashier/cashierUi";
+import ReceiptLines from "@/components/cashier/ReceiptLines";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import TransferQrPanel from "@/components/cashier/TransferQrPanel";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
@@ -65,6 +66,9 @@ const rowsOf = (view) => {
     return rows.map((row) => ({ ...row, status: statusOf(row) }));
 };
 
+// The till row a line of a receipt paid (PLAN lines of older receipts have no row)
+const rowKeyOf = (line) => (line.kind === LINE.PERIOD ? `period:${line.periodId}` : line.kind === LINE.VISIT_SERVICE ? `visit:${line.visitId}` : null);
+
 const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
     const total = receipt.lines.reduce((s, l) => s + l.amount, 0);
     const waiting = receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
@@ -74,14 +78,7 @@ const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
             description={[receipt.createdAt?.replace("T", " "), receipt.receivedBy && T.MADE_BY(receipt.receivedBy)].filter(Boolean).join(" · ")}
             onClose={onClose}
         >
-            <dl className="mt-3 space-y-1.5 text-body-sm">
-                {receipt.lines.map((line) => (
-                    <div key={line.paymentId ?? line.name} className="flex justify-between gap-4">
-                        <dt className="text-muted">{line.name}</dt>
-                        <dd className="num m-0 font-semibold text-ink">{money(line.amount)}</dd>
-                    </div>
-                ))}
-            </dl>
+            <ReceiptLines lines={receipt.lines} describe={(line) => line.name} className="mt-3" />
             <div className="mt-3 flex items-baseline justify-between rounded-lg bg-primary-softer px-4 py-3">
                 <span className="text-muted">{T.RECEIPT_TOTAL}</span>
                 <span className="num font-heading text-heading-3 font-bold text-ink">{money(total)}</span>
@@ -110,12 +107,19 @@ const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
 const CashierPos = () => {
     const { patientId } = useParams();
     const location = useLocation();
+    const navigate = useNavigate();
     const lock = useCashShiftLock();
+    // Lập lại after Hoàn tác (from Quản lý phiếu thu): what the undone receipt held starts ticked with its amounts
+    const redo = location.state?.redo ?? null;
+    const redoAmounts = useMemo(
+        () => (redo ? new Map((redo.lines ?? []).map((l) => [rowKeyOf(l), l.amount]).filter(([key]) => key)) : null),
+        [redo],
+    );
     const [state, setState] = useState(null);
     const [version, setVersion] = useState(0);
     const [picked, setPicked] = useState({});
     const [amounts, setAmounts] = useState({});
-    const [method, setMethod] = useState(METHOD.CASH);
+    const [method, setMethod] = useState(() => (POS_METHODS.includes(redo?.method) ? redo.method : METHOD.CASH));
     const [review, setReview] = useState(null);
     const [saving, setSaving] = useState(false);
     const [shown, setShown] = useState(null);
@@ -145,8 +149,8 @@ const CashierPos = () => {
     const takeable = rows.filter((r) => r.take > 0);
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
-    const isPicked = (row) => picked[row.key] ?? (urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => amounts[row.key] ?? String(row.take);
+    const isPicked = (row) => picked[row.key] ?? (redoAmounts ? redoAmounts.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
+    const amountOf = (row) => amounts[row.key] ?? String(redoAmounts?.get(row.key) ?? row.take);
     const lines = takeable.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
     // BR-TT-05: partial payments are fine, more than what is still owed is not
@@ -160,6 +164,8 @@ const CashierPos = () => {
 
     const listSearch = safeListSearch(location.state?.listSearch);
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${listSearch}`;
+    // Done with the receipt being issued again (saved, or dismissed): drop it so a reload starts clean
+    const endRedo = () => navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...location.state, redo: undefined } });
 
     const save = async () => {
         setSaving(true);
@@ -182,6 +188,7 @@ const CashierPos = () => {
             })),
         };
         setReview(null);
+        if (redo) endRedo();
         setShown(named);
         toast.success(T.SAVED(result.data.id));
     };
@@ -210,6 +217,17 @@ const CashierPos = () => {
                 )}
             </div>
             <ShiftLockAlert lock={lock} />
+            {redo && (
+                <div role="status" className="alert alert-info flex flex-wrap items-center gap-3">
+                    <span className="min-w-60 flex-1">{T.REDO_NOTE(redo.id, money(redo.total ?? 0))}</span>
+                    <Link to={ROUTES.RECEPTION_PAYMENTS} className="btn btn-secondary h-9">
+                        {T.REDO_OTHER_PATIENT}
+                    </Link>
+                    <button type="button" className="btn btn-secondary h-9" onClick={endRedo}>
+                        {T.REDO_DISMISS}
+                    </button>
+                </div>
+            )}
             {loading ? (
                 <PageSkeleton />
             ) : !view ? (

@@ -27,8 +27,10 @@ const DoctorDashboard = () => {
     const data = result?.success ? result.data : null;
     const stats = data?.stats;
     const queue = data?.queue ?? [];
-    // The one "Gọi" calls: first in line still waiting (a patient at imaging is not in the queue)
-    const next = queue.find((patient) => patient.status === "WAITING");
+    // The one "Gọi" calls: first in line still waiting or skipped (a patient at imaging is not in the queue), and only while
+    // nobody is called, present or being seen
+    const inRoom = queue.some((patient) => ["CALLED", "ATTENDED", "IN_PROGRESS"].includes(patient.status));
+    const next = inRoom ? null : queue.find((patient) => patient.status === "WAITING" || patient.status === "SKIPPED");
     const shift = data?.shift;
 
     const todayDate = data?.today ?? toDateOnly(serverNow());

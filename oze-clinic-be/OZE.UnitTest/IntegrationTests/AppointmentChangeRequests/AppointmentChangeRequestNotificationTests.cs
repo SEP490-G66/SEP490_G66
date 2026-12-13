@@ -89,7 +89,7 @@ namespace OZE.UnitTest.IntegrationTests.AppointmentChangeRequests
             notification.Title.Should().Be(NotificationConstants.Text.ChangeRequestedTitle);
             notification.ReferenceType.Should().Be(NotificationConstants.Reference.AppointmentChangeRequest);
             notification.ReferenceId.Should().Be(result.Id.ToString());
-            notification.Message.Should().Contain("Nguyễn Văn A").And.Contain("Bận việc");
+            notification.Message.Should().NotContain("Nguyễn Văn A").And.Contain("Bận việc");
             result.DoctorName.Should().Be("BS. Trần Minh Khoa");
             (await _dbContext.AppointmentChangeRequests.AsNoTracking().SingleAsync()).Status.Should().Be(AppointmentChangeRequestConstants.Status.Pending);
         }

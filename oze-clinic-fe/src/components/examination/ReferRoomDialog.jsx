@@ -12,18 +12,18 @@ const ROOMS = [
         value: REFER_ROOM.IMAGING,
         icon: ScanLine,
         title: "Phòng chụp chiếu",
-        text: "Bệnh nhân sang hàng chờ chụp; ở hàng chờ của bạn vẫn còn với trạng thái “Chờ chụp chiếu” và quay lại khi có kết quả.",
+        text: "Lượt khám tạm dừng, bệnh nhân sang hàng chờ chụp và tạm ẩn khỏi hàng chờ của bạn; quay lại hàng chờ khi kỹ thuật viên gửi kết quả.",
     },
     {
         value: REFER_ROOM.SURGERY,
         icon: Scissors,
-        title: "Phòng tiểu phẫu",
-        text: "Bệnh nhân cùng lượt khám (chẩn đoán, kế hoạch) sang hàng chờ phòng tiểu phẫu; bệnh nhân rời hàng chờ của bạn.",
+        title: "Kết thúc khám & chuyển tiểu phẫu",
+        text: "Lượt khám kết thúc tại đây như “Kết thúc lượt khám” (đơn thuốc được chốt), bệnh nhân sang hàng chờ phòng tiểu phẫu. Bệnh nhân thanh toán một lần sau khi tiểu phẫu xong.",
     },
 ];
 
-// "Chỉ định chuyển phòng" (Figma). Chụp chiếu goes on to the X-ray order (onImaging); tiểu phẫu sends the patient to the
-// minor surgery room's queue with { note } (onSurgery).
+// "Chỉ định chuyển phòng" (Figma). Chụp chiếu goes on to the X-ray order (onImaging); tiểu phẫu ends the examination and
+// sends the patient to the minor surgery room's queue with { note } (onSurgery).
 const ReferRoomDialog = ({ patientName, busy = false, onImaging, onSurgery, onClose }) => {
     const noteId = useId();
     const [room, setRoom] = useState(REFER_ROOM.IMAGING);
@@ -86,7 +86,7 @@ const ReferRoomDialog = ({ patientName, busy = false, onImaging, onSurgery, onCl
                     </button>
                     <button type="submit" className="btn btn-primary" disabled={busy}>
                         {busy && <span className="btn-spinner" aria-hidden="true" />}
-                        {wantsSurgery ? "Chuyển sang tiểu phẫu" : "Tiếp tục · chỉ định chụp"}
+                        {wantsSurgery ? "Kết thúc & chuyển tiểu phẫu" : "Tiếp tục · chỉ định chụp"}
                     </button>
                 </div>
             </form>

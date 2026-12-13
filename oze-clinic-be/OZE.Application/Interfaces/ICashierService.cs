@@ -28,6 +28,9 @@ namespace OZE.Application.Interfaces
         /// <summary>Gỡ tiền chụp của một chỉ định chưa thanh toán khỏi hóa đơn lượt khám; báo lỗi khi đã thu tiền cho nó.</summary>
         Task RemoveImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
 
+        /// <summary>Đưa tiền các thủ thuật tiểu phẫu (đã lưu) vào hóa đơn lượt khám; bệnh nhân thanh toán một lần sau lượt khám.</summary>
+        Task AddMinorSurgeryChargesAsync(long appointmentId, int patientId, IReadOnlyList<MinorSurgeryProcedure> procedures, string userId, CancellationToken cancellationToken = default);
+
         /// <summary>Tạo biên lai / phiếu thu tiền mới cho bệnh nhân.</summary>
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);
 
@@ -41,8 +44,8 @@ namespace OZE.Application.Interfaces
         /// kèm nội dung từng dòng và ca thu còn mở hay không.</summary>
         Task<CashierReceiptListResponse> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default);
 
-        /// <summary>Huỷ phiếu đã thu ghi sai (lễ tân: khi ca thu còn mở; quản lý: bất cứ lúc nào).</summary>
-        Task<CashierReceiptData> VoidReceiptAsync(int patientId, string receiptId, string userId, bool byManager, string? reason, CancellationToken cancellationToken = default);
+        /// <summary>Hoàn tác phiếu đã thu ghi sai: chỉ lễ tân đã thu phiếu, khi ca thu của họ còn mở; bắt buộc có lý do.</summary>
+        Task<CashierReceiptData> UndoReceiptAsync(int patientId, string receiptId, string userId, string? reason, CancellationToken cancellationToken = default);
 
         /// <summary>Báo quản lý một phiếu ghi sai khi ca thu đã đóng.</summary>
         Task<CashierReceiptData> ReportReceiptAsync(int patientId, string receiptId, string userId, string? note, CancellationToken cancellationToken = default);

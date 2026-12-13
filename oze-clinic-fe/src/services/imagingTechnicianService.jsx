@@ -49,8 +49,11 @@ const MESSAGES = [
     [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
     [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
     [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
-    // "Gọi vào chụp" / "Vắng mặt"
+    // "Gọi vào chụp" / "Có mặt" / "Vắng mặt" / "Tiếp nhận"
     [/Only a number that is waiting can be called/i, "Bệnh nhân đã được gọi hoặc đã vào phòng chụp. Tải lại hàng chờ."],
+    [/You already have a patient called|already have a patient in the imaging room/i, "Bạn đang có bệnh nhân được gọi hoặc đang chụp. Hoàn thành hoặc báo vắng mặt trước khi gọi người tiếp theo."],
+    [/Only a called patient can be marked present/i, "Chỉ báo có mặt được bệnh nhân vừa gọi."],
+    [/Mark the patient present before starting/i, "Bấm “Có mặt” khi bệnh nhân vào phòng chụp, rồi mới tiếp nhận."],
     [/Only a number that has been called can be skipped/i, "Chỉ báo vắng mặt được bệnh nhân đã gọi."],
     [/not waiting in the imaging queue/i, "Bệnh nhân không còn trong hàng chờ chụp. Tải lại hàng chờ."],
 ];
@@ -80,7 +83,10 @@ export const completeImagingRequest = async (id) => {
 // "Gọi vào chụp": the patient of this order (all their orders) is told to come to the imaging room. data: their queue rows.
 export const callImagingPatient = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/call`)));
 
-// "Vắng mặt": the called patient is not there and waits again behind the others; they are told. data: their queue rows.
+// "Có mặt": the called patient is in the imaging room; "Tiếp nhận" (receive) comes next. data: their queue rows.
+export const markImagingPresent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/attend`)));
+
+// "Vắng mặt": the called patient is not there and waits again behind the others ("Đã bỏ qua"); they are told. data: their queue rows.
 export const markImagingAbsent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/absent`)));
 
 // ---- Receive and DICOM upload (the capture software exports .dcm files; OZE routes each one by its Accession No.) ----

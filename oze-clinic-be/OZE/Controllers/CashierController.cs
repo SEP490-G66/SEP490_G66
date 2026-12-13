@@ -116,16 +116,17 @@ namespace OZE.Controllers
             return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptRejected));
         }
 
-        /// <summary>Huỷ phiếu đã thu ghi sai, khi ca thu phiếu còn mở. Chỉ sửa dữ liệu, không trả tiền cho bệnh nhân.</summary>
-        [HttpPost("patients/{patientId:int}/receipts/{receiptId}/void")]
-        public async Task<ActionResult<ApiResponse<CashierReceiptData>>> VoidReceiptAsync(
+        /// <summary>Hoàn tác phiếu đã thu ghi sai (sai bệnh nhân, sai số tiền), khi ca thu phiếu của lễ tân còn mở; bắt buộc có lý do.
+        /// Chỉ sửa dữ liệu, không trả tiền cho bệnh nhân; lễ tân lập lại phiếu đúng sau đó.</summary>
+        [HttpPost("patients/{patientId:int}/receipts/{receiptId}/undo")]
+        public async Task<ActionResult<ApiResponse<CashierReceiptData>>> UndoReceiptAsync(
             [FromRoute] int patientId,
             [FromRoute] string receiptId,
             [FromBody] CashierReceiptReasonRequest request,
             CancellationToken cancellationToken)
         {
-            var result = await _cashierService.VoidReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, byManager: false, request.Reason, cancellationToken);
-            return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptVoided));
+            var result = await _cashierService.UndoReceiptAsync(patientId, receiptId, CurrentUserId ?? string.Empty, request.Reason, cancellationToken);
+            return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptUndone));
         }
 
         /// <summary>Báo quản lý một phiếu ghi sai khi ca thu đã đóng.</summary>
