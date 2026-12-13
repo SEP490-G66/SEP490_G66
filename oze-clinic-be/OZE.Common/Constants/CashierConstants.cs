@@ -1,25 +1,18 @@
 namespace OZE.Common.Constants
 {
-    // Cashier pages (Thanh toán, Đặt cọc, Theo đợt, Ghi nhận thu tiền). Values are the ones the FE uses (utils/cashier.js).
+    // Cashier pages (Thanh toán, Theo đợt, Ghi nhận thu tiền). Values are the ones the FE uses (utils/cashier.js).
+    // The patient always pays after the work: a session once it is done, a visit once it is over.
     public static class CashierConstants
     {
-        // How a treatment plan is paid; must match CK_TreatmentPlans_PaymentOption
-        public static class Option
-        {
-            public const string Full = "FULL";
-            public const string Periods = "PERIODS";
-            public const string Deposit = "DEPOSIT";
-            public static readonly string[] All = { Full, Periods, Deposit };
-        }
-
-        // Kind of one line of a receipt. Not stored: worked out from Payment.Purpose, the invoice and TreatmentPlanStageId.
+        // Kind of one line of a receipt. Not stored: worked out from the invoice and TreatmentPlanStageId.
         public static class LineKind
         {
-            public const string Deposit = "DEPOSIT";
-            public const string Full = "FULL";
+            // Money taken on a plan as a whole (receipts made before sessions were paid one by one); it covers the
+            // sessions done, in order. New receipts never take it.
+            public const string Plan = "PLAN";
             public const string Period = "PERIOD";
             public const string VisitService = "VISIT_SERVICE";
-            public static readonly string[] All = { Deposit, Full, Period, VisitService };
+            public static readonly string[] All = { Plan, Period, VisitService };
         }
 
         // Receipt status as the FE shows it, one per payment status
@@ -40,27 +33,22 @@ namespace OZE.Common.Constants
         // Quản lý phiếu thu, Tất cả các ngày: receipts loaded at a time
         public static class ReceiptPage
         {
-            public const int Default = 50;
-            public const int Max = 500;
+            public const int Default = 10;
+            public const int Max = 100;
         }
 
         public static class PeriodStatus
         {
             public const string NotYet = "NOT_YET";
             public const string Paid = "PAID";
-            public const string WaitFull = "WAIT_FULL";
             public const string Pending = "PENDING";
             public const string Partial = "PARTIAL";
             public const string Due = "DUE";
         }
 
-        // Why a patient is on top of Thanh toán (Cần thu ngay), most pressing first
+        // Why a patient is on top of Thanh toán (Cần thu ngay)
         public static class UrgentReason
         {
-            // The first session of a plan checked in today: it starts once the deposit is paid
-            public const string Deposit = "DEPOSIT";
-            // A session paid stage by stage, checked in or chosen today: it starts once paid
-            public const string Session = "SESSION";
             // A visit or session finished today with money left
             public const string Finished = "FINISHED";
         }
@@ -87,9 +75,6 @@ namespace OZE.Common.Constants
         // Main button of a plan
         public static class Action
         {
-            public const string Choose = "CHOOSE";
-            public const string Deposit = "DEPOSIT";
-            public const string Full = "FULL";
             public const string Collect = "COLLECT";
             public const string View = "VIEW";
         }
@@ -102,14 +87,8 @@ namespace OZE.Common.Constants
             TreatmentPlanConstants.Completed
         };
 
-        // Status of an imaging order waiting for its money at the desk (prepay before imaging). The imaging module
-        // (ImagingRequestConstants) does not set it, so no order is in this status
-        public const string ImagingAwaitingPayment = "AwaitingPayment";
-        // Notes of a visit invoice opened at check-in for the exam fee (phí khám), paid before the doctor's queue
+        // Notes of a visit invoice opened at check-in for the exam fee (phí khám), paid after the visit
         public const string ExamFeeInvoiceNote = "Hóa đơn lượt khám, mở khi check-in để thu phí khám";
-
-        // Used when Payment.DepositRate is missing or not a number
-        public const decimal DefaultDepositRatePercent = 30m;
 
         // Lines of one receipt share PT-yyMMdd-xxxxxx; a payment recorded on its own reads as P{id}
         public const string ReceiptCodePrefix = "PT";

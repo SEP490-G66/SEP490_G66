@@ -5,6 +5,7 @@ import { call } from "./receptionService";
 // A service with active variants is booked by variant, so its price shows as "Từ" the cheapest active variant.
 // ServiceDto has no variant count, so the variants of each service on the page are read alongside the list.
 // Turning off is immediate (no date or reason on the backend); nothing is deleted, a service or variant is turned off.
+// A service can be turned off while booked appointments use it (the manager is warned with their count first).
 
 export const SERVICE_PAGE_SIZE = 10;
 const CODE_PREFIX = "DV";
@@ -18,8 +19,6 @@ const MESSAGES = {
     "Required room type must be one of: GeneralTreatment, MinorSurgery, XRay": ["roomType", "Loại phòng không hợp lệ."],
     "Reference price must be greater than or equal to 0": ["price", "Giá tham khảo không được âm."],
     "Estimated minutes must be greater than 0": ["durationMinutes", "Thời gian phải lớn hơn 0."],
-    "Deposit policy must be one of: NONE, ALLOWED, REQUIRED, STAGED": "Kiểu thu tiền không hợp lệ.",
-    "Deposit percent must be between 0 and 100 when a deposit is allowed or required": ["depositPercent", "Tỷ lệ cọc phải lớn hơn 0 và không quá 100%."],
     "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT": ["imagingModality", "Máy chụp không hợp lệ."],
     "Imaging area mode must be one of: TEETH, SIDES, FIXED": ["imagingAreaMode", "Chọn cách chọn vùng."],
     "Please enter the area of the imaging service.": ["imagingDefaultArea", "Nhập vùng mặc định."],
@@ -57,9 +56,6 @@ const toType = (item) => ({
     price: Number(item.referencePrice),
     durationMinutes: item.estimatedMinutes,
     sortOrder: item.displayOrder,
-    depositPolicy: item.depositPolicy ?? "NONE",
-    depositPercent: item.depositPercent == null ? null : Number(item.depositPercent),
-    depositPurpose: item.depositPurpose ?? "",
     isActive: item.isActive,
 });
 
@@ -83,9 +79,6 @@ const toService = (item, types = []) => {
         priceFrom: activePrices.length > 0,
         durationMinutes: item.estimatedMinutes,
         recallIntervalMonths: item.recallIntervalMonths,
-        depositPolicy: item.depositPolicy ?? "NONE",
-        depositPercent: item.depositPercent == null ? null : Number(item.depositPercent),
-        depositPurpose: item.depositPurpose ?? "",
         isActive: item.isActive,
         typeCount: types.length,
         // The types the booking form offers: the active ones, in display order
@@ -138,7 +131,7 @@ export const getNextServiceCode = async () => {
     return result.success && result.data ? result.data : `${CODE_PREFIX}001`;
 };
 
-// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths, depositPolicy, depositPercent, depositPurpose,
+// request: { code, name, price, durationMinutes, roomType, description, recallIntervalMonths,
 // imagingModality, imagingAreaMode, imagingDefaultArea, imagingAreaOptions }.
 const toServiceBody = (request, isActive) => ({
     serviceCode: request.code.trim(),
@@ -152,9 +145,6 @@ const toServiceBody = (request, isActive) => ({
     imagingAreaMode: request.imagingAreaMode || null,
     imagingDefaultArea: request.imagingDefaultArea || null,
     imagingAreaOptions: request.imagingAreaOptions || null,
-    depositPolicy: request.depositPolicy ?? "NONE",
-    depositPercent: request.depositPercent ?? null,
-    depositPurpose: request.depositPurpose ?? null,
     isActive,
 });
 
@@ -164,7 +154,7 @@ const nextTypeCode = (serviceCode, types) => {
     return `${serviceCode}-${String(last + 1).padStart(2, "0")}`;
 };
 
-// request: { name, price, durationMinutes, description, depositPolicy, depositPercent, depositPurpose }.
+// request: { name, price, durationMinutes, description }.
 const toTypeBody = (request, code, displayOrder, isActive) => ({
     variantCode: code,
     variantName: request.name.trim(),
@@ -172,9 +162,6 @@ const toTypeBody = (request, code, displayOrder, isActive) => ({
     referencePrice: request.price,
     estimatedMinutes: request.durationMinutes ?? null,
     displayOrder,
-    depositPolicy: request.depositPolicy ?? "NONE",
-    depositPercent: request.depositPercent ?? null,
-    depositPurpose: request.depositPurpose ?? null,
     isActive,
 });
 
@@ -205,8 +192,12 @@ const setServiceStatus = async (id, isActive) => translate(await call(() => api.
 
 export const activateService = (id) => setServiceStatus(id, true);
 
-// Immediate; refused while unfinished appointments still use the service.
+// Immediate. Booked appointments that use the service stay as they are; the desk and those patients are notified.
 export const deactivateService = (id) => setServiceStatus(id, false);
+
+// How many booked appointments of today or later use the service: { upcomingAppointmentCount }, shown before turning it off.
+export const getServiceDeactivationImpact = async (id, config = {}) =>
+    translate(await call(() => api.get(`/api/Services/${id}/deactivation-impact`, { skipErrorPage: true, ...config })));
 
 export const getServiceTypes = async (serviceId) => {
     const result = await loadTypes(serviceId);

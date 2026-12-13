@@ -9,8 +9,6 @@ namespace OZE.Common.Constants
         public const string AppointmentAutoNoShow = "APPOINTMENT_AUTO_NO_SHOW";
         public const string AppointmentAutoExpired = "APPOINTMENT_AUTO_EXPIRED";
         public const string AppointmentCheckedIn = "APPOINTMENT_CHECKED_IN";
-        // Arrived at the desk, checked in once the exam fee or the session is paid
-        public const string AppointmentAwaitingFee = "APPOINTMENT_AWAITING_FEE";
         // Closed by the end-of-day job (no-show or cancelled)
         public const string AppointmentClosedEndOfDay = "APPOINTMENT_CLOSED_END_OF_DAY";
         public const string AppointmentRescheduled = "APPOINTMENT_RESCHEDULED";
@@ -47,7 +45,6 @@ namespace OZE.Common.Constants
         // Cashier pages: the receipt code is the entity id of a receipt
         public const string TreatmentPlanEntity = "TreatmentPlan";
         public const string ReceiptEntity = "Receipt";
-        public const string PaymentOptionChosen = "PAYMENT_OPTION_CHOSEN";
         public const string ReceiptRecorded = "RECEIPT_RECORDED";
         public const string ReceiptConfirmed = "RECEIPT_CONFIRMED";
         public const string ReceiptRejected = "RECEIPT_REJECTED";
@@ -84,5 +81,16 @@ namespace OZE.Common.Constants
         public const string SystemConfigUpdated = "SYSTEM_CONFIG_UPDATED";
         public const string ClinicClockChanged = "CLINIC_CLOCK_CHANGED";
         public const string SystemConfigEntity = "SystemConfiguration";
+
+        // Service catalog (clinic manager). A variant's entries use the service entity with the id "serviceId/variantId"
+        public const string ServiceEntity = "Service";
+        public const string ServiceCreated = "SERVICE_CREATED";
+        public const string ServiceUpdated = "SERVICE_UPDATED";
+        public const string ServiceActivated = "SERVICE_ACTIVATED";
+        public const string ServiceDeactivated = "SERVICE_DEACTIVATED";
+        public const string ServiceVariantCreated = "SERVICE_VARIANT_CREATED";
+        public const string ServiceVariantUpdated = "SERVICE_VARIANT_UPDATED";
+        public const string ServiceVariantActivated = "SERVICE_VARIANT_ACTIVATED";
+        public const string ServiceVariantDeactivated = "SERVICE_VARIANT_DEACTIVATED";
     }
 }

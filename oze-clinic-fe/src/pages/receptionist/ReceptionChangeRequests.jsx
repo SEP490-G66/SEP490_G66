@@ -55,16 +55,15 @@ const DECISION_LABELS = {
     [DOCTOR_DECISION.STOP_PLAN]: "Bác sĩ ngừng kế hoạch",
 };
 
-// Paid and still owed on the plan, deposit of the session: what cancelling leaves as it is
+// Paid and still owed on the plan: what cancelling leaves as it is
 const FinancePanel = ({ request, toDoctor }) => {
     const state = useAsync(() => getChangeRequestFinance(request.id), [request.id]);
     const data = state.value?.success ? state.value.data : null;
-    const deposit = data?.sessionDeposit ?? 0;
     const results = [
         "Huỷ lịch hẹn và trả giờ cho bác sĩ",
         "Giữ nguyên hoá đơn và khoản còn phải thanh toán của các buổi trước",
         toDoctor ? `Gửi yêu cầu cho ${request.reviewDoctorName ?? "bác sĩ phụ trách"} đánh giá; buổi điều trị giữ nguyên đến khi bác sĩ quyết định` : "Giữ buổi điều trị trong kế hoạch, chờ xếp lịch mới",
-        deposit > 0 ? `Giữ tiền đặt cọc ${formatCurrency(deposit)} của buổi này, không tự hoàn` : "Không phát sinh hoàn tiền",
+        "Không phát sinh hoàn tiền",
     ];
     return (
         <div className="flex flex-col gap-3">
@@ -79,7 +78,6 @@ const FinancePanel = ({ request, toDoctor }) => {
                         {[
                             ["Đã thanh toán các buổi trước", data.paidAmount],
                             ["Còn phải thanh toán các buổi trước", data.outstandingAmount],
-                            ["Đặt cọc của buổi đang huỷ", deposit],
                         ].map(([label, amount]) => (
                             <div key={label} className="flex justify-between gap-3 px-3 py-2">
                                 <dt className="text-body">{label}</dt>

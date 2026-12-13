@@ -14,6 +14,9 @@ namespace OZE.Common.Constants
         // A patient may have only one appointment that is not finished: it stays in the way until it is completed,
         // cancelled or marked NO_SHOW. Not the same as "open" in AppointmentService, which is only pending or confirmed.
         public static readonly string[] UnfinishedStatuses = { PendingStatus, ConfirmedStatus, CheckedInStatus, InServiceStatus };
+        // Upcoming appointments the desk must follow up when a service they use is turned off; checked-in / in-service
+        // visits are already under way and keep their services
+        public static readonly string[] ServiceDeactivationAffectedStatuses = { PendingStatus, ConfirmedStatus };
 
         // Longest range GET api/appointments/available-days computes in one request (two months)
         public const int AvailableDaysMaxRange = 62;

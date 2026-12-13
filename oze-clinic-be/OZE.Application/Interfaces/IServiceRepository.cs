@@ -12,6 +12,9 @@ namespace OZE.Application.Interfaces
         Task<Service?> GetByCodeAsync(string serviceCode, CancellationToken cancellationToken = default);
         // The service is in an appointment of the given day or later that is not finished yet
         Task<bool> HasOpenAppointmentsAsync(int serviceId, DateOnly today, CancellationToken cancellationToken = default);
+        // Booked (pending / confirmed) appointments of the given day or later using the service. Appointments already
+        // checked in or in service keep their services, so they are not listed
+        Task<List<ServiceUpcomingAppointment>> GetUpcomingAppointmentsAsync(int serviceId, DateOnly today, CancellationToken cancellationToken = default);
         Task<bool> ExistsByCodeAsync(string serviceCode, int? excludeId = null, CancellationToken cancellationToken = default);
         Task<bool> ExistsByNameAsync(string serviceName, int? excludeId = null, CancellationToken cancellationToken = default);
         Task<PagedResult<Service>> GetAllAsync(ServiceQueryParameters parameters, CancellationToken cancellationToken = default);

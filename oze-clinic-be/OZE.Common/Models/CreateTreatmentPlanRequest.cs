@@ -31,8 +31,13 @@ namespace OZE.Common.Models
         [MaxLength(1000)]
         public string? Description { get; set; }
 
-        // Defaults to the service reference price when left out
-        public decimal? EstimatedCost { get; set; }
+        // The service type (loại dịch vụ) of the session; left out = the service itself. The cost is worked out by the
+        // server from the price list (type price, or service price, × quantity), never taken from the client.
+        public int? ServiceVariantId { get; set; }
+
+        // Units of the type (teeth, jaws...) the service line covers; only used when the type has a unit
+        [Range(1, 99)]
+        public int? Quantity { get; set; }
 
         public DateOnly? ScheduledDate { get; set; }
 

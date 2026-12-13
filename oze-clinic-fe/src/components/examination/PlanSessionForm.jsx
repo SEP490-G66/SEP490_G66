@@ -27,14 +27,23 @@ const MoveButton = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-// One treatment session of a planned service ("Buổi 1"): treatment content, planned date, planned length, clinical note.
-// The cost is planned for the whole service (PlanServiceItem); the session shows its share, which is what the session
-// is billed by. The planned date is only part of the plan: the front desk books the appointment later.
+// One treatment session of a planned service ("Buổi 1"): "Nội dung" (what is done), the planned date, the planned length and
+// the clinical note, all shown so they are quick to fill in. The cost is planned for the whole service (PlanServiceItem);
+// the session shows its share, which is what the session is billed by once done. The planned date is only part of the
+// plan: the front desk books the appointment later.
 // session: see utils/examination (newPlanSession). errors: { title?, date?, duration? } from validatePlan.
 // duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
 // onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
 const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMoveDown, onRemove }) => {
-    const ids = { title: useId(), date: useId(),duration: useId(), durationError: useId(), note: useId(), titleError: useId(), dateError: useId() };
+    const ids = {
+        title: useId(),
+        date: useId(),
+        duration: useId(),
+        durationError: useId(),
+        note: useId(),
+        titleError: useId(),
+        dateError: useId(),
+    };
     const locked = Boolean(session.lockReason);
 
     return (
@@ -59,13 +68,13 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
 
             <div className="field">
                 <label htmlFor={ids.title} className="label">
-                    Nội dung điều trị
+                    Nội dung
                     <Required />
                 </label>
                 <input
                     id={ids.title}
                     className="input"
-                    placeholder="Ví dụ: Mở tủy và làm sạch hệ thống ống tủy"
+                    placeholder="Ví dụ: Lấy cao răng hai hàm"
                     value={session.title}
                     aria-invalid={errors.title ? true : undefined}
                     aria-describedby={errors.title ? ids.titleError : undefined}
@@ -101,12 +110,15 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                         value={session.duration ?? ""}
                         aria-invalid={errors.duration ? true : undefined}
                         aria-describedby={errors.duration ? ids.durationError : undefined}
-                        onChange={(event) => onChange({ duration: event.target.value.replace(/\D/g, "").slice(0, 3) })}
+                        onChange={(event) =>
+                            onChange({
+                                duration: event.target.value.replace(/\D/g, "").slice(0, 3),
+                            })
+                        }
                     />
                     <FieldError id={ids.durationError} message={errors.duration} />
                 </div>
             </div>
-
             <div className="field">
                 <label htmlFor={ids.note} className="label">
                     Ghi chú chuyên môn

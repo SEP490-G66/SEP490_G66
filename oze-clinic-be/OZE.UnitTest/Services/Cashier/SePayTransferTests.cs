@@ -56,7 +56,6 @@ namespace OZE.UnitTest.Services.Cashier
                 Amount = amount,
                 PaymentMethod = PaymentConstants.BankTransfer,
                 PaymentStatus = PaymentConstants.Pending,
-                Purpose = PaymentConstants.PurposeRegular,
                 ReceiptCode = Code,
                 CreatedByUserId = Receptionist
             };

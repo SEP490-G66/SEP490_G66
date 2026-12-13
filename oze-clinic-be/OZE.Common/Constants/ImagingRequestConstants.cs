@@ -3,8 +3,6 @@ namespace OZE.Common.Constants
     public static class ImagingRequestConstants
     {
         // Must match CK_ImagingRequests_Status in ImagingRequestConfiguration.
-        // Ordered by the doctor, not paid yet: the technicians do not see it and the patient is not in the imaging queue
-        public const string AwaitingPayment = CashierConstants.ImagingAwaitingPayment;
         public const string Pending = "Pending";
         public const string InProgress = "InProgress";
         public const string Completed = "Completed";
@@ -27,6 +25,8 @@ namespace OZE.Common.Constants
         public const int RetakeReasonMaxLength = 500;
         public const int ReviewNoteMaxLength = 1000;
         public const string RetakeNotePrefix = "Retake of IR-{0}: {1}";
+        // What comes before the reason in a retake note ("Retake of IR-12: ")
+        public const string RetakeReasonSeparator = ": ";
 
         // Pictures uploaded by hand (F-IMG-05)
         public static readonly string[] UploadExtensions = { ".png", ".jpg", ".jpeg", ".dcm" };

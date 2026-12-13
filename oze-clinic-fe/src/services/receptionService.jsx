@@ -193,9 +193,10 @@ export const getPaidInvoices = async () => {
     return { success: true, message: null, errors: null, data: { items: results.flatMap((r) => r.data.items) } };
 };
 
-// The refund amount is worked out by the system (paid minus work done); the manager approves it
-export const requestRefund = (invoiceId, reason, patientId, config = {}) =>
-    call(() => api.post(`/api/invoices/${invoiceId}/refund-requests`, { reason, patientId }, config));
+// requestedAmount: what the patient asks for (at most what was paid); the refunded amount is still worked out by the
+// manager (paid minus work done) on approval
+export const requestRefund = (invoiceId, reason, patientId, requestedAmount, config = {}) =>
+    call(() => api.post(`/api/invoices/${invoiceId}/refund-requests`, { reason, patientId, requestedAmount }, config));
 
 export const patientRefundableInvoicesUrl = (patientId) => `/api/refund-requests/patients/${patientId}/refundable-invoices`;
 

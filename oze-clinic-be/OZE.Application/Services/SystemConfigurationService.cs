@@ -26,7 +26,6 @@ namespace OZE.Application.Services
         private static readonly string[] HiddenKeys =
         {
             ConfigKeyConstants.FakeClock,
-            ConfigKeyConstants.PaymentDepositRate,
             ConfigKeyConstants.Icd10Catalog,
             ConfigKeyConstants.ProcedureCatalog
         };
@@ -49,7 +48,6 @@ namespace OZE.Application.Services
         {
             var configs = await _repository.GetAllAsync(cancellationToken);
             // The fake clinic time has its own block on the admin screen (ClinicClockService)
-            // The deposit rate is now set per service and variant; the old clinic-wide rate only serves plans chosen before
             // The ICD-10 and procedure catalogs have their own admin pages
             return configs.Where(x => !HiddenKeys.Contains(x.ConfigKey)).Select(ToResponse).ToList();
         }
@@ -109,8 +107,6 @@ namespace OZE.Application.Services
                 case "Decimal":
                     ConditionGuard.Ensure(decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount),
                         ErrorConstants.SystemConfigMessage.InvalidDecimal);
-                    ConditionGuard.ThrowIf(config.ConfigKey == ConfigKeyConstants.PaymentDepositRate && (amount < 0 || amount > 100),
-                        ErrorConstants.SystemConfigMessage.InvalidPercent);
                     return amount.ToString(CultureInfo.InvariantCulture);
 
                 case "Json":

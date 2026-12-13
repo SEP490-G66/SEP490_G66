@@ -1,7 +1,7 @@
 import { useState } from "react";
 import Modal from "@/components/ui/Modal";
 import { toothLabel } from "@/utils/examination";
-import { ConditionField, NoteField, SurfacePicker } from "./ToothEntryFields";
+import { CONDITION_MAX_LENGTH, ConditionField, NoteField, SurfacePicker } from "./ToothEntryFields";
 
 // "Sửa ghi nhận răng 36": edit one finding of the exam chart. onSave receives the updated entry.
 const ToothEntryDialog = ({ entry, onSave, onClose }) => {
@@ -13,6 +13,10 @@ const ToothEntryDialog = ({ entry, onSave, onClose }) => {
         event.preventDefault();
         if (!form.condition.trim()) {
             setError("Nhập tình trạng của răng.");
+            return;
+        }
+        if (form.condition.trim().length > CONDITION_MAX_LENGTH) {
+            setError(`Nhập tình trạng răng (tối đa ${CONDITION_MAX_LENGTH} ký tự).`);
             return;
         }
         onSave({ ...entry, condition: form.condition.trim(), surfaces: form.surfaces, note: form.note.trim() });

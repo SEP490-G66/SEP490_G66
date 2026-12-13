@@ -2,7 +2,7 @@ import Avatar from "@/components/ui/Avatar";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { formatClock } from "@/utils/format";
-import { IMAGING_REQUEST_STATUS_LABELS, imagingTypeLabel } from "@/utils/imagingRequest";
+import { IMAGING_QUEUE_STATUSES, IMAGING_REQUEST_STATUS_LABELS, imagingTypeLabel } from "@/utils/imagingRequest";
 
 // "Phim quanh chóp · Răng 21"; with two orders "Phim quanh chóp · Răng 38 + Phim toàn cảnh (Panorama)".
 const ordersText = (orders) =>
@@ -11,8 +11,8 @@ const ordersText = (orders) =>
         : orders.map((order) => imagingTypeLabel(order.imagingType)).join(" + ");
 
 // One patient in "Hàng chờ chụp". The queue API returns one row per order: the page groups the orders of a patient.
-// item: { id, patientName, status (IMAGING_REQUEST_STATUSES), retake (a retake the doctor asked for), doctorName, createdAt,
-// orders: [{ id, imagingType, targetArea }] }.
+// item: { id, patientName, status (IMAGING_REQUEST_STATUSES), queueStatus (IMAGING_QUEUE_STATUSES), skipCount, retake (a retake the
+// doctor asked for), doctorName, createdAt, orders: [{ id, imagingType, targetArea }] }.
 const ImagingQueueItem = ({ item, selected = false, onSelect }) => {
     const orders = item.orders ?? [];
     return (
@@ -31,12 +31,15 @@ const ImagingQueueItem = ({ item, selected = false, onSelect }) => {
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate font-semibold text-ink">{item.patientName}</span>
                         <StatusBadge status={item.status} labels={IMAGING_REQUEST_STATUS_LABELS} />
+                        {item.queueStatus === IMAGING_QUEUE_STATUSES.CALLED && <span className="badge badge-warning">Đã gọi</span>}
                         {item.retake && <span className="badge badge-warning">Chụp lại</span>}
                         {orders.length > 1 && <span className="badge badge-info">{orders.length} chỉ định</span>}
                     </span>
                     <span className="truncate text-body-sm text-body">{ordersText(orders)}</span>
                     <span className="num truncate text-caption text-muted">
-                        {[item.doctorName, item.createdAt && `gửi ${formatClock(item.createdAt)}`].filter(Boolean).join(" · ")}
+                        {[item.doctorName, item.createdAt && `gửi ${formatClock(item.createdAt)}`, item.skipCount > 0 && `vắng ${item.skipCount} lần`]
+                            .filter(Boolean)
+                            .join(" · ")}
                     </span>
                 </span>
             </button>

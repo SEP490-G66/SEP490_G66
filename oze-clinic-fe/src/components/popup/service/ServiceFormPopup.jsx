@@ -4,20 +4,18 @@ import { toast } from "react-toastify";
 import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopup";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
-import DepositPolicyFields from "@/components/popup/service/DepositPolicyFields";
 import ImagingServiceFields from "@/components/popup/service/ImagingServiceFields";
 import { createService, getNextServiceCode, updateService } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
 import { ROOM_TYPES, ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
 import { AREA_OPTION_SEPARATOR, IMAGING_AREA_MODES, JAWS, splitAreaOptions } from "@/utils/imagingRequest";
-import { EMPTY_DEPOSIT, toDepositForm, toDepositRequest, validateDeposit } from "@/utils/depositPolicy";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 // Same limits as CreateServiceRequest in the backend; the price cap keeps typing sane (999.999.999 ₫).
 const SERVICE_LIMITS = { CODE_MAX: 20, NAME_MAX: 200, DESCRIPTION_MAX: 500, PRICE_DIGITS_MAX: 9, DURATION_DIGITS_MAX: 3, RECALL_MIN: 1, RECALL_MAX: 60 };
 const ALL_JAWS = [JAWS.UPPER, JAWS.LOWER];
 const EMPTY_IMAGING = { imagingModality: "", imagingAreaMode: "", imagingDefaultArea: "", imagingAreaOptions: "", imagingJaws: ALL_JAWS };
-const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_DEPOSIT, ...EMPTY_IMAGING };
+const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_IMAGING };
 
 // Imaging settings count only for an X-ray room service with a device
 const isImagingService = (form) => form.roomType === ROOM_TYPES.XRAY && Boolean(form.imagingModality);
@@ -36,9 +34,8 @@ const formatPriceInput = (digits) => (digits === "" ? "" : priceFormatter.format
 const toNumberOrNull = (digits) => (digits === "" ? null : Number(digits));
 
 // hasTypes: the price then comes from the cheapest type, so it is not asked for.
-// The deposit is set per type when the service has types
 const validateService = (form, hasTypes) => {
-    const errors = hasTypes ? {} : validateDeposit(form);
+    const errors = {};
     if (isRequiredEmpty(form.code)) errors.code = requiredMessage("mã dịch vụ");
     else if (!CODE_PATTERN.test(form.code.trim())) errors.code = "Mã chỉ gồm chữ, số, dấu - hoặc _.";
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên dịch vụ");
@@ -81,7 +78,6 @@ const toServiceRequest = (form, hasTypes) => ({
     recallIntervalMonths: toNumberOrNull(form.recallIntervalMonths),
     roomType: form.roomType,
     description: form.description.trim(),
-    ...toDepositRequest(form),
     ...toImagingRequest(form),
 });
 
@@ -94,7 +90,6 @@ const toServiceForm = (service) => ({
     recallIntervalMonths: service.recallIntervalMonths ? String(service.recallIntervalMonths) : "",
     roomType: service.roomType ?? "",
     description: service.description ?? "",
-    ...toDepositForm(service),
     imagingModality: service.imagingModality ?? "",
     imagingAreaMode: service.imagingAreaMode ?? "",
     imagingDefaultArea: service.imagingDefaultArea ?? "",
@@ -131,7 +126,7 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
         };
     }, [editing]);
 
-    // Only active types count: a service whose types are all off is booked as itself, with its own price and payment kind
+    // Only active types count: a service whose types are all off is booked as itself, with its own price
     const hasTypes = editing ? service.activeTypeNames.length > 0 : types.length > 0;
     const derivedPrice = editing ? service.price : hasTypes ? Math.min(...types.map((type) => type.price)) : null;
 
@@ -288,16 +283,6 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
                 </FormField>
 
                 {form.roomType === ROOM_TYPES.XRAY && <ImagingServiceFields idPrefix="service-form" form={form} errors={errors} onChange={setField} />}
-
-                {!hasTypes && (
-                    <DepositPolicyFields
-                        idPrefix="service-form"
-                        form={form}
-                        errors={errors}
-                        price={form.price === "" ? null : Number(form.price)}
-                        onChange={setField}
-                    />
-                )}
 
                 {!editing && (
                     <section aria-labelledby="service-form-types-title" className="flex flex-col gap-3">

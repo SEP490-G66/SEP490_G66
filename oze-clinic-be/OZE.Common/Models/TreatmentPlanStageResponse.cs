@@ -9,6 +9,9 @@ namespace OZE.Common.Models
         public string? Description { get; set; }
         public int? ServiceId { get; set; }
         public string? ServiceName { get; set; }
+        // The service type (loại dịch vụ) and how many of its unit; null type = the service itself
+        public int? ServiceVariantId { get; set; }
+        public int Quantity { get; set; } = 1;
         public decimal EstimatedCost { get; set; }
         public decimal? ActualCost { get; set; }
         public string StageStatus { get; set; } = string.Empty;
@@ -26,7 +29,7 @@ namespace OZE.Common.Models
         // The appointment booked for the session, if any
         public long? AppointmentId { get; set; }
 
-        // On an invoice already (deposit or payment): kept as it is when the plan is changed
+        // On an invoice already (paid or billed): kept as it is when the plan is changed
         public bool Invoiced { get; set; }
     }
 }

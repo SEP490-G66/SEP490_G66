@@ -81,6 +81,16 @@ namespace OZE.Application.Interfaces
 
         Task<bool> IsDoctorOffDutyAsync(int staffId, CancellationToken cancellationToken = default);
 
+        // A patient of the imaging queue holds one entry per order; these act on all the open entries of the visit at once.
+        // Call: every entry waiting is called and the patient is told to come to the imaging room.
+        Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+
+        // Called and not there: the entries go back to waiting behind the others (missed calls + 1) and the patient is told
+        Task<List<QueueEntry>> SkipAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+
+        // The patient is taken in: every open entry of the visit becomes IN_PROGRESS
+        Task StartAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+
         // A doctor (doctorUserId) is only handed the patients booked with that doctor in the examination queue
         Task<QueueEntryResponse?> CallNextAsync(
             string queueType,

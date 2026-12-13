@@ -75,10 +75,7 @@ namespace OZE.Persistence.Seed
                 await ImagingFlowDemoSeeder.SeedAsync(serviceProvider);
             }
 
-            // 4. Default deposit policy of the service catalog (any environment; only while nothing is set yet)
-            await ServiceDepositPolicySeeder.SeedAsync(serviceProvider);
-
-            // 4b. Imaging services the doctor orders (any environment; only the ones not there yet)
+            // 4. Imaging services the doctor orders (any environment; only the ones not there yet)
             await ImagingServiceSeeder.SeedAsync(serviceProvider);
 
             // 5. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)

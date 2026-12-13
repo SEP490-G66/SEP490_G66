@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace OZE.Common.Models
 {
@@ -13,5 +14,7 @@ namespace OZE.Common.Models
         public DateOnly? FollowUpDate { get; set; }
         public string? FollowUpNotes { get; set; }
         public string? NextAppointmentText { get; set; }
+        // Notes added to the visit after it was locked, oldest first
+        public List<AddendumResponse> Addenda { get; set; } = new();
     }
 }

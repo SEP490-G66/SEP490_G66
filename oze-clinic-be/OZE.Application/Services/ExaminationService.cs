@@ -338,6 +338,13 @@ namespace OZE.Application.Services
             var (doctor, examination) = await LoadAsync(userId, examinationId, cancellationToken);
             EnsureOpen(examination);
             var (code, name, description) = await ValidateDiagnosisAsync(request, null, cancellationToken);
+            var teeth = JoinTeeth(request.Teeth);
+
+            // The same add sent twice (an autosave and a retry, a double click) keeps one row: the visit already has it
+            if (examination.Diagnoses.Any(x => IsSameDiagnosis(x, code, name, description, teeth)))
+            {
+                return ToDiagnosisResponses(examination.Diagnoses);
+            }
 
             var diagnosis = new ClinicalDiagnosis
             {
@@ -345,7 +352,7 @@ namespace OZE.Application.Services
                 DiagnosisCode = code,
                 DiagnosisName = name,
                 Description = description,
-                Teeth = JoinTeeth(request.Teeth),
+                Teeth = teeth,
                 DiagnosedByDoctorId = doctor.Id,
                 CreatedAt = ClinicClock.UtcNow
             };
@@ -904,6 +911,19 @@ namespace OZE.Application.Services
             return (code, name, description);
         }
 
+        private static bool IsSameDiagnosis(ClinicalDiagnosis existing, string? code, string name, string? description, string? teeth) =>
+            string.Equals(existing.DiagnosisCode, code, StringComparison.OrdinalIgnoreCase)
+            && (code != null || string.Equals(existing.DiagnosisName, name, StringComparison.Ordinal))
+            && string.Equals(existing.Description, description, StringComparison.Ordinal)
+            && string.Equals(existing.Teeth, teeth, StringComparison.Ordinal);
+
+        private static bool IsSameToothFinding(ExaminationToothFinding existing, ExaminationToothFinding added) =>
+            existing.ToothNumber == added.ToothNumber
+            && string.Equals(existing.Condition, added.Condition, StringComparison.Ordinal)
+            && string.Equals(existing.Surfaces, added.Surfaces, StringComparison.Ordinal)
+            && string.Equals(existing.Notes, added.Notes, StringComparison.Ordinal)
+            && existing.IsReplaced == added.IsReplaced;
+
         // An examination with diagnoses always has exactly one primary: if none is left, the earliest one takes over
         private static void EnsureOnePrimary(IEnumerable<ClinicalDiagnosis> diagnoses)
         {
@@ -977,6 +997,13 @@ namespace OZE.Application.Services
                 CreatedAt = ClinicClock.UtcNow
             };
             ApplyToothFinding(finding, request);
+
+            // The same add sent twice (an autosave and a retry, a double click) keeps one row: the visit already has it
+            if (examination.ToothFindings.Any(x => IsSameToothFinding(x, finding)))
+            {
+                return ToToothFindingResponses(examination.ToothFindings);
+            }
+
             examination.ToothFindings.Add(finding);
 
             await _examinationRepository.SaveChangesAsync(cancellationToken);

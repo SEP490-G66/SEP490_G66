@@ -47,6 +47,7 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.Doctor)
                 .Include(x => x.FollowUpAppointment).ThenInclude(x => x!.Doctor)
                 .Include(x => x.Diagnoses)
+                .Include(x => x.Addenda).ThenInclude(a => a.CreatedByDoctor)
                 .Where(x => x.PatientId == patientId)
                 .OrderByDescending(x => x.Appointment.AppointmentDate)
                 .ThenByDescending(x => x.CreatedAt)
@@ -64,10 +65,28 @@ namespace OZE.Persistence.Repositories
                 .Include(x => x.FollowUpAppointment).ThenInclude(x => x!.Doctor)
                 .Include(x => x.Diagnoses)
                 .Include(x => x.Prescriptions).ThenInclude(p => p.Items)
-                .Include(x => x.TreatmentPlans)
-                .Include(x => x.ImagingRequests).ThenInclude(r => r.Results)
+                .Include(x => x.Appointment).ThenInclude(a => a.ServiceItems).ThenInclude(i => i.Service)
+                .Include(x => x.Appointment).ThenInclude(a => a.ServiceItems).ThenInclude(i => i.Variant)
+                .Include(x => x.TreatmentPlans).ThenInclude(t => t.Stages)
+                .Include(x => x.ImagingRequests).ThenInclude(r => r.Results).ThenInclude(i => i.ReviewedByDoctor)
+                .Include(x => x.Addenda).ThenInclude(a => a.CreatedByDoctor)
                 // The record of a deleted patient is not shown here either, as on the patient's own record
                 .FirstOrDefaultAsync(x => x.Id == examinationId && x.Patient.DeletedAt == null);
+        }
+
+        public async Task<List<TreatmentPlanStage>> GetSessionsOfVisitAsync(long appointmentId)
+        {
+            return await _context.TreatmentPlanStages
+                .AsNoTracking()
+                .AsSplitQuery()
+                .Include(s => s.TreatmentPlan)
+                .Include(s => s.Procedures)
+                // Done or being done: a session only picked for the visit ("Thực hiện buổi này hôm nay") has nothing to show yet
+                .Where(s => s.AppointmentId == appointmentId
+                    && (s.StageStatus == TreatmentPlanConstants.StageStatus.Completed || s.StageStatus == TreatmentPlanConstants.StageStatus.InProgress))
+                .OrderBy(s => s.TreatmentPlanId)
+                .ThenBy(s => s.StageNumber)
+                .ToListAsync();
         }
 
         // Same rule as HasDoctorAccessAsync, so every patient listed opens; never examined patients come last

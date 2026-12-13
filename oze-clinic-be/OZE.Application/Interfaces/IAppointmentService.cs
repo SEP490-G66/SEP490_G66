@@ -67,8 +67,6 @@ namespace OZE.Application.Interfaces
         // Changes the waiting-list priority of a patient who is checked in and still waiting
         Task<AppointmentResponse> SetPriorityAsync(long id, SetPriorityRequest request, CancellationToken cancellationToken = default);
         // The signed-in doctor opens the visit for one of their checked-in appointments
-        // The treatment session of a checked-in visit was paid: the patient enters the doctor's queue (no priority)
-        Task EnterQueueAfterPaymentAsync(long appointmentId, CancellationToken cancellationToken = default, bool keepPriority = false);
         // The visits to close now: days before today, and today once Clinic.EndOfDayTime has passed
         Task<List<long>> GetVisitsToCloseAsync(CancellationToken cancellationToken = default);
         // Closes one open visit at the end of its day. False when there was nothing to close.

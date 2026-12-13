@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import { money } from "@/components/reception/receptionUtils";
 import { getReceiptStatus, getTransferAccount } from "@/services/cashierService";
 import { RECEIPT_STATUS } from "@/utils/cashier";
@@ -41,6 +42,8 @@ const TransferQrPanel = ({ patientId, receipt, amount, onSettled }) => {
             const result = await getReceiptStatus({ patientId, receiptId: receipt.id });
             if (!active || !result.success || !result.data || result.data === RECEIPT_STATUS.PENDING) return;
             setStatus(result.data);
+            // The QR box closes when the receipt is confirmed: the receptionist is told the money came in
+            if (result.data === RECEIPT_STATUS.CONFIRMED) toast.success(TEXT.QR_RECEIVED_TOAST);
             settledRef.current?.(result.data);
         }, POLL_MS);
         return () => {
@@ -77,8 +80,9 @@ const TransferQrPanel = ({ patientId, receipt, amount, onSettled }) => {
                     <dd className="num m-0 font-semibold text-ink">{content}</dd>
                 </dl>
             </div>
-            <p role="status" className={`mt-3 text-body-sm ${waiting ? "text-muted" : status === RECEIPT_STATUS.CONFIRMED ? "font-semibold text-success" : "font-semibold text-danger"}`}>
-                {waiting ? TEXT.QR_WAITING : status === RECEIPT_STATUS.CONFIRMED ? TEXT.QR_PAID : TEXT.QR_FAILED}
+            {/* While waiting nothing is said: the badge reads Chờ xác nhận; only the outcome is announced */}
+            <p role="status" className={`text-body-sm font-semibold ${waiting ? "sr-only" : status === RECEIPT_STATUS.CONFIRMED ? "mt-3 text-success" : "mt-3 text-danger"}`}>
+                {waiting ? "" : status === RECEIPT_STATUS.CONFIRMED ? TEXT.QR_PAID : TEXT.QR_FAILED}
             </p>
         </section>
     );

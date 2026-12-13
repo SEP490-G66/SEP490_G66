@@ -2,6 +2,7 @@ import api from "./api";
 import { historyFromProfiles } from "./examinationService";
 import { call } from "./receptionService";
 import { getClinicToday } from "../utils/format";
+import { toAddendum } from "../utils/medicalRecord";
 import { ageOf } from "../utils/patientRecord";
 
 // Doctor's "Hồ sơ bệnh án". Every call returns the ApiResponse shape ({ success, message, data, errors }).
@@ -108,6 +109,7 @@ export const getDoctorPatientRecord = async (patientId) => {
         doctor: visit.doctorName ?? "",
         summary: [visit.chiefComplaint, visit.primaryDiagnosis].filter(Boolean).join(" · "),
         locked: visit.examinationStatus === "Locked",
+        addenda: (visit.addenda ?? []).map(toAddendum),
     }));
 
     return success({
@@ -130,8 +132,9 @@ export const getDoctorPatientRecord = async (patientId) => {
     });
 };
 
-// "Bổ sung" on a locked visit of the doctor: a note added to the record, the visit itself is not changed
+// "Bổ sung" on a locked visit of the doctor: a note added to the record, the visit itself is not changed.
+// data: every addendum of the visit as now saved ([{ id, type, content, author, at }]), to show it at once.
 export const addVisitAddendum = async (examinationId, content) => {
     const response = await call(() => api.post(`/api/examinations/${examinationId}/addenda`, { addendumType: "Addition", content: content.trim() }));
-    return response.success ? success(response.data, "Đã lưu nội dung bổ sung.") : response;
+    return response.success ? success((response.data ?? []).map(toAddendum), "Đã lưu nội dung bổ sung.") : response;
 };

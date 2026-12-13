@@ -42,7 +42,6 @@ const MESSAGES = [
     [/keep the session, cancel the session or stop the plan/i, "Chọn phương án xử lý."],
     [/result of your review/i, "Nhập kết quả đánh giá và tư vấn."],
     [/last session left/i, "Đây là buổi cuối cùng còn lại: chọn kế hoạch hoàn thành hay ngừng điều trị."],
-    [/has a deposit/i, "Buổi này có tiền đặt cọc. Xử lý hoàn tiền trước khi huỷ buổi."],
     [/Only a session not started yet/i, "Chỉ huỷ được buổi chưa bắt đầu."],
     [/already completed or cancelled/i, "Kế hoạch đã hoàn thành hoặc đã huỷ."],
     [/still in progress/i, "Có buổi đang làm dở, hoàn thành buổi đó trước khi ngừng kế hoạch."],
@@ -102,7 +101,7 @@ export const resolveChangeRequest = async (id, { outcome, note = "" }) => {
     return response.success ? { ...response, message: "Đã ghi nhận, bệnh nhân sẽ nhận được thông báo." } : response;
 };
 
-// Money of the plan the session belongs to: { paidAmount, outstandingAmount, sessionDeposit }
+// Money of the plan the session belongs to: { paidAmount, outstandingAmount }
 export const getChangeRequestFinance = async (id) => translate(await call(() => api.get(`/api/appointment-change-requests/${id}/finance`)));
 
 // ---- Doctor ----

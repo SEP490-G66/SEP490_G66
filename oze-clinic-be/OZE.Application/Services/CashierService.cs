@@ -20,21 +20,13 @@ namespace OZE.Application.Services
         private readonly ICashSessionRepository _cashSessionRepository;
         private readonly IAuditLogService _auditLogService;
         private readonly INotificationService? _notifications;
-        private readonly IQueueService? _queueService;
-        private readonly IAppointmentService? _appointmentService;
 
-        // queueService / appointmentService put a patient in a queue once the money is confirmed (imaging queue for a paid
-        // X-ray order, doctor's queue for a paid treatment session). Optional so unit tests can skip them.
         public CashierService(
             ICashierRepository cashierRepository,
             ICashSessionRepository cashSessionRepository,
             IAuditLogService auditLogService,
-            INotificationService? notifications = null,
-            IQueueService? queueService = null,
-            IAppointmentService? appointmentService = null)
+            INotificationService? notifications = null)
         {
-            _queueService = queueService;
-            _appointmentService = appointmentService;
             _cashierRepository = cashierRepository;
             _cashSessionRepository = cashSessionRepository;
             _auditLogService = auditLogService;
@@ -57,23 +49,20 @@ namespace OZE.Application.Services
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
             var today = DateOnly.FromDateTime(ClinicClock.Today);
 
-            var waitingStageIds = ((await _cashierRepository.GetAllSessionsWaitingAtDeskAsync(today, cancellationToken))
-                ?? new List<CashierWaitingSession>()).Select(w => w.StageId).ToHashSet();
-
-            // Cần thu ngay rows come first whatever the day picked; a typed search looks at every day; otherwise only
-            // patients with a session or visit on that day
+            // Patients with a session or visit on the day picked (the FE always sends one, today by default), a typed
+            // search within that day; earlier money is looked up in Hóa đơn and what was not paid goes to Công nợ.
+            // Cần thu ngay rows come first
             var rows = accounts
                 .Select(a =>
                 {
                     var view = CashierCalculator.ComputePatient(a, today);
-                    return (Account: a, View: view, Urgent: CashierCalculator.Urgent(view, waitingStageIds, today));
+                    return (Account: a, View: view, Urgent: CashierCalculator.Urgent(view, today));
                 })
-                .Where(x => x.Urgent != null || search != null || !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
+                .Where(x => !query.Date.HasValue || x.View.Dates.Contains(query.Date.Value))
                 .Where(x => status == null || x.View.Statuses.Contains(status))
                 .Select(x =>
                 {
                     var summary = CashierCalculator.ToSummary(x.Account.Patient, x.View);
-                    summary.SetupPlanId = x.Account.Plans.Where(p => p.Option == null).OrderBy(p => p.Id).Select(p => (long?)p.Id).FirstOrDefault();
                     if (x.Urgent != null)
                     {
                         summary.Urgent = true;
@@ -83,7 +72,7 @@ namespace OZE.Application.Services
                     }
                     return summary;
                 })
-                .OrderBy(r => r.Urgent ? UrgentRank(r.UrgentReasons) : 9)
+                .OrderBy(r => r.Urgent ? 0 : 1)
                 .ToList();
 
             var items = rows
@@ -134,10 +123,6 @@ namespace OZE.Application.Services
             };
         }
 
-        // Patients held up at the desk (a deposit or a session to start) before those who just finished; the rest keep their order
-        private static int UrgentRank(List<string> reasons) =>
-            reasons.Contains(CashierConstants.UrgentReason.Deposit) || reasons.Contains(CashierConstants.UrgentReason.Session) ? 0 : 1;
-
         private static bool InAge(int days, string age) => age switch
         {
             CashierConstants.DebtAge.Under7 => days < 7,
@@ -162,11 +147,6 @@ namespace OZE.Application.Services
                 .ToList();
         }
 
-        public async Task<CashierConfigResponse> GetConfigAsync(CancellationToken cancellationToken = default)
-        {
-            return new CashierConfigResponse { DepositRate = await GetDepositRatePercentAsync(cancellationToken) / 100m };
-        }
-
         // ---------- Writes ----------
 
         public async Task<CashierReceiptData> CreateReceiptAsync(
@@ -174,18 +154,16 @@ namespace OZE.Application.Services
             string userId,
             CancellationToken cancellationToken = default)
         {
-            var receipt = await SaveReceiptAsync(request, userId, cancellationToken);
-            // Cash is confirmed at once: what it paid for goes ahead now
-            if (receipt.Status == CashierConstants.ReceiptStatus.Confirmed)
-            {
-                await ReleasePaidAsync(request.PatientId, cancellationToken);
-            }
+            var paidInFull = new List<PaidInvoice>();
+            var receipt = await SaveReceiptAsync(request, userId, paidInFull, cancellationToken);
+            await NotifyPaidInFullAsync(paidInFull, cancellationToken);
             return receipt;
         }
 
         private Task<CashierReceiptData> SaveReceiptAsync(
             CreateReceiptRequest request,
             string userId,
+            List<PaidInvoice> paidInFull,
             CancellationToken cancellationToken)
         {
             return _cashierRepository.ExecuteInTransactionAsync(async () =>
@@ -223,7 +201,6 @@ namespace OZE.Application.Services
                         Amount = line.Amount,
                         PaymentMethod = method,
                         PaymentStatus = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending,
-                        Purpose = kind == CashierConstants.LineKind.Deposit ? PaymentConstants.PurposeDeposit : PaymentConstants.PurposeRegular,
                         TreatmentPlanStageId = kind == CashierConstants.LineKind.Period ? line.PeriodId : null,
                         ReceiptCode = code,
                         // The transaction reference is unique, so it goes on the first line of the receipt only
@@ -245,6 +222,9 @@ namespace OZE.Application.Services
                 }
 
                 await _cashierRepository.SaveChangesAsync(cancellationToken);
+                // Replaced, not added to: the execution strategy may run this block again
+                paidInFull.Clear();
+                paidInFull.AddRange(PaidInFull(invoices.Values.SelectMany(i => i.Payments).Where(p => p.ReceiptCode == code)));
                 await SafeAuditAsync(AuditConstants.ReceiptRecorded, AuditConstants.ReceiptEntity, code,
                     new { patientId = patient!.Id, method, total = lines.Sum(l => l.Amount), lines = lines.Count, userId });
 
@@ -259,8 +239,9 @@ namespace OZE.Application.Services
             var reference = transactionReference?.Trim() ?? string.Empty;
             ConditionGuard.Ensure(reference.Length > 0, ErrorConstants.CashierMessage.ReferenceRequired);
             ConditionGuard.ThrowIf(await _cashierRepository.TransactionReferenceExistsAsync(reference, cancellationToken), ErrorConstants.CashierMessage.ReferenceUsed);
-            var receipt = await DecideReceiptAsync(patientId, receiptId, userId, confirm: true, reference, cancellationToken);
-            await ReleasePaidAsync(patientId, cancellationToken);
+            var paidInFull = new List<PaidInvoice>();
+            var receipt = await DecideReceiptAsync(patientId, receiptId, userId, confirm: true, reference, cancellationToken, paidInFull);
+            await NotifyPaidInFullAsync(paidInFull, cancellationToken);
             return receipt;
         }
 
@@ -274,7 +255,8 @@ namespace OZE.Application.Services
 
         // A pending transfer / QR receipt: the money arrived (CONFIRMED, counted in the confirmer's cash session) or not (FAILED).
         // note = the bank transaction code when confirmed, the reason when rejected.
-        private Task<CashierReceiptData> DecideReceiptAsync(int patientId, string receiptId, string userId, bool confirm, string note, CancellationToken cancellationToken)
+        private Task<CashierReceiptData> DecideReceiptAsync(int patientId, string receiptId, string userId, bool confirm, string note, CancellationToken cancellationToken,
+            List<PaidInvoice>? paidInFull = null)
         {
             return _cashierRepository.ExecuteInTransactionAsync(async () =>
             {
@@ -320,6 +302,11 @@ namespace OZE.Application.Services
                 }
 
                 await _cashierRepository.SaveChangesAsync(cancellationToken);
+                if (confirm)
+                {
+                    paidInFull?.Clear();
+                    paidInFull?.AddRange(PaidInFull(payments));
+                }
                 await SafeAuditAsync(confirm ? AuditConstants.ReceiptConfirmed : AuditConstants.ReceiptRejected, AuditConstants.ReceiptEntity, id,
                     new { patientId, total = payments.Sum(p => p.Amount), userId });
 
@@ -329,22 +316,25 @@ namespace OZE.Application.Services
 
         // ---------- Quản lý phiếu thu ----------
 
-        // Receipts made on one clinic day (default today), or the newest ones of every day (Tất cả các ngày), newest first,
-        // with what each line pays and whether the shift that took the money is still open. The search finds a patient
-        // (name, code, phone) or a receipt code.
+        // One page of the receipts made on one clinic day (default today) or on every day (Tất cả các ngày): transfers
+        // waiting to be confirmed first, then the newest, with what each line pays and whether the shift that took the money
+        // is still open. The search finds a patient (name, code, phone) or a receipt code.
         public async Task<CashierReceiptListResponse> GetReceiptsAsync(CashierReceiptQuery query, CancellationToken cancellationToken = default)
         {
             var status = Clean(query.Status)?.ToUpperInvariant();
             ConditionGuard.ThrowIf(status != null && status != CashierConstants.ReceiptStatus.Reported && !CashierConstants.ReceiptStatus.All.Contains(status),
                 ErrorConstants.CashierMessage.StatusInvalid);
             var search = Clean(query.Search);
+            var size = Math.Clamp(query.PageSize ?? CashierConstants.ReceiptPage.Default, 1, CashierConstants.ReceiptPage.Max);
+            var skip = (Math.Max(1, query.Page ?? 1) - 1) * size;
 
             return query.AllDays
-                ? await GetRecentReceiptsAsync(status, search, Math.Clamp(query.Take ?? CashierConstants.ReceiptPage.Default, 1, CashierConstants.ReceiptPage.Max), cancellationToken)
-                : await GetDayReceiptsAsync(query.Date ?? ClinicClock.TodayDate, status, search, cancellationToken);
+                ? await GetRecentReceiptsAsync(status, search, skip, size, cancellationToken)
+                : await GetDayReceiptsAsync(query.Date ?? ClinicClock.TodayDate, status, search, skip, size, cancellationToken);
         }
 
-        private async Task<CashierReceiptListResponse> GetDayReceiptsAsync(DateOnly day, string? status, string? search, CancellationToken cancellationToken)
+        private async Task<CashierReceiptListResponse> GetDayReceiptsAsync(DateOnly day, string? status, string? search, int skip, int take,
+            CancellationToken cancellationToken)
         {
             var from = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(TimeOnly.MinValue), ClinicClock.TimeZone), TimeSpan.Zero);
             var to = from.AddDays(1);
@@ -358,13 +348,17 @@ namespace OZE.Application.Services
             var receipts = await ToListItemsAsync(patients, r => r.CreatedAt >= from && r.CreatedAt < to, cancellationToken);
             var confirmed = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Confirmed).ToList();
             var voided = receipts.Where(r => r.Status == CashierConstants.ReceiptStatus.Voided).ToList();
+            var matching = receipts
+                .Where(r => HasStatus(r, status))
+                .Where(r => search == null || found.Contains(r.PatientId) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(r => r.Status == CashierConstants.ReceiptStatus.Pending)
+                .ThenByDescending(r => r.CreatedAt)
+                .ToList();
 
             return new CashierReceiptListResponse
             {
-                Items = receipts
-                    .Where(r => HasStatus(r, status))
-                    .Where(r => search == null || found.Contains(r.PatientId) || r.Id.Contains(search, StringComparison.OrdinalIgnoreCase))
-                    .ToList(),
+                Items = matching.Skip(skip).Take(take).ToList(),
+                TotalCount = matching.Count,
                 Day = new CashierReceiptDaySummary
                 {
                     ConfirmedTotal = confirmed.Sum(r => r.Total),
@@ -375,9 +369,9 @@ namespace OZE.Application.Services
             };
         }
 
-        // Tất cả các ngày: the database picks the newest receipts that match (one more than asked, to know if more are left),
-        // then only those patients' accounts are worked out
-        private async Task<CashierReceiptListResponse> GetRecentReceiptsAsync(string? status, string? search, int take, CancellationToken cancellationToken)
+        // Tất cả các ngày: the database picks one page of the receipts that match and counts them all, then only those
+        // patients' accounts are worked out
+        private async Task<CashierReceiptListResponse> GetRecentReceiptsAsync(string? status, string? search, int skip, int take, CancellationToken cancellationToken)
         {
             List<int>? searchedPatients = null;
             if (search != null)
@@ -397,16 +391,20 @@ namespace OZE.Application.Services
                 _ => new[] { PaymentConstants.Failed }
             };
 
-            var keys = await _cashierRepository.GetRecentReceiptKeysAsync(searchedPatients, search, paymentStatuses,
-                status == CashierConstants.ReceiptStatus.Reported, take + 1, cancellationToken);
-            var shown = keys.Take(take).Select(k => (k.PatientId, k.ReceiptId)).ToHashSet();
-            var patients = await GetPatientsByIdAsync(shown.Select(k => k.PatientId).Distinct(), cancellationToken);
+            var found = await _cashierRepository.GetRecentReceiptKeysAsync(searchedPatients, search, paymentStatuses,
+                status == CashierConstants.ReceiptStatus.Reported, skip, take, cancellationToken);
+            // Keep the order the database chose
+            var order = found.Keys.Select((k, i) => (Key: (k.PatientId, k.ReceiptId), i)).ToDictionary(x => x.Key, x => x.i);
+            var patients = await GetPatientsByIdAsync(found.Keys.Select(k => k.PatientId).Distinct(), cancellationToken);
             var receipts = await ToListItemsAsync(patients, _ => true, cancellationToken);
 
             return new CashierReceiptListResponse
             {
-                Items = receipts.Where(r => shown.Contains((r.PatientId, r.Id)) && HasStatus(r, status)).ToList(),
-                HasMore = keys.Count > take
+                Items = receipts
+                    .Where(r => order.ContainsKey((r.PatientId, r.Id)) && HasStatus(r, status))
+                    .OrderBy(r => order[(r.PatientId, r.Id)])
+                    .ToList(),
+                TotalCount = found.Total
             };
         }
 
@@ -575,8 +573,7 @@ namespace OZE.Application.Services
                 var plan = account.Plans.FirstOrDefault(p => p.Id == line.PlanId);
                 return line.Kind switch
                 {
-                    CashierConstants.LineKind.Deposit => $"Tiền cọc · {plan?.Name}",
-                    CashierConstants.LineKind.Full => $"Thu toàn bộ · {plan?.Name}",
+                    CashierConstants.LineKind.Plan => $"Thu theo kế hoạch · {plan?.Name}",
                     CashierConstants.LineKind.Period => plan?.Periods.FirstOrDefault(x => x.Id == line.PeriodId) is { } period
                         ? $"Đợt {period.Seq} · {period.Name ?? plan.Name}"
                         : $"Đợt · {plan?.Name}",
@@ -617,15 +614,13 @@ namespace OZE.Application.Services
         // receptionist who made it had confirmed it (so it counts in their cash session); otherwise it stays waiting.
         public async Task<TransferMatchResult?> ApplyBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default)
         {
-            var result = await MatchBankTransactionAsync(transaction, cancellationToken);
-            if (result?.Status == SePayConstants.Status.Matched && result.PatientId.HasValue)
-            {
-                await ReleasePaidAsync(result.PatientId.Value, cancellationToken);
-            }
+            var paidInFull = new List<PaidInvoice>();
+            var result = await MatchBankTransactionAsync(transaction, paidInFull, cancellationToken);
+            await NotifyPaidInFullAsync(paidInFull, cancellationToken);
             return result;
         }
 
-        private Task<TransferMatchResult?> MatchBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken)
+        private Task<TransferMatchResult?> MatchBankTransactionAsync(BankTransaction transaction, List<PaidInvoice> paidInFull, CancellationToken cancellationToken)
         {
             return _cashierRepository.ExecuteInTransactionAsync<TransferMatchResult?>(async () =>
             {
@@ -634,7 +629,7 @@ namespace OZE.Application.Services
                     return null;
                 }
 
-                var result = await MatchTransferAsync(transaction, cancellationToken);
+                var result = await MatchTransferAsync(transaction, paidInFull, cancellationToken);
                 transaction.Status = result.Status;
                 transaction.ReceiptCode = result.ReceiptCode;
                 await _cashierRepository.AddBankTransactionAsync(transaction, cancellationToken);
@@ -650,7 +645,7 @@ namespace OZE.Application.Services
             }, cancellationToken);
         }
 
-        private async Task<TransferMatchResult> MatchTransferAsync(BankTransaction transaction, CancellationToken cancellationToken)
+        private async Task<TransferMatchResult> MatchTransferAsync(BankTransaction transaction, List<PaidInvoice> paidInFull, CancellationToken cancellationToken)
         {
             if (transaction.TransferType != SePayConstants.TransferIn)
             {
@@ -705,6 +700,9 @@ namespace OZE.Application.Services
                 invoice.UpdatedAt = now;
             }
 
+            // Read now, sent once the transaction is saved (replaced: the execution strategy may run this again)
+            paidInFull.Clear();
+            paidInFull.AddRange(PaidInFull(payments));
             result.Status = SePayConstants.Status.Matched;
             return result;
         }
@@ -982,59 +980,39 @@ namespace OZE.Application.Services
             await _cashierRepository.SaveChangesAsync(cancellationToken);
         }
 
-        public Task NotifyPatientAtDeskAsync(int patientId, CancellationToken cancellationToken = default) =>
-            DeskPaymentNotice.SendAsync(_cashierRepository, _notifications, patientId, cancellationToken);
+        // An invoice the confirmed money of one receipt settled in full, with what the receipt paid on it
+        private sealed record PaidInvoice(int PatientId, long InvoiceId, string InvoiceNumber, decimal Amount);
 
-        public async Task<bool> CanDoSessionAsync(int patientId, long planId, long stageId, CancellationToken cancellationToken = default)
+        private static List<PaidInvoice> PaidInFull(IEnumerable<Payment> payments) =>
+            payments
+                .Where(p => p.PaymentStatus == PaymentConstants.Confirmed)
+                .GroupBy(p => p.Invoice)
+                .Where(g => g.Key.PaymentStatus == InvoiceConstants.Paid)
+                .Select(g => new PaidInvoice(g.Key.PatientId, g.Key.Id, g.Key.InvoiceNumber, g.Sum(p => p.Amount)))
+                .ToList();
+
+        // "Đã nhận thanh toán": the patient sees the invoice is paid (cash, a transfer confirmed by hand or by SePay).
+        // Sent after the money is saved; a lost notification never undoes the payment.
+        private async Task NotifyPaidInFullAsync(List<PaidInvoice> invoices, CancellationToken cancellationToken)
         {
-            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
-            if (patient == null)
-            {
-                return false;
-            }
-
-            var account = await LoadAccountAsync(patient, cancellationToken);
-            return CashierCalculator.CanDoSession(account, planId, stageId);
-        }
-
-        // After money of the patient is confirmed: visits waiting at the desk for a session that may now be done go to the
-        // doctor's queue. The money is already saved; a failure here leaves the visit waiting, and the next confirmation
-        // tries again.
-        private async Task ReleasePaidAsync(int patientId, CancellationToken cancellationToken)
-        {
-            try
-            {
-                await ReleasePaidSessionsAsync(patientId, cancellationToken);
-            }
-            catch (Exception) when (!cancellationToken.IsCancellationRequested)
-            {
-                // Money stays recorded; the order or visit waits for the next confirmation
-            }
-        }
-
-        private async Task ReleasePaidSessionsAsync(int patientId, CancellationToken cancellationToken)
-        {
-            if (_appointmentService == null)
+            if (_notifications == null)
             {
                 return;
             }
 
-            var waiting = await _cashierRepository.GetSessionsWaitingAtDeskAsync(patientId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken);
-            if (waiting.Count == 0)
+            foreach (var invoice in invoices)
             {
-                return;
-            }
-
-            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
-            if (patient == null)
-            {
-                return;
-            }
-
-            var account = await LoadAccountAsync(patient, cancellationToken);
-            foreach (var visit in waiting.Where(w => CashierCalculator.CanDoSession(account, w.PlanId, w.StageId)))
-            {
-                await _appointmentService.EnterQueueAfterPaymentAsync(visit.AppointmentId, cancellationToken);
+                try
+                {
+                    await _notifications.NotifyPatientAsync(invoice.PatientId,
+                        new NotificationContent(NotificationConstants.Text.PaymentConfirmedTitle,
+                            string.Format(NotificationConstants.Text.InvoicePaidMessage, NotificationFormat.Money(invoice.Amount), invoice.InvoiceNumber),
+                            NotificationConstants.Reference.Invoice, invoice.InvoiceId.ToString()), cancellationToken);
+                }
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // The money is already recorded
+                }
             }
         }
 
@@ -1069,7 +1047,7 @@ namespace OZE.Application.Services
 
             foreach (var (stage, index) in stages.Select((s, i) => (s, i + carried.Count)))
             {
-                var amount = MoneyHelper.Round(stage.EstimatedCost + CashierCalculator.ExtraOf(stage));
+                var amount = MoneyHelper.Round(CashierCalculator.AmountOf(stage));
                 var item = invoice.Items.FirstOrDefault(i => i.TreatmentPlanStageId == stage.Id);
                 if (item == null)
                 {
@@ -1114,14 +1092,6 @@ namespace OZE.Application.Services
                 ? null
                 : await _cashSessionRepository.GetOpenByUserAsync(userId, cancellationToken);
             ConditionGuard.Ensure(session != null, ErrorConstants.CashSessionMessage.NoOpenSession);
-        }
-
-        private async Task<decimal> GetDepositRatePercentAsync(CancellationToken cancellationToken)
-        {
-            var value = await _cashierRepository.GetConfigValueAsync(ConfigKeyConstants.PaymentDepositRate, cancellationToken);
-            return decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var rate) && rate >= 0 && rate <= 100
-                ? rate
-                : CashierConstants.DefaultDepositRatePercent;
         }
 
         private async Task<string> NewReceiptCodeAsync(CancellationToken cancellationToken)

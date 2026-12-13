@@ -476,7 +476,6 @@ namespace OZE.Persistence.Seed
                         Amount = pay.Amount,
                         PaymentMethod = pay.Method,
                         PaymentStatus = pay.Status,
-                        Purpose = PaymentConstants.PurposeRegular,
                         ReceiptCode = $"{CashierConstants.ReceiptCodePrefix}-{_today.AddDays(pay.Day):yyMMdd}-{_patient.Id % 1000:D3}{number}",
                         TransactionReference = pay.Method == PaymentConstants.Cash ? null : $"DEMO-{_patient.Id}-{number}",
                         CreatedByUserId = _cashier?.UserId,

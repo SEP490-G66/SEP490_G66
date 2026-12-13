@@ -49,6 +49,10 @@ const MESSAGES = [
     [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
     [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
     [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
+    // "Gọi vào chụp" / "Vắng mặt"
+    [/Only a number that is waiting can be called/i, "Bệnh nhân đã được gọi hoặc đã vào phòng chụp. Tải lại hàng chờ."],
+    [/Only a number that has been called can be skipped/i, "Chỉ báo vắng mặt được bệnh nhân đã gọi."],
+    [/not waiting in the imaging queue/i, "Bệnh nhân không còn trong hàng chờ chụp. Tải lại hàng chờ."],
 ];
 
 const translate = (response) => {
@@ -72,6 +76,12 @@ export const completeImagingRequest = async (id) => {
     if (!response.success && /imaging request is Completed/i.test(response.message ?? "")) return success(null);
     return translate(response);
 };
+
+// "Gọi vào chụp": the patient of this order (all their orders) is told to come to the imaging room. data: their queue rows.
+export const callImagingPatient = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/call`)));
+
+// "Vắng mặt": the called patient is not there and waits again behind the others; they are told. data: their queue rows.
+export const markImagingAbsent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/absent`)));
 
 // ---- Receive and DICOM upload (the capture software exports .dcm files; OZE routes each one by its Accession No.) ----
 

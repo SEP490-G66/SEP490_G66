@@ -54,8 +54,6 @@ namespace OZE.Common.Models
     {
         public decimal PaidAmount { get; set; }
         public decimal OutstandingAmount { get; set; }
-        /// <summary>Tiền đặt cọc đã thu riêng cho buổi đang huỷ.</summary>
-        public decimal SessionDeposit { get; set; }
     }
 
     /// <summary>Một buổi của kế hoạch, để bác sĩ thấy kế hoạch sau khi quyết định.</summary>

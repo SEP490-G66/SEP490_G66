@@ -10,13 +10,12 @@ const Badge = ({ value }) => (value ? <span className={cx("badge", value.badge)}
 const AmountCell = ({ session }) => (
     <div className="flex flex-col items-end">
         <span className="num font-semibold text-ink">{formatCurrency(session.amountDue)}</span>
-        {session.depositApplied > 0 && <span className="num text-caption text-muted">Đã trừ tiền cọc {formatCurrency(session.depositApplied)}</span>}
         {session.paidAmount > 0 && <span className="num text-caption text-muted">Đã trả {formatCurrency(session.paidAmount)}</span>}
     </div>
 );
 
 // "Theo dõi tiến độ điều trị" table of a plan (Figma: Chi tiết kế hoạch).
-// sessions: [{ id, order, content, date, doctorName, status: {label,badge}, amountDue, depositApplied, paidAmount, payment: {label,badge} }]
+// sessions: [{ id, order, content, date, doctorName, status: {label,badge}, amountDue, paidAmount, payment: {label,badge} }]
 // renderAction(session) optionally fills the "Thao tác" column.
 const PlanSessionTable = ({ sessions = [], renderAction }) => {
     const columns = [

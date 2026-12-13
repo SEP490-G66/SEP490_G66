@@ -5,17 +5,16 @@ import { CASHIER_PATIENT_OPTION_LIMIT, CASHIER_TEXT as TEXT } from "@/utils/mess
 
 const trimKeyword = (text) => text.trim();
 
-// Bệnh nhân + Kế hoạch điều trị selects of Đặt cọc / Theo đợt. options: which payment options count (null = any chosen).
+// Bệnh nhân + Kế hoạch điều trị selects of Theo đợt.
 // The chosen ids live in the URL (the page passes them in); a single matching plan is picked by itself.
-const PlanPicker = ({ idPrefix, patientId, planId, options, emptyText, onChange, reloadKey, disabled }) => {
+const PlanPicker = ({ idPrefix, patientId, planId, emptyText, onChange, reloadKey, disabled }) => {
     const [picked, setPicked] = useState(null);
     const [plans, setPlans] = useState({ forPatient: null, patient: null, items: [], failed: false });
 
-    const optionsKey = options?.join(",") ?? "";
     useEffect(() => {
         if (!patientId) return undefined;
         let active = true;
-        getPlanOptions({ patientId, options: optionsKey ? optionsKey.split(",") : null }).then((result) => {
+        getPlanOptions({ patientId }).then((result) => {
             if (!active) return;
             const items = result.success ? result.data.plans : [];
             setPlans({ forPatient: patientId, patient: result.success ? result.data.patient : null, items, failed: !result.success });
@@ -26,7 +25,7 @@ const PlanPicker = ({ idPrefix, patientId, planId, options, emptyText, onChange,
         };
         // onChange is a new function on every render of the page; the plan list only depends on the patient
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [patientId, optionsKey, reloadKey]);
+    }, [patientId, reloadKey]);
 
     const loadedPlans = plans.forPatient === patientId ? plans.items : null;
     const plansFailed = plans.forPatient === patientId && plans.failed;

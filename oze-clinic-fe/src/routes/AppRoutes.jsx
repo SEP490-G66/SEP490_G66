@@ -204,7 +204,6 @@ const ROLE_PAGES = {
             <Route path="*" element={NOT_FOUND} />
         </Routes>
     ),
-    [ROUTES.RECEPTION_DEPOSITS]: <Navigate to={ROUTES.RECEPTION_PAYMENTS} replace />,
     [ROUTES.RECEPTION_PERIODS]: <Navigate to={ROUTES.RECEPTION_PAYMENTS} replace />,
     [ROUTES.RECEPTION_COLLECT]: <Navigate to={ROUTES.RECEPTION_PAYMENTS} replace />,
     [ROUTES.RECEPTION_RECEIPTS]: <CashierReceipts />,

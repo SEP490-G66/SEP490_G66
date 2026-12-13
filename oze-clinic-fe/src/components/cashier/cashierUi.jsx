@@ -19,10 +19,6 @@ export const LabelBadge = ({ map, value }) => {
     return <span className={cx("badge", tone)}>{label}</span>;
 };
 
-export const OptionBadge = ({ option }) => (
-    <span className={cx("badge", option ? "badge-info" : "badge-neutral")}>{option ? TEXT.OPTIONS[option] : TEXT.NO_OPTION}</span>
-);
-
 export const LoadError = ({ onRetry }) => (
     <div role="alert" className="alert alert-danger flex flex-wrap items-center gap-3">
         <span className="flex-1">{TEXT.LOAD_ERROR}</span>

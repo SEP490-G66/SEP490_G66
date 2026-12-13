@@ -32,6 +32,7 @@ namespace OZE.Persistence.Repositories
         {
             var idList = ids.Distinct().ToList();
             return await _context.Services.AsNoTracking()
+                .Include(s => s.Variants)
                 .Where(s => idList.Contains(s.Id))
                 .ToListAsync(cancellationToken);
         }
@@ -41,6 +42,18 @@ namespace OZE.Persistence.Repositories
             return await _context.AppointmentServiceItems.AnyAsync(x => x.ServiceId == serviceId
                 && x.Appointment.AppointmentDate >= today
                 && AppointmentConstants.UnfinishedStatuses.Contains(x.Appointment.Status), cancellationToken);
+        }
+
+        public async Task<List<ServiceUpcomingAppointment>> GetUpcomingAppointmentsAsync(int serviceId, DateOnly today, CancellationToken cancellationToken = default)
+        {
+            var statuses = AppointmentConstants.ServiceDeactivationAffectedStatuses;
+            return await _context.Appointments.AsNoTracking()
+                .Where(a => a.AppointmentDate >= today
+                    && statuses.Contains(a.Status)
+                    && a.ServiceItems.Any(i => i.ServiceId == serviceId))
+                .OrderBy(a => a.AppointmentDate).ThenBy(a => a.TimeSlotStart)
+                .Select(a => new ServiceUpcomingAppointment(a.Id, a.PatientId, a.AppointmentDate, a.TimeSlotStart))
+                .ToListAsync(cancellationToken);
         }
 
         public async Task<Service?> GetByCodeAsync(string serviceCode, CancellationToken cancellationToken = default)

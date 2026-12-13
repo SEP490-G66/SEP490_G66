@@ -6,7 +6,7 @@ import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { formatCurrency, formatDate } from "@/utils/format";
 import { REFUND_REQUEST_STATUS_LABELS } from "@/utils/refundRequest";
-import { ROUTES, getPaymentHistoryRoute, getTreatmentPlanRoute } from "@/utils/routes";
+import { ROUTES, getTreatmentPlanRoute } from "@/utils/routes";
 
 const SERVICE_COLUMNS = [
     {
@@ -39,9 +39,9 @@ const Line = ({ label, value, strong, className }) => (
     </div>
 );
 
-// Body of an invoice page (Figma 1243:4434 "Chi tiết hoá đơn · trừ tiền cọc"), under the page header with breadcrumb.
+// Body of an invoice page (Figma 1243:4434 "Chi tiết hoá đơn"), under the page header with breadcrumb.
 // invoice: { code, createdAt, createdBy, payTypeLabel, plan: { id, name }, lines: [{ id, name, note, quantity, unitPrice, total }],
-//            subtotal, discount, deposit: { amount, invoice: { id, code } }, total, paid, remaining, payments: [{ key, date, method, amount }] }
+//            subtotal, discount, total, paid, remaining, payments: [{ key, date, method, amount }] }
 // refunds: [{ code, href, requestedAmount, status }] of this invoice; refundLink = { to, state } when a new request can be sent
 const InvoiceDetail = ({ invoice, refunds = [], refundLink = null }) => {
     const info = [
@@ -73,22 +73,6 @@ const InvoiceDetail = ({ invoice, refunds = [], refundLink = null }) => {
                         <dl className="flex flex-col gap-2.5 rounded-md bg-surface-tint p-4 text-body-sm">
                             <Line label="Tổng giá trị dịch vụ" value={formatCurrency(invoice.subtotal)} />
                             {invoice.discount > 0 && <Line label="Giảm giá" value={`− ${formatCurrency(invoice.discount)}`} />}
-                            {invoice.deposit?.amount > 0 && (
-                                <div className="flex items-center justify-between gap-4">
-                                    <dt className="text-body">
-                                        Trừ tiền đặt cọc
-                                        {invoice.deposit.invoice && (
-                                            <>
-                                                {" · "}
-                                                <Link to={getPaymentHistoryRoute(invoice.deposit.invoice.id)} className="font-semibold text-primary hover:underline">
-                                                    {invoice.deposit.invoice.code}
-                                                </Link>
-                                            </>
-                                        )}
-                                    </dt>
-                                    <dd className="num font-semibold text-success">− {formatCurrency(invoice.deposit.amount)}</dd>
-                                </div>
-                            )}
                             <Line label="Tổng phải thanh toán" value={formatCurrency(invoice.total)} strong className="border-t border-border pt-2.5" />
                             <Line label="Đã thanh toán" value={formatCurrency(invoice.paid)} />
                             <div className="flex items-center justify-between gap-4 border-t border-border pt-2.5">

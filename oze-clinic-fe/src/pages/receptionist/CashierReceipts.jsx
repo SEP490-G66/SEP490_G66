@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Ban, ChevronLeft, ChevronRight, CircleCheck, CircleX, Clock, Flag, Lock, ReceiptText, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
 import { toast } from "react-toastify";
 import { money } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError, PageSkeleton } from "@/components/cashier/cashierUi";
@@ -11,26 +11,26 @@ import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import IconLinkButton from "@/components/ui/IconLinkButton";
 import Modal from "@/components/ui/Modal";
+import Pagination from "@/components/ui/Pagination";
+import RowMenu from "@/components/ui/RowMenu";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { clinicToday } from "@/services/receptionService";
 import { confirmTransferByHand, getReceiptList, rejectTransfer, reportReceipt, voidReceipt } from "@/services/cashierService";
 import { METHOD, RECEIPT_STATUS } from "@/utils/cashier";
-import { addDays, dmy } from "@/utils/calendar";
+import { addDays } from "@/utils/calendar";
 import { cx } from "@/utils/cx";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { ROUTES, getCashierAccountRoute } from "@/utils/routes";
 
 const CRUMBS = [{ label: CASHIER_TEXT.CRUMB }, { label: T.LIST_TITLE }];
-const REPORTED = "REPORTED";
-// Tất cả các ngày: receipts loaded at a time (CashierConstants.ReceiptPage.Default)
-const PAGE = 50;
+const PAGE_SIZES = [10, 20, 30];
+const PAGE_SIZE_DEFAULT = 10;
 const FILTERS = [
     ["", T.FILTER_ALL],
     [RECEIPT_STATUS.PENDING, CASHIER_TEXT.RECEIPT_STATUS.PENDING[0]],
     [RECEIPT_STATUS.CONFIRMED, CASHIER_TEXT.RECEIPT_STATUS.CONFIRMED[0]],
     [RECEIPT_STATUS.FAILED, CASHIER_TEXT.RECEIPT_STATUS.FAILED[0]],
     [RECEIPT_STATUS.VOIDED, CASHIER_TEXT.RECEIPT_STATUS.VOIDED[0]],
-    [REPORTED, T.REPORTED_FILTER],
 ];
 
 // What a reason dialog does: reject a waiting transfer (BR-TT-08), void a receipt taken by mistake while its shift is
@@ -159,21 +159,9 @@ const ConfirmDialog = ({ receipt, onClose, onDone }) => {
     );
 };
 
-const ActionNote = ({ icon: Icon, label }) => (
-    <span
-        className="inline-flex size-9 items-center justify-center text-muted @max-[56rem]:w-auto @max-[56rem]:gap-1.5 @max-[56rem]:text-caption"
-        title={label}
-    >
-        <Icon className="size-4 shrink-0" aria-hidden="true" />
-        <span className="sr-only @max-[56rem]:not-sr-only @max-[56rem]:text-left">{label}</span>
-    </span>
-);
-
-// "2026-12-12T16:08" -> "16:08", or "12/12/2026 16:08" when the list spans every day
-const timeText = (value, withDate) => (withDate ? `${dmy(value?.slice(0, 10))} ${value?.slice(11, 16) ?? ""}` : value?.slice(11, 16));
-
-// Quản lý phiếu thu: every receipt of one day (with what that day took), or the newest receipts of every day, with what
-// may be done to each now. Search, scope, day and status live in the URL, so Back from a patient comes back to them.
+// Quản lý phiếu thu: the receipts of one day (with what that day took) or of every day, a page at a time, transfers
+// waiting to be confirmed first, with what may be done to each now. Search, scope, day, status, page and page size live
+// in the URL, so Back from a patient comes back to them.
 const CashierReceipts = () => {
     const lock = useCashShiftLock();
     const [params, setParams] = useSearchParams();
@@ -183,8 +171,9 @@ const CashierReceipts = () => {
     const rawDate = params.get("date");
     const date = /^\d{4}-\d{2}-\d{2}$/.test(rawDate ?? "") && rawDate <= today ? rawDate : today;
     const filter = FILTERS.some(([value]) => value && value === params.get("status")) ? params.get("status") : "";
+    const page = Math.max(1, Number.parseInt(params.get("page") ?? "1", 10) || 1);
+    const size = PAGE_SIZES.includes(Number(params.get("size"))) ? Number(params.get("size")) : PAGE_SIZE_DEFAULT;
     const [box, setBox] = useState(q);
-    const [take, setTake] = useState(PAGE);
     const [result, setResult] = useState(null);
     const [version, setVersion] = useState(0);
     const [dialog, setDialog] = useState(null);
@@ -196,8 +185,9 @@ const CashierReceipts = () => {
     const update = (changes) => {
         const next = new URLSearchParams(window.location.search);
         Object.entries(changes).forEach(([key, value]) => (value ? next.set(key, value) : next.delete(key)));
+        // A new search or filter starts again from page 1
+        if (!("page" in changes)) next.delete("page");
         setParams(next, { replace: true });
-        setTake(PAGE);
     };
     const setDay = (value) => update({ date: value && value !== today ? value : "" });
 
@@ -208,18 +198,11 @@ const CashierReceipts = () => {
         if (box.trim() !== q) setBox(q);
     }
 
-    // One day: every receipt of the day comes at once and the chips filter here. Tất cả các ngày: the server filters and
-    // sends PAGE more each time "Xem thêm" is pressed
-    const key = `${allDays ? "all" : date}|${q}|${allDays ? filter : ""}|${allDays ? take : ""}|${version}`;
+    // The server filters, puts waiting transfers first and sends one page with the total
+    const key = `${allDays ? "all" : date}|${q}|${filter}|${page}|${size}|${version}`;
     useEffect(() => {
         let active = true;
-        getReceiptList({
-            date,
-            search: q,
-            allDays,
-            status: allDays ? filter : "",
-            take,
-        }).then((response) => active && setResult({ key, ...response }));
+        getReceiptList({ date, search: q, allDays, status: filter, page, pageSize: size }).then((response) => active && setResult({ key, ...response }));
         return () => {
             active = false;
         };
@@ -228,9 +211,16 @@ const CashierReceipts = () => {
     // Reloading keeps the rows on screen (dimmed) instead of the skeleton
     const loading = result?.key !== key;
     const data = result?.success ? result.data : null;
-    const all = data?.items ?? [];
-    const matches = (r, value) => !value || (value === REPORTED ? r.report && r.status === RECEIPT_STATUS.CONFIRMED : r.status === value);
-    const rows = allDays ? all : all.filter((r) => matches(r, filter));
+    const rows = data?.items ?? [];
+    const total = data?.totalCount ?? 0;
+    const totalPages = Math.max(1, Math.ceil(total / size));
+    const firstNo = (page - 1) * size + 1;
+    const lastNo = Math.min(firstNo + rows.length - 1, total);
+    // A page past the end (typed in the URL, or the last row left the filter): go back to the last page
+    const pastEnd = Boolean(data) && !loading && page > totalPages;
+    useEffect(() => {
+        if (pastEnd) update({ page: totalPages > 1 ? String(totalPages) : "" });
+    }, [pastEnd]); // eslint-disable-line react-hooks/exhaustive-deps
     const filtered = Boolean(q || filter || allDays || date !== today);
     const accountState = {
         from: ROUTES.RECEPTION_RECEIPTS,
@@ -243,58 +233,25 @@ const CashierReceipts = () => {
     const clearFilters = () => {
         cancel();
         setBox("");
-        setParams(new URLSearchParams(), { replace: true });
-        setTake(PAGE);
+        const next = new URLSearchParams();
+        if (size !== PAGE_SIZE_DEFAULT) next.set("size", String(size));
+        setParams(next, { replace: true });
     };
 
-    const shiftAction = (label) => (lock.open ? label : T.NEED_SHIFT(label));
-    const actions = (r) => {
-        const view = <IconLinkButton icon={ReceiptText} label={T.VIEW} stackLabel onClick={() => setDialog({ kind: "view", receipt: r })} />;
-        if (r.status === RECEIPT_STATUS.PENDING && r.method !== METHOD.CASH) {
-            return (
-                <>
-                    <IconLinkButton
-                        icon={CircleCheck}
-                        variant="btn-primary"
-                        label={shiftAction(T.CONFIRM)}
-                        stackLabel
-                        disabled={!lock.open}
-                        onClick={() => setDialog({ kind: "confirm", receipt: r })}
-                    />
-                    <IconLinkButton
-                        icon={CircleX}
-                        label={shiftAction(T.REJECT)}
-                        stackLabel
-                        disabled={!lock.open}
-                        onClick={() => setDialog({ kind: "reject", receipt: r })}
-                    />
-                    {view}
-                </>
-            );
-        }
-        if (r.status !== RECEIPT_STATUS.CONFIRMED) return view;
-        const fix = r.locked ? (
-            <ActionNote icon={Lock} label={T.LOCKED} />
-        ) : r.shiftOpen ? (
-            <IconLinkButton
-                icon={Ban}
-                label={shiftAction(T.VOID)}
-                stackLabel
-                className={cx(lock.open && "text-danger")}
-                disabled={!lock.open}
-                onClick={() => setDialog({ kind: "void", receipt: r })}
-            />
-        ) : r.report ? (
-            <ActionNote icon={Clock} label={T.WAIT_MANAGER} />
-        ) : (
-            <IconLinkButton icon={Flag} label={T.REPORT} stackLabel onClick={() => setDialog({ kind: "report", receipt: r })} />
-        );
-        return (
-            <>
-                {fix}
-                {view}
-            </>
-        );
+    // What may be done to a receipt now, behind ⋯: confirm or fail a waiting transfer; void a paid one while its shift is
+    // open, or report it once that shift is closed. Paying a treatment session or an X-ray (locked) or already reported:
+    // nothing. Actions needing an open shift stay listed but greyed until one is opened
+    const shiftItem = (label, kind, receipt, more = {}) => ({
+        label: lock.open ? label : T.NEED_SHIFT(label),
+        disabled: !lock.open,
+        onSelect: () => setDialog({ kind, receipt }),
+        ...more,
+    });
+    const menuOf = (r) => {
+        if (r.status === RECEIPT_STATUS.PENDING && r.method !== METHOD.CASH) return [shiftItem(T.CONFIRM, "confirm", r), shiftItem(T.REJECT, "reject", r)];
+        if (r.status !== RECEIPT_STATUS.CONFIRMED || r.locked) return [];
+        if (r.shiftOpen) return [shiftItem(T.VOID, "void", r, { danger: true })];
+        return r.report ? [] : [{ label: T.REPORT, onSelect: () => setDialog({ kind: "report", receipt: r }) }];
     };
 
     return (
@@ -302,7 +259,6 @@ const CashierReceipts = () => {
             <div>
                 <Breadcrumb items={CRUMBS} className="mb-2" />
                 <h1 className="page-title">{T.LIST_TITLE}</h1>
-                <p className="page-description">{T.LIST_DESC}</p>
             </div>
             <ShiftLockAlert lock={lock} />
             <section className="overflow-hidden rounded-lg border border-border bg-canvas">
@@ -333,15 +289,11 @@ const CashierReceipts = () => {
                                 {T.STATUS}
                             </label>
                             <select id="receipt-status" className="input w-full" value={filter} onChange={(e) => update({ status: e.target.value })}>
-                                {FILTERS.map(([value, label]) => {
-                                    // Counts are known only when the whole day is loaded
-                                    const count = allDays || !data ? null : all.filter((r) => matches(r, value)).length;
-                                    return (
-                                        <option key={value || "all"} value={value}>
-                                            {count === null ? label : `${label} (${count})`}
-                                        </option>
-                                    );
-                                })}
+                                {FILTERS.map(([value, label]) => (
+                                    <option key={value || "all"} value={value}>
+                                        {label}
+                                    </option>
+                                ))}
                             </select>
                         </div>
                         <div className="field w-full sm:w-auto sm:min-w-44">
@@ -423,19 +375,18 @@ const CashierReceipts = () => {
                             className={cx("table-wrap rounded-none border-x-0 border-b-0 transition-opacity", loading && "opacity-60")}
                             aria-busy={loading ? "true" : undefined}
                         >
-                            <table className="table table-stack">
+                            <table className="table table-stack [&_td:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:first-child]:pl-6 [&_th:last-child]:pr-6">
                                 <thead>
                                     <tr className="whitespace-nowrap">
                                         <th scope="col">{T.COLS.CODE}</th>
-                                        <th scope="col">{T.COLS.TIME}</th>
                                         <th scope="col">{T.COLS.PATIENT}</th>
                                         <th scope="col" className="w-full">
                                             {T.COLS.ITEMS}
                                         </th>
-                                        <th scope="col">{T.COLS.METHOD}</th>
                                         <th scope="col" className="text-right">
                                             {T.COLS.AMOUNT}
                                         </th>
+                                        <th scope="col">{T.COLS.CREATED_BY}</th>
                                         <th scope="col">{T.COLS.STATUS}</th>
                                         <th scope="col" className="text-right">
                                             {T.COLS.ACTIONS}
@@ -445,11 +396,9 @@ const CashierReceipts = () => {
                                 <tbody>
                                     {rows.map((r) => (
                                         <tr key={`${r.patientId}|${r.id}`} className="cursor-pointer" onClick={() => setDialog({ kind: "view", receipt: r })}>
-                                            <td data-primary className="num font-semibold whitespace-nowrap text-ink">
-                                                {r.id}
-                                            </td>
-                                            <td data-label={T.COLS.TIME} className="num whitespace-nowrap">
-                                                {timeText(r.createdAt, allDays)}
+                                            <td data-primary className="whitespace-nowrap">
+                                                <span className="num block font-semibold text-ink">{r.id}</span>
+                                                <span className="num block text-caption text-muted">{dateTimeText(r.createdAt)}</span>
                                             </td>
                                             <td data-label={T.COLS.PATIENT}>
                                                 <div>
@@ -464,7 +413,7 @@ const CashierReceipts = () => {
                                                     <span className="num block text-caption text-muted">{r.patientCode}</span>
                                                 </div>
                                             </td>
-                                            <td data-label={T.COLS.ITEMS} className="min-w-36">
+                                            <td data-label={T.COLS.ITEMS} className="min-w-56">
                                                 <div>
                                                     {r.items.map((item, i) => (
                                                         <span key={i} className="block">
@@ -473,14 +422,15 @@ const CashierReceipts = () => {
                                                     ))}
                                                 </div>
                                             </td>
-                                            <td data-label={T.COLS.METHOD} className="whitespace-nowrap">
+                                            <td data-label={T.COLS.AMOUNT} className="text-right whitespace-nowrap">
                                                 <div>
-                                                    {CASHIER_TEXT.METHODS[r.method] ?? r.method}
+                                                    <span className="num block font-semibold text-ink">{money(r.total)}</span>
+                                                    <span className="block text-caption text-muted">{CASHIER_TEXT.METHODS[r.method] ?? r.method}</span>
                                                     {r.ref && <span className="num block text-caption text-muted">{r.ref}</span>}
                                                 </div>
                                             </td>
-                                            <td data-label={T.COLS.AMOUNT} className="num text-right font-semibold whitespace-nowrap text-ink">
-                                                {money(r.total)}
+                                            <td data-label={T.COLS.CREATED_BY} className="whitespace-nowrap text-ink">
+                                                {r.receivedBy ?? CASHIER_TEXT.DASH}
                                             </td>
                                             <td data-label={T.COLS.STATUS}>
                                                 <div className="flex flex-col items-end gap-0.5 @min-[56rem]:items-start">
@@ -492,16 +442,20 @@ const CashierReceipts = () => {
                                                     )}
                                                     {r.voidedBy && (
                                                         <span className="text-caption text-muted">
-                                                            {[r.voidedBy, r.voidedAt && timeText(r.voidedAt, true)].filter(Boolean).join(" · ")}
+                                                            {[r.voidedBy, r.voidedAt && dateTimeText(r.voidedAt)].filter(Boolean).join(" · ")}
                                                         </span>
-                                                    )}
-                                                    {r.report && r.status === RECEIPT_STATUS.CONFIRMED && (
-                                                        <span className="text-caption text-muted">{T.REPORTED}</span>
                                                     )}
                                                 </div>
                                             </td>
                                             <td data-actions className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                                <div className="flex justify-end gap-2 @max-[56rem]:flex-wrap">{actions(r)}</div>
+                                                <div className="flex items-center justify-end gap-2">
+                                                    <IconLinkButton icon={Eye} label={T.VIEW} onClick={() => setDialog({ kind: "view", receipt: r })} />
+                                                    {menuOf(r).length > 0 ? (
+                                                        <RowMenu label={T.MORE_ACTIONS(r.id)} items={menuOf(r)} />
+                                                    ) : (
+                                                        <span className="hidden size-8 @min-[56rem]:block" aria-hidden="true" />
+                                                    )}
+                                                </div>
                                             </td>
                                         </tr>
                                     ))}
@@ -510,15 +464,43 @@ const CashierReceipts = () => {
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-border px-6 py-3">
                             <p className="num text-body-sm text-muted" aria-live="polite">
-                                {allDays ? T.ALL_DAYS_NOTE(rows.length) : T.SHOWN(rows.length)}
-                                {allDays && data?.hasMore && !q && ` ${T.ALL_DAYS_HINT}`}
+                                {T.COUNT(
+                                    <span key="range" className="font-semibold text-ink">
+                                        {firstNo}–{lastNo}
+                                    </span>,
+                                    <span key="total" className="font-semibold text-ink">
+                                        {total}
+                                    </span>,
+                                )}
                             </p>
-                            {allDays && data?.hasMore && (
-                                <button type="button" className="btn btn-secondary" disabled={loading} onClick={() => setTake((t) => t + PAGE)}>
-                                    {loading && <span className="btn-spinner" aria-hidden="true" />}
-                                    {T.LOAD_MORE}
-                                </button>
-                            )}
+                            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                                <div className="flex items-center gap-2">
+                                    <label htmlFor="receipt-size" className="text-body-sm text-muted">
+                                        {T.PAGE_SIZE_LABEL}
+                                    </label>
+                                    <select
+                                        id="receipt-size"
+                                        className="input num w-24"
+                                        value={size}
+                                        onChange={(e) => update({ size: Number(e.target.value) === PAGE_SIZE_DEFAULT ? "" : e.target.value })}
+                                    >
+                                        {PAGE_SIZES.map((n) => (
+                                            <option key={n} value={n}>
+                                                {n}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {totalPages > 1 && (
+                                    <Pagination
+                                        page={page}
+                                        totalPages={totalPages}
+                                        onChange={(next) => update({ page: next > 1 ? String(next) : "" })}
+                                        label={T.PAGINATION}
+                                        busy={loading}
+                                    />
+                                )}
+                            </div>
                         </div>
                     </>
                 )}

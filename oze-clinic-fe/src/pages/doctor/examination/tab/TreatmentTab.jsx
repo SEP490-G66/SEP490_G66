@@ -4,7 +4,7 @@ import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
 import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft } from "@/services/examinationService";
 import { currentTreatmentSessionId, planSessionList } from "@/utils/examination";
-import { formatCurrency } from "@/utils/format";
+import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import ExamReferenceCard from "@/components/examination/ExamReferenceCard";
 import SessionInvoiceCard from "@/components/examination/SessionInvoiceCard";
@@ -25,7 +25,7 @@ const initialDraftOf = ({ plan, treatment }) => ({
 // A saved plan; only then can its sessions be carried out
 const SAVED_STATUSES = ["Approved", "InProgress", "Completed"];
 
-const BACK_TO_PLAN = "Quay lại Lập kế hoạch điều trị";
+const BACK_TO_PLAN = "Quay lại Phương án điều trị";
 
 // Step 4 "Điều trị": today's session of the plan. Left: the session (plan, service, planned content), the visit's exam and
 // diagnoses for reference, the procedures done (procedure, unit, quantity, unit price, amount) and the result with a note.
@@ -34,10 +34,11 @@ const BACK_TO_PLAN = "Quay lại Lập kế hoạch điều trị";
 // change, then its procedures, result and note saved) and passed to onTreatmentChange.
 // "Hoàn thành buổi điều trị" completes the session's stage (onPlanChange gets the new plan) then onComplete (the
 // prescription). It does not end the visit: "Kết thúc lượt khám" does.
-// draft: the visit header's "Lưu nháp" and autosave status (useExamDraft).
-// A session not started yet is first confirmed with "Thực hiện buổi này hôm nay": it is paid before it is done, so an
-// unpaid one sends the patient to the desk (onSentToDesk) and the patient comes back to the queue once it is paid.
-const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlanChange, onEditPlan, onComplete, onSentToDesk, draft: visitDraft }) => {
+// draft: the visit header's save hook and autosave status (useExamDraft).
+// A session not started yet is first confirmed with "Thực hiện buổi này hôm nay": it links the session to this visit; the
+// session is paid at the end of the visit, after it is done.
+// A session already started in this visit (confirmed, or something saved for it) opens directly, also after a reload.
+const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlanChange, onEditPlan, onComplete, draft: visitDraft }) => {
     const [initialDraft] = useState(() => initialDraftOf(record));
     const {
         value: draft,
@@ -54,7 +55,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     const [dialog, setDialog] = useState(null); // { type: "add" | "edit" | "delete", item? }
     const [working, setWorking] = useState(false); // while "Hoàn thành buổi điều trị" runs
     const [itemsError, setItemsError] = useState(null);
-    const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(initialDraft.sessionId));
+    const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(queueId, initialDraft.sessionId));
     const [confirming, setConfirming] = useState(false);
 
     const doToday = async () => {
@@ -63,13 +64,6 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         setConfirming(false);
         if (!response.success) {
             toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
-            return;
-        }
-        if (response.data.awaitingPayment) {
-            toast.success(
-                `Bệnh nhân ra quầy thanh toán ${formatCurrency(response.data.amount)} cho buổi điều trị này. Trả xong bệnh nhân sẽ vào lại hàng chờ.`,
-            );
-            onSentToDesk?.();
             return;
         }
         setConfirmed(true);
@@ -123,7 +117,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
             toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
             return;
         }
-        toast.success(response.data.status === "Completed" ? "Đã hoàn thành buổi điều trị cuối của kế hoạch." : "Đã hoàn thành buổi điều trị.");
+        toast.success(response.data.status === "Completed" ? "Đã hoàn thành buổi điều trị cuối của phương án." : "Đã hoàn thành buổi điều trị.");
         onPlanChange(response.data);
         onComplete();
     };
@@ -133,11 +127,11 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     if (!record.plan.planId) {
         return (
             <StepBlockedCard
-                title="Chưa lập kế hoạch điều trị"
-                text="Lập kế hoạch điều trị cho lượt khám này trước khi ghi nhận điều trị."
+                title="Chưa lập phương án điều trị"
+                text="Lập phương án điều trị cho lượt khám này trước khi ghi nhận điều trị."
                 action={
                     <button type="button" className="btn btn-primary" onClick={onEditPlan}>
-                        Lập kế hoạch điều trị
+                        Lập phương án điều trị
                     </button>
                 }
             />
@@ -147,8 +141,8 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     if (!SAVED_STATUSES.includes(record.plan.status)) {
         return (
             <StepBlockedCard
-                title="Kế hoạch điều trị chưa được lưu"
-                text="Bấm Lưu kế hoạch điều trị ở bước Lập kế hoạch điều trị trước khi thực hiện buổi điều trị."
+                title="Phương án điều trị chưa được lưu"
+                text="Bấm Lưu phương án điều trị ở bước Phương án điều trị trước khi thực hiện buổi điều trị."
                 actionLabel={BACK_TO_PLAN}
                 onAction={onEditPlan}
             />
@@ -159,9 +153,9 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     if (!session && record.plan.status === "Completed") {
         return (
             <StepBlockedCard
-                title="Kế hoạch điều trị đã hoàn thành"
-                text="Tất cả buổi điều trị trong kế hoạch đã được thực hiện. Kê đơn thuốc nếu cần, rồi kết thúc lượt khám."
-                actionLabel="Xem kế hoạch"
+                title="Phương án điều trị đã hoàn thành"
+                text="Tất cả buổi điều trị trong phương án đã được thực hiện. Kê đơn thuốc nếu cần, rồi kết thúc lượt khám."
+                actionLabel="Xem phương án"
                 onAction={onEditPlan}
             />
         );
@@ -169,8 +163,8 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     if (!session) {
         return (
             <StepBlockedCard
-                title="Không còn buổi điều trị nào trong kế hoạch"
-                text="Thêm buổi điều trị ở bước Lập kế hoạch điều trị để thực hiện."
+                title="Không còn buổi điều trị nào trong phương án"
+                text="Thêm buổi điều trị ở bước Phương án điều trị để thực hiện."
                 actionLabel={BACK_TO_PLAN}
                 onAction={onEditPlan}
             />
@@ -181,7 +175,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         return (
             <StepBlockedCard
                 title="Thực hiện buổi điều trị hôm nay?"
-                text={`Chi phí buổi điều trị${Number.isFinite(session.cost) ? ` ${formatCurrency(session.cost)}` : ""}. Dịch vụ trả sau làm được ngay; dịch vụ cần đặt cọc hoặc trả theo đợt thì bệnh nhân ra quầy thanh toán trước rồi vào lại hàng chờ.`}
+                text={`Chi phí buổi điều trị${Number.isFinite(session.cost) ? ` ${formatCurrency(session.cost)}` : ""}. Bệnh nhân thanh toán khi kết thúc lượt khám, sau khi làm xong.`}
                 action={
                     <button type="button" className="btn btn-primary" disabled={busy || confirming} onClick={doToday}>
                         {confirming && <span className="btn-spinner" aria-hidden="true" />}
@@ -198,7 +192,13 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         <>
             <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
                 <div className="flex min-w-0 flex-col gap-5">
-                    <TreatmentSessionCard plan={record.plan} session={session} serviceTitle={titleOf(session.service)} onEditPlan={onEditPlan} />
+                    <TreatmentSessionCard
+                        plan={record.plan}
+                        session={session}
+                        serviceTitle={titleOf(session.service)}
+                        doneOn={session.actualDate || getClinicToday()}
+                        onEditPlan={onEditPlan}
+                    />
                     <ExamReferenceCard exam={record.exam} />
                     <TreatmentItemTable
                         items={draft.items}
@@ -218,7 +218,10 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                 </div>
                 <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
                     <TreatmentProgressCard plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
-                    <SessionInvoiceCard estimated={Number.isFinite(session.cost) ? session.cost : null} />
+                    <SessionInvoiceCard
+                        estimated={Number.isFinite(session.cost) ? session.cost : null}
+                        actual={draft.items.length ? draft.items.reduce((sum, item) => sum + (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0), 0) : null}
+                    />
                 </div>
             </div>
 

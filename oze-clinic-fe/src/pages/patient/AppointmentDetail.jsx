@@ -13,7 +13,7 @@ import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import { getMyAppointmentDetail } from "@/services/appointmentService";
 import { cx } from "@/utils/cx";
 import { formatClock, formatDate, formatTime, formatWeekday } from "@/utils/format";
-import { APPOINTMENT_STATUS, CLINIC_ADDRESS, CLINIC_HOTLINE, EXAMINATION_STATUS, GENERIC_ERROR_MESSAGE, MESSAGES, PATIENT_APPOINTMENT_STATUS, QUEUE_STATUS } from "@/utils/messages";
+import { APPOINTMENT_STATUS, CLINIC_ADDRESS, CLINIC_HOTLINE, EXAMINATION_STATUS, GENERIC_ERROR_MESSAGE, NOTIFICATION_TEXT, PATIENT_APPOINTMENT_STATUS, QUEUE_STATUS } from "@/utils/messages";
 import {
     IMAGING_QUEUE_BADGE,
     PATIENT_QUEUE_BADGE,
@@ -415,7 +415,7 @@ const AppointmentDetail = () => {
 
     useEffect(() => {
         if (!notFound) return;
-        toast.error(MESSAGES.MSG23, { toastId: NOT_FOUND_TOAST_ID });
+        toast.error(NOTIFICATION_TEXT.TARGET_GONE, { toastId: NOT_FOUND_TOAST_ID });
         if (redirectedRef.current) return;
         redirectedRef.current = true;
         navigate(ROUTES.APPOINTMENTS, { replace: true });
@@ -456,7 +456,7 @@ const AppointmentDetail = () => {
 
     const leaveNotFound = () => {
         setModal(null);
-        toast.error(MESSAGES.MSG23, { toastId: NOT_FOUND_TOAST_ID });
+        toast.error(NOTIFICATION_TEXT.TARGET_GONE, { toastId: NOT_FOUND_TOAST_ID });
         navigate(ROUTES.APPOINTMENTS, { replace: true });
     };
 

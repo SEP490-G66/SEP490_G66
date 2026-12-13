@@ -4,14 +4,13 @@ import { DASHBOARD_TEXT } from "./messages";
 
 export const EMPTY_CHECK_IN_FILTERS = { keyword: "", slot: "", doctor: "", status: "" };
 
-export const STATE_ORDER = ["notyet", "paying", "checkedin", "serving", "done", "noshow", "cancelled"];
+export const STATE_ORDER = ["notyet", "checkedin", "serving", "done", "noshow", "cancelled"];
 
 const STATE_OF = { PENDING: "notyet", CONFIRMED: "notyet", CHECKED_IN: "checkedin", IN_SERVICE: "serving", COMPLETED: "done", NO_SHOW: "noshow", CANCELLED: "cancelled" };
 
 const UNAVAILABLE = ["Ended", "OnLeave"];
 
-// "paying": a treatment session sent to the desk (deposit or stage payment first); checked in by the system once paid
-export const stateOf = (appointment) => (appointment.status === "CONFIRMED" && appointment.checkInAt ? "paying" : (STATE_OF[appointment.status] ?? "notyet"));
+export const stateOf = (appointment) => STATE_OF[appointment.status] ?? "notyet";
 
 export const isDoctorAway = (appointment, doctors, loaded) => {
     if (!appointment.doctorId) return true;

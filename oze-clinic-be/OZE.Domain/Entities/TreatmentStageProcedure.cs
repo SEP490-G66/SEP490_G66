@@ -1,7 +1,7 @@
 namespace OZE.Domain.Entities
 {
-    // One procedure the doctor did in a treatment session ("Trám composite", 2 Răng). Typed by the doctor, not picked from
-    // the service catalog. It records what was done, not money: the session costs what its service costs.
+    // One procedure the doctor did in a treatment session ("Hàn răng", "Hàn r37", 1 x 320.000). A session done costs the
+    // sum of its procedures (unit price x quantity); the plan's cost is only an estimate.
     public class TreatmentStageProcedure
     {
         public long Id { get; set; }
@@ -14,6 +14,10 @@ namespace OZE.Domain.Entities
         // Răng, Hàm, Lần, ... (TreatmentPlanConstants.ProcedureUnits)
         public string Unit { get; set; } = string.Empty;
         public int Quantity { get; set; }
+        // What exactly was done ("Hàn r37"), optional
+        public string? Description { get; set; }
+        // Price of one, entered by the doctor
+        public decimal UnitPrice { get; set; }
         public virtual TreatmentPlanStage TreatmentPlanStage { get; set; } = null!;
     }
 }

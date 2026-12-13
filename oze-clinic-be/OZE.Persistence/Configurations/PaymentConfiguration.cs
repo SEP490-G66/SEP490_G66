@@ -13,7 +13,6 @@ namespace OZE.Persistence.Configurations
                 t.HasCheckConstraint("CK_Payments_Amount", "[Amount] > 0");
                 t.HasCheckConstraint("CK_Payments_PaymentMethod", "[PaymentMethod] IN ('CASH', 'BANK_TRANSFER', 'QR_TRANSFER')");
                 t.HasCheckConstraint("CK_Payments_Status", "[PaymentStatus] IN ('PENDING', 'CONFIRMED', 'FAILED', 'REFUNDED', 'VOIDED')");
-                t.HasCheckConstraint("CK_Payments_Purpose", "[Purpose] IN ('Deposit', 'Regular')");
             });
             builder.HasKey(x => x.Id);
 
@@ -21,7 +20,6 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.PaymentMethod).HasMaxLength(20).IsRequired();
             builder.Property(x => x.TransactionReference).HasMaxLength(100);
             builder.Property(x => x.PaymentStatus).HasMaxLength(20).HasDefaultValue("PENDING");
-            builder.Property(x => x.Purpose).HasMaxLength(20).HasDefaultValue("Regular").IsRequired();
             builder.Property(x => x.Notes).HasMaxLength(500);
             builder.Property(x => x.ReceiptCode).HasMaxLength(30);
             builder.Property(x => x.CreatedByUserId).HasMaxLength(450);

@@ -33,6 +33,8 @@ const DoctorPatientRecordPage = () => {
     const { loading, value: result } = useAsync(() => getDoctorPatientRecord(Number(patientId)), [patientId, version]);
     const [addendumVisit, setAddendumVisit] = useState(null);
     const [saving, setSaving] = useState(false);
+    // Addenda saved on this page, by visit id: shown at once, without reloading the record
+    const [savedAddenda, setSavedAddenda] = useState({});
 
     if (loading || !result) {
         return (
@@ -57,7 +59,8 @@ const DoctorPatientRecordPage = () => {
         );
     }
 
-    const { patient, lastVisit, history, plans, visits, roomEntry } = result.data;
+    const { patient, lastVisit, history, plans, roomEntry } = result.data;
+    const visits = result.data.visits.map((visit) => (savedAddenda[visit.id] ? { ...visit, addenda: savedAddenda[visit.id] } : visit));
     const roomBadge = roomEntry && ROOM_BADGE[roomEntry.status];
     const description = [patient.code, GENDER_LABELS[patient.gender], patient.age != null && `${patient.age} tuổi`, lastVisit && `Lần khám gần nhất ${lastVisit}`]
         .filter(Boolean)
@@ -72,6 +75,7 @@ const DoctorPatientRecordPage = () => {
             return;
         }
         toast.success(response.message);
+        setSavedAddenda((current) => ({ ...current, [addendumVisit.id]: response.data }));
         setAddendumVisit(null);
     };
 

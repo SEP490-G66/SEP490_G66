@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-// Wires an exam step to the visit header (ExaminationPage): the header's "Lưu nháp" runs save (-> { success, message? })
-// and the step's autosave status is shown under the header's buttons. draft: { saveRef, onStatus } from the page.
+// Wires an exam step to the visit header (ExaminationPage): the header's actions that take the patient out of the room
+// run save first (-> { success, message? }) and the step's autosave status is shown under the header's buttons. draft: { saveRef, onStatus } from the page.
 const useExamDraft = (draft, save, status) => {
     useEffect(() => {
         if (!draft) return undefined;

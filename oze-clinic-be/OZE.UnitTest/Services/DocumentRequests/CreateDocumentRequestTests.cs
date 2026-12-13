@@ -39,7 +39,7 @@ namespace OZE.UnitTest.Services.DocumentRequests
             result.Files.Should().BeEmpty();
             _notifications.Verify(n => n.NotifyPatientAsync(PatientId,
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.DocumentRequestedTitle && c.Message.Contains("Xét nghiệm máu")
-                    && c.ReferenceType == NotificationConstants.Reference.Examination && c.ReferenceId == ExaminationId.ToString()),
+                    && c.ReferenceType == NotificationConstants.Reference.DocumentRequest && c.ReferenceId == saved.Id.ToString()),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
 

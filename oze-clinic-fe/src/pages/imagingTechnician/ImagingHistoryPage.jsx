@@ -17,7 +17,9 @@ const SEARCH_DELAY_MS = 300;
 // Orders keep the name of their imaging service; orders made before services were kept in the database keep an old type
 const LEGACY_TYPE_OPTIONS = Object.entries(IMAGING_TYPE_LABELS).map(([value, label]) => ({ value, label }));
 const STATUS_OPTIONS = [IMAGING_REQUEST_STATUSES.COMPLETED, IMAGING_REQUEST_STATUSES.CANCELLED].map((value) => ({ value, label: IMAGING_REQUEST_STATUS_LABELS[value].label }));
-const DEFAULT_RANGE = { from: clinicToday(-6), to: clinicToday() };
+// Last 7 days of the clinic clock. Read when the page opens, not when the module loads: the module loads before the
+// clinic clock is read from the server (main.jsx), so a module-level value would use the device's real date
+const defaultRange = () => ({ from: clinicToday(-6), to: clinicToday() });
 
 const ImagingHistoryPage = () => {
     usePageTitle("Lịch sử chụp chiếu – OZE");
@@ -25,7 +27,8 @@ const ImagingHistoryPage = () => {
     const [keyword, setKeyword] = useState("");
     const [imagingType, setImagingType] = useState("");
     const [status, setStatus] = useState("");
-    const [range, setRange] = useState(DEFAULT_RANGE);
+    const [initialRange] = useState(defaultRange);
+    const [range, setRange] = useState(initialRange);
     const [page, setPage] = useState(1);
     const [detail, setDetail] = useState(null);
     const { value: servicesResult } = useAsync(getImagingServices, []);
@@ -50,7 +53,7 @@ const ImagingHistoryPage = () => {
     }, [searchInput, keyword]);
 
     const data = result?.success ? result.data : null;
-    const filtered = Boolean(keyword || imagingType || status || range.from !== DEFAULT_RANGE.from || range.to !== DEFAULT_RANGE.to);
+    const filtered = Boolean(keyword || imagingType || status || range.from !== initialRange.from || range.to !== initialRange.to);
 
     const change = (setter) => (value) => {
         setter(value);
@@ -65,7 +68,7 @@ const ImagingHistoryPage = () => {
         setKeyword("");
         setImagingType("");
         setStatus("");
-        setRange(DEFAULT_RANGE);
+        setRange(initialRange);
         setPage(1);
     };
     const closeDetail = () => {

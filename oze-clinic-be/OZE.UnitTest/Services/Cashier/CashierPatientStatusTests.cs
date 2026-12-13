@@ -24,15 +24,12 @@ namespace OZE.UnitTest.Services.Cashier
             Finished = finished
         };
 
-        private static CashierPlanData Plan(string option, params CashierPeriodData[] periods) => new()
+        private static CashierPlanData Plan(params CashierPeriodData[] periods) => new()
         {
             Id = 1,
             PatientId = 1,
             Name = "Niềng răng",
             PlanPrice = periods.Sum(p => p.PlanAmount),
-            Option = option,
-            DepositRate = option == CashierConstants.Option.Deposit ? 0.3m : null,
-            OptionChosenAt = new DateOnly(2026, 11, 1),
             Periods = periods.ToList()
         };
 
@@ -94,7 +91,7 @@ namespace OZE.UnitTest.Services.Cashier
         [Fact]
         public void OneSessionPaidShort_AnotherNotPaid_IsOwed()
         {
-            var plan = Plan(CashierConstants.Option.Periods, Period(11, 1, 1_000_000m, true), Period(12, 2, 1_000_000m, true));
+            var plan = Plan(Period(11, 1, 1_000_000m, true), Period(12, 2, 1_000_000m, true));
 
             StatusOf(plan, null, Receipt(Confirmed, CashierConstants.LineKind.Period, 400_000m, planId: 1, periodId: 11))
                 .Should().Be(CashierConstants.PatientStatus.Owed);
@@ -103,28 +100,33 @@ namespace OZE.UnitTest.Services.Cashier
         [Fact]
         public void SessionPaidShort_NextNotDoneYet_IsSettled()
         {
-            var plan = Plan(CashierConstants.Option.Periods, Period(11, 1, 1_000_000m, true), Period(12, 2, 1_000_000m, false));
+            var plan = Plan(Period(11, 1, 1_000_000m, true), Period(12, 2, 1_000_000m, false));
 
             StatusOf(plan, null, Receipt(Confirmed, CashierConstants.LineKind.Period, 400_000m, planId: 1, periodId: 11))
                 .Should().Be(CashierConstants.PatientStatus.Settled);
         }
 
         [Fact]
-        public void DepositNotPaid_IsOwed_PaidShort_IsSettled()
+        public void NothingDue_IsSettled()
         {
-            var plan = Plan(CashierConstants.Option.Deposit, Period(11, 1, 10_000_000m, false));
+            var plan = Plan(Period(11, 1, 1_000_000m, false));
 
-            StatusOf(plan, null).Should().Be(CashierConstants.PatientStatus.Owed);
-            StatusOf(plan, null, Receipt(Confirmed, CashierConstants.LineKind.Deposit, 1_000_000m, planId: 1))
-                .Should().Be(CashierConstants.PatientStatus.Settled);
+            StatusOf(plan, null).Should().Be(CashierConstants.PatientStatus.Settled);
         }
 
         [Fact]
-        public void NothingDue_IsSettled()
+        public void LastVisitAt_IsTheLatestFinishedSessionOrVisit_WithItsTime()
         {
-            var plan = Plan(CashierConstants.Option.Periods, Period(11, 1, 1_000_000m, false));
+            var session = Period(3, 11, 1_000_000m, true);
+            session.Time = "14:30";
+            var account = new CashierAccountResponse { Patient = new CashierPatientInfo { Id = 1, Code = "BN1", Name = "A" } };
+            account.Plans.Add(Plan(session, Period(4, 12, 1_000_000m, false)));
+            account.Visits.Add(Visit(7, 500_000m));
 
-            StatusOf(plan, null).Should().Be(CashierConstants.PatientStatus.Settled);
+            var view = CashierCalculator.ComputePatient(account, Today);
+
+            view.LastVisit.Should().Be(new DateOnly(2026, 12, 11));
+            view.LastVisitAt.Should().Be("2026-12-11T14:30");
         }
     }
 }

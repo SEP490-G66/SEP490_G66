@@ -136,7 +136,8 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
         }
 
         [Fact]
-        public async Task SCIT40_UpdateService_DeactivatingWithOpenAppointments_ShouldReturn400()
+        // SCIT17: booked appointments no longer block turning a service off; they stay as they are
+        public async Task SCIT40_UpdateService_DeactivatingWithOpenAppointments_ShouldDeactivateAndKeepAppointments()
         {
             // Arrange
             var service = await SeedServiceAsync(code: "SRV01", name: "Khám tổng quát", isActive: true);
@@ -158,14 +159,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var actionResult = await Controller.UpdateServiceAsync(service.Id, updateRequest, CancellationToken.None);
 
             // Assert
-            var badRequest = actionResult.Result as BadRequestObjectResult;
-            badRequest.Should().NotBeNull();
-            var response = badRequest!.Value as ApiResponse<ServiceDto>;
-            response!.Message.Should().Be(ErrorConstants.ServiceMessage.HasOpenAppointments);
-
-            // DB status should remain active
-            var entity = await DbContext.Services.FindAsync(service.Id);
-            entity!.IsActive.Should().BeTrue();
+            actionResult.Result.Should().BeOfType<OkObjectResult>();
+            (await DbContext.Services.FindAsync(service.Id))!.IsActive.Should().BeFalse();
+            DbContext.Appointments.Should().OnlyContain(a => a.Status == AppointmentConstants.ConfirmedStatus);
         }
 
         [Fact]
@@ -190,7 +186,8 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
         }
 
         [Fact]
-        public async Task SCIT43_ToggleStatus_DeactivatingWithOpenAppointments_ShouldReturn400()
+        // SCIT17: booked appointments no longer block turning a service off; they stay as they are
+        public async Task SCIT43_ToggleStatus_DeactivatingWithOpenAppointments_ShouldDeactivateAndKeepAppointments()
         {
             // Arrange
             var service = await SeedServiceAsync(code: "SRV01", name: "Chỉnh nha", isActive: true);
@@ -200,17 +197,39 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
                 appointmentDate: DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1)),
                 status: AppointmentConstants.PendingStatus);
 
-            // Act: Try to toggle status to false
+            // The warning counts it before the switch
+            var impact = await Controller.GetDeactivationImpactAsync(service.Id, CancellationToken.None);
+            ((ApiResponse<ServiceDeactivationImpactDto>)((OkObjectResult)impact.Result!).Value!).Data!.UpcomingAppointmentCount.Should().Be(1);
+
+            // Act: toggle status to false
             var actionResult = await Controller.ToggleStatusAsync(
                 service.Id,
                 new ToggleServiceStatusRequest { IsActive = false },
                 CancellationToken.None);
 
             // Assert
-            var badRequest = actionResult.Result as BadRequestObjectResult;
-            badRequest.Should().NotBeNull();
-            var response = badRequest!.Value as ApiResponse<ServiceDto>;
-            response!.Message.Should().Be(ErrorConstants.ServiceMessage.HasOpenAppointments);
+            actionResult.Result.Should().BeOfType<OkObjectResult>();
+            (await DbContext.Services.FindAsync(service.Id))!.IsActive.Should().BeFalse();
+            DbContext.Appointments.Should().OnlyContain(a => a.Status == AppointmentConstants.PendingStatus);
+        }
+
+        // Checked-in, finished, cancelled and past appointments are not in the warning count
+        [Fact]
+        public async Task SCIT17_DeactivationImpact_CountsOnlyBookedUpcomingAppointments()
+        {
+            var service = await SeedServiceAsync(code: "SRV02", name: "Tẩy trắng", isActive: true);
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today, status: AppointmentConstants.ConfirmedStatus);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today.AddDays(3), status: AppointmentConstants.PendingStatus);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today, status: AppointmentConstants.CheckedInStatus);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today, status: AppointmentConstants.InServiceStatus);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today.AddDays(1), status: AppointmentConstants.CancelledStatus);
+            await AttachServiceToAppointmentAsync(service.Id, appointmentDate: today.AddDays(-1), status: AppointmentConstants.ConfirmedStatus);
+
+            var result = await Service.GetDeactivationImpactAsync(service.Id);
+
+            result.Success.Should().BeTrue();
+            result.Data!.UpcomingAppointmentCount.Should().Be(2);
         }
 
         [Fact]

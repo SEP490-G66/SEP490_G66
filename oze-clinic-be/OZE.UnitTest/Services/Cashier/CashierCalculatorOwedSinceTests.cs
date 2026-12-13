@@ -11,7 +11,6 @@ namespace OZE.UnitTest.Services.Cashier
     public class CashierCalculatorOwedSinceTests
     {
         private static readonly DateOnly Today = new(2026, 11, 23);
-        private static readonly DateOnly Chosen = new(2026, 10, 1);
 
         private static CashierPeriodData Period(long id, int seq, DateOnly date, decimal amount, bool finished, decimal extra = 0m) => new()
         {
@@ -23,15 +22,12 @@ namespace OZE.UnitTest.Services.Cashier
             Finished = finished
         };
 
-        private static CashierPlanData Plan(string? option, DateOnly? chosenAt, params CashierPeriodData[] periods) => new()
+        private static CashierPlanData Plan(params CashierPeriodData[] periods) => new()
         {
             Id = 1,
             PatientId = 1,
             Name = "Kế hoạch",
             PlanPrice = periods.Sum(p => p.PlanAmount),
-            Option = option,
-            DepositRate = option == CashierConstants.Option.Deposit ? 0.3m : null,
-            OptionChosenAt = chosenAt,
             Periods = periods.ToList()
         };
 
@@ -50,7 +46,7 @@ namespace OZE.UnitTest.Services.Cashier
         [Fact]
         public void Periods_EarliestFinishedSessionStillOwing()
         {
-            var plan = Plan(CashierConstants.Option.Periods, Chosen,
+            var plan = Plan(
                 Period(11, 1, new DateOnly(2026, 10, 5), 1_000_000m, true),
                 Period(12, 2, new DateOnly(2026, 10, 20), 1_000_000m, true),
                 Period(13, 3, new DateOnly(2026, 12, 1), 1_000_000m, false));
@@ -62,72 +58,85 @@ namespace OZE.UnitTest.Services.Cashier
             view.OwedSince.Should().Be(new DateOnly(2026, 10, 20));
         }
 
+        // Paid after the work: a session not done yet owes nothing and cannot take money
         [Fact]
-        public void NotChosen_UsesFinishedSessions()
+        public void SessionNotDone_OwesNothing_ButMayBePaidAhead()
         {
-            var plan = Plan(null, null, Period(11, 1, new DateOnly(2026, 11, 2), 500_000m, true));
-
-            CashierCalculator.ComputePlan(plan, new List<CashierCalculator.Line>()).OwedSince.Should().Be(new DateOnly(2026, 11, 2));
-        }
-
-        [Fact]
-        public void Full_OwesFromTheDayTheOptionWasChosen()
-        {
-            var plan = Plan(CashierConstants.Option.Full, Chosen, Period(11, 1, new DateOnly(2026, 10, 15), 2_000_000m, true));
+            var plan = Plan(Period(11, 1, new DateOnly(2026, 12, 10), 2_000_000m, false));
 
             var view = CashierCalculator.ComputePlan(plan, new List<CashierCalculator.Line>());
 
-            view.FullDue.Should().Be(2_000_000m);
-            view.OwedSince.Should().Be(Chosen);
-        }
-
-        [Fact]
-        public void Full_PaidInFull_ExtraOwesFromItsSession()
-        {
-            var plan = Plan(CashierConstants.Option.Full, Chosen, Period(11, 1, new DateOnly(2026, 10, 15), 2_000_000m, true, extra: 300_000m));
-            var lines = new List<CashierCalculator.Line> { Line(CashierConstants.LineKind.Full, 2_000_000m) };
-
-            var view = CashierCalculator.ComputePlan(plan, lines);
-
-            view.CurrentDue.Should().Be(300_000m);
-            view.OwedSince.Should().Be(new DateOnly(2026, 10, 15));
-        }
-
-        [Fact]
-        public void Deposit_OwedDeposit_OwesFromTheDayTheOptionWasChosen()
-        {
-            var plan = Plan(CashierConstants.Option.Deposit, Chosen, Period(11, 1, new DateOnly(2026, 12, 10), 10_000_000m, false));
-
-            var view = CashierCalculator.ComputePlan(plan, new List<CashierCalculator.Line>());
-
-            view.DepositOwed.Should().Be(3_000_000m);
-            view.OwedSince.Should().Be(Chosen);
-        }
-
-        [Fact]
-        public void Deposit_PaidDeposit_SessionOwesFromItsDate()
-        {
-            var plan = Plan(CashierConstants.Option.Deposit, Chosen,
-                Period(11, 1, new DateOnly(2026, 11, 5), 6_000_000m, true),
-                Period(12, 2, new DateOnly(2026, 12, 10), 4_000_000m, false));
-            var lines = new List<CashierCalculator.Line> { Line(CashierConstants.LineKind.Deposit, 3_000_000m) };
-
-            var view = CashierCalculator.ComputePlan(plan, lines);
-
-            view.DepositOwed.Should().Be(0m);
-            view.CurrentDue.Should().Be(3_000_000m);
-            view.OwedSince.Should().Be(new DateOnly(2026, 11, 5));
-        }
-
-        [Fact]
-        public void Full_WithoutChosenDate_HasNoDate()
-        {
-            var plan = Plan(CashierConstants.Option.Full, null, Period(11, 1, new DateOnly(2026, 12, 10), 2_000_000m, false));
-
-            var view = CashierCalculator.ComputePlan(plan, new List<CashierCalculator.Line>());
-
-            view.CurrentDue.Should().Be(2_000_000m);
+            view.CurrentDue.Should().Be(0m);
             view.OwedSince.Should().BeNull();
+            view.CurrentDueHeld.Should().Be(0m);
+            view.Periods.Single().Ahead.Should().BeTrue();
+            view.Periods.Single().Collectable.Should().BeTrue();
+            view.Periods.Single().Status.Should().Be(CashierConstants.PeriodStatus.NotYet);
+            view.Action.Should().Be(CashierConstants.Action.View);
+        }
+
+        // A done session is billed by its estimate plus phát sinh
+        [Fact]
+        public void SessionDone_IsBilledByItsEstimatePlusExtra()
+        {
+            var plan = Plan(Period(11, 1, new DateOnly(2026, 11, 15), 2_000_000m, true, extra: 300_000m));
+
+            var view = CashierCalculator.ComputePlan(plan, new List<CashierCalculator.Line>());
+
+            view.CurrentDue.Should().Be(2_300_000m);
+            view.Periods.Single().Collectable.Should().BeTrue();
+            view.Action.Should().Be(CashierConstants.Action.Collect);
+        }
+
+        // Money taken on the plan as a whole (older receipts) covers the sessions done, in order; what is left once
+        // every session is done is given back
+        [Fact]
+        public void PlanMoney_CoversDoneSessions_ThenIsRefundable()
+        {
+            var plan = Plan(
+                Period(11, 1, new DateOnly(2026, 11, 5), 2_000_000m, true),
+                Period(12, 2, new DateOnly(2026, 11, 10), 1_000_000m, true));
+            var lines = new List<CashierCalculator.Line> { Line(CashierConstants.LineKind.Plan, 3_500_000m) };
+
+            var view = CashierCalculator.ComputePlan(plan, lines);
+
+            view.CurrentDue.Should().Be(0m);
+            view.Refundable.Should().Be(500_000m);
+        }
+
+        [Fact]
+        public void PlanMoney_IsNotUsedForASessionNotDone()
+        {
+            var plan = Plan(
+                Period(11, 1, new DateOnly(2026, 11, 5), 2_000_000m, true),
+                Period(12, 2, new DateOnly(2026, 12, 10), 4_000_000m, false));
+            var lines = new List<CashierCalculator.Line> { Line(CashierConstants.LineKind.Plan, 3_000_000m) };
+
+            var view = CashierCalculator.ComputePlan(plan, lines);
+
+            view.CurrentDue.Should().Be(0m);
+            view.Refundable.Should().Be(0m);
+            view.Periods[1].Due.Should().Be(0m);
+        }
+
+        // A receipt line for a session not done yet is refused
+        [Fact]
+        public void ReceiptError_TakesASessionNotDoneAhead_ButNoPlanLine()
+        {
+            var account = new CashierAccountResponse
+            {
+                Patient = new CashierPatientInfo { Id = 1, Code = "BN1", Name = "A" },
+                Plans = { Plan(Period(11, 1, new DateOnly(2026, 12, 10), 2_000_000m, false)) }
+            };
+
+            CashierCalculator.ReceiptError(account, new List<CreateReceiptLineRequest>
+            {
+                new() { Kind = CashierConstants.LineKind.Period, PlanId = 1, PeriodId = 11, Amount = 2_000_000m }
+            }).Should().BeNull();
+            CashierCalculator.ReceiptError(account, new List<CreateReceiptLineRequest>
+            {
+                new() { Kind = CashierConstants.LineKind.Plan, PlanId = 1, Amount = 2_000_000m }
+            }).Should().Be(ErrorConstants.CashierMessage.KindInvalid);
         }
 
         [Fact]
@@ -147,7 +156,7 @@ namespace OZE.UnitTest.Services.Cashier
             var account = new CashierAccountResponse
             {
                 Patient = new CashierPatientInfo { Id = 1, Code = "BN1", Name = "A" },
-                Plans = { Plan(CashierConstants.Option.Periods, Chosen, Period(11, 1, new DateOnly(2026, 11, 10), 1_000_000m, true)) },
+                Plans = { Plan(Period(11, 1, new DateOnly(2026, 11, 10), 1_000_000m, true)) },
                 Visits = { Visit(7, new DateOnly(2026, 11, 3), 200_000m), Visit(8, new DateOnly(2026, 10, 1), 100_000m) },
                 Receipts =
                 {

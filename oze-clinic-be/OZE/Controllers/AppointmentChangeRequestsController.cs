@@ -82,7 +82,7 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Front desk: money of the plan the session belongs to (paid, still owed, deposit of the session).
+        /// Front desk: money of the plan the session belongs to (paid, still owed).
         /// </summary>
         [Authorize(Roles = RoleConstants.ReceptionistRole + "," + RoleConstants.ClinicManagerRole)]
         [HttpGet("{id:long}/finance")]
