@@ -1733,8 +1733,7 @@ namespace OZE.Application.Services
             var now = ClinicClock.UtcNow;
             var oldDoctorId = appointment.DoctorId;
             appointment.DoctorId = surgeonId;
-            // Waiting again, now to be called by the surgery doctor (who resumes the same examination)
-            appointment.Status = AppointmentConstants.CheckedInStatus;
+            // The visit stays IN_SERVICE (same examination): only the queue changes, the surgery doctor calls and resumes it
             appointment.UpdatedAt = now;
             examination!.DoctorId = surgeonId;
             examination.UpdatedAt = now;

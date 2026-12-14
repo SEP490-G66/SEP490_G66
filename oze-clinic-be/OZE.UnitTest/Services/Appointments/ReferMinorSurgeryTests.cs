@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Appointments
 
             _appointment.DoctorId.Should().Be(SurgeonId);
             _examination.DoctorId.Should().Be(SurgeonId);
-            _appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+            _appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
             note.Should().Be("Chuyển từ Phong kham 2 · BS. Le Thu Ha · Nho rang 38");
             result.RoomName.Should().Be("Phong tieu phau");
             result.QueueNumber.Should().Be(8);
