@@ -406,6 +406,11 @@ const toQueueItem = (item) => {
         badge,
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId && !surgery ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
+        // Examination time: seconds counted so far (imaging left out) and since when it runs (undefined while paused)
+        elapsedSeconds: item.elapsedSeconds ?? 0,
+        runningSince: item.runningSince ? Date.parse(item.runningSince) : undefined,
+        // Back from the X-ray with the examination open: "Tiếp tục khám" goes on from where it paused
+        returning: Boolean(item.isReturning),
         // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
         slotStart: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
         slotEnd: item.timeSlotEnd ? item.timeSlotEnd.slice(0, 5) : null,
@@ -505,7 +510,7 @@ export const startExamination = async (id) => {
     // A new examination starts at step 1; one resumed after an X-ray keeps the step it had reached
     if (!item.examinationId) writeStep(response.data.examinationId, 0);
     const reloaded = await loadWorkspace();
-    return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Khám tiếp" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
+    return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Tiếp tục khám" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
 };
 
 // "Kết thúc khám & chuyển tiểu phẫu": the examination ends here as with "Kết thúc lượt khám" (same checks), and the patient

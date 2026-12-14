@@ -89,6 +89,8 @@ namespace OZE.Application.Services
                 ImagingStage = returning ? QueueConstants.ImagingStageDone : null,
                 CalledAt = entry.CalledAt,
                 StartedAt = entry.StartedAt,
+                ElapsedSeconds = entry.ElapsedSeconds,
+                RunningSince = entry.RunningSince,
                 CheckInAt = appointment?.CheckInAt,
                 TimeSlotStart = appointment?.TimeSlotStart,
                 TimeSlotEnd = appointment?.TimeSlotEnd,
