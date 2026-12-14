@@ -19,6 +19,12 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.ServiceName).HasMaxLength(200).IsRequired();
             builder.Property(x => x.ReferencePrice).HasPrecision(18, 2).HasDefaultValue(0m);
             builder.Property(x => x.RequiredRoomType).HasMaxLength(20);
+            builder.Property(x => x.ImageUrl).HasMaxLength(500);
+            builder.Property(x => x.Slug).HasMaxLength(100);
+            builder.Property(x => x.WebsiteDetails).HasMaxLength(2000);
+            builder.HasIndex(x => x.Slug)
+                   .IsUnique()
+                   .HasFilter("[Slug] IS NOT NULL");
             builder.Property(x => x.ImagingModality).HasMaxLength(20);
             builder.Property(x => x.ImagingAreaMode).HasMaxLength(20);
             builder.Property(x => x.ImagingDefaultArea).HasMaxLength(100);

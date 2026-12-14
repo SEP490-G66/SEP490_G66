@@ -36,6 +36,8 @@ namespace OZE.Common.Models
         public string? ImagingDefaultArea { get; set; }
         [MaxLength(300, ErrorMessage = "ImagingAreaOptions cannot exceed 300 characters")]
         public string? ImagingAreaOptions { get; set; }
+        // Public website content; left out (null) keeps what the service has
+        public ServiceWebsiteDto? Website { get; set; }
 
         public bool IsActive { get; set; } = true;
     }

@@ -56,6 +56,11 @@ namespace OZE.Application.Services
                 Gender = doctor.Gender,
                 DateOfBirth = doctor.DateOfBirth,
                 HireDate = doctor.HireDate,
+                ImageUrl = doctor.ImageUrl,
+                Introduction = doctor.Introduction,
+                Certificates = (doctor.Certificates ?? string.Empty)
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .ToList(),
                 IsActive = doctor.IsActive
             };
         }

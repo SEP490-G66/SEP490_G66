@@ -26,7 +26,7 @@ const DoctorIntro = ({ doctor, ref, headingLevel = 3, showMore = true, live = tr
                         {doctor.position}
                     </p>
                 </div>
-                <p className="text-body-md text-body">{doctor.introduction}</p>
+                {doctor.introduction && <p className="text-body-md text-body">{doctor.introduction}</p>}
                 <div className="flex flex-col gap-3">
                     <p className="flex items-center gap-2 text-title text-primary">
                         <IdCard className="size-4 shrink-0" aria-hidden="true" />

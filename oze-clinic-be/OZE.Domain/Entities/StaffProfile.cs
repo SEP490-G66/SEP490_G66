@@ -11,6 +11,10 @@ namespace OZE.Domain.Entities
         public string? Specialization { get; set; }
         public string? LicenseNumber { get; set; }
         public DateOnly? HireDate { get; set; }
+        // Shown on the public website (doctors): photo path, introduction, and certificates one per line
+        public string? ImageUrl { get; set; }
+        public string? Introduction { get; set; }
+        public string? Certificates { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

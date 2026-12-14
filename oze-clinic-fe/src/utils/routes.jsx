@@ -144,7 +144,7 @@ export const getDoctorPatientRoute = (patientId) => `${ROUTES.DOCTOR_PATIENTS}/$
 export const DOCTOR_PATIENTS_ALL_PARAM = "all";
 export const DOCTOR_PATIENTS_LIST_ROUTE = `${ROUTES.DOCTOR_PATIENTS}?${DOCTOR_PATIENTS_ALL_PARAM}=1`;
 
-// slug of a public service, e.g. "nieng-rang" (utils/data/publicServices.jsx)
+// slug of a public service, e.g. "nieng-rang" (set by the clinic manager on the service form)
 export const getAdminRoomRoute = (roomId) => generatePath(ROUTES.ADMIN_ROOM_DETAIL, { roomId: String(roomId) });
 
 export const getServiceDetailRoute = (serviceSlug) => generatePath(ROUTES.SERVICE_DETAIL, { serviceSlug });

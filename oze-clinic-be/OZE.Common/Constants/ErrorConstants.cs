@@ -148,6 +148,9 @@ namespace OZE.Common.Constants
         // Manage User (UC-44). Texts follow the System Messages table of SRS Report 3.
         public static class StaffMessage
         {
+            public const string ImageUrlInvalid = "The photo path cannot exceed 500 characters.";
+            public const string IntroductionInvalid = "The introduction cannot exceed 2000 characters.";
+            public const string CertificatesInvalid = "The certificates cannot exceed 2000 characters in all.";
             public const string HasUpcomingWork = "This staff member still has shifts or appointments from now on; move or cancel them first";
             public const string LastManager = "The clinic must keep at least one active clinic manager";
             // MSG07
@@ -231,6 +234,10 @@ namespace OZE.Common.Constants
 
         public static class ServiceMessage
         {
+            public const string WebsiteSlugRequired = "Please enter the web address (slug) of a service shown on the website.";
+            public const string WebsiteSlugInvalid = "The web address may only contain lowercase letters a-z, digits and dashes.";
+            public const string WebsiteSlugExist = "Another service already uses this web address.";
+            public const string WebsiteContentInvalid = "Each benefit and step needs a title.";
             public const string HasOpenAppointments = "This service is in appointments that are not finished yet; it cannot be turned off now";
             public const string ImagingModalityInvalid = "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT";
             public const string ImagingAreaModeInvalid = "Imaging area mode must be one of: TEETH, SIDES, FIXED";

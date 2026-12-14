@@ -31,6 +31,10 @@ const MESSAGES = {
     "Display order must be greater than or equal to 0": "Thứ tự hiển thị không hợp lệ.",
     "This variant is in appointments that are not finished yet; it cannot be turned off now":
         "Loại dịch vụ đang có lịch hẹn chưa hoàn thành nên chưa thể ngưng hoạt động.",
+    "Please enter the web address (slug) of a service shown on the website.": ["websiteSlug", "Nhập đường dẫn của dịch vụ hiện trên website."],
+    "The web address may only contain lowercase letters a-z, digits and dashes.": ["websiteSlug", "Đường dẫn chỉ gồm chữ thường a-z, số và dấu -."],
+    "Another service already uses this web address.": ["websiteSlug", "Đường dẫn đã được dịch vụ khác dùng."],
+    "Each benefit and step needs a title.": ["websiteContent", "Mỗi lợi ích và mỗi bước cần có tiêu đề."],
     "Service created successfully": "Đã thêm dịch vụ.",
     "Service updated successfully": "Đã cập nhật dịch vụ.",
     "Service activated successfully": "Đã kích hoạt lại dịch vụ.",
@@ -80,6 +84,15 @@ const toService = (item, types = []) => {
         durationMinutes: item.estimatedMinutes,
         recallIntervalMonths: item.recallIntervalMonths,
         isActive: item.isActive,
+        website: {
+            show: Boolean(item.website?.show),
+            slug: item.website?.slug ?? "",
+            order: item.website?.order != null ? String(item.website.order) : "",
+            imageUrl: item.website?.imageUrl ?? "",
+            details: item.website?.details ?? "",
+            benefits: (item.website?.benefits ?? []).map((benefit) => ({ icon: benefit.icon ?? "", title: benefit.title, description: benefit.description ?? "" })),
+            steps: (item.website?.steps ?? []).map((step) => ({ icon: step.icon ?? "", title: step.title })),
+        },
         typeCount: types.length,
         // The types the booking form offers: the active ones, in display order
         activeTypeNames: types
@@ -145,6 +158,17 @@ const toServiceBody = (request, isActive) => ({
     imagingAreaMode: request.imagingAreaMode || null,
     imagingDefaultArea: request.imagingDefaultArea || null,
     imagingAreaOptions: request.imagingAreaOptions || null,
+    website: request.website
+        ? {
+              show: request.website.show,
+              slug: request.website.slug || null,
+              order: request.website.order === "" ? null : Number(request.website.order),
+              imageUrl: request.website.imageUrl || null,
+              details: request.website.details || null,
+              benefits: request.website.benefits,
+              steps: request.website.steps,
+          }
+        : null,
     isActive,
 });
 
