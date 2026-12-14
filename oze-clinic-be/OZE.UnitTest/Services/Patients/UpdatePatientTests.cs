@@ -132,6 +132,36 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
+        // The new email already belongs to another patient record
+        [Fact]
+        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenEmailUsedByAnotherPatient()
+        {
+            ArrangeWalkInPatient();
+            _patientRepositoryMock
+                .Setup(r => r.ExistsByEmailAsync("taken@oze.vn", WalkInId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(email: " Taken@OZE.vn "));
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.EmailExist);
+            VerifyNothingSaved();
+        }
+
+        // An unchanged email is not checked again, so a record that already shared it can still be edited
+        [Fact]
+        public async Task UpdatePatientAsync_ShouldNotCheckEmail_WhenItDidNotChange()
+        {
+            ArrangeWalkInPatient();
+            _patientRepositoryMock
+                .Setup(r => r.ExistsByEmailAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(email: "walkin@oze.vn"));
+
+            result.Success.Should().BeTrue();
+        }
+
         // UTCID09 (A): the new phone number already belongs to another patient
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenPhoneUsedByAnotherPatient()

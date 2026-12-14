@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -22,6 +24,7 @@ namespace OZE.Application.Services
         private readonly ILogger<UserService> _logger;
         private readonly IOtpSendLimiter? _otpSendLimiter;
         private readonly AuthSmsSenderOptions _smsOptions;
+        private readonly IEmailSender? _emailSender;
 
         public UserService(
             UserManager<ApplicationUser> userManager,
@@ -32,8 +35,10 @@ namespace OZE.Application.Services
             IOptions<RegisterOtpSettings> otpOptions,
             ILogger<UserService> logger,
             IOtpSendLimiter? otpSendLimiter = null,
-            IOptions<AuthSmsSenderOptions>? smsOptions = null)
+            IOptions<AuthSmsSenderOptions>? smsOptions = null,
+            IEmailSender? emailSender = null)
         {
+            _emailSender = emailSender;
             _otpSendLimiter = otpSendLimiter;
             _smsOptions = smsOptions?.Value ?? new AuthSmsSenderOptions();
             _userManager = userManager;
@@ -162,7 +167,11 @@ namespace OZE.Application.Services
             {
                 var saved = await SaveProfileAsync(user, patient, update, baseUrl);
                 return saved.Success
-                    ? ApiResponse<UpdateProfileResponse>.SuccessResult(new UpdateProfileResponse { Profile = saved.Data }, saved.Message)
+                    ? ApiResponse<UpdateProfileResponse>.SuccessResult(new UpdateProfileResponse
+                    {
+                        Profile = saved.Data,
+                        PendingEmail = saved.Message == ErrorConstants.ProfileMessage.EmailChangeLinkSent ? update.Email : null
+                    }, saved.Message)
                     : ApiResponse<UpdateProfileResponse>.FailureResult(saved.Message, saved.Errors);
             }
 
@@ -300,6 +309,12 @@ namespace OZE.Application.Services
                 {
                     return ErrorConstants.AuthMessage.EmailExist;
                 }
+
+                // One email belongs to one patient record
+                if (await _patientRepository.ExistsByEmailAsync(update.Email, patient.Id))
+                {
+                    return ErrorConstants.PatientMessage.EmailExist;
+                }
             }
 
             return null;
@@ -311,11 +326,17 @@ namespace OZE.Application.Services
         {
             var phoneChanged = IsPhoneChanged(user, update.PhoneNumber);
             var emailChanged = IsEmailChanged(user, update.Email);
+            // A new email is kept aside until the link sent to it is opened (someone else's email would otherwise
+            // take their Google sign-in into this account); removing the email takes effect at once
+            var newEmail = emailChanged && update.Email != null ? update.Email : null;
 
             patient.FullName = update.FullName;
             patient.DateOfBirth = update.DateOfBirth;
             patient.Gender = update.Gender;
-            patient.Email = update.Email;
+            if (newEmail == null)
+            {
+                patient.Email = update.Email;
+            }
             patient.Address = update.Address;
             patient.UpdatedAt = ClinicClock.UtcNow;
 
@@ -332,9 +353,9 @@ namespace OZE.Application.Services
                 patient.PhoneNumber = update.PhoneNumber;
             }
 
-            if (emailChanged)
+            if (emailChanged && newEmail == null)
             {
-                user.Email = update.Email;
+                user.Email = null;
                 user.EmailConfirmed = false;
             }
 
@@ -351,14 +372,105 @@ namespace OZE.Application.Services
                 return ApiResponse<UserProfileResponse>.FailureResult(ErrorConstants.ProfileMessage.UpdateFailed, errors);
             }
 
-            return ApiResponse<UserProfileResponse>.SuccessResult(
-                await ToProfileResponseAsync(user, patient), ErrorConstants.ProfileMessage.ProfileUpdated);
+            var message = ErrorConstants.ProfileMessage.ProfileUpdated;
+            if (newEmail != null)
+            {
+                // The token is made after the save: it is tied to the security stamp the save may have changed
+                message = await SendEmailConfirmationAsync(user, newEmail, baseUrl)
+                    ? ErrorConstants.ProfileMessage.EmailChangeLinkSent
+                    : ErrorConstants.ProfileMessage.EmailChangeLinkNotSent;
+            }
+
+            return ApiResponse<UserProfileResponse>.SuccessResult(await ToProfileResponseAsync(user, patient), message);
         }
 
-        // Email confirmation links are no longer sent; patients sign in with phone OTP verification.
+        // The current email, saved before links were sent, is confirmed with the same kind of link
         public async Task<ApiResponse> ResendEmailConfirmationAsync(string userId, string baseUrl)
         {
-            return ApiResponse.FailureResult(ErrorConstants.ProfileMessage.NoEmailToConfirm);
+            var user = await _userManager.FindByIdAsync(userId);
+            if (user == null || string.IsNullOrWhiteSpace(user.Email) || user.EmailConfirmed)
+            {
+                return ApiResponse.FailureResult(ErrorConstants.ProfileMessage.NoEmailToConfirm);
+            }
+
+            return await SendEmailConfirmationAsync(user, user.Email, baseUrl)
+                ? ApiResponse.SuccessResult(ErrorConstants.ProfileMessage.ConfirmationEmailSent)
+                : ApiResponse.FailureResult(ErrorConstants.ProfileMessage.EmailChangeLinkNotSent);
+        }
+
+        // The link opens the site's confirm page, which posts userId, email and code back (ConfirmEmailChangeAsync)
+        private async Task<bool> SendEmailConfirmationAsync(ApplicationUser user, string email, string siteUrl)
+        {
+            if (_emailSender == null)
+            {
+                return false;
+            }
+
+            try
+            {
+                var token = await _userManager.GenerateChangeEmailTokenAsync(user, email);
+                var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+                var link = $"{siteUrl.TrimEnd('/')}/confirm-email?userId={Uri.EscapeDataString(user.Id)}"
+                    + $"&email={Uri.EscapeDataString(email)}&code={code}";
+                var result = await _emailSender.TrySendEmailAsync(email, ErrorConstants.ProfileMessage.ConfirmationEmailSubject,
+                    string.Format(ErrorConstants.ProfileMessage.ConfirmationEmailBody, System.Net.WebUtility.HtmlEncode(email), link));
+                // Without SMTP settings (a local machine) the mail and its link are written to the log instead
+                return !result.Configured || result.Sent;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to send the email confirmation link (UserId: {UserId})", user.Id);
+                return false;
+            }
+        }
+
+        public async Task<ApiResponse> ConfirmEmailChangeAsync(string userId, string email, string code)
+        {
+            // The same answer for an unknown user and a bad code, so the link does not tell which accounts exist
+            var user = string.IsNullOrWhiteSpace(userId) ? null : await _userManager.FindByIdAsync(userId);
+            if (user == null || string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(code))
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.InvalidConfirmationLink);
+            }
+
+            var newEmail = email.Trim();
+            var patient = await _patientRepository.GetByUserIdAsync(user.Id);
+            // The email may have been taken by someone else since the link was sent
+            var owner = await _userManager.FindByEmailAsync(newEmail);
+            if (owner != null && owner.Id != user.Id)
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.EmailExist);
+            }
+            if (patient != null && await _patientRepository.ExistsByEmailAsync(newEmail, patient.Id))
+            {
+                return ApiResponse.FailureResult(ErrorConstants.PatientMessage.EmailExist);
+            }
+
+            string token;
+            try
+            {
+                token = Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(code));
+            }
+            catch (FormatException)
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.InvalidConfirmationLink);
+            }
+
+            if (patient != null)
+            {
+                // Saved together with the account: they share the DbContext
+                patient.Email = newEmail.ToLowerInvariant();
+                patient.UpdatedAt = ClinicClock.UtcNow;
+            }
+
+            // Checks the token for this email, then sets the email, marks it confirmed and renews the security stamp
+            var result = await _userManager.ChangeEmailAsync(user, newEmail, token);
+            if (!result.Succeeded)
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.InvalidConfirmationLink);
+            }
+
+            return ApiResponse.SuccessResult(ErrorConstants.ProfileMessage.EmailChanged);
         }
 
         private async Task<bool> SendPhoneOtpAsync(PendingProfileUpdate update, string otp)
@@ -411,6 +523,7 @@ namespace OZE.Application.Services
                 FullName = patient?.FullName ?? GetFullName(user.Id),
                 PhoneNumber = user.PhoneNumber ?? patient?.PhoneNumber,
                 PhoneNumberConfirmed = user.PhoneNumberConfirmed,
+                EmailConfirmed = user.EmailConfirmed,
                 DateOfBirth = patient?.DateOfBirth,
                 Gender = patient?.Gender,
                 Address = patient?.Address,

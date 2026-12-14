@@ -158,6 +158,20 @@ namespace OZE.Persistence.Repositories
             return new PagedResult<Patient>(items, totalCount, parameters.PageNumber, parameters.PageSize);
         }
 
+        // A real record (not deleted, not provisional) already holding this email; emails are kept in lower case
+        public async Task<bool> ExistsByEmailAsync(string email, int? excludeId = null, CancellationToken cancellationToken = default)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+
+            var normalized = email.Trim().ToLowerInvariant();
+            return await _context.Patients.AsNoTracking()
+                .AnyAsync(p => p.Email != null && p.Email == normalized && p.DeletedAt == null && !p.IsProvisional
+                    && (!excludeId.HasValue || p.Id != excludeId.Value), cancellationToken);
+        }
+
         public async Task<bool> ExistsByPhoneAsync(string phone, int? excludeId = null, CancellationToken cancellationToken = default)
         {
             if (string.IsNullOrWhiteSpace(phone))

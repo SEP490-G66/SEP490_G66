@@ -1273,6 +1273,10 @@ namespace OZE.Application.Services
                 return (before, new { appointment.PatientId, target.PatientCode, Linked = true });
             }
 
+            // The booking's email may already be another record's: then that record is linked instead
+            ConditionGuard.ThrowIf(!string.IsNullOrWhiteSpace(provisional.Email)
+                    && await _registrationRepository.IsPatientEmailInUseAsync(provisional.Email, provisional.Id),
+                ErrorConstants.PatientMessage.EmailExist);
             provisional.IsProvisional = false;
             provisional.PatientCode = await _registrationRepository.NextPatientCodeAsync();
             provisional.UpdatedAt = ClinicClock.UtcNow;
@@ -1850,6 +1854,9 @@ namespace OZE.Application.Services
                 var patient = patients.FirstOrDefault();
                 if (patient == null)
                 {
+                    // One email belongs to one patient record
+                    ConditionGuard.ThrowIf(email != null && await _registrationRepository.IsPatientEmailInUseAsync(email),
+                        ErrorConstants.PatientMessage.EmailExist);
                     patient = new Patient
                     {
                         PatientCode = await _registrationRepository.NextPatientCodeAsync(),

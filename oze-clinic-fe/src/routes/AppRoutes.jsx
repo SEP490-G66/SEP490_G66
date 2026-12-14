@@ -15,6 +15,7 @@ const Register = lazy(() => import("../pages/common/Register"));
 const ResetPasswordPage = lazy(() => import("../pages/common/ResetPasswordPage"));
 const SignInPage = lazy(() => import("../pages/common/SignInPage"));
 const VerifyOtpPage = lazy(() => import("../pages/common/VerifyOtpPage"));
+const ConfirmEmailPage = lazy(() => import("../pages/common/ConfirmEmailPage"));
 const AboutUs = lazy(() => import("../pages/common/homepage/AboutUs"));
 const ContactPage = lazy(() => import("../pages/common/ContactPage"));
 const PrivacyPolicyPage = lazy(() => import("../pages/common/PrivacyPolicyPage"));
@@ -143,6 +144,10 @@ const routes = [
     {
         path: ROUTES.VERIFY_OTP,
         element: <VerifyOtpPage />
+    },
+    {
+        path: ROUTES.CONFIRM_EMAIL,
+        element: <ConfirmEmailPage />
     },
     {
         path: ROUTES.RESET_PASSWORD,

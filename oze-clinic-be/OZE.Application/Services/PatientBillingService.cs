@@ -26,20 +26,27 @@ namespace OZE.Application.Services
 
         private readonly IInvoiceRepository _invoiceRepository;
         private readonly IPatientRepository _patientRepository;
+        private readonly ICashierRepository? _cashierRepository;
 
-        public PatientBillingService(IInvoiceRepository invoiceRepository, IPatientRepository patientRepository)
+        public PatientBillingService(IInvoiceRepository invoiceRepository, IPatientRepository patientRepository,
+            ICashierRepository? cashierRepository = null)
         {
             _invoiceRepository = invoiceRepository;
             _patientRepository = patientRepository;
+            _cashierRepository = cashierRepository;
         }
+
+        // A plan invoice's money as the cashier works it out: owed now, and the planned cost of sessions not done yet
+        private sealed record PlanMoney(decimal Due, decimal NotIncurred);
 
         /// <summary>
         /// Lấy danh sách tài khoản công nợ của bệnh nhân theo mã tài khoản người dùng.
         /// </summary>
         public async Task<List<PatientPaymentAccountResponse>> GetMyAccountsAsync(string userId, CancellationToken cancellationToken = default)
         {
-            var invoices = await LoadAsync(userId, cancellationToken);
-            return invoices.Select(ToAccount).ToList();
+            var (patientId, invoices) = await LoadAsync(userId, cancellationToken);
+            var money = await PlanMoneyAsync(patientId, cancellationToken);
+            return invoices.Select(invoice => ToAccount(invoice, money.GetValueOrDefault(invoice.Id))).ToList();
         }
 
         /// <summary>
@@ -47,27 +54,76 @@ namespace OZE.Application.Services
         /// </summary>
         public async Task<List<PatientInvoiceDetailResponse>> GetMyInvoiceDetailsAsync(string userId, CancellationToken cancellationToken = default)
         {
-            var invoices = await LoadAsync(userId, cancellationToken);
-            return invoices.Select(ToDetail).ToList();
+            var (patientId, invoices) = await LoadAsync(userId, cancellationToken);
+            var money = await PlanMoneyAsync(patientId, cancellationToken);
+            return invoices.Select(invoice => ToDetail(invoice, money.GetValueOrDefault(invoice.Id))).ToList();
         }
 
         /// <summary>
         /// Tải toàn bộ danh sách hóa đơn khả dụng của bệnh nhân từ cơ sở dữ liệu.
         /// </summary>
-        private async Task<IReadOnlyList<Invoice>> LoadAsync(string userId, CancellationToken cancellationToken)
+        private async Task<(int PatientId, IReadOnlyList<Invoice> Invoices)> LoadAsync(string userId, CancellationToken cancellationToken)
         {
             var patient = await _patientRepository.GetByUserIdAsync(userId);
             ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.InvoiceMessage.PatientNotFound);
-            return await _invoiceRepository.GetPatientBillingAsync(patient!.Id, cancellationToken);
+            return (patient!.Id, await _invoiceRepository.GetPatientBillingAsync(patient.Id, cancellationToken));
+        }
+
+        // The same session-by-session sums as Thu tiền (CashierCalculator), by plan invoice. Empty when the cashier data
+        // is not available: the invoice-level sums below are used then
+        private async Task<Dictionary<long, PlanMoney>> PlanMoneyAsync(int patientId, CancellationToken cancellationToken)
+        {
+            var result = new Dictionary<long, PlanMoney>();
+            if (_cashierRepository == null)
+            {
+                return result;
+            }
+
+            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
+            if (patient == null)
+            {
+                return result;
+            }
+
+            var account = (await _cashierRepository.GetAccountsAsync(new[] { patient }, cancellationToken)).FirstOrDefault();
+            if (account == null)
+            {
+                return result;
+            }
+
+            var lines = CashierCalculator.LinesOf(account.Receipts);
+            foreach (var plan in account.Plans.Where(p => p.InvoiceId.HasValue))
+            {
+                var view = CashierCalculator.ComputePlan(plan, lines);
+                var notIncurred = view.Periods.Where(p => p.Ahead).Sum(p => p.Period.PlanAmount + p.Period.ExtraAmount);
+                var before = result.GetValueOrDefault(plan.InvoiceId!.Value) ?? new PlanMoney(0m, 0m);
+                result[plan.InvoiceId.Value] = new PlanMoney(before.Due + view.CurrentDue, before.NotIncurred + notIncurred);
+            }
+            return result;
+        }
+
+        // Owed now on a plan invoice: the cashier's sum when known, else the cost of the done sessions less what was paid
+        private static decimal PlanDue(Invoice invoice, PlanMoney? money, decimal remaining)
+        {
+            if (money != null)
+            {
+                return Math.Min(money.Due, remaining);
+            }
+
+            var doneCost = invoice.TreatmentPlan!.Stages
+                .Where(stage => stage.StageStatus == TreatmentPlanConstants.StageStatus.Completed)
+                .Sum(StageCost);
+            return Math.Clamp(doneCost - invoice.PaidAmount, 0m, remaining);
         }
 
         // A refunded invoice is closed: the refund settles it, nothing more is collected (as in PaymentService / debts)
-        private static decimal Remaining(Invoice invoice) =>
-            invoice.PaymentStatus == InvoiceConstants.Refunded || invoice.PaymentStatus == InvoiceConstants.PartiallyRefunded
-                ? 0m
-                : Math.Max(0m, invoice.FinalAmount - invoice.PaidAmount);
+        private static bool IsRefunded(Invoice invoice) =>
+            invoice.PaymentStatus == InvoiceConstants.Refunded || invoice.PaymentStatus == InvoiceConstants.PartiallyRefunded;
 
-        private static PatientPaymentAccountResponse ToAccount(Invoice invoice)
+        private static decimal Remaining(Invoice invoice) =>
+            IsRefunded(invoice) ? 0m : Math.Max(0m, invoice.FinalAmount - invoice.PaidAmount);
+
+        private static PatientPaymentAccountResponse ToAccount(Invoice invoice, PlanMoney? money)
         {
             var remaining = Remaining(invoice);
             var plan = invoice.TreatmentPlan;
@@ -91,11 +147,8 @@ namespace OZE.Application.Services
                     .Where(stage => stage.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
                     .OrderBy(stage => stage.StageNumber)
                     .ToList();
-                var doneCost = stages
-                    .Where(stage => stage.StageStatus == TreatmentPlanConstants.StageStatus.Completed)
-                    .Sum(StageCost);
                 account.PaymentMode = ModeStep;
-                account.DueAmount = Math.Clamp(doneCost - invoice.PaidAmount, 0m, remaining);
+                account.DueAmount = PlanDue(invoice, money, remaining);
                 account.Steps = stages.Select(stage => new PatientPaymentStepResponse
                 {
                     Number = stage.StageNumber,
@@ -119,9 +172,11 @@ namespace OZE.Application.Services
             return account;
         }
 
-        private static PatientInvoiceDetailResponse ToDetail(Invoice invoice)
+        private static PatientInvoiceDetailResponse ToDetail(Invoice invoice, PlanMoney? money)
         {
             var examination = invoice.Appointment?.Examination;
+            var remaining = Remaining(invoice);
+            var isPlan = invoice.TreatmentPlan != null;
             return new PatientInvoiceDetailResponse
             {
                 Id = invoice.Id,
@@ -132,7 +187,10 @@ namespace OZE.Application.Services
                 DiscountAmount = invoice.DiscountAmount,
                 FinalAmount = invoice.FinalAmount,
                 PaidAmount = invoice.PaidAmount,
-                RemainingAmount = Remaining(invoice),
+                RemainingAmount = remaining,
+                DueAmount = isPlan ? PlanDue(invoice, money, remaining) : remaining,
+                // A refunded invoice is closed: nothing more is planned on it
+                NotIncurredAmount = isPlan && !IsRefunded(invoice) ? money?.NotIncurred ?? 0m : 0m,
                 AppointmentId = invoice.AppointmentId,
                 VisitDate = invoice.Appointment?.AppointmentDate,
                 DoctorName = invoice.Appointment?.Doctor?.FullName ?? invoice.TreatmentPlan?.CreatedByDoctor?.FullName,

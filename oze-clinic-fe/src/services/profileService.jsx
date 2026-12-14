@@ -26,6 +26,7 @@ const PHONE_EXISTS_PATTERN = /^Patient with phone number .+ already exists/;
 
 const ERRORS = new Map([
     ["Email already exists in the system.", { field: "email", message: VALIDATION_MESSAGES.EMAIL_IN_USE }],
+    ["Email already belongs to another patient record", { field: "email", message: VALIDATION_MESSAGES.EMAIL_IN_USE }],
     ["Email is invalid. Please check again.", { field: "email", message: VALIDATION_MESSAGES.EMAIL_INVALID }],
     ["Address is invalid. Please check again.", { field: "address", message: VALIDATION_MESSAGES.ADDRESS_TOO_LONG }],
     ["Phone number is invalid. Please check again.", { field: "phone", message: VALIDATION_MESSAGES.PHONE_INVALID }],
@@ -109,7 +110,7 @@ const putProfile = async (body) => {
         const response = await api.put("/api/me", body, PROFILE_REQUEST_CONFIG);
         const data = response.data.data;
         if (data?.otpRequired) return success(toOtpSession(data.otpSession));
-        return success(toProfile(data.profile));
+        return { ...success(toProfile(data.profile)), pendingEmail: data.pendingEmail ?? null };
     } catch (error) {
         return toFailure(error);
     }
@@ -119,7 +120,36 @@ export const updateContactInfo = async ({ email, address }, profile) => {
     const result = await putProfile(toUpdateRequest(profile, { email: email || null, address: address || null }));
     if (!result.success) return result;
     const emailChanged = email !== "" && email.toLowerCase() !== profile.email.toLowerCase();
-    return { ...result, message: emailChanged ? PROFILE_MESSAGES.EMAIL_LINK_SENT : PROFILE_MESSAGES.UPDATE_SUCCESS };
+    if (!emailChanged) return { ...result, message: PROFILE_MESSAGES.UPDATE_SUCCESS };
+    // The profile still shows the current email: the new one replaces it once the link sent to it is opened
+    return result.pendingEmail
+        ? { ...result, message: PROFILE_MESSAGES.EMAIL_LINK_SENT }
+        : { ...result, message: PROFILE_MESSAGES.EMAIL_LINK_NOT_SENT, warning: true };
+};
+
+// The current email, saved before confirmation links were sent, gets one
+export const resendEmailConfirmation = async () => {
+    try {
+        await api.post("/api/me/resend-confirmation-email", null, PROFILE_REQUEST_CONFIG);
+        return success(null, PROFILE_MESSAGES.CONFIRM_LINK_SENT);
+    } catch {
+        return failure({ message: PROFILE_MESSAGES.CONFIRM_LINK_FAILED });
+    }
+};
+
+// Opened from the link in the email; the user may be signed out
+export const confirmEmailChange = async ({ userId, email, code }) => {
+    try {
+        await api.post("/api/me/confirm-email-change", { userId, email, code }, PROFILE_REQUEST_CONFIG);
+        return { success: true, reason: null };
+    } catch (error) {
+        const message = error.response?.data?.message ?? "";
+        if (message === "The confirmation link is invalid or has expired") return { success: false, reason: "invalid" };
+        if (message === "Email already exists in the system." || message === "Email already belongs to another patient record") {
+            return { success: false, reason: "taken" };
+        }
+        return { success: false, reason: "failed" };
+    }
 };
 
 export const updateIdentityInfo = async ({ fullname, birthdate, gender }, profile) => {

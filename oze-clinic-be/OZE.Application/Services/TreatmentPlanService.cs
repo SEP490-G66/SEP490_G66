@@ -257,6 +257,14 @@ namespace OZE.Application.Services
                 await _cashier.OnPlanChangedAsync(newPlan.Id, cancellationToken);
             }
 
+            // The patient agreed to the change in the visit; the notification keeps a copy of it for them
+            var sessions = newPlan.Stages.Count(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
+            await NotifyAsync(n => n.NotifyPatientAsync(newPlan.PatientId,
+                new NotificationContent(NotificationConstants.Text.TreatmentPlanUpdatedForPatientTitle,
+                    string.Format(NotificationConstants.Text.TreatmentPlanUpdatedForPatientMessage,
+                        newPlan.PlanName ?? string.Empty, newPlan.PlanVersion, sessions),
+                    NotificationConstants.Reference.TreatmentPlan, newPlan.Id.ToString()), cancellationToken));
+
             var created = await _treatmentPlanRepository.GetByIdWithStagesAsync(newPlan.Id, cancellationToken);
             return await WithInvoicedAsync(ToProgressResponse(created!), cancellationToken);
         }

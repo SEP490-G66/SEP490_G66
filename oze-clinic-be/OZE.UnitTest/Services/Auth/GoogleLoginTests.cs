@@ -145,6 +145,25 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
+        // An email typed into an account but never confirmed does not let a Google user into that account
+        [Fact]
+        public async Task GoogleLoginAsync_WhenAccountEmailNotConfirmed_ShouldRefuseWithoutLinking()
+        {
+            var user = ActiveUser();
+            user.EmailConfirmed = false;
+            SetupValidToken();
+            SetupNoExistingGoogleLogin();
+            SetupFindByEmail(user);
+            _userManagerMock.Setup(m => m.IsInRoleAsync(user, RoleConstants.PatientRole)).ReturnsAsync(true);
+
+            var result = await _authService.GoogleLoginAsync(Request());
+
+            result.Success.Should().BeFalse();
+            result.Code.Should().Be(ErrorConstants.AuthCode.GoogleEmailNotConfirmedOnAccount);
+            _userManagerMock.Verify(m => m.AddLoginAsync(It.IsAny<ApplicationUser>(), It.IsAny<UserLoginInfo>()), Times.Never);
+            VerifyNoTokenIssued();
+        }
+
         [Fact]
         public async Task GoogleLoginAsync_WhenExistingGoogleLogin_ShouldReturnTokensWithoutCreating()
         {

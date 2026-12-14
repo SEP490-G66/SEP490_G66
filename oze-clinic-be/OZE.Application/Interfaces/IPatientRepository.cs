@@ -27,6 +27,7 @@ namespace OZE.Application.Interfaces
         Task<Patient?> GetByCodeAsync(string patientCode, bool includeMedicalProfiles = false, CancellationToken cancellationToken = default);
         Task<PagedResult<Patient>> GetAllAsync(PatientQueryParameters parameters, CancellationToken cancellationToken = default);
         Task<bool> ExistsByPhoneAsync(string phone, int? excludeId = null, CancellationToken cancellationToken = default);
+        Task<bool> ExistsByEmailAsync(string email, int? excludeId = null, CancellationToken cancellationToken = default);
         Task AddAsync(Patient patient, CancellationToken cancellationToken = default);
         Task UpdateAsync(Patient patient, CancellationToken cancellationToken = default);
         Task AddMedicalProfileAsync(PatientMedicalProfile profile, CancellationToken cancellationToken = default);

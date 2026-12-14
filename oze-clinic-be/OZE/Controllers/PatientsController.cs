@@ -111,10 +111,10 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Soft-deletes a patient record.
+        /// Soft-deletes a patient record. Only the clinic manager (BR-043): the receptionist cannot delete a record.
         /// </summary>
         [HttpDelete("{id:int}")]
-        [Authorize(Roles = $"{RoleConstants.ClinicManagerRole},{RoleConstants.ReceptionistRole}")]
+        [Authorize(Roles = RoleConstants.ClinicManagerRole)]
         public async Task<ActionResult<ApiResponse<bool>>> DeletePatientAsync(
             [FromRoute] int id,
             CancellationToken cancellationToken)

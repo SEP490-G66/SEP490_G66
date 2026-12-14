@@ -110,6 +110,12 @@ namespace OZE.Application.Services
                 }
             }
 
+            // One email belongs to one patient record (a family member's record leaves it empty)
+            if (!string.IsNullOrWhiteSpace(request.Email) && await _patientRepository.ExistsByEmailAsync(request.Email, null, cancellationToken))
+            {
+                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.EmailExist);
+            }
+
             var patientCode = await _patientRepository.NextPatientCodeAsync(cancellationToken);
 
             var patient = _mapper.Map<Patient>(request);
@@ -195,6 +201,12 @@ namespace OZE.Application.Services
             if (phoneChanged && await _patientRepository.ExistsByPhoneAsync(phoneNumber!, id, cancellationToken))
             {
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.PhoneExist);
+            }
+
+            // Checked only when the email changes, so a record that already shared one can still be edited
+            if (emailChanged && email != null && await _patientRepository.ExistsByEmailAsync(email, id, cancellationToken))
+            {
+                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.EmailExist);
             }
 
             patient.FullName = request.FullName.Trim();
