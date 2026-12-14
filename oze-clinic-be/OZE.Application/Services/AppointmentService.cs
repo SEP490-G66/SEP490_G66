@@ -898,11 +898,12 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(!IsOpen(appointment!), ErrorConstants.AppointmentMessage.OnlyOpenCanBeCancelled);
 
             // Staff can cancel at any time (a patient may phone just before the visit).
-            // A patient can cancel a pending or confirmed appointment online, before the cutoff, if they booked it
-            // themselves; a visit the clinic arranged goes through a change request
+            // A patient can cancel online only a booking of their own that still waits for confirmation, before the cutoff;
+            // once confirmed only the front desk changes it; a visit the clinic arranged goes through a change request
             if (ownerUserId != null)
             {
                 ConditionGuard.Ensure(AppointmentOwnershipHelper.IsBookedByPatient(appointment!), ErrorConstants.AppointmentMessage.ArrangedByClinic);
+                ConditionGuard.ThrowIf(appointment!.Status == AppointmentConstants.ConfirmedStatus, ErrorConstants.AppointmentMessage.ConfirmedChangedByClinicOnly);
                 await EnsureBeforeCutoffAsync(appointment!, ErrorConstants.AppointmentMessage.CancelDeadlinePassed);
             }
 
@@ -963,20 +964,17 @@ namespace OZE.Application.Services
             {
                 // Only their own booking; a visit the clinic arranged goes through a change request
                 ConditionGuard.Ensure(AppointmentOwnershipHelper.IsBookedByPatient(appointment!), ErrorConstants.AppointmentMessage.ArrangedByClinic);
-                // A pending or confirmed appointment can be moved online, before the cutoff
+                // Only a booking that still waits for confirmation can be moved online, before the cutoff;
+                // once confirmed only the front desk changes it
+                ConditionGuard.ThrowIf(appointment!.Status == AppointmentConstants.ConfirmedStatus, ErrorConstants.AppointmentMessage.ConfirmedChangedByClinicOnly);
                 await EnsureBeforeCutoffAsync(appointment!, ErrorConstants.AppointmentMessage.RescheduleDeadlinePassed);
             }
-            // Moved by the patient: back to PENDING, the receptionist calls to confirm the new time.
-            // Moved by staff: confirmed (they talked to the patient).
+            // Moved by the patient: still waits for confirmation. Moved by staff: confirmed (they talked to the patient).
             var confirmAfterMove = !isPatient;
 
             // New services sent: checked like a booking. None sent: the services stay, so the new slot must fit the same
             // total time and room type
             var changeServices = request.ServiceId != null || request.VariantId != null;
-            // A patient changes the services only while the booking waits for confirmation; once confirmed they move the
-            // time only, and the front desk adds a service for them
-            ConditionGuard.ThrowIf(isPatient && changeServices && appointment!.Status == AppointmentConstants.ConfirmedStatus,
-                ErrorConstants.AppointmentMessage.ServicesLockedAfterConfirm);
             var lines = changeServices
                 ? await ResolveBookingLinesAsync(request.ServiceId ?? new List<int>(), request.VariantId ?? new List<int>())
                 : appointment!.ServiceItems.Select(i => new BookingLine(i.Service, i.Variant)).ToList();

@@ -1,6 +1,7 @@
 // Money rules of the cashier pages (Thanh toán, Thanh toán theo đợt, Ghi nhận thu tiền). Mirrors CashierCalculator.
 // Pure functions only. A "plan" is a treatment plan; each "period" (đợt) is one treatment session of it. Amounts are
-// whole đồng. The patient always pays after the work: a session once it is done, a visit once it is over.
+// whole đồng. A session is due once it is done, a visit once it is over; a session not done yet may be paid ahead
+// (the patient pays the whole plan at once), which is never owed.
 //
 // Two ways of counting money:
 //   paid  = lines of CONFIRMED receipts -> debts, statuses and the numbers shown;
@@ -82,27 +83,36 @@ export const computePlan = (plan, receipts) => {
     const heldAlloc = allocatePlan(plan, planTotals(plan, linesOf(receipts, HELD)));
     const pendingLines = linesOf(receipts, [RECEIPT_STATUS.PENDING]).filter((l) => l.planId === plan.id);
 
-    // Only a finished session takes money
+    // A finished session is due; one not done yet may be paid ahead, its planned price. Plan money not used yet (older
+    // receipts) goes to those sessions first, by seq, so nothing is paid twice
+    let planAhead = heldAlloc.planLeft;
     const periods = paidAlloc.rows.map((row, index) => {
-        const due = row.period.finished ? row.left : 0;
-        const ceiling = row.period.finished ? Math.max(0, heldAlloc.rows[index].left) : 0;
+        const heldLeft = Math.max(0, heldAlloc.rows[index].left);
+        const ahead = !row.period.finished;
+        const fromPlan = ahead ? Math.min(planAhead, heldLeft) : 0;
+        planAhead -= fromPlan;
+        const ceiling = heldLeft - fromPlan;
         return {
             ...row.period,
             amount: row.period.planAmount + row.period.extraAmount,
             paid: row.paid,
             covered: row.covered,
-            due,
+            due: ahead ? 0 : row.left,
             ceiling,
             collectable: ceiling > 0,
+            ahead,
             status: periodStatus(row, ceiling),
         };
     });
     const finished = periods.filter((p) => p.finished);
     const currentDue = sum(periods, (p) => p.due);
     const allFinished = plan.periods.every((p) => p.finished);
-    // Plan money left once every session is done and paid: given back
-    const refundable = allFinished && currentDue === 0 && pendingLines.length === 0 ? paidAlloc.planLeft : 0;
-    const collectablePeriods = periods.filter((p) => p.collectable);
+    // Money left once every session is done and paid: plan money not used, and what was paid ahead over a session that
+    // cost less than planned
+    const periodPaid = planTotals(plan, paidLines).periodPaid;
+    const overpaid = sum(plan.periods, (p) => Math.max(0, (periodPaid.get(p.id) ?? 0) - (p.planAmount + p.extraAmount)));
+    const refundable = allFinished && currentDue === 0 && pendingLines.length === 0 ? paidAlloc.planLeft + overpaid : 0;
+    const collectablePeriods = periods.filter((p) => p.collectable && !p.ahead);
     const owedDates = periods.filter((p) => p.due > 0 && p.date).map((p) => p.date);
 
     return {
@@ -112,7 +122,8 @@ export const computePlan = (plan, receipts) => {
         pending: sum(pendingLines, (l) => l.amount),
         reachedAmount: sum(finished, (p) => p.amount),
         currentDue,
-        currentDueHeld: sum(periods, (p) => p.ceiling),
+        // Owed counts what is due only, never what may be paid ahead
+        currentDueHeld: sum(periods.filter((p) => !p.ahead), (p) => p.ceiling),
         refundable,
         hasUnfinished: !allFinished,
         nextPeriod: collectablePeriods[0] ?? null,
@@ -145,9 +156,7 @@ export const computeVisit = (visit, receipts) => {
 // yet; once each has some, Đã thanh toán (the rest shows in Công nợ); Chờ xác nhận when only a transfer is left
 const statusOf = (planViews, visitViews, owedHeld, pending) => {
     if (owedHeld <= 0) return pending > 0 ? PATIENT_STATUS.PENDING : PATIENT_STATUS.SETTLED;
-    const untouched =
-        visitViews.some((v) => v.ceiling > 0 && v.paid <= 0) ||
-        planViews.some((p) => p.periods.some((x) => x.finished && x.ceiling > 0 && x.paid + x.covered <= 0));
+    const untouched = visitViews.some((v) => v.ceiling > 0 && v.paid <= 0) || planViews.some((p) => p.periods.some((x) => x.finished && x.ceiling > 0 && x.paid + x.covered <= 0));
     return untouched ? PATIENT_STATUS.OWED : PATIENT_STATUS.SETTLED;
 };
 
@@ -160,19 +169,26 @@ export const computePatient = (patient, { plans, visits, receipts }, today) => {
     const owedHeld = sum(planViews, (p) => p.currentDueHeld) + sum(visitViews, (v) => v.ceiling);
     const pending = sum(linesOf(own, [RECEIPT_STATUS.PENDING]), (l) => l.amount);
     const refundable = sum(planViews, (p) => p.refundable);
-    const visitDates = [
-        ...planViews.flatMap((p) => p.periods.filter((x) => x.finished).map((x) => x.date)),
-        ...visitViews.map((v) => v.date),
-    ].filter((d) => d <= today);
+    const visitDates = [...planViews.flatMap((p) => p.periods.filter((x) => x.finished).map((x) => x.date)), ...visitViews.map((v) => v.date)].filter((d) => d <= today);
     const lastVisit = visitDates.length ? visitDates.sort().at(-1) : null;
 
     const statuses = [statusOf(planViews, visitViews, owedHeld, pending)];
 
     // What is still running or owed: plans by name first, then walk-ins with money left by the services done in them
-    const visitItem = (v) => ({ kind: "visit", label: v.services.map((x) => x.name).filter(Boolean).join(", "), date: v.date });
+    const visitItem = (v) => ({
+        kind: "visit",
+        label: v.services
+            .map((x) => x.name)
+            .filter(Boolean)
+            .join(", "),
+        date: v.date,
+    });
     const open = [
         ...planViews.filter((p) => p.currentDue > 0 || p.hasUnfinished).map((p) => ({ kind: "plan", label: p.name })),
-        ...visitViews.filter((v) => v.remaining > 0).sort((a, b) => b.date.localeCompare(a.date)).map(visitItem),
+        ...visitViews
+            .filter((v) => v.remaining > 0)
+            .sort((a, b) => b.date.localeCompare(a.date))
+            .map(visitItem),
     ];
     const latestPlan = [...planViews].sort((a, b) => b.id - a.id)[0];
     const latestVisit = [...visitViews].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -211,7 +227,9 @@ export const matchesSearch = (patient, query) => {
     const q = plainText(query);
     if (!q) return true;
     const digits = q.replace(/\D/g, "");
-    const phone = String(patient.phone ?? "").replace(/\D/g, "").replace(/^84/, "0");
+    const phone = String(patient.phone ?? "")
+        .replace(/\D/g, "")
+        .replace(/^84/, "0");
     const typed = digits.replace(/^84/, "0");
     const onlyDigits = digits && digits.length === q.replace(/[\s.+-]/g, "").length;
     if (onlyDigits && phone.includes(typed)) return true;

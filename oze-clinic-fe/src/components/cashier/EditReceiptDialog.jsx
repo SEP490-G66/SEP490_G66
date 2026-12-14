@@ -5,7 +5,7 @@ import Modal from "@/components/ui/Modal";
 import { getEditableReceipt, updateReceipt } from "@/services/cashierService";
 import { METHOD } from "@/utils/cashier";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
-import { rowKeyOf, rowsOf } from "./posRows";
+import { amountError, rowKeyOf, rowsOf } from "./posRows";
 
 const EDIT_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 
@@ -46,13 +46,7 @@ const EditReceiptDialog = ({ patientId, receiptId, onClose, onSaved }) => {
     const lines = rows.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
     const oldTotal = (receipt?.lines ?? []).reduce((s, l) => s + l.amount, 0);
-    const error = !lines.length
-        ? T.ERR_NONE
-        : lines.some((l) => !Number.isInteger(l.amount) || l.amount <= 0)
-          ? T.ERR_AMOUNT
-          : lines.some((l) => l.amount > l.take)
-            ? T.ERR_OVER
-            : null;
+    const error = !lines.length ? T.ERR_NONE : (lines.map((l) => amountError(l, l.amount)).find(Boolean) ?? null);
     const cash = chosenMethod === METHOD.CASH;
 
     const save = async () => {

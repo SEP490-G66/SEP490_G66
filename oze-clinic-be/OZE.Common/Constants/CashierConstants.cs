@@ -33,8 +33,8 @@ namespace OZE.Common.Constants
         // Quản lý phiếu thu, Tất cả các ngày: receipts loaded at a time
         public static class ReceiptPage
         {
-            public const int Default = 50;
-            public const int Max = 500;
+            public const int Default = 10;
+            public const int Max = 100;
         }
 
         public static class PeriodStatus

@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Cashier
 
         // Paid after the work: a session not done yet owes nothing and cannot take money
         [Fact]
-        public void SessionNotDone_OwesNothing_AndIsNotCollectable()
+        public void SessionNotDone_OwesNothing_ButMayBePaidAhead()
         {
             var plan = Plan(Period(11, 1, new DateOnly(2026, 12, 10), 2_000_000m, false));
 
@@ -68,7 +68,9 @@ namespace OZE.UnitTest.Services.Cashier
 
             view.CurrentDue.Should().Be(0m);
             view.OwedSince.Should().BeNull();
-            view.Periods.Single().Collectable.Should().BeFalse();
+            view.CurrentDueHeld.Should().Be(0m);
+            view.Periods.Single().Ahead.Should().BeTrue();
+            view.Periods.Single().Collectable.Should().BeTrue();
             view.Periods.Single().Status.Should().Be(CashierConstants.PeriodStatus.NotYet);
             view.Action.Should().Be(CashierConstants.Action.View);
         }
@@ -119,7 +121,7 @@ namespace OZE.UnitTest.Services.Cashier
 
         // A receipt line for a session not done yet is refused
         [Fact]
-        public void ReceiptError_RefusesASessionNotDone()
+        public void ReceiptError_TakesASessionNotDoneAhead_ButNoPlanLine()
         {
             var account = new CashierAccountResponse
             {
@@ -130,7 +132,7 @@ namespace OZE.UnitTest.Services.Cashier
             CashierCalculator.ReceiptError(account, new List<CreateReceiptLineRequest>
             {
                 new() { Kind = CashierConstants.LineKind.Period, PlanId = 1, PeriodId = 11, Amount = 2_000_000m }
-            }).Should().Be(ErrorConstants.CashierMessage.NotCollectable);
+            }).Should().BeNull();
             CashierCalculator.ReceiptError(account, new List<CreateReceiptLineRequest>
             {
                 new() { Kind = CashierConstants.LineKind.Plan, PlanId = 1, Amount = 2_000_000m }

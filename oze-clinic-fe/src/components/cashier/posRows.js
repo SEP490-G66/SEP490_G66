@@ -1,8 +1,6 @@
-import { formatDate } from "@/utils/format";
 import { LINE } from "@/utils/cashier";
+import { formatDate } from "@/utils/format";
 import { CASHIER_POS_TEXT as T } from "@/utils/messages";
-
-// Rows of the till (Thu tiền): shared by the till itself and by Sửa phiếu of a waiting transfer receipt
 
 const statusOf = ({ ready, left, take }) => {
     if (!ready) return "NOT_YET";
@@ -11,22 +9,25 @@ const statusOf = ({ ready, left, take }) => {
 };
 
 // Every amount this patient can owe, as rows of the till: each treatment session (đợt, BR-TT-01) and each walk-in
-// visit. Only what was done takes money. take = the most that may be taken now (pending transfers are held).
+// visit. take = the most that may be taken now (pending transfers are held); ahead = a session not done yet, paid
+// only when the patient wants to pay before.
 export const rowsOf = (view) => {
     const rows = [];
     view.plans.forEach((plan) => {
         plan.periods.forEach((p) => {
             const value = p.amount;
+            const date = p.date ? formatDate(p.date) : null;
             rows.push({
                 key: `period:${p.id}`,
-                group: "PERIOD",
                 name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
+                short: T.PERIOD_SHORT(p.seq),
                 // Done: the day it was done; not yet: the day booked
-                sub: [plan.name, p.date && (p.finished ? T.DONE_ON(formatDate(p.date)) : T.BOOKED_ON(formatDate(p.date)))].filter(Boolean).join(" · "),
+                sub: [plan.name, date && (p.finished ? T.DONE_ON(date) : T.BOOKED_ON(date))].filter(Boolean),
                 value,
                 left: p.finished ? p.due : value - p.paid,
                 take: p.collectable ? p.ceiling : 0,
                 ready: p.finished,
+                ahead: !p.finished,
                 line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
             });
         });
@@ -34,19 +35,28 @@ export const rowsOf = (view) => {
     view.visits
         .filter((v) => v.remaining > 0)
         .forEach((v) => {
-            const services = v.services.map((s) => s.name).join(", ");
+            const date = formatDate(v.date);
             rows.push({
                 key: `visit:${v.id}`,
-                group: "VISIT",
-                name: T.VISIT_ITEM(formatDate(v.date), services),
+                name: T.VISIT_ITEM(date, v.services.map((s) => s.name).join(", ")),
+                short: T.VISIT_SHORT(date),
+                sub: [],
                 value: v.amount,
                 left: v.remaining,
                 take: v.ceiling,
                 ready: true,
+                ahead: false,
                 line: { kind: LINE.VISIT_SERVICE, visitId: v.id },
             });
         });
     return rows.map((row) => ({ ...row, status: statusOf(row) }));
+};
+
+// BR-TT-05: a part of what is owed is fine, more than may be taken now is not
+export const amountError = (row, amount) => {
+    if (!Number.isInteger(amount) || amount <= 0) return T.ERR_AMOUNT;
+    if (amount > row.take) return T.ERR_OVER(row.take);
+    return null;
 };
 
 // The till row a line of a receipt paid (PLAN lines of older receipts have no row)

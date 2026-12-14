@@ -102,8 +102,9 @@ const TransferQrPanel = ({ patientId, receipt, amount, onSettled }) => {
                     ))}
                 </dl>
             </div>
-            <p role="status" className={`mt-3 text-body-sm ${waiting ? "text-muted" : status === RECEIPT_STATUS.CONFIRMED ? "font-semibold text-success" : "font-semibold text-danger"}`}>
-                {waiting ? TEXT.QR_WAITING : status === RECEIPT_STATUS.CONFIRMED ? TEXT.QR_PAID : TEXT.QR_FAILED}
+            {/* While waiting nothing is said: the badge reads Chờ xác nhận; only the outcome is announced */}
+            <p role="status" className={`text-body-sm font-semibold ${waiting ? "sr-only" : status === RECEIPT_STATUS.CONFIRMED ? "mt-3 text-success" : "mt-3 text-danger"}`}>
+                {waiting ? "" : status === RECEIPT_STATUS.CONFIRMED ? TEXT.QR_PAID : TEXT.QR_FAILED}
             </p>
         </section>
     );

@@ -103,6 +103,8 @@ namespace OZE.Common.Models
         public string? Name { get; set; }
         public long? AppointmentId { get; set; }
         public DateOnly? Date { get; set; }
+        // Clinic local HH:mm of the session's appointment, when it has one
+        public string? Time { get; set; }
         public decimal PlanAmount { get; set; }
         public decimal ExtraAmount { get; set; }
         // Paid once it is done, for its estimate plus phát sinh
@@ -181,18 +183,21 @@ namespace OZE.Common.Models
         // A receipt status, or REPORTED (confirmed receipts reported to the manager)
         public string? Status { get; set; }
         public string? Search { get; set; }
-        // Tất cả các ngày: the newest receipts of every day, Take at a time (Date is ignored)
+        // Tất cả các ngày: the receipts of every day (Date is ignored)
         public bool AllDays { get; set; }
+        [Range(1, int.MaxValue)]
+        public int? Page { get; set; }
         [Range(1, CashierConstants.ReceiptPage.Max)]
-        public int? Take { get; set; }
+        public int? PageSize { get; set; }
     }
 
     // Quản lý phiếu thu
     public class CashierReceiptListResponse
     {
+        // One page: transfers waiting to be confirmed first, then the newest
         public List<CashierReceiptListItem> Items { get; set; } = new();
-        // Tất cả các ngày: older receipts are left, ask again with a larger Take
-        public bool HasMore { get; set; }
+        // Receipts matching the search and status, on every page
+        public int TotalCount { get; set; }
         // One day: what that day took, whatever the search and status filter (null for Tất cả các ngày)
         public CashierReceiptDaySummary? Day { get; set; }
     }
@@ -210,6 +215,13 @@ namespace OZE.Common.Models
     {
         public int PatientId { get; set; }
         public string ReceiptId { get; set; } = string.Empty;
+    }
+
+    // One page of receipt keys and how many match in all
+    public class CashierReceiptKeyPage
+    {
+        public List<CashierReceiptKey> Keys { get; set; } = new();
+        public int Total { get; set; }
     }
 
     // Body of reject / void / report
@@ -274,6 +286,8 @@ namespace OZE.Common.Models
         public decimal Pending { get; set; }
         public decimal Refundable { get; set; }
         public DateOnly? LastVisit { get; set; }
+        // The same visit with its time, clinic local: yyyy-MM-ddTHH:mm (yyyy-MM-dd when its time is not known)
+        public string? LastVisitAt { get; set; }
         public List<string> Statuses { get; set; } = new();
         public string Status { get; set; } = string.Empty;
         // What is still running or owed: plan names, then dates of visits with money left
