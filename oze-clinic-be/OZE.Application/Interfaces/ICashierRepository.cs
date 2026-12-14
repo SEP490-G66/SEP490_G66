@@ -78,6 +78,12 @@ namespace OZE.Application.Interfaces
         /// <summary>Thêm giao dịch ngân hàng nhận từ cổng thanh toán.</summary>
         Task AddBankTransactionAsync(BankTransaction transaction, CancellationToken cancellationToken = default);
 
+        /// <summary>Khóa một phiếu thu đến hết transaction (sửa phiếu, xác nhận, SePay không chạy chồng lên nhau).</summary>
+        Task LockReceiptAsync(string receiptCode, CancellationToken cancellationToken = default);
+
+        /// <summary>Xóa một dòng thanh toán đang chờ khi sửa phiếu thu.</summary>
+        void RemovePayment(Payment payment);
+
         /// <summary>Thực thi một chuỗi tác vụ trong phạm vi Transaction của cơ sở dữ liệu.</summary>
         Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default);
 
@@ -89,9 +95,6 @@ namespace OZE.Application.Interfaces
 
         // The not cancelled invoice line charging an imaging order, with its invoice (lines, payments, refunds), tracked
         Task<InvoiceItem?> GetTrackedImagingChargeAsync(long imagingRequestId, CancellationToken cancellationToken = default);
-
-        // Imaging orders that have a line on the given invoices (receipts paying them cannot be voided)
-        Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default);
     }
 }
 

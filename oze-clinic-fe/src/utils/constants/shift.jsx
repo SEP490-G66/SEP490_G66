@@ -54,6 +54,7 @@ const LEAVE_MESSAGES = {
     "Leave can only be requested for a future shift.": "Chỉ xin nghỉ được cho ca chưa diễn ra.",
     "You have no shift in that time to take leave from.": "Bạn không có ca làm nào trong thời gian này.",
     "A shift in that time has already started.": "Có ca trong thời gian này đã bắt đầu.",
+    "Leave must be requested at least 24 hours before the shift starts.": "Phải xin nghỉ trước giờ bắt đầu ca ít nhất 24 giờ.",
     "You already have a pending or approved leave request for that time.": "Bạn đã có đơn chờ duyệt hoặc đã duyệt cho thời gian này.",
     "You can only cancel your own leave request.": "Bạn chỉ rút được đơn của chính mình.",
     "This leave request has already been decided.": "Đơn này đã được xử lý trước đó.",

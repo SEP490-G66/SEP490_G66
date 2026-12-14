@@ -51,7 +51,10 @@ namespace OZE.Application.Interfaces
             CancellationToken cancellationToken = default);
 
         // "Gọi vào chụp": every open order of the patient's visit is called in the imaging queue and the patient is told
-        Task<List<ImagingRequestQueueResponse>> CallPatientAsync(long requestId, CancellationToken cancellationToken = default);
+        Task<List<ImagingRequestQueueResponse>> CallPatientAsync(long requestId, string? technicianUserId = null, CancellationToken cancellationToken = default);
+
+        // "Có mặt": the called patient is in the imaging room (every open order of the visit); "Bắt đầu" is ReceiveAsync
+        Task<List<ImagingRequestQueueResponse>> MarkPresentAsync(long requestId, CancellationToken cancellationToken = default);
 
         // "Vắng mặt": called and not there, the patient waits again behind the others and is told
         Task<List<ImagingRequestQueueResponse>> MarkAbsentAsync(long requestId, CancellationToken cancellationToken = default);

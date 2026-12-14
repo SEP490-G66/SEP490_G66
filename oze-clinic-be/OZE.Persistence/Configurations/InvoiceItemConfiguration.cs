@@ -48,6 +48,15 @@ namespace OZE.Persistence.Configurations
                    .HasDatabaseName("IX_InvoiceItems_ImagingRequestId")
                    .HasFilter("[ImagingRequestId] IS NOT NULL");
 
+            builder.HasOne(x => x.MinorSurgeryProcedure)
+                   .WithMany()
+                   .HasForeignKey(x => x.MinorSurgeryProcedureId)
+                   .HasConstraintName("FK_InvoiceItems_MinorSurgeryProcedures")
+                   .OnDelete(DeleteBehavior.NoAction);
+            builder.HasIndex(x => x.MinorSurgeryProcedureId)
+                   .HasDatabaseName("IX_InvoiceItems_MinorSurgeryProcedureId")
+                   .HasFilter("[MinorSurgeryProcedureId] IS NOT NULL");
+
             builder.HasIndex(x => new { x.InvoiceId, x.SortOrder })
                    .HasDatabaseName("IX_InvoiceItems_InvoiceId");
         }

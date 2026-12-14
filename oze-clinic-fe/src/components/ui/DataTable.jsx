@@ -50,7 +50,7 @@ const DataTable = ({ columns: allColumns, rows = [], rowKey = "id", rowClassName
                     )}
                     {!loading &&
                         rows.map((row, index) => (
-                            <tr key={keyOf(row, index)} className={rowClassName?.(row, index)}>
+                            <tr key={keyOf(row, index)} className={cx(rowClassName?.(row, index)) || undefined}>
                                 {columns.map((column) => (
                                     <td
                                         key={column.key}

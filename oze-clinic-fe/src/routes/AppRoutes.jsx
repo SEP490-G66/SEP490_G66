@@ -1,83 +1,89 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Routes, Route } from "react-router-dom";
+import PageFallback from "../components/ui/PageFallback";
 import AppLayout from "../layouts/AppLayout";
 import MainLayout from "../layouts/MainLayout";
-import ForgotPasswordPage from "../pages/common/ForgotPasswordPage";
-import HomePage from "../pages/common/homepage/HomePage";
-import Register from "../pages/common/Register";
-import ResetPasswordPage from "../pages/common/ResetPasswordPage";
-import SignInPage from "../pages/common/SignInPage";
-import VerifyOtpPage from "../pages/common/VerifyOtpPage";
-import AboutUs from "../pages/common/homepage/AboutUs";
-import ContactPage from "../pages/common/ContactPage";
-import PrivacyPolicyPage from "../pages/common/PrivacyPolicyPage";
-import TermsOfUsePage from "../pages/common/TermsOfUsePage";
-import ServiceDetail from "../pages/common/ServiceDetail";
-import ArticleDetail from "../pages/common/ArticleDetail";
-import ServiceList from "../pages/common/ServiceList";
-import DoctorList from "../pages/common/DoctorList";
-import SearchResults from "../pages/common/SearchResults";
-import GuestBookAppointment from "../pages/common/GuestBookAppointment";
-import DashboardPage from "../pages/common/DashboardPage";
-import ProfilePage from "../pages/common/ProfilePage";
-import ChangePasswordPage from "../pages/common/ChangePasswordPage";
-import ComingSoonPage from "../pages/common/ComingSoonPage";
-import ReceptionCheckIn from "../pages/receptionist/ReceptionCheckIn";
-import ReceptionInvoices from "../pages/receptionist/ReceptionInvoices";
-import ReceptionDebts from "../pages/receptionist/ReceptionDebts";
-import ReceptionRefunds from "../pages/receptionist/ReceptionRefunds";
-import ReceptionReconciliation from "../pages/receptionist/ReceptionReconciliation";
-import ReceptionPatients from "../pages/receptionist/ReceptionPatients";
-import ReceptionSchedule from "../pages/receptionist/ReceptionSchedule";
-import ReceptionPatientDetail from "../pages/receptionist/ReceptionPatientDetail";
-import ReceptionPatientForm from "../pages/receptionist/ReceptionPatientForm";
-import DailyReconciliation from "../pages/admin/DailyReconciliation";
-import ReceptionConfirm from "../pages/receptionist/ReceptionConfirm";
-import ReceptionFollowUps from "../pages/receptionist/ReceptionFollowUps";
-import ReceptionChangeRequests from "../pages/receptionist/ReceptionChangeRequests";
-import ReceptionQueue from "../pages/receptionist/ReceptionQueue";
-import CashHandover from "../pages/receptionist/CashHandover";
-import CashHandoverDetail from "../pages/receptionist/CashHandoverDetail";
-import CashierPayments from "../pages/receptionist/CashierPayments";
-import CashierPos from "../pages/receptionist/CashierPos";
-import CashierReceipts from "../pages/receptionist/CashierReceipts";
-import WorkSchedule from "../pages/common/WorkSchedule";
-import MyAppointments from "../pages/patient/MyAppointments";
-import AppointmentDetail from "../pages/patient/AppointmentDetail";
-import MedicalHistory from "../pages/patient/MedicalHistory";
-import VisitDetail from "../pages/patient/VisitDetail";
-import TreatmentPlans from "../pages/patient/TreatmentPlans";
-import TreatmentPlanDetail from "../pages/patient/TreatmentPlanDetail";
-import PatientDocuments from "../pages/patient/PatientDocuments";
-import BookAppointment from "../pages/patient/BookAppointment";
-import Dependents from "../pages/patient/Dependents";
-import InstallmentDetail from "../pages/patient/InstallmentDetail";
-import InvoiceDetailPage from "../pages/patient/InvoiceDetailPage";
-import PaymentHistory from "../pages/patient/PaymentHistory";
-import RefundRequests from "../pages/patient/RefundRequests";
-import AuditLogManagement from "../pages/admin/AuditLogManagement";
-import DebtManagement from "../pages/admin/DebtManagement";
-import LeaveRequestManagement from "../pages/admin/LeaveRequestManagement";
-import RefundRequestManagement from "../pages/admin/RefundRequestManagement";
-import RoomDetail from "../pages/admin/RoomDetail";
-import RoomManagement from "../pages/admin/RoomManagement";
-import { Icd10Management, ProcedureCatalogManagement } from "../pages/admin/CatalogManagement";
-import ServiceManagement from "../pages/admin/ServiceManagement";
-import StaffManagement from "../pages/admin/StaffManagement";
-import WorkShiftManagement from "../pages/admin/WorkShiftManagement";
-import SystemSettings from "../pages/admin/SystemSettings";
-import DoctorPatientRecordPage from "../pages/doctor/DoctorPatientRecordPage";
-import DoctorPatientsPage from "../pages/doctor/DoctorPatientsPage";
-import DoctorQueuePage from "../pages/doctor/DoctorQueuePage";
-import DoctorStopRequestsPage from "../pages/doctor/DoctorStopRequestsPage";
-import ExaminationPage from "../pages/doctor/examination/ExaminationPage";
-import ImagingReviewPage from "../pages/doctor/ImagingReviewPage";
-import ImagingCapturePage from "../pages/imagingTechnician/ImagingCapturePage";
-import ImagingHistoryPage from "../pages/imagingTechnician/ImagingHistoryPage";
-import GlobalException from "../pages/globalException/GlobalException";
 import GlobalErrorListener from "../components/error/GlobalErrorListener";
 import useSession from "../hooks/useSession";
 import { ROUTES, ROLE_ROUTES, getErrorRoute } from "../utils/routes";
 import RequireRole from "./RequireRole";
+
+// Each page is its own chunk, loaded when first opened, so the first load downloads only the page shown.
+const ForgotPasswordPage = lazy(() => import("../pages/common/ForgotPasswordPage"));
+const HomePage = lazy(() => import("../pages/common/homepage/HomePage"));
+const Register = lazy(() => import("../pages/common/Register"));
+const ResetPasswordPage = lazy(() => import("../pages/common/ResetPasswordPage"));
+const SignInPage = lazy(() => import("../pages/common/SignInPage"));
+const VerifyOtpPage = lazy(() => import("../pages/common/VerifyOtpPage"));
+const ConfirmEmailPage = lazy(() => import("../pages/common/ConfirmEmailPage"));
+const AboutUs = lazy(() => import("../pages/common/homepage/AboutUs"));
+const ContactPage = lazy(() => import("../pages/common/ContactPage"));
+const PrivacyPolicyPage = lazy(() => import("../pages/common/PrivacyPolicyPage"));
+const TermsOfUsePage = lazy(() => import("../pages/common/TermsOfUsePage"));
+const ServiceDetail = lazy(() => import("../pages/common/ServiceDetail"));
+const ArticleDetail = lazy(() => import("../pages/common/ArticleDetail"));
+const ServiceList = lazy(() => import("../pages/common/ServiceList"));
+const DoctorList = lazy(() => import("../pages/common/DoctorList"));
+const SearchResults = lazy(() => import("../pages/common/SearchResults"));
+const GuestBookAppointment = lazy(() => import("../pages/common/GuestBookAppointment"));
+const DashboardPage = lazy(() => import("../pages/common/DashboardPage"));
+const ProfilePage = lazy(() => import("../pages/common/ProfilePage"));
+const ChangePasswordPage = lazy(() => import("../pages/common/ChangePasswordPage"));
+const ComingSoonPage = lazy(() => import("../pages/common/ComingSoonPage"));
+const ReceptionCheckIn = lazy(() => import("../pages/receptionist/ReceptionCheckIn"));
+const ReceptionInvoices = lazy(() => import("../pages/receptionist/ReceptionInvoices"));
+const ReceptionDebts = lazy(() => import("../pages/receptionist/ReceptionDebts"));
+const ReceptionRefunds = lazy(() => import("../pages/receptionist/ReceptionRefunds"));
+const ReceptionReconciliation = lazy(() => import("../pages/receptionist/ReceptionReconciliation"));
+const ReceptionPatients = lazy(() => import("../pages/receptionist/ReceptionPatients"));
+const ReceptionSchedule = lazy(() => import("../pages/receptionist/ReceptionSchedule"));
+const ReceptionPatientDetail = lazy(() => import("../pages/receptionist/ReceptionPatientDetail"));
+const ReceptionPatientForm = lazy(() => import("../pages/receptionist/ReceptionPatientForm"));
+const DailyReconciliation = lazy(() => import("../pages/admin/DailyReconciliation"));
+const ReceptionConfirm = lazy(() => import("../pages/receptionist/ReceptionConfirm"));
+const ReceptionFollowUps = lazy(() => import("../pages/receptionist/ReceptionFollowUps"));
+const ReceptionChangeRequests = lazy(() => import("../pages/receptionist/ReceptionChangeRequests"));
+const ReceptionQueue = lazy(() => import("../pages/receptionist/ReceptionQueue"));
+const CashHandover = lazy(() => import("../pages/receptionist/CashHandover"));
+const CashHandoverDetail = lazy(() => import("../pages/receptionist/CashHandoverDetail"));
+const CashierPayments = lazy(() => import("../pages/receptionist/CashierPayments"));
+const CashierPos = lazy(() => import("../pages/receptionist/CashierPos"));
+const CashierReceipts = lazy(() => import("../pages/receptionist/CashierReceipts"));
+const WorkSchedule = lazy(() => import("../pages/common/WorkSchedule"));
+const MyAppointments = lazy(() => import("../pages/patient/MyAppointments"));
+const AppointmentDetail = lazy(() => import("../pages/patient/AppointmentDetail"));
+const MedicalHistory = lazy(() => import("../pages/patient/MedicalHistory"));
+const VisitDetail = lazy(() => import("../pages/patient/VisitDetail"));
+const TreatmentPlans = lazy(() => import("../pages/patient/TreatmentPlans"));
+const TreatmentPlanDetail = lazy(() => import("../pages/patient/TreatmentPlanDetail"));
+const PatientDocuments = lazy(() => import("../pages/patient/PatientDocuments"));
+const BookAppointment = lazy(() => import("../pages/patient/BookAppointment"));
+const Dependents = lazy(() => import("../pages/patient/Dependents"));
+const InstallmentDetail = lazy(() => import("../pages/patient/InstallmentDetail"));
+const InvoiceDetailPage = lazy(() => import("../pages/patient/InvoiceDetailPage"));
+const PaymentHistory = lazy(() => import("../pages/patient/PaymentHistory"));
+const RefundRequests = lazy(() => import("../pages/patient/RefundRequests"));
+const AuditLogManagement = lazy(() => import("../pages/admin/AuditLogManagement"));
+const DebtManagement = lazy(() => import("../pages/admin/DebtManagement"));
+const LeaveRequestManagement = lazy(() => import("../pages/admin/LeaveRequestManagement"));
+const RefundRequestManagement = lazy(() => import("../pages/admin/RefundRequestManagement"));
+const RoomDetail = lazy(() => import("../pages/admin/RoomDetail"));
+const RoomManagement = lazy(() => import("../pages/admin/RoomManagement"));
+const Icd10Management = lazy(() => import("../pages/admin/CatalogManagement").then((m) => ({ default: m.Icd10Management })));
+const ProcedureCatalogManagement = lazy(() => import("../pages/admin/CatalogManagement").then((m) => ({ default: m.ProcedureCatalogManagement })));
+const ServiceManagement = lazy(() => import("../pages/admin/ServiceManagement"));
+const StaffManagement = lazy(() => import("../pages/admin/StaffManagement"));
+const WorkShiftManagement = lazy(() => import("../pages/admin/WorkShiftManagement"));
+const SystemSettings = lazy(() => import("../pages/admin/SystemSettings"));
+const DoctorPatientRecordPage = lazy(() => import("../pages/doctor/DoctorPatientRecordPage"));
+const DoctorPatientsPage = lazy(() => import("../pages/doctor/DoctorPatientsPage"));
+const DoctorQueuePage = lazy(() => import("../pages/doctor/DoctorQueuePage"));
+const DoctorStopRequestsPage = lazy(() => import("../pages/doctor/DoctorStopRequestsPage"));
+const ExaminationPage = lazy(() => import("../pages/doctor/examination/ExaminationPage"));
+const ImagingReviewPage = lazy(() => import("../pages/doctor/ImagingReviewPage"));
+const ImagingCapturePage = lazy(() => import("../pages/imagingTechnician/ImagingCapturePage"));
+const ImagingHistoryPage = lazy(() => import("../pages/imagingTechnician/ImagingHistoryPage"));
+const GlobalException = lazy(() => import("../pages/globalException/GlobalException"));
 
 // Placeholder for pages not built yet. Error pages never render inside a layout, so it goes to /error/404.
 const NOT_FOUND = <Navigate to={getErrorRoute(404)} replace />;
@@ -138,6 +144,10 @@ const routes = [
     {
         path: ROUTES.VERIFY_OTP,
         element: <VerifyOtpPage />
+    },
+    {
+        path: ROUTES.CONFIRM_EMAIL,
+        element: <ConfirmEmailPage />
     },
     {
         path: ROUTES.RESET_PASSWORD,
@@ -337,6 +347,7 @@ function AppRoutes() {
     return (
         <BrowserRouter useTransitions={false}>
             <GlobalErrorListener />
+            <Suspense fallback={<PageFallback />}>
             <Routes>
                 <Route element={<MainLayout />}>
                     {renderRoutes(routes)}
@@ -354,6 +365,7 @@ function AppRoutes() {
                 </Route>
                 {renderRoutes(errorRoutes)}
             </Routes>
+            </Suspense>
         </BrowserRouter>
     );
 }

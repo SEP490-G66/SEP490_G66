@@ -129,18 +129,21 @@ namespace OZE.UnitTest.Services.PayAfter
                 .ReturnsAsync(() => new List<Payment> { _payment });
             _repo.Setup(r => r.GetOpenSessionStartsAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Dictionary<string, DateTimeOffset> { ["rec-1"] = DateTimeOffset.UtcNow.AddHours(-1) });
+            _repo.Setup(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<CashierAccountResponse>
+                {
+                    new() { Patient = new CashierPatientInfo { Id = PatientId }, Receipts = { new CashierReceiptData { Id = ReceiptId, PatientId = PatientId } } }
+                });
         }
 
-        [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public async Task VoidReceiptAsync_ShouldRefuse_AReceiptPayingASession(bool byManager)
+        [Fact]
+        public async Task UndoReceiptAsync_ShouldUndo_AReceiptPayingASession()
         {
-            var act = () => _service.VoidReceiptAsync(PatientId, ReceiptId, "rec-1", byManager, "Wrong amount");
+            // Payment always comes after the work, so a receipt for a session or an X-ray can be undone in the open shift
+            await _service.UndoReceiptAsync(PatientId, ReceiptId, "rec-1", "Wrong amount");
 
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.CashierMessage.ReceiptLocked);
-            _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
+            _payment.PaymentStatus.Should().Be(PaymentConstants.Voided);
+            _payment.StatusReason.Should().Be("Wrong amount");
         }
     }
 

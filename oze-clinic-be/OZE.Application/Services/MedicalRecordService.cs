@@ -70,7 +70,7 @@ namespace OZE.Application.Services
             await EnsureAccessAsync(userId, patientId);
 
             var profiles = await _medicalRecordRepository.GetActiveMedicalProfilesAsync(patientId);
-            var examinations = await _medicalRecordRepository.GetExaminationsAsync(patientId);
+            var examinations = NewestFirst(await _medicalRecordRepository.GetExaminationsAsync(patientId));
 
             return new PatientMedicalRecordResponse
             {
@@ -236,7 +236,7 @@ namespace OZE.Application.Services
             var patient = await _medicalRecordRepository.GetPatientByUserIdAsync(userId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
 
-            var examinations = await _medicalRecordRepository.GetFinishedExaminationsForBookAsync(patient!.Id, cancellationToken);
+            var examinations = NewestFirst(await _medicalRecordRepository.GetFinishedExaminationsForBookAsync(patient!.Id, cancellationToken));
             var plans = await _medicalRecordRepository.GetTreatmentPlansForBookAsync(patient.Id, cancellationToken);
             var profiles = await _medicalRecordRepository.GetActiveMedicalProfilesAsync(patient.Id);
 
@@ -288,12 +288,29 @@ namespace OZE.Application.Services
             };
         }
 
+        // Visits newest first: by day, then by the time of the visit (its booked slot; a walk-in has none, so the check-in,
+        // else when the exam was opened), so of two visits on 29/11 the one at 09:30 comes before the one at 09:00
+        private static List<OZE.Domain.Entities.Examination> NewestFirst(IEnumerable<OZE.Domain.Entities.Examination>? examinations) =>
+            (examinations ?? Enumerable.Empty<OZE.Domain.Entities.Examination>())
+                .OrderByDescending(x => x.Appointment.AppointmentDate)
+                .ThenByDescending(VisitTime)
+                .ThenByDescending(x => x.CreatedAt)
+                .ThenByDescending(x => x.Id)
+                .ToList();
+
+        private static TimeOnly VisitTime(OZE.Domain.Entities.Examination exam)
+        {
+            if (exam.Appointment.TimeSlotStart.HasValue) return exam.Appointment.TimeSlotStart.Value;
+            var moment = exam.Appointment.CheckInAt ?? exam.CreatedAt;
+            return TimeOnly.FromDateTime(ClinicClock.ToClinicTime(moment));
+        }
+
         private static PatientBookExaminationResponse ToBookExamination(OZE.Domain.Entities.Examination exam, List<OZE.Domain.Entities.TreatmentPlan> plans)
         {
             var date = exam.Appointment.AppointmentDate;
             // The exam queue turn of this visit: its number and when the doctor actually started and finished
             var turn = exam.Appointment.QueueEntries
-                .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled)
+                .Where(q => q.QueueType == QueueConstants.ExaminationType && q.Status != QueueConstants.Cancelled && q.Status != QueueConstants.NoShow)
                 .OrderByDescending(q => q.CreatedAt)
                 .FirstOrDefault();
             return new PatientBookExaminationResponse

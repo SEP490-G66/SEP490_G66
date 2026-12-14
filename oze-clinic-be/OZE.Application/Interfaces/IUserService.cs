@@ -16,5 +16,6 @@ namespace OZE.Application.Interfaces
         Task<ApiResponse<UserProfileResponse>> VerifyPhoneOtpAsync(string userId, VerifyOtpRequest request, string baseUrl);
         Task<ApiResponse<RegisterPendingResponse>> ResendPhoneOtpAsync(string userId, ResendOtpRequest request);
         Task<ApiResponse> ResendEmailConfirmationAsync(string userId, string baseUrl);
+        Task<ApiResponse> ConfirmEmailChangeAsync(string userId, string email, string code);
     }
 }

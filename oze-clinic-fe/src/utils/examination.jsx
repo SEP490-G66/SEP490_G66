@@ -6,8 +6,9 @@ export const queueNumberTone = (status, selected) => {
     return status === QUEUE_STATUS.CALLED ? "bg-warning text-on-primary" : "bg-primary text-on-primary";
 };
 
-// Only one patient can be called in or examined at a time.
-export const isQueueBusy = (items) => items.some((item) => item.status === QUEUE_STATUS.CALLED || item.status === QUEUE_STATUS.IN_EXAMINATION);
+// Only one patient can be called in, present or examined at a time.
+const BUSY = [QUEUE_STATUS.CALLED, QUEUE_STATUS.ATTENDED, QUEUE_STATUS.IN_EXAMINATION];
+export const isQueueBusy = (items) => items.some((item) => BUSY.includes(item.status));
 
 const pad = (value) => String(value).padStart(2, "0");
 

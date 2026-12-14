@@ -1,6 +1,7 @@
 namespace OZE.Common.Models
 {
-    // The signed-in doctor's examination room today: patients still to see (in call order) and the ones done
+    // The signed-in doctor's room today: patients still to see (in call order) and the ones done. A doctor on shift in the
+    // minor surgery room also has the patients sent there after their examination (QueueType MinorSurgery)
     public class DoctorRoomResponse
     {
         public List<DoctorRoomPatientResponse> Queue { get; set; } = new();
@@ -11,14 +12,18 @@ namespace OZE.Common.Models
     {
         // Call and skip use the queue entry, start and complete use the appointment, the exam screens use the examination
         public long QueueEntryId { get; set; }
+        // Examination, or MinorSurgery for a patient sent to this doctor's minor surgery room after the examination
+        public string QueueType { get; set; } = string.Empty;
         public long AppointmentId { get; set; }
         public string AppointmentCode { get; set; } = string.Empty;
         public long? ExaminationId { get; set; }
         public string? ExaminationStatus { get; set; }
         public int QueueNumber { get; set; }
-        // WAITING, CALLED or IN_PROGRESS
+        // WAITING, CALLED, SKIPPED, ATTENDED or IN_PROGRESS (a patient PAUSED at imaging is not listed)
         public string Status { get; set; } = string.Empty;
         public int Priority { get; set; }
+        // Why the patient is moved up (receptionist or check-in); null at normal priority
+        public string? PriorityReason { get; set; }
         public int SkipCount { get; set; }
         // Back from an X-ray with the examination still open: resuming continues the same examination
         public bool IsReturning { get; set; }
@@ -42,6 +47,18 @@ namespace OZE.Common.Models
         public string? Address { get; set; }
         public string? EmergencyContactPhone { get; set; }
         public List<DoctorRoomServiceResponse> Services { get; set; } = new();
+        // Minor surgery only: the procedures recorded so far (charged on the visit invoice once the surgery is finished)
+        public List<MinorSurgeryProcedureResponse> Procedures { get; set; } = new();
+    }
+
+    public class MinorSurgeryProcedureResponse
+    {
+        public long Id { get; set; }
+        public int? ProcedureId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public decimal UnitPrice { get; set; }
+        public DateTimeOffset CreatedAt { get; set; }
     }
 
     public class DoctorRoomServiceResponse
@@ -55,6 +72,7 @@ namespace OZE.Common.Models
     public class DoctorRoomDoneResponse
     {
         public long AppointmentId { get; set; }
+        public string QueueType { get; set; } = string.Empty;
         public int QueueNumber { get; set; }
         public string PatientName { get; set; } = string.Empty;
         public DateTimeOffset? CompletedAt { get; set; }

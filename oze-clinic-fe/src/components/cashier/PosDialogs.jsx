@@ -11,14 +11,14 @@ const Lines = ({ lines, total }) => (
         <dl className="mt-3 space-y-1.5 text-body-sm">
             {lines.map((line, i) => (
                 <div key={line.key ?? line.paymentId ?? i} className="flex justify-between gap-4">
-                    <dt className="text-muted">{line.name}</dt>
-                    <dd className="num m-0 font-semibold text-ink">{money(line.amount)}</dd>
+                    <dt className="min-w-0 break-words text-muted">{line.name}</dt>
+                    <dd className="num m-0 font-semibold whitespace-nowrap text-ink">{money(line.amount)}</dd>
                 </div>
             ))}
         </dl>
         <div className="mt-3 flex items-baseline justify-between rounded-lg bg-primary-softer px-4 py-3">
             <span className="text-muted">{T.RECEIPT_TOTAL}</span>
-            <span className="num font-heading text-heading-3 font-bold text-ink">{money(total)}</span>
+            <span className="num font-heading text-heading-3 font-bold whitespace-nowrap text-ink">{money(total)}</span>
         </div>
     </>
 );
@@ -49,6 +49,7 @@ export const PosReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => 
     const waiting = receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
     return (
         <Modal
+            size="lg"
             title={T.RECEIPT(receipt.id)}
             description={[dateTimeText(receipt.createdAt), receipt.receivedBy && T.MADE_BY(receipt.receivedBy)].filter(Boolean).join(" · ")}
             onClose={onClose}

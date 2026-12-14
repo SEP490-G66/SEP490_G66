@@ -52,6 +52,9 @@ namespace OZE.Application.Services
             var shifts = InSlot(await _leaveRequestRepository.GetShiftsOnDateAsync(staff!.Id, date, cancellationToken), slot);
             ConditionGuard.Ensure(shifts.Count > 0, ErrorConstants.LeaveRequestMessage.NoShiftToLeave);
             ConditionGuard.ThrowIf(shifts.Any(HasStarted), ErrorConstants.LeaveRequestMessage.ShiftAlreadyStarted);
+            var noticeEnds = ClinicClock.Now.AddHours(LeaveRequestConstants.NoticeHours);
+            ConditionGuard.ThrowIf(shifts.Any(s => s.ScheduleDate.ToDateTime(s.ShiftStart) < noticeEnds),
+                ErrorConstants.LeaveRequestMessage.NoticeTooShort);
 
             var duplicated = await _leaveRequestRepository.HasActiveOverlapAsync(staff.Id, date, slot, null, cancellationToken);
             ConditionGuard.ThrowIf(duplicated, ErrorConstants.LeaveRequestMessage.AlreadyRequested);
@@ -73,7 +76,7 @@ namespace OZE.Application.Services
                 newValues: new { leave.LeaveDate, leave.Slot, leave.Reason });
             await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ClinicManagerRole },
                 new NotificationContent(NotificationConstants.Text.NewLeaveRequestTitle,
-                    string.Format(NotificationConstants.Text.NewLeaveRequestMessage, staff.FullName, NotificationFormat.LeaveSlot(leave.Slot), NotificationFormat.Date(leave.LeaveDate), leave.Reason),
+                    string.Format(NotificationConstants.Text.NewLeaveRequestMessage, NotificationFormat.LeaveSlot(leave.Slot), NotificationFormat.Date(leave.LeaveDate), leave.Reason),
                     NotificationConstants.Reference.LeaveRequest, leave.Id.ToString()), userId, cancellationToken));
 
             return await ToResponseAsync(leave, withDetails: true, cancellationToken);
@@ -193,14 +196,14 @@ namespace OZE.Application.Services
             await _auditLogService.LogAsync(AuditConstants.LeaveApproved, EntityType, leave.Id.ToString(),
                 oldValues: new { Status = LeaveRequestConstants.Pending },
                 newValues: new { leave.Status, leave.SubstituteStaffProfileId });
-            var substituteText = leave.SubstituteStaffProfile == null ? string.Empty : string.Format(NotificationConstants.Text.LeaveSubstituteSuffix, leave.SubstituteStaffProfile.FullName);
+            var substituteText = leave.SubstituteStaffProfile == null ? string.Empty : NotificationConstants.Text.LeaveSubstituteSuffix;
             await NotifyAsync(n => n.NotifyStaffAsync(leave.StaffProfileId,
                 new NotificationContent(NotificationConstants.Text.LeaveApprovedTitle,
                     string.Format(NotificationConstants.Text.LeaveApprovedMessage, NotificationFormat.LeaveSlot(leave.Slot), NotificationFormat.Date(leave.LeaveDate), substituteText),
                     NotificationConstants.Reference.LeaveRequest, leave.Id.ToString()), cancellationToken));
             await NotifyAsync(n => n.NotifyStaffAsync(leave.SubstituteStaffProfileId,
                 new NotificationContent(NotificationConstants.Text.SubstituteAssignedTitle,
-                    string.Format(NotificationConstants.Text.SubstituteAssignedMessage, leave.StaffProfile?.FullName, NotificationFormat.LeaveSlot(leave.Slot), NotificationFormat.Date(leave.LeaveDate)),
+                    string.Format(NotificationConstants.Text.SubstituteAssignedMessage, NotificationFormat.LeaveSlot(leave.Slot), NotificationFormat.Date(leave.LeaveDate)),
                     NotificationConstants.Reference.WorkShift, null), cancellationToken));
 
             return await ToResponseAsync(leave, withDetails: true, cancellationToken);

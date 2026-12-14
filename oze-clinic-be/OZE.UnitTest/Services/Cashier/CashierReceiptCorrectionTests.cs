@@ -11,7 +11,7 @@ using Xunit;
 namespace OZE.UnitTest.Services.Cashier
 {
     // Quản lý phiếu thu: confirming by hand needs the bank code (BR-TT-07a), rejecting needs a reason (BR-TT-08),
-    // voiding only while the shift that took the money is open (BR-TT-09), otherwise report it (BR-TT-13)
+    // undoing (Hoàn tác) only by the receptionist who took it while that shift is open (BR-TT-09), otherwise report it (BR-TT-13)
     [Trait("Tab", "Cashier-ReceiptCorrection")]
     public class CashierReceiptCorrectionTests
     {
@@ -56,11 +56,11 @@ namespace OZE.UnitTest.Services.Cashier
                 .ReturnsAsync(open ? new Dictionary<string, DateTimeOffset> { [Receptionist] = _openedAt } : new Dictionary<string, DateTimeOffset>());
 
         [Fact]
-        public async Task VoidReceiptAsync_ShouldVoid_WhileTheShiftIsOpen()
+        public async Task UndoReceiptAsync_ShouldUndo_WhileTheShiftIsOpen()
         {
             ShiftOpen(true);
 
-            await _service.VoidReceiptAsync(PatientId, ReceiptId, Receptionist, byManager: false, " Ghi nham so tien ");
+            await _service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, " Ghi nham so tien ");
 
             _payment.PaymentStatus.Should().Be(PaymentConstants.Voided);
             _payment.StatusReason.Should().Be("Ghi nham so tien");
@@ -72,44 +72,109 @@ namespace OZE.UnitTest.Services.Cashier
         }
 
         [Fact]
-        public async Task VoidReceiptAsync_ShouldBeRefused_WhenTheShiftIsClosed()
+        public async Task UndoReceiptAsync_ShouldBeRefused_WhenTheShiftIsClosed()
         {
             ShiftOpen(false);
 
-            var act = () => _service.VoidReceiptAsync(PatientId, ReceiptId, Receptionist, byManager: false, "Ghi nham");
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, "Ghi nham");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.CashierMessage.ShiftClosed);
             _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
         }
 
+        // Taken in an earlier shift of the same receptionist (now closed), even though a new shift is open
         [Fact]
-        public async Task VoidReceiptAsync_ByManager_ShouldVoid_AfterTheShiftClosed()
+        public async Task UndoReceiptAsync_ShouldBeRefused_ForAReceiptOfAnEarlierShift()
+        {
+            ShiftOpen(true);
+            _payment.PaidAt = _openedAt.AddHours(-3);
+
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, "Ghi nham");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.CashierMessage.ShiftClosed);
+            _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
+        }
+
+        // Taken by another receptionist whose shift is still open: the money is in their drawer, not this one's
+        [Fact]
+        public async Task UndoReceiptAsync_ShouldBeRefused_ForAReceiptOfAnotherReceptionist()
+        {
+            _repo.Setup(r => r.GetOpenSessionStartsAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Dictionary<string, DateTimeOffset> { [Receptionist] = _openedAt, ["rec-2"] = _openedAt });
+            _sessions.Setup(s => s.GetOpenByUserAsync("rec-2", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new CashSession { OpenedByUserId = "rec-2", OpenedAt = _openedAt });
+
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, "rec-2", "Ghi nham");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.CashierMessage.NotYourReceipt);
+            _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
+        }
+
+        // Managers no longer undo receipts: without a cash shift of their own the undo is refused
+        [Fact]
+        public async Task UndoReceiptAsync_ShouldBeRefused_ForAManager()
         {
             ShiftOpen(false);
 
-            await _service.VoidReceiptAsync(PatientId, ReceiptId, "manager-1", byManager: true, "Le tan bao ghi sai");
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, "manager-1", "Le tan bao ghi sai");
 
-            _payment.PaymentStatus.Should().Be(PaymentConstants.Voided);
-            _payment.VoidedByUserId.Should().Be("manager-1");
+            await act.Should().ThrowAsync<BadRequestException>();
+            _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
+            _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public void ManagerController_ShouldHaveNoUndoOrVoidAction()
+        {
+            var actions = typeof(OZE.Controllers.CashierManagerController).GetMethods()
+                .Where(m => m.DeclaringType == typeof(OZE.Controllers.CashierManagerController))
+                .Select(m => m.Name);
+
+            actions.Should().NotContain(name => name.Contains("Void") || name.Contains("Undo"));
+            typeof(ICashierService).GetMethods().Select(m => m.Name).Should().NotContain("VoidReceiptAsync");
+        }
+
+        [Fact]
+        public async Task UndoReceiptAsync_ShouldNotifyManagers_WithoutCodeOrNames()
+        {
+            ShiftOpen(true);
+            var notifications = new Mock<INotificationService>();
+            var service = new CashierService(_repo.Object, _sessions.Object, new Mock<IAuditLogService>().Object, notifications.Object);
+            NotificationContent? sent = null;
+            notifications.Setup(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Callback((IReadOnlyCollection<string> _, NotificationContent content, string? _, CancellationToken _) => sent = content)
+                .Returns(Task.CompletedTask);
+
+            await service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, "Nhap sai so tien");
+
+            sent.Should().NotBeNull();
+            sent!.Message.Should().Be(string.Format(NotificationConstants.Text.ReceiptUndoneMessage, "Nhap sai so tien"));
+            (sent.Title + sent.Message).Should().NotContain(ReceiptId).And.NotContain("Dinh Thu Ha");
+            // The receipt is only the link target (opens Đối soát cuối ngày), never shown in the text
+            sent.ReferenceId.Should().Be(ReceiptId);
         }
 
         [Theory]
         [InlineData("")]
         [InlineData("   ")]
-        public async Task VoidReceiptAsync_ShouldNeedAReason(string reason)
+        [InlineData(null)]
+        public async Task UndoReceiptAsync_ShouldNeedAReason(string? reason)
         {
-            var act = () => _service.VoidReceiptAsync(PatientId, ReceiptId, Receptionist, byManager: false, reason);
+            ShiftOpen(true);
+
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, reason);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.CashierMessage.ReasonRequired);
+            _payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
         }
 
         [Fact]
-        public async Task VoidReceiptAsync_ShouldBeRefused_ForAPendingReceipt()
+        public async Task UndoReceiptAsync_ShouldBeRefused_ForAPendingReceipt()
         {
             ShiftOpen(true);
             _payment.PaymentStatus = PaymentConstants.Pending;
 
-            var act = () => _service.VoidReceiptAsync(PatientId, ReceiptId, Receptionist, byManager: false, "Ghi nham");
+            var act = () => _service.UndoReceiptAsync(PatientId, ReceiptId, Receptionist, "Ghi nham");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.CashierMessage.ReceiptNotVoidable);
         }

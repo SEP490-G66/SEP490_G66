@@ -113,7 +113,7 @@ namespace OZE.Application.Services
 
             await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
                 new NotificationContent(NotificationConstants.Text.ChangeRequestedTitle,
-                    string.Format(NotificationConstants.Text.ChangeRequestedMessage, patient.FullName?.Trim() ?? string.Empty,
+                    string.Format(NotificationConstants.Text.ChangeRequestedMessage,
                         type == AppointmentChangeRequestConstants.Type.Reschedule ? "xin đổi" : "xin huỷ", VisitLabel(response), reason),
                     NotificationConstants.Reference.AppointmentChangeRequest, changeRequest.Id.ToString()), cancellationToken: cancellationToken));
 
@@ -194,7 +194,7 @@ namespace OZE.Application.Services
             {
                 await NotifyAsync(n => n.NotifyStaffAsync(changeRequest.ReviewDoctorId,
                     new NotificationContent(NotificationConstants.Text.StopTreatmentTitle,
-                        string.Format(NotificationConstants.Text.StopTreatmentMessage, changeRequest.Patient?.FullName?.Trim() ?? string.Empty,
+                        string.Format(NotificationConstants.Text.StopTreatmentMessage,
                             VisitLabel(response), session!.TreatmentPlan.PlanName, changeRequest.Reason),
                         NotificationConstants.Reference.AppointmentChangeRequest, changeRequest.Id.ToString()), cancellationToken));
             }
@@ -281,7 +281,7 @@ namespace OZE.Application.Services
                 new NotificationContent(NotificationConstants.Text.DoctorDecidedTitle, message,
                     NotificationConstants.Reference.AppointmentChangeRequest, changeRequest.Id.ToString()), cancellationToken));
             await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
-                new NotificationContent(NotificationConstants.Text.DoctorDecidedTitle, $"{changeRequest.Patient?.FullName?.Trim()}: {message}",
+                new NotificationContent(NotificationConstants.Text.DoctorDecidedTitle, message,
                     NotificationConstants.Reference.AppointmentChangeRequest, changeRequest.Id.ToString()), cancellationToken: cancellationToken));
             return response;
         }

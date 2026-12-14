@@ -2,8 +2,10 @@ import { useEffect, useState } from "react";
 import { Card, EmptyState, ErrorLine, PageHeader } from "@/components/reception/shared";
 import { clockOf, money, report } from "@/components/reception/receptionUtils";
 import api from "@/services/api";
+import { getUndoneReceipts } from "@/services/cashierService";
 import { call, clinicToday } from "@/services/receptionService";
 import { cx } from "@/utils/cx";
+import { UNDONE_RECEIPTS_TEXT as UT } from "@/utils/messages";
 
 // "Đối soát cuối ngày" (manager): every cash drawer of the day, money received by method, transfers still waiting
 // for the bank, refunds paid back. Confirming closes the day with a fixed record; it is refused while a drawer of
@@ -128,6 +130,8 @@ const DailyReconciliation = () => {
                         </Card>
                     )}
 
+                    <UndoneReceipts date={date} />
+
                     {!d.isConfirmed && (
                         <Card title="Chốt đối soát">
                             <form className="space-y-4 px-5 py-4" onSubmit={confirm}>
@@ -144,6 +148,80 @@ const DailyReconciliation = () => {
                 </>
             )}
         </div>
+    );
+};
+
+// Receipts the receptionists undid (Hoàn tác) that day: who, when, why, how much and for whom. Read only: managers do
+// not undo receipts.
+const UndoneReceipts = ({ date }) => {
+    const [state, setState] = useState(null);
+    const [version, setVersion] = useState(0);
+    const key = `${date}|${version}`;
+
+    useEffect(() => {
+        let active = true;
+        getUndoneReceipts(date).then((result) => active && setState({ key, ...result }));
+        return () => {
+            active = false;
+        };
+    }, [date, key]);
+
+    const loading = state?.key !== key;
+    const rows = !loading && state.success ? state.data : [];
+    const timeOf = (value) => (value ? `${value.slice(11, 16)} ${value.slice(0, 10).split("-").reverse().join("/")}` : "—");
+
+    return (
+        <Card title={loading || !state.success ? UT.TITLE : `${UT.TITLE} (${rows.length})`}>
+            {loading ? (
+                <EmptyState text={UT.LOADING} />
+            ) : !state.success ? (
+                <div role="alert" className="flex flex-wrap items-center gap-3 px-5 py-4 text-body-sm text-danger">
+                    <span className="flex-1">{state.message || UT.LOAD_ERROR}</span>
+                    <button type="button" className="btn btn-secondary h-9" onClick={() => setVersion((v) => v + 1)}>
+                        {UT.RETRY}
+                    </button>
+                </div>
+            ) : rows.length === 0 ? (
+                <EmptyState text={UT.EMPTY} />
+            ) : (
+                <div className="table-wrap rounded-none border-x-0 border-b-0">
+                    <table className="table table-stack">
+                        <thead>
+                            <tr>
+                                {UT.COLUMNS.map((c, i) => (
+                                    <th key={c} className={i === 2 ? "text-right" : undefined}>
+                                        {c}
+                                    </th>
+                                ))}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((r) => (
+                                <tr key={`${r.patientId}|${r.id}`}>
+                                    <td data-primary className="num cell-primary whitespace-nowrap">
+                                        {r.id}
+                                    </td>
+                                    <td data-label={UT.COLUMNS[1]}>
+                                        {r.patientName}
+                                        <span className="num block text-caption text-muted">{r.patientCode}</span>
+                                    </td>
+                                    <td data-label={UT.COLUMNS[2]} className="num text-right whitespace-nowrap">
+                                        {money(r.total)}
+                                    </td>
+                                    <td data-label={UT.COLUMNS[3]}>{r.voidedBy ?? "—"}</td>
+                                    <td data-label={UT.COLUMNS[4]} className="num whitespace-nowrap">
+                                        {timeOf(r.voidedAt)}
+                                    </td>
+                                    <td data-label={UT.COLUMNS[5]} className="min-w-48">
+                                        {r.reason ?? "—"}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </Card>
     );
 };
 

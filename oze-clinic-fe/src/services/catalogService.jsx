@@ -6,7 +6,7 @@ import { call } from "./receptionService";
 // search and paging of the admin pages are done here.
 
 export const CATALOG_PAGE_SIZE = 15;
-export const CATALOG_LIMITS = { CODE_MAX: 20, NAME_MAX: 300, GROUP_MAX: 200 };
+export const CATALOG_LIMITS = { CODE_MAX: 20, NAME_MAX: 300, GROUP_MAX: 200, PRICE_MAX: 1_000_000_000 };
 
 // Texts of ErrorConstants.CatalogMessage
 const MESSAGES = {
@@ -21,6 +21,7 @@ const MESSAGES = {
     "A procedure with this name is already in the list.": "Thủ thuật này đã có trong danh mục.",
     "The procedure name is required and has at most 300 characters.": "Tên thủ thuật bắt buộc, tối đa 300 ký tự.",
     "Choose a unit from the list.": "Chọn đơn vị trong danh sách.",
+    "Enter the procedure price: a whole number of VND from 0 to 1,000,000,000.": "Nhập đơn giá: số nguyên từ 0 đến 1.000.000.000 ₫.",
     "Procedure saved.": "Đã lưu thủ thuật.",
     "Choose each procedure from the clinic's list.": "Chọn thủ thuật trong danh mục của phòng khám.",
 };
@@ -33,6 +34,7 @@ const FIELD_OF = {
     "A procedure with this name is already in the list.": "name",
     "The procedure name is required and has at most 300 characters.": "name",
     "Choose a unit from the list.": "unit",
+    "Enter the procedure price: a whole number of VND from 0 to 1,000,000,000.": "price",
 };
 
 export const catalogMessage = (message) => MESSAGES[message] ?? message;
@@ -99,12 +101,19 @@ export const saveIcd10Code = async (id, form) => {
 
 // ---- Procedures ----
 
-const toProcedure = (item) => ({ id: item.id, name: item.name, unit: item.unit, isActive: Boolean(item.isActive) });
+const toProcedure = (item) => ({ id: item.id, name: item.name, price: Number(item.price) || 0, unit: item.unit ?? "", isActive: Boolean(item.isActive) });
+
+// The list's entry of a typed procedure name: same name ignoring case and surrounding spaces, accents must match
+// (the backend matches the same way and then charges the list's price)
+export const findProcedureByName = (procedures, name) => {
+    const typed = String(name ?? "").trim().normalize().toLowerCase();
+    return typed ? (procedures.find((procedure) => procedure.name.trim().normalize().toLowerCase() === typed) ?? null) : null;
+};
 
 export const getProcedurePage = async (query = {}) => {
     const result = await call(() => api.get("/api/procedure-catalog", { params: { includeInactive: true } }));
     if (!result.success) return result;
-    return { ...result, data: pageOf((result.data ?? []).map(toProcedure), query, (item) => [item.name, item.unit]) };
+    return { ...result, data: pageOf((result.data ?? []).map(toProcedure), query, (item) => [item.name]) };
 };
 
 let activeProcedures = null;
@@ -116,7 +125,8 @@ export const getActiveProcedures = async () => {
     return activeProcedures;
 };
 
-const procedureBody = (form) => ({ name: form.name.trim(), unit: form.unit, isActive: form.isActive });
+// The unit is no longer asked for; an older entry keeps the one it has
+const procedureBody = (form) => ({ name: form.name.trim(), price: Number(String(form.price).replace(/\D/g, "")), unit: form.unit || null, isActive: form.isActive });
 
 export const saveProcedure = async (id, form) => {
     const result = await call(() => (id ? api.put(`/api/procedure-catalog/${id}`, procedureBody(form)) : api.post("/api/procedure-catalog", procedureBody(form))));

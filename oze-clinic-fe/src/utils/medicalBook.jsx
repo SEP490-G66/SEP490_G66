@@ -1,4 +1,4 @@
-import { formatDate, formatTimeRange, formatWeekday, getClinicDateTimeParts, getClinicToday } from "./format";
+import { formatDate, formatTime, formatTimeRange, formatWeekday, getClinicDateTimeParts, getClinicToday } from "./format";
 import { imagingTypeLabel } from "./imagingRequest";
 import { APPOINTMENT_STATUS, MEDICAL_RECORD_ADDENDUM_TYPE, MEDICAL_RECORD_HISTORY_GROUPS, MEDICAL_RECORD_TEXT, PAYMENT_HISTORY_STATUS, PLAN_STATUS } from "./messages";
 
@@ -51,12 +51,17 @@ const toVisitInvoice = (invoice) => {
     return { id: invoice.id, code: invoice.invoiceNumber ?? "", description: invoice.treatmentPlanName ?? "", amount: toNumber(invoice.finalAmount), status: PAYMENT_HISTORY_STATUS[status] };
 };
 
+// "2026-11-29 09:30": day and time of a visit, to list visits newest first. The time is the booked slot; a walk-in has
+// none, so its check-in (else the exam start) is used
+const visitSortKey = (exam) => `${exam.date ?? ""} ${formatTime(exam.timeSlotStart) || clinicTime(exam.checkInAt) || clinicTime(exam.startedAt)}`;
+
 const toVisit = (exam, invoicesByAppointment) => {
     const services = list(exam.services).filter(Boolean);
     const invoices = invoicesByAppointment.get(exam.appointmentId) ?? [];
     return {
         id: exam.id,
         isoDate: exam.date ?? "",
+        sortKey: visitSortKey(exam),
         code: exam.appointmentCode ?? "",
         stt: exam.queueNumber ?? null,
         date: formatDate(exam.date),
@@ -245,24 +250,30 @@ const planLinkOf = (visit, plans) => {
 // Money and links of each session, read from the invoices: an invoice line carries the session it is for.
 // stage.invoice: { id, code, amount, paid, left } | null; stage.visitId: the visit it was done at; stage.booking: its upcoming appointment.
 // plan.finance: { estimated, incurred, paid, left, notIncurred, leftInvoice } (estimated = the plan total; notIncurred = sessions with no invoice yet)
+// Owed now on an invoice: for a plan, only the sessions already done (dueAmount); older responses carry remainingAmount only
+const dueOf = (invoice) => toNumber(invoice.dueAmount ?? invoice.remainingAmount);
+
 const addPlanFinance = (plan, { invoices, visits, upcoming }) => {
     const own = invoices.filter((invoice) => invoice.treatmentPlanId === plan.id);
     for (const stage of plan.stages) {
         const invoice = own.find((item) => list(item.items).some((line) => line.treatmentPlanStageId === stage.id));
         stage.invoice = invoice
-            ? { id: invoice.id, code: invoice.invoiceNumber ?? "", amount: toNumber(invoice.finalAmount), paid: toNumber(invoice.paidAmount), left: toNumber(invoice.remainingAmount) }
+            ? { id: invoice.id, code: invoice.invoiceNumber ?? "", amount: toNumber(invoice.finalAmount), paid: toNumber(invoice.paidAmount), left: dueOf(invoice) }
             : null;
         stage.visitId = stage.actualDate ? (visits.find((visit) => visit.isoDate === stage.actualDate && visit.plans.includes(plan.id))?.id ?? null) : null;
         stage.booking = upcoming.find((item) => item.stageId === stage.id) ?? null;
     }
     const sum = (key) => own.reduce((total, invoice) => total + toNumber(invoice[key]), 0);
-    const owing = own.find((invoice) => toNumber(invoice.remainingAmount) > 0);
+    const owing = own.find((invoice) => dueOf(invoice) > 0);
+    // The plan invoice lists every session; the backend tells which part is for sessions not done yet
+    const notInvoiced = plan.stages.filter((stage) => !stage.cancelled && !stage.invoice).reduce((total, stage) => total + stage.cost, 0);
+    const notDone = sum("notIncurredAmount");
     plan.finance = {
         estimated: plan.total,
-        incurred: sum("finalAmount"),
+        incurred: sum("finalAmount") - notDone,
         paid: sum("paidAmount"),
-        left: sum("remainingAmount"),
-        notIncurred: plan.stages.filter((stage) => !stage.cancelled && !stage.invoice).reduce((total, stage) => total + stage.cost, 0),
+        left: own.reduce((total, invoice) => total + dueOf(invoice), 0),
+        notIncurred: notInvoiced + notDone,
         leftInvoice: owing ? (owing.invoiceNumber ?? "") : "",
     };
 };
@@ -270,7 +281,10 @@ const addPlanFinance = (plan, { invoices, visits, upcoming }) => {
 export const toMedicalRecord = (book, { invoices = [], appointments = [] } = {}) => {
     const invoicesByAppointment = new Map();
     for (const invoice of invoices.filter((item) => item.appointmentId != null)) invoicesByAppointment.set(invoice.appointmentId, [...(invoicesByAppointment.get(invoice.appointmentId) ?? []), invoice]);
-    const visits = list(book.examinations).map((exam) => toVisit(exam, invoicesByAppointment));
+    // Newest first (day, then time), as the backend sends them
+    const visits = list(book.examinations)
+        .map((exam) => toVisit(exam, invoicesByAppointment))
+        .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     const plans = list(book.treatmentPlans).map((plan) => toPlan(plan, visits));
     for (const visit of visits) visit.planLink = planLinkOf(visit, plans);
     const upcoming = toUpcoming(appointments);

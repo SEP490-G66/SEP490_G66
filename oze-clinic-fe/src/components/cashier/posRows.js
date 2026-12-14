@@ -58,3 +58,6 @@ export const amountError = (row, amount) => {
     if (amount > row.take) return T.ERR_OVER(row.take);
     return null;
 };
+
+// The till row a line of a receipt paid (PLAN lines of older receipts have no row)
+export const rowKeyOf = (line) => (line.kind === LINE.PERIOD ? `period:${line.periodId}` : line.kind === LINE.VISIT_SERVICE ? `visit:${line.visitId}` : null);

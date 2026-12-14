@@ -69,6 +69,7 @@ namespace OZE.Application
             services.AddScoped<IPatientService, PatientService>();
             services.AddScoped<IDependentService, DependentService>();
             services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
+            services.AddScoped<IShiftAbsenceService, ShiftAbsenceService>();
             services.AddScoped<IMedicalRecordService, MedicalRecordService>();
             services.AddScoped<IImagingRequestService, ImagingRequestService>();
             services.AddScoped<IDocumentRequestService, DocumentRequestService>();
@@ -81,6 +82,7 @@ namespace OZE.Application
             services.AddScoped<IImagingHistoryService, ImagingHistoryService>();
             services.AddScoped<IImagingReviewService, ImagingReviewService>();
             services.AddScoped<IDoctorRoomService, DoctorRoomService>();
+            services.AddScoped<IMinorSurgeryService, MinorSurgeryService>();
             services.AddSingleton<IImagingFileStore, LocalImagingFileStore>();
             // X-ray simulator: XRaySimulator:BaseUrl and XRaySimulator:ApiKey; a development machine falls back to the simulator's own defaults
             services.AddHttpClient<ISimulatorClient, SimulatorClient>((provider, client) =>
@@ -134,6 +136,7 @@ namespace OZE.Application
             services.AddHostedService<OZE.Application.BackgroundServices.AppointmentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.PendingExpiryBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.EndOfDayBackgroundService>();
+            services.AddHostedService<OZE.Application.BackgroundServices.ShiftAbsenceBackgroundService>();
             return services;
         }
     }

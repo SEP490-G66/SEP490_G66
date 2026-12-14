@@ -24,7 +24,7 @@ namespace OZE.Application.Helpers
         // Confirmed money of the visit invoice covers the exam line (the first line of the invoice)
         public static bool IsPaid(Invoice invoice)
         {
-            var fee = invoice.Items.Where(i => i.ImagingRequestId == null).Sum(i => i.Amount);
+            var fee = invoice.Items.Where(i => i.ImagingRequestId == null && i.MinorSurgeryProcedureId == null).Sum(i => i.Amount);
             return InvoiceMoneyHelper.GetConfirmedSum(invoice) >= fee;
         }
 
@@ -106,7 +106,7 @@ namespace OZE.Application.Helpers
         {
             for (var attempt = 0; attempt < 10; attempt++)
             {
-                var number = $"{InvoiceConstants.NumberPrefix}-{ClinicClock.UtcDateTime:yyMMdd}-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}";
+                var number = $"{InvoiceConstants.NumberPrefix}-{ClinicClock.Now:yyMMdd}-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}";
                 if (!await cashierRepository.InvoiceNumberExistsAsync(number, cancellationToken))
                 {
                     return number;

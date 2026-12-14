@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import PageFallback from "@/components/ui/PageFallback";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import Header from "./Header/Header.jsx";
 import Footer from "./Footer/Footer.jsx";
@@ -21,7 +23,9 @@ const MainLayout = () => {
             <main className="flex-grow">
                 {/* key resets the boundary after a crash when the user goes to another page */}
                 <ErrorBoundary key={pathname}>
-                    <Outlet />
+                    <Suspense fallback={<PageFallback />}>
+                        <Outlet />
+                    </Suspense>
                 </ErrorBoundary>
             </main>
             <Footer/>

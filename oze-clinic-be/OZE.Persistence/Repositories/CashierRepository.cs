@@ -54,21 +54,31 @@ namespace OZE.Persistence.Repositories
             var plans = await _context.TreatmentPlans
                 .AsNoTracking()
                 .Include(t => t.Stages)
+                    .ThenInclude(s => s.Procedures)
+                .Include(t => t.Stages)
                     .ThenInclude(s => s.Appointment)
                 .Where(t => ids.Contains(t.PatientId) && CashierConstants.PlanStatuses.Contains(t.Status))
+                .AsSplitQuery()
                 .ToListAsync(cancellationToken);
             var planIds = plans.Select(t => t.Id).ToList();
 
+            // A visit is paid once, at the desk after everything (examination, imaging, minor surgery): a visit of today still
+            // going on (checked in, or IN_SERVICE e.g. waiting for minor surgery) is not ready to pay yet
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
             var appointments = await _context.Appointments
                 .AsNoTracking()
                 .Include(a => a.ServiceItems)
                     .ThenInclude(s => s.Service)
-                // Finished visits, and visits still going on that have the exam fee or imaging to pay
+                .Include(a => a.ServiceItems)
+                    .ThenInclude(s => s.Variant)
+                // Finished visits, and visits that ended otherwise with the exam fee or imaging on their invoice (money to give back)
                 .Where(a => ids.Contains(a.PatientId)
                     && (a.Status == AppointmentConstants.CompletedStatus
-                        || _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
-                            && i.PaymentStatus != InvoiceConstants.Cancelled
-                            && (i.Notes == CashierConstants.ExamFeeInvoiceNote || i.Items.Any(it => it.ImagingRequestId != null)))))
+                        || (!(a.AppointmentDate == today
+                                && (a.Status == AppointmentConstants.CheckedInStatus || a.Status == AppointmentConstants.InServiceStatus))
+                            && _context.Invoices.Any(i => i.AppointmentId == a.Id && i.TreatmentPlanId == null
+                                && i.PaymentStatus != InvoiceConstants.Cancelled
+                                && (i.Notes == CashierConstants.ExamFeeInvoiceNote || i.Items.Any(it => it.ImagingRequestId != null))))))
                 .ToListAsync(cancellationToken);
             var appointmentIds = appointments.Select(a => a.Id).ToList();
 
@@ -114,13 +124,16 @@ namespace OZE.Persistence.Repositories
                 var visitIds = visits.Select(v => v.Id).ToHashSet();
                 var visitInvoices = invoices.Where(i => i.TreatmentPlanId == null && i.AppointmentId.HasValue && visitIds.Contains(i.AppointmentId.Value)).ToList();
 
-                return new CashierAccountResponse
+                var account = new CashierAccountResponse
                 {
                     Patient = patient,
                     Plans = ownPlans.Select(t => ToPlan(t, planInvoices.FirstOrDefault(i => i.TreatmentPlanId == t.Id))).ToList(),
                     Visits = visits,
                     Receipts = ToReceipts(patient.Id, planInvoices.Concat(visitInvoices), names)
                 };
+                // Each receipt line lists the items it pays for (receipt detail)
+                ReceiptBreakdown.Fill(account);
+                return account;
             }).ToList();
         }
 
@@ -172,7 +185,17 @@ namespace OZE.Persistence.Repositories
                     Time = TimeOf(s.Appointment),
                     PlanAmount = CashierCalculator.AmountOf(s),
                     ExtraAmount = 0m,
-                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
+                    Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed,
+                    Items = s.Procedures
+                        .OrderBy(p => p.SortOrder)
+                        .ThenBy(p => p.Id)
+                        .Select(p => new CashierVisitServiceData
+                        {
+                            Id = p.Id,
+                            Name = p.Quantity > 1 ? $"{p.Name.Trim()} × {p.Quantity}" : p.Name.Trim(),
+                            Amount = MoneyHelper.Round(p.UnitPrice * p.Quantity)
+                        })
+                        .ToList()
                 }).ToList()
             };
         }
@@ -203,7 +226,7 @@ namespace OZE.Persistence.Repositories
                 if (finished)
                 {
                     var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessionServices.GetValueOrDefault(appointment.Id));
-                    services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = s.Id, Name = s.Service?.ServiceName ?? string.Empty, Amount = s.PriceAtBooking }));
+                    services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking }));
                     amount += missing.Sum(s => s.PriceAtBooking);
                 }
             }
@@ -213,7 +236,7 @@ namespace OZE.Persistence.Repositories
                 services = appointment.ServiceItems
                     .Where(s => !done.Contains(s.ServiceId))
                     .OrderBy(s => s.Id)
-                    .Select(s => new CashierVisitServiceData { Id = s.Id, Name = s.Service?.ServiceName ?? string.Empty, Amount = s.PriceAtBooking })
+                    .Select(s => new CashierVisitServiceData { Id = s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking })
                     .ToList();
                 amount = services.Sum(s => s.Amount);
             }
@@ -354,6 +377,8 @@ namespace OZE.Persistence.Repositories
                 .AsNoTracking()
                 .Include(a => a.ServiceItems)
                     .ThenInclude(s => s.Service)
+                .Include(a => a.ServiceItems)
+                    .ThenInclude(s => s.Variant)
                 .FirstOrDefaultAsync(a => a.Id == appointmentId
                     && a.PatientId == patientId
                     && a.Status == AppointmentConstants.CompletedStatus, cancellationToken);
@@ -525,6 +550,22 @@ namespace OZE.Persistence.Repositories
             await _context.Payments.AddAsync(payment, cancellationToken);
         }
 
+        // Held until the transaction ends: editing a waiting receipt and the SePay matcher wait for each other, then read
+        // what the other saved
+        public async Task LockReceiptAsync(string receiptCode, CancellationToken cancellationToken = default)
+        {
+            var resource = $"{CashierConstants.ReceiptLockPrefix}{receiptCode}";
+            await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                DECLARE @result int;
+                EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = {CashierConstants.ReceiptLockTimeoutMilliseconds};
+                IF @result < 0 THROW 50002, 'Could not get the receipt lock.', 1;", cancellationToken);
+        }
+
+        public void RemovePayment(Payment payment)
+        {
+            _context.Payments.Remove(payment);
+        }
+
         public async Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default)
         {
             var strategy = _context.Database.CreateExecutionStrategy();
@@ -571,21 +612,6 @@ namespace OZE.Persistence.Repositories
         }
 
 
-        public async Task<HashSet<long>> GetInvoicesWithImagingChargesAsync(IReadOnlyCollection<long> invoiceIds, CancellationToken cancellationToken = default)
-        {
-            if (invoiceIds.Count == 0)
-            {
-                return new HashSet<long>();
-            }
-
-            var ids = await _context.InvoiceItems
-                .AsNoTracking()
-                .Where(it => it.ImagingRequestId != null && invoiceIds.Contains(it.InvoiceId))
-                .Select(it => it.InvoiceId)
-                .Distinct()
-                .ToListAsync(cancellationToken);
-            return ids.ToHashSet();
-        }
 
         public Task SaveChangesAsync(CancellationToken cancellationToken = default)
         {

@@ -53,7 +53,7 @@ namespace OZE.UnitTest.Services.Imaging
             saved.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(
                 It.Is<IReadOnlyCollection<string>>(r => r.Contains(RoleConstants.DentalImagingTechnicianRole)),
-                It.Is<NotificationContent>(c => c.Message == "Chỉ định chụp Panoramic cho Lan Nguyen vừa được gửi." && c.ReferenceId == "99"),
+                It.Is<NotificationContent>(c => c.Message == "Có chỉ định chụp Panoramic mới vừa được gửi." && !c.Message.Contains("Lan Nguyen") && c.ReferenceId == "99"),
                 It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 

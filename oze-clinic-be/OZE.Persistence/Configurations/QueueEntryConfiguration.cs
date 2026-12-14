@@ -10,13 +10,15 @@ namespace OZE.Persistence.Configurations
         {
             builder.ToTable("QueueEntries", t =>
             {
-                t.HasCheckConstraint("CK_QueueEntries_QueueType", "[QueueType] IN ('Examination', 'Imaging', 'Treatment')");
-                t.HasCheckConstraint("CK_QueueEntries_Status", "[Status] IN ('WAITING', 'CALLED', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'CANCELLED')");
+                t.HasCheckConstraint("CK_QueueEntries_QueueType", "[QueueType] IN ('Examination', 'Imaging', 'Treatment', 'MinorSurgery')");
+                t.HasCheckConstraint("CK_QueueEntries_Status",
+                    "[Status] IN ('WAITING', 'CALLED', 'SKIPPED', 'NO_SHOW', 'ATTENDED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED', 'CANCELLED')");
             });
             builder.HasKey(x => x.Id);
 
             builder.Property(x => x.QueueType).HasMaxLength(20).IsRequired();
             builder.Property(x => x.Priority).HasDefaultValue(0);
+            builder.Property(x => x.PriorityReason).HasMaxLength(500);
             builder.Property(x => x.SkipCount).HasDefaultValue(0);
             builder.Property(x => x.Status).HasMaxLength(20).HasDefaultValue("WAITING");
             builder.Property(x => x.Notes).HasMaxLength(500);

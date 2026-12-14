@@ -257,6 +257,14 @@ namespace OZE.Application.Services
                 await _cashier.OnPlanChangedAsync(newPlan.Id, cancellationToken);
             }
 
+            // The patient agreed to the change in the visit; the notification keeps a copy of it for them
+            var sessions = newPlan.Stages.Count(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
+            await NotifyAsync(n => n.NotifyPatientAsync(newPlan.PatientId,
+                new NotificationContent(NotificationConstants.Text.TreatmentPlanUpdatedForPatientTitle,
+                    string.Format(NotificationConstants.Text.TreatmentPlanUpdatedForPatientMessage,
+                        newPlan.PlanName ?? string.Empty, newPlan.PlanVersion, sessions),
+                    NotificationConstants.Reference.TreatmentPlan, newPlan.Id.ToString()), cancellationToken));
+
             var created = await _treatmentPlanRepository.GetByIdWithStagesAsync(newPlan.Id, cancellationToken);
             return await WithInvoicedAsync(ToProgressResponse(created!), cancellationToken);
         }
@@ -453,17 +461,13 @@ namespace OZE.Application.Services
             await _treatmentPlanRepository.SaveChangesAsync(cancellationToken);
             await NotifyAsync(n => n.NotifyStaffAsync(plan.CreatedByDoctorId,
                 new NotificationContent(NotificationConstants.Text.TreatmentPlanApprovedTitle,
-                    string.Format(NotificationConstants.Text.TreatmentPlanApprovedMessage, plan.Patient?.FullName ?? string.Empty, plan.PlanName ?? string.Empty),
+                    string.Format(NotificationConstants.Text.TreatmentPlanApprovedMessage, plan.PlanName ?? string.Empty),
                     NotificationConstants.Reference.TreatmentPlan, plan.Id.ToString()), cancellationToken));
             // The patient finds the saved plan in "Kế hoạch điều trị" (drafts saved while planning are not shown to them)
             var sessions = plan.Stages.Count(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
-            // Sample staff names already carry the title ("BS. ..."): add it only when it is missing
-            var doctorName = plan.CreatedByDoctor?.FullName?.Trim();
             await NotifyAsync(n => n.NotifyPatientAsync(plan.PatientId,
                 new NotificationContent(NotificationConstants.Text.TreatmentPlanCreatedForPatientTitle,
-                    string.Format(NotificationConstants.Text.TreatmentPlanCreatedForPatientMessage,
-                        string.IsNullOrEmpty(doctorName) ? "Bác sĩ"
-                            : doctorName.StartsWith("BS.", StringComparison.OrdinalIgnoreCase) ? doctorName : $"BS. {doctorName}", plan.PlanName ?? string.Empty, sessions),
+                    string.Format(NotificationConstants.Text.TreatmentPlanCreatedForPatientMessage, plan.PlanName ?? string.Empty, sessions),
                     NotificationConstants.Reference.TreatmentPlan, plan.Id.ToString()), cancellationToken));
             return ToProgressResponse(plan);
         }
@@ -856,18 +860,19 @@ namespace OZE.Application.Services
             return result;
         }
 
-        // The procedures sent, checked; null when none were sent (the stage keeps its own). One picked from the clinic's
-        // list takes its name and unit from it; one the list lacks is typed by the doctor (unit left out or from the units).
+        // The procedures sent, checked; null when none were sent (the stage keeps its own). One whose name (or id) is an
+        // active entry of the clinic's list takes the list's name and price, whatever price was sent; one the list lacks is
+        // typed by the doctor with its price (0 if free). An entry turned off since stays on the session that has it, at the
+        // price sent (or the one it had).
         private async Task<List<TreatmentStageProcedure>?> ProceduresOfAsync(
             List<TreatmentProcedureRequest>? requests,
             TreatmentPlanStage stage,
             CancellationToken cancellationToken)
         {
             if (requests == null) return null;
-            var ids = requests.Where(r => r.ProcedureId.HasValue).Select(r => r.ProcedureId!.Value).Distinct().ToList();
-            var catalog = _catalog == null || ids.Count == 0
-                ? new Dictionary<int, ProcedureCatalogItem>()
-                : (await _catalog.GetProceduresByIdsAsync(ids, cancellationToken)).ToDictionary(x => x.Id);
+            var catalog = _catalog == null || requests.Count == 0
+                ? new List<ProcedureCatalogItem>()
+                : await _catalog.GetProceduresAsync(includeInactive: true, cancellationToken);
             var before = stage.Procedures.ToList();
 
             return requests.Select((request, index) =>
@@ -875,35 +880,52 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure(request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity,
                     ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
                 var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
+                var sentPrice = request.UnitPrice;
                 ConditionGuard.Ensure(
                     (description?.Length ?? 0) <= TreatmentPlanConstants.ProcedureDescriptionMaxLength
-                    && request.UnitPrice >= 0 && request.UnitPrice <= TreatmentPlanConstants.ProcedureMaxUnitPrice
-                    && request.UnitPrice == decimal.Truncate(request.UnitPrice),
+                    && (!sentPrice.HasValue
+                        || (sentPrice.Value >= 0 && sentPrice.Value <= TreatmentPlanConstants.ProcedureMaxUnitPrice
+                            && sentPrice.Value == decimal.Truncate(sentPrice.Value))),
                     ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+
+                var name = request.Name?.Trim() ?? string.Empty;
+                ProcedureCatalogItem? item;
                 if (request.ProcedureId.HasValue && _catalog != null)
                 {
                     var id = request.ProcedureId.Value;
-                    catalog.TryGetValue(id, out var item);
+                    item = catalog.FirstOrDefault(x => x.Id == id);
                     // One turned off since stays on the session that already has it
                     ConditionGuard.Ensure(item != null && (item.IsActive || before.Any(p => p.ProcedureCatalogItemId == id)),
                         ErrorConstants.CatalogMessage.ProcedureUnknown);
+                }
+                else
+                {
+                    item = catalog.FirstOrDefault(x => x.IsActive && SameProcedureName(x.Name, name));
+                }
+
+                if (item != null)
+                {
+                    var price = item.IsActive
+                        ? item.Price
+                        : sentPrice ?? before.FirstOrDefault(p => p.ProcedureCatalogItemId == item.Id)?.UnitPrice;
+                    ConditionGuard.Ensure(price.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
                     return new TreatmentStageProcedure
                     {
                         SortOrder = index + 1,
-                        ProcedureCatalogItemId = id,
-                        Name = item!.Name,
+                        ProcedureCatalogItemId = item.Id,
+                        Name = item.Name,
                         Unit = item.Unit,
                         Quantity = request.Quantity,
                         Description = description,
-                        UnitPrice = request.UnitPrice
+                        UnitPrice = price!.Value
                     };
                 }
 
-                var name = request.Name?.Trim() ?? string.Empty;
                 var unit = request.Unit?.Trim() ?? string.Empty;
                 var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
                     && (unit.Length == 0 || TreatmentPlanConstants.ProcedureUnits.Contains(unit));
                 ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                ConditionGuard.Ensure(sentPrice.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
                 return new TreatmentStageProcedure
                 {
                     SortOrder = index + 1,
@@ -911,10 +933,14 @@ namespace OZE.Application.Services
                     Unit = unit,
                     Quantity = request.Quantity,
                     Description = description,
-                    UnitPrice = request.UnitPrice
+                    UnitPrice = sentPrice!.Value
                 };
             }).ToList();
         }
+
+        // A typed name is the list's entry when equal ignoring case and surrounding spaces; accents must match
+        private static bool SameProcedureName(string listed, string typed) =>
+            typed.Length > 0 && string.Equals(listed.Trim().Normalize(), typed.Normalize(), StringComparison.OrdinalIgnoreCase);
 
         // The session's procedures are replaced as a whole (the old rows are deleted with the stage's collection). A session
         // with procedures costs their sum; the plan's cost was only an estimate

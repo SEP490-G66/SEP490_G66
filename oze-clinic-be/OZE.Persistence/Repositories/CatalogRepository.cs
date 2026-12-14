@@ -54,9 +54,6 @@ namespace OZE.Persistence.Repositories
         public async Task<ProcedureCatalogItem?> FindProcedureByNameAsync(string name, CancellationToken cancellationToken = default) =>
             (await LoadProceduresAsync(cancellationToken)).FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
 
-        public async Task<List<ProcedureCatalogItem>> GetProceduresByIdsAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken = default) =>
-            (await LoadProceduresAsync(cancellationToken)).Where(x => ids.Contains(x.Id)).ToList();
-
         public async Task AddProcedureAsync(ProcedureCatalogItem item, CancellationToken cancellationToken = default)
         {
             var items = await LoadProceduresAsync(cancellationToken);

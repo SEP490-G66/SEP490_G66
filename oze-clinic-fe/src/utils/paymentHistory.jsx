@@ -57,7 +57,8 @@ export const toReceipt = (invoice, payer) => {
     const lines = (invoice.items ?? []).map((item, index) => toLine(item, index, invoice.id));
     const diag = (invoice.diagnoses ?? []).filter(Boolean).join(", ");
     const paid = toNumber(invoice.paidAmount);
-    const left = toNumber(invoice.remainingAmount);
+    // Owed now: on a plan, only the sessions already done (as at the cashier); sessions not done yet are not owed
+    const left = toNumber(invoice.dueAmount ?? invoice.remainingAmount);
     return {
         id: invoice.id,
         no: invoice.invoiceNumber ?? "",

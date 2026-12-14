@@ -53,8 +53,9 @@ namespace OZE.UnitTest.Services.Imaging
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
             // The visit goes on (the appointment stays IN_SERVICE); the doctor is freed through the examination queue
             examination.Appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
-            _queue.Verify(q => q.UpdateStatusAsync(500, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
-            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            // The patient is at imaging: the examination entry is PAUSED (hidden from the doctor's queue)
+            _queue.Verify(q => q.UpdateStatusAsync(500, QueueConstants.ExaminationType, QueueConstants.Paused, It.IsAny<CancellationToken>()), Times.Once);
+            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.Normal, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // A retake after the doctor rejected the films: same order, no new charge, first in the imaging queue
@@ -79,7 +80,9 @@ namespace OZE.UnitTest.Services.Imaging
             saved!.RetakeOfRequestId.Should().Be(42);
             saved.ServiceId.Should().Be(7);
             _cashier.Verify(c => c.AddImagingChargeAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
-            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.Urgent, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            _queue.Verify(q => q.EnqueueAsync(500, QueueConstants.ImagingType, It.IsAny<int?>(), It.IsAny<int?>(), PriorityConstants.High, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            // Back to the imaging room: the examination is PAUSED again
+            _queue.Verify(q => q.UpdateStatusAsync(500, QueueConstants.ExaminationType, QueueConstants.Paused, It.IsAny<CancellationToken>()), Times.Once);
             examination.Appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
         }
 
@@ -96,6 +99,25 @@ namespace OZE.UnitTest.Services.Imaging
 
             request.RequestStatus.Should().Be(ImagingRequestConstants.Cancelled);
             _cashier.Verify(c => c.RemoveImagingChargeAsync(99, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // The only order is cancelled: the imaging entry is CANCELLED and the PAUSED examination is WAITING again
+        [Fact]
+        public async Task CancelAsync_ShouldReturnPausedExamination_WhenLastOrderCancelled()
+        {
+            var request = PendingRequest();
+            var appointmentId = request.Examination!.AppointmentId;
+            SetupPendingRequest(request);
+            _imagingRequestRepository
+                .Setup(r => r.GetByExaminationIdAsync(request.ExaminationId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<ImagingRequest> { request });
+            _queue.Setup(q => q.GetActiveEntryAsync(appointmentId, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = appointmentId, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Paused });
+
+            await _charged.CancelAsync(DoctorUserId, 99, new CancelImagingRequest { CancelReason = "Doi y" });
+
+            _queue.Verify(q => q.UpdateStatusAsync(appointmentId, QueueConstants.ImagingType, QueueConstants.Cancelled, It.IsAny<CancellationToken>()), Times.Once);
+            _queue.Verify(q => q.UpdateStatusAsync(appointmentId, QueueConstants.ExaminationType, QueueConstants.Waiting, It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

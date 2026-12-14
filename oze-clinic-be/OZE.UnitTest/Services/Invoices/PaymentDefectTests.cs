@@ -10,7 +10,7 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Invoices
 {
-    // Open defects of PaymentService found while preparing Report 5.1; these tests fail until the code is fixed
+    // Defects of PaymentService found while preparing Report 5.1
     [Trait("Tab", "OZ-INV-03")]
     public class PaymentDefectTests
     {
@@ -39,22 +39,6 @@ namespace OZE.UnitTest.Services.Invoices
         private PaymentService Service() =>
             new(_paymentRepo.Object, _invoiceRepo.Object, new Mock<IAuditLogService>().Object, null, _sessions.Object);
 
-        private Payment ConfirmedPayment(decimal amount = 400_000m)
-        {
-            var payment = new Payment
-            {
-                Id = 5,
-                InvoiceId = 9,
-                Invoice = _invoice,
-                Amount = amount,
-                PaymentMethod = PaymentConstants.Cash,
-                PaymentStatus = PaymentConstants.Confirmed
-            };
-            _invoice.Payments.Add(payment);
-            _paymentRepo.Setup(r => r.GetByIdWithInvoiceAsync(5, It.IsAny<CancellationToken>())).ReturnsAsync(payment);
-            return payment;
-        }
-
         // Cash is taken only inside an open cash session (CashSessionMessage.NoOpenSession), as ConfirmAsync already checks
         [Theory]
         [InlineData(200_000)]
@@ -65,29 +49,6 @@ namespace OZE.UnitTest.Services.Invoices
 
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.CashSessionMessage.NoOpenSession);
             _invoice.Payments.Should().BeEmpty();
-        }
-
-        // A refunded invoice is closed: voiding its payment would leave a refund larger than the money received
-        [Theory]
-        [InlineData(InvoiceConstants.PartiallyRefunded)]
-        [InlineData(InvoiceConstants.Refunded)]
-        public async Task VoidAsync_OnRefundedInvoice_ShouldBeRejected(string invoiceStatus)
-        {
-            var payment = ConfirmedPayment();
-            _invoice.PaymentStatus = invoiceStatus;
-            _invoice.RefundAdjustmentRequests.Add(new RefundAdjustmentRequest
-            {
-                Id = 1,
-                InvoiceId = 9,
-                Amount = 250_000m,
-                WorkDoneAmount = 150_000m,
-                Status = "Approved"
-            });
-
-            var act = () => Service().VoidAsync(5, "lt");
-
-            await act.Should().ThrowAsync<BadRequestException>();
-            payment.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
         }
     }
 }

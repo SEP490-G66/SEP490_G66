@@ -88,9 +88,11 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.CancelledStatus);
             appointment.CancellationReason.Should().Be(AppointmentConstants.EndOfDayNotSeenReason);
             invoice.PaymentStatus.Should().Be(InvoiceConstants.Paid);
-            _queue.Verify(q => q.UpdateStatusAsync(Id, QueueConstants.ExaminationType, QueueConstants.Cancelled, It.IsAny<CancellationToken>()), Times.Once);
+            // Never served: the queue entry is NO_SHOW
+            _queue.Verify(q => q.UpdateStatusAsync(Id, QueueConstants.ExaminationType, QueueConstants.NoShow, It.IsAny<CancellationToken>()), Times.Once);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.Is<IReadOnlyCollection<string>>(r => r.Contains(RoleConstants.ReceptionistRole)),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.EndOfDayRefundTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.EndOfDayRefundTitle
+                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID05 (B): a visit the doctor has started is left to the doctor
@@ -102,6 +104,21 @@ namespace OZE.UnitTest.Services.Appointments
             (await _closer.CloseAtEndOfDayAsync(Id)).Should().BeFalse();
 
             appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+        }
+
+        // UTCID05b (B): examined and sent to minor surgery (IN_SERVICE, examination locked, surgery entry waiting): the
+        // end of the day neither cancels nor no-shows it, and leaves its queues alone
+        [Fact]
+        public async Task Close_ShouldLeaveVisit_WhenWaitingForMinorSurgery()
+        {
+            var appointment = Existing(AppointmentConstants.InServiceStatus, Today,
+                examination: new Examination { Id = 9, ExaminationStatus = "Locked" });
+
+            (await _closer.CloseAtEndOfDayAsync(Id)).Should().BeFalse();
+
+            appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
+            _queue.Verify(q => q.UpdateStatusAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _appointmentRepoMock.Verify(r => r.UpdateAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
         // UTCID06 (B): a closed visit is not touched again

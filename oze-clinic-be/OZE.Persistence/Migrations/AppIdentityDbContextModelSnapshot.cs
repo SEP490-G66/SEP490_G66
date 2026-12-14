@@ -1674,6 +1674,9 @@ namespace OZE.Persistence.Migrations
                     b.Property<long>("InvoiceId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("MinorSurgeryProcedureId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("Quantity")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -1704,6 +1707,10 @@ namespace OZE.Persistence.Migrations
                     b.HasIndex("ImagingRequestId")
                         .HasDatabaseName("IX_InvoiceItems_ImagingRequestId")
                         .HasFilter("[ImagingRequestId] IS NOT NULL");
+
+                    b.HasIndex("MinorSurgeryProcedureId")
+                        .HasDatabaseName("IX_InvoiceItems_MinorSurgeryProcedureId")
+                        .HasFilter("[MinorSurgeryProcedureId] IS NOT NULL");
 
                     b.HasIndex("InvoiceId", "SortOrder")
                         .HasDatabaseName("IX_InvoiceItems_InvoiceId");
@@ -1783,6 +1790,62 @@ namespace OZE.Persistence.Migrations
                             t.HasCheckConstraint("CK_LeaveRequests_Slot", "[Slot] IS NULL OR [Slot] IN ('Morning', 'Afternoon')");
 
                             t.HasCheckConstraint("CK_LeaveRequests_Status", "[Status] IN ('Pending', 'Approved', 'Rejected', 'Cancelled')");
+                        });
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.MinorSurgeryProcedure", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("AppointmentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetimeoffset")
+                        .HasDefaultValueSql("SYSDATETIMEOFFSET()");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("ProcedureCatalogItemId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("QueueEntryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StaffProfileId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("UnitPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppointmentId")
+                        .HasDatabaseName("IX_MinorSurgeryProcedures_AppointmentId");
+
+                    b.HasIndex("QueueEntryId", "SortOrder")
+                        .HasDatabaseName("IX_MinorSurgeryProcedures_QueueEntryId");
+
+                    b.ToTable("MinorSurgeryProcedures", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MinorSurgeryProcedures_UnitPrice", "[UnitPrice] >= 0");
                         });
                 });
 
@@ -2377,6 +2440,10 @@ namespace OZE.Persistence.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<string>("PriorityReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int>("QueueNumber")
                         .HasColumnType("int");
 
@@ -2419,9 +2486,9 @@ namespace OZE.Persistence.Migrations
 
                     b.ToTable("QueueEntries", null, t =>
                         {
-                            t.HasCheckConstraint("CK_QueueEntries_QueueType", "[QueueType] IN ('Examination', 'Imaging', 'Treatment')");
+                            t.HasCheckConstraint("CK_QueueEntries_QueueType", "[QueueType] IN ('Examination', 'Imaging', 'Treatment', 'MinorSurgery')");
 
-                            t.HasCheckConstraint("CK_QueueEntries_Status", "[Status] IN ('WAITING', 'CALLED', 'IN_PROGRESS', 'COMPLETED', 'SKIPPED', 'CANCELLED')");
+                            t.HasCheckConstraint("CK_QueueEntries_Status", "[Status] IN ('WAITING', 'CALLED', 'SKIPPED', 'NO_SHOW', 'ATTENDED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED', 'CANCELLED')");
                         });
                 });
 
@@ -3805,6 +3872,12 @@ namespace OZE.Persistence.Migrations
                         .IsRequired()
                         .HasConstraintName("FK_InvoiceItems_Invoices");
 
+                    b.HasOne("OZE.Domain.Entities.MinorSurgeryProcedure", "MinorSurgeryProcedure")
+                        .WithMany()
+                        .HasForeignKey("MinorSurgeryProcedureId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_InvoiceItems_MinorSurgeryProcedures");
+
                     b.HasOne("OZE.Domain.Entities.Service", "Service")
                         .WithMany()
                         .HasForeignKey("ServiceId")
@@ -3820,6 +3893,8 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("ImagingRequest");
 
                     b.Navigation("Invoice");
+
+                    b.Navigation("MinorSurgeryProcedure");
 
                     b.Navigation("Service");
 
@@ -3850,6 +3925,36 @@ namespace OZE.Persistence.Migrations
                     b.Navigation("StaffProfile");
 
                     b.Navigation("SubstituteStaffProfile");
+                });
+
+            modelBuilder.Entity("OZE.Domain.Entities.MinorSurgeryProcedure", b =>
+                {
+                    b.HasOne("OZE.Domain.Entities.Appointment", "Appointment")
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_MinorSurgeryProcedures_Appointments");
+
+                    b.HasOne("OZE.Domain.Entities.QueueEntry", "QueueEntry")
+                        .WithMany()
+                        .HasForeignKey("QueueEntryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_MinorSurgeryProcedures_QueueEntries");
+
+                    b.HasOne("OZE.Domain.Entities.StaffProfile", "StaffProfile")
+                        .WithMany()
+                        .HasForeignKey("StaffProfileId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_MinorSurgeryProcedures_StaffProfiles");
+
+                    b.Navigation("Appointment");
+
+                    b.Navigation("QueueEntry");
+
+                    b.Navigation("StaffProfile");
                 });
 
             modelBuilder.Entity("OZE.Domain.Entities.Notification", b =>

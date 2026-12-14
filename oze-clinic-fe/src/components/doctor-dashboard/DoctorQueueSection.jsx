@@ -1,25 +1,22 @@
 import { Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import DashboardSection from "@/components/dashboard/DashboardSection";
+import { QUEUE_ENTRY_STATUS_LABELS } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 
 const TITLE_ID = "doctor-dashboard-queue";
 const SKELETON_ROWS = 4;
 
-const STATUS = {
-    IN_PROGRESS: ["Đang khám", "badge-info"],
-    CALLED: ["Đã gọi", "badge-warning"],
-    WAITING: ["Đang chờ", "badge-neutral"],
-};
 
 // queue: rows of getDoctorDashboard (being seen and called first, then waiting); nextId: the patient "Gọi" calls;
 // onCall(): calls that patient
 const DoctorQueueSection = ({ queue, roomName, loading, nextId, calling, onCall }) => {
     const action = (row) => {
-        if (row.status === "IN_PROGRESS" || row.status === "CALLED")
+        // Called, present or being seen: go on from the examination page (minor surgery from "Hàng chờ")
+        if (["IN_PROGRESS", "ATTENDED", "CALLED"].includes(row.status))
             return (
-                <Link to={ROUTES.DOCTOR_EXAMINATION} className="btn btn-secondary h-8 px-3">
-                    Khám tiếp
+                <Link to={row.surgery ? ROUTES.DOCTOR_QUEUE : ROUTES.DOCTOR_EXAMINATION} className="btn btn-secondary h-8 px-3">
+                    {row.surgery ? "Mở hàng chờ" : "Khám tiếp"}
                 </Link>
             );
         if (row.id === nextId)
@@ -63,7 +60,7 @@ const DoctorQueueSection = ({ queue, roomName, loading, nextId, calling, onCall 
                         </thead>
                         <tbody>
                             {queue.map((row) => {
-                                const [label, badge] = STATUS[row.status] ?? STATUS.WAITING;
+                                const { label, badge } = QUEUE_ENTRY_STATUS_LABELS[row.status] ?? QUEUE_ENTRY_STATUS_LABELS.WAITING;
                                 return (
                                     <tr key={row.id}>
                                         <td data-label="STT" className="num font-semibold text-ink">
@@ -78,6 +75,7 @@ const DoctorQueueSection = ({ queue, roomName, loading, nextId, calling, onCall 
                                         <td data-label="Trạng thái">
                                             <span className="flex flex-wrap gap-1">
                                                 <span className={`badge ${badge}`}>{label}</span>
+                                                {row.surgery && <span className="badge badge-neutral">Tiểu phẫu</span>}
                                                 {row.imagingStage === "DONE" && <span className="badge badge-info">Đã có kết quả chụp</span>}
                                             </span>
                                         </td>

@@ -67,10 +67,7 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsGuestAsync([FromBody] GuestBookingRequest request)
         {
             var appointment = await _appointmentService.BookAsGuestAsync(request);
-            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment,
-                appointment.Status == AppointmentConstants.ConfirmedStatus
-                    ? "Appointment has been booked and confirmed."
-                    : "Appointment request received. The receptionist will call to confirm."));
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment request received. The receptionist will call to confirm."));
         }
 
         // POST api/appointments/reception-booking (F-APT-09): booked by the receptionist, confirmed at once
@@ -88,9 +85,9 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsPatientAsync([FromBody] BookingRequest request)
         {
             // The empty fallback matches no patient, so a missing user id never books for someone else
-            // The account's phone is verified, so the booking is confirmed at once
+            // An online booking waits for the receptionist to call and confirm it
             var appointment = await _appointmentService.BookAsPatientAsync(request, CurrentUserId ?? string.Empty);
-            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment has been booked and confirmed."));
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment request received. The receptionist will call to confirm."));
         }
 
         /// <summary>

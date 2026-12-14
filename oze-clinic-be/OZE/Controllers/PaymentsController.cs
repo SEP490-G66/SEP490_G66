@@ -27,15 +27,5 @@ namespace OZE.Controllers
             var payment = await _paymentService.ConfirmAsync(id, CurrentUserId ?? string.Empty, cancellationToken);
             return Ok(ApiResponse<PaymentResponse>.SuccessResult(payment, ErrorConstants.PaymentMessage.PaymentConfirmed));
         }
-
-        [HttpPost("{id:long}/void")]
-        [Authorize(Roles = RoleConstants.ReceptionistRole)]
-        public async Task<ActionResult<ApiResponse<PaymentResponse>>> VoidAsync(
-            [FromRoute] long id,
-            CancellationToken cancellationToken)
-        {
-            var payment = await _paymentService.VoidAsync(id, CurrentUserId ?? string.Empty, cancellationToken);
-            return Ok(ApiResponse<PaymentResponse>.SuccessResult(payment, ErrorConstants.PaymentMessage.PaymentVoided));
-        }
     }
 }

@@ -42,7 +42,6 @@ const shiftRange = (shift) => `${hhmm(shift.shiftStart)}–${hhmm(shift.shiftEnd
 const sessionOf = (shift) => SHIFT_SESSIONS.find((session) => session.value === slotOfShift(shift.shiftStart));
 
 // Clinic "now" as yyyy-mm-ddTHH:mm, comparable with a shift's date and start time
-const nowClinic = () => `${clinicToday()}T${clinicClock()}`;
 
 // Look of a shift: working, leave asked (waiting for the manager), or off (leave approved / marked absent)
 const TONES = {
@@ -120,8 +119,9 @@ const WorkSchedule = () => {
         return TONES.work;
     };
 
-    // Future shifts without leave yet can still be asked off
-    const leaveable = shifts.filter((shift) => `${shift.scheduleDate}T${hhmm(shift.shiftStart)}` > nowClinic() && !leaveOf(shift));
+    // Shifts starting at least 24 hours from now, without leave yet, can still be asked off
+    const noticeEnds = `${addDays(clinicToday(), 1)}T${clinicClock()}`;
+    const leaveable = shifts.filter((shift) => `${shift.scheduleDate}T${hhmm(shift.shiftStart)}` >= noticeEnds && !leaveOf(shift));
 
     // shiftsBySlot[day][session] = my shifts of that day in that shift
     const shiftsBySlot = useMemo(() => {

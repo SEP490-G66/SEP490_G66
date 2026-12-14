@@ -78,6 +78,9 @@ namespace OZE.Persistence.Seed
             // 4. Imaging services the doctor orders (any environment; only the ones not there yet)
             await ImagingServiceSeeder.SeedAsync(serviceProvider);
 
+            // 4b. Procedure price list of the treatment sessions (any environment; only while the list is empty)
+            await ProcedureCatalogSeeder.SeedAsync(serviceProvider);
+
             // 5. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)
             await PatientAccountDemoSeeder.SeedAsync(serviceProvider);
         }

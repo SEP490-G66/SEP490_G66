@@ -84,6 +84,10 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         setItems(fillFrom.orders.map((order) => ({ acc: `IR-${order.id}`, kind: order.serviceCode, area: order.targetArea ?? "", shots: 0 })));
         setEntry({ acc: "", kind, area: "" });
         setMode("new");
+        // The items are new: no shot or exported file of the earlier items stays on screen
+        setItemIndex(0);
+        setOutputs([]);
+        resetShot();
     };
 
     const choose = (index, list = items) => {
@@ -143,7 +147,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         }
         const name = response.data.name || `${current.acc}_${patient.pid.trim()}_${current.shots + 1}.dcm`;
         const file = new File([response.data.blob], name, { type: "application/dicom" });
-        onExported(file, patient.pid.trim());
+        onExported(file, patient.pid.trim(), current.acc);
         setItems(items.map((item, index) => (index === itemIndex ? { ...item, shots: item.shots + 1 } : item)));
         setOutputs([{ name, text: itemText(current), file }, ...outputs]);
     };

@@ -41,11 +41,17 @@ namespace OZE.UnitTest.Services.Appointments
             await _withQueue.CheckInAppointmentAsync(Id, new CheckInRequest { DoctorId = NewDoctorId });
 
             _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.MovedToDoctorTitle && c.Message.Contains("BS. Tran Van C") && c.Message.Contains("07")
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.MovedToDoctorTitle && !c.Message.Contains("Tran Van C") && c.Message.Contains("Phong kham 2") && c.Message.Contains("07")
                     && c.ReferenceType == NotificationConstants.Reference.Appointment && c.ReferenceId == Id.ToString()),
                 It.IsAny<CancellationToken>()), Times.Once);
             _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.CheckedInTitle), It.IsAny<CancellationToken>()), Times.Once);
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.CheckedInTitle && !c.Message.Contains("Tran Van C")), It.IsAny<CancellationToken>()), Times.Once);
+            // The new doctor is told a patient was moved to them, without the patient's name
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(NewDoctorId,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientReassignedTitle
+                    && c.Message == NotificationConstants.Text.PatientReassignedMessage && !c.Message.Contains(_patient.FullName)
+                    && c.ReferenceType == NotificationConstants.Reference.Appointment && c.ReferenceId == Id.ToString()),
+                It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]

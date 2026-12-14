@@ -10,11 +10,12 @@ import Toggle from "@/components/ui/Toggle";
 import useAsync from "@/hooks/useAsync";
 import { CATALOG_LIMITS, getIcd10Page, getProcedurePage, saveIcd10Code, saveProcedure } from "@/services/catalogService";
 import { cx } from "@/utils/cx";
-import { PROCEDURE_UNITS } from "@/utils/examination";
+import { formatCurrency, formatNumber } from "@/utils/format";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
 // "Danh mục mã ICD-10" and "Danh mục thủ thuật" of the clinic manager: doctors pick the final diagnosis and the
 // procedures of a treatment session from them. An entry is turned off, never deleted (past records keep it).
+// A procedure has a price: a session's procedure whose name is in the list is charged at it.
 
 const SEARCH_DELAY_MS = 300;
 const SKELETON_ROW_COUNT = 3;
@@ -62,41 +63,45 @@ const ICD10 = {
     ),
 };
 
+// Digits of the price typed ("300.000" → "300000"), at most 10
+const priceDigits = (value) => String(value ?? "").replace(/\D/g, "").slice(0, 10);
+
 const PROCEDURES = {
     title: "Thủ thuật",
     noun: "thủ thuật",
     addLabel: "Thêm thủ thuật",
     searchPlaceholder: "Tìm theo tên thủ thuật",
-    emptyText: "Bấm “Thêm thủ thuật” để tạo thủ thuật đầu tiên. Bác sĩ chỉ chọn được thủ thuật có trong danh mục.",
+    emptyText: "Bấm “Thêm thủ thuật” để tạo thủ thuật đầu tiên. Thủ thuật có trong danh mục được tính theo đơn giá ở đây.",
     load: getProcedurePage,
     save: saveProcedure,
     columns: [
         { label: "Tên thủ thuật", render: (item) => item.name, primary: true },
-        { label: "Đơn vị", render: (item) => item.unit },
+        { label: "Đơn giá", render: (item) => <span className="num">{formatCurrency(item.price)}</span> },
     ],
-    emptyForm: { name: "", unit: "", isActive: true },
-    toForm: (item) => ({ name: item.name, unit: item.unit, isActive: item.isActive }),
+    emptyForm: { name: "", price: "", unit: "", isActive: true },
+    toForm: (item) => ({ name: item.name, price: String(item.price), unit: item.unit, isActive: item.isActive }),
     validate: (form) => {
         const errors = {};
+        const price = priceDigits(form.price);
         if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên thủ thuật");
         else if (form.name.trim().length > CATALOG_LIMITS.NAME_MAX) errors.name = `Tên thủ thuật tối đa ${CATALOG_LIMITS.NAME_MAX} ký tự.`;
-        if (!form.unit) errors.unit = "Vui lòng chọn đơn vị.";
+        if (!price) errors.price = "Nhập đơn giá (nhập 0 nếu không tính tiền).";
+        else if (Number(price) > CATALOG_LIMITS.PRICE_MAX) errors.price = `Đơn giá tối đa ${formatNumber(CATALOG_LIMITS.PRICE_MAX)} ₫.`;
         return errors;
     },
     fields: (input) => (
         <>
             <FormField id="catalog-name" label="Tên thủ thuật" required error={input.errors.name}>
-                <input {...input.props("name")} className="input" placeholder="Ví dụ: Trám composite" maxLength={CATALOG_LIMITS.NAME_MAX} />
+                <input {...input.props("name")} className="input" placeholder="Ví dụ: Lấy cao răng" maxLength={CATALOG_LIMITS.NAME_MAX} />
             </FormField>
-            <FormField id="catalog-unit" label="Đơn vị" required error={input.errors.unit}>
-                <select {...input.props("unit")} className={cx("input", !input.form.unit && "text-placeholder")}>
-                    <option value="">Chọn đơn vị</option>
-                    {PROCEDURE_UNITS.map((unit) => (
-                        <option key={unit} value={unit} className="text-ink">
-                            {unit}
-                        </option>
-                    ))}
-                </select>
+            <FormField id="catalog-price" label="Đơn giá (₫)" required error={input.errors.price}>
+                <input
+                    {...input.props("price")}
+                    value={priceDigits(input.form.price) ? formatNumber(Number(priceDigits(input.form.price))) : ""}
+                    className="input num"
+                    inputMode="numeric"
+                    placeholder="Ví dụ: 300.000"
+                />
             </FormField>
         </>
     ),

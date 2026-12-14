@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.Appointments
                     new()
                     {
                         Id = 1, AppointmentId = 1, QueueType = QueueConstants.ImagingType, QueueNumber = 1, Status = QueueConstants.Waiting, Priority = 1,
-                        Appointment = new Appointment { Id = 1, PriorityReason = "Phu nu mang thai", Patient = new Patient { FullName = "Nguyen Thi B" } }
+                        Appointment = new Appointment { Id = 1, Priority = 1, PriorityReason = "Phu nu mang thai", Patient = new Patient { FullName = "Nguyen Thi B" } }
                     }
                 });
         }

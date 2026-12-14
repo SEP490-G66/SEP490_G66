@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.Queue
                 });
 
             queueRepoMock
-                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
             queueRepoMock
                 .Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, It.IsAny<CancellationToken>()))
@@ -223,9 +223,13 @@ namespace OZE.UnitTest.Services.Queue
         private static QueueService CreateQueueService(params QueueEntry[] entries) =>
             CreateQueueService(entries, atImaging: Array.Empty<long>());
 
-        // atImaging: appointments that still have an open entry in today's imaging queue
+        // atImaging: appointments that still have an open entry in today's imaging queue; their examination entry is PAUSED
         private static QueueService CreateQueueService(QueueEntry[] entries, long[] atImaging)
         {
+            foreach (var entry in entries.Where(e => atImaging.Contains(e.AppointmentId)))
+            {
+                entry.Status = QueueConstants.Paused;
+            }
             var queueRepoMock = new Mock<IQueueRepository>();
             queueRepoMock
                 .Setup(r => r.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, null, It.IsAny<CancellationToken>()))
@@ -243,7 +247,7 @@ namespace OZE.UnitTest.Services.Queue
                 .Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, It.IsAny<CancellationToken>()))
                 .ReturnsAsync("15");
             queueRepoMock
-                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
+                .Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(true);
             var roomRepo = new Mock<IRoomRepository>();
             roomRepo.Setup(r => r.GetByIdAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))

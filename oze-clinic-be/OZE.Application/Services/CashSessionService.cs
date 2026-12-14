@@ -191,14 +191,14 @@ namespace OZE.Application.Services
 
             var response = await ToResponseAsync(session, cancellationToken);
             await NotifyAsync(n => n.NotifyUsersAsync(new[] { handoverTo },
-                new NotificationContent(NotificationConstants.Text.CashHandoverTitle, string.Format(NotificationConstants.Text.CashHandoverMessage, response.OpenedByName, NotificationFormat.Money(counted)),
+                new NotificationContent(NotificationConstants.Text.CashHandoverTitle, string.Format(NotificationConstants.Text.CashHandoverMessage, NotificationFormat.Money(counted)),
                     NotificationConstants.Reference.CashSession, session.Id.ToString()), cancellationToken));
             if (difference != 0)
             {
                 // A drawer that does not match the books is for the manager to look at
                 await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ClinicManagerRole },
                     new NotificationContent(NotificationConstants.Text.CashDifferenceTitle,
-                        string.Format(NotificationConstants.Text.CashDifferenceMessage, response.OpenedByName, (difference > 0 ? "+" : "-") + NotificationFormat.Money(Math.Abs(difference)), notes),
+                        string.Format(NotificationConstants.Text.CashDifferenceMessage, (difference > 0 ? "+" : "-") + NotificationFormat.Money(Math.Abs(difference)), notes),
                         NotificationConstants.Reference.CashSession, session.Id.ToString()), cancellationToken: cancellationToken));
             }
 
