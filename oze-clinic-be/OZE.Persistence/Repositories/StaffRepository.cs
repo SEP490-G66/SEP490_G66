@@ -35,6 +35,9 @@ namespace OZE.Persistence.Repositories
                                     select role.Name).FirstOrDefault(),
                             Specialization = profile.Specialization,
                             LicenseNumber = profile.LicenseNumber,
+                            ImageUrl = profile.ImageUrl,
+                            Introduction = profile.Introduction,
+                            CertificatesText = profile.Certificates,
                             HireDate = profile.HireDate,
                             IsActive = profile.IsActive,
                             UpdatedAt = profile.UpdatedAt

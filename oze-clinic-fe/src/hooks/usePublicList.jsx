@@ -13,7 +13,8 @@ const withParam = (current, key, value) => {
     return next;
 };
 
-const usePublicList = (search, pageSize) => {
+// ready = false while the list is still loading, so a ?page= in the address is not cut back to page 1
+const usePublicList = (search, pageSize, ready = true) => {
     const [searchParams, setSearchParams] = useSearchParams();
     const keyword = searchParams.get("q") ?? "";
     const matches = search(keyword);
@@ -22,9 +23,9 @@ const usePublicList = (search, pageSize) => {
     const page = Math.min(pageFrom(requestedPage), totalPages);
 
     useEffect(() => {
-        if (requestedPage === null || requestedPage === String(page)) return;
+        if (!ready || requestedPage === null || requestedPage === String(page)) return;
         setSearchParams((current) => withParam(current, "page", page === 1 ? null : String(page)), { replace: true });
-    }, [requestedPage, page, setSearchParams]);
+    }, [ready, requestedPage, page, setSearchParams]);
 
     const setKeyword = (value) =>
         setSearchParams((current) => withParam(withParam(current, "q", value), "page", null), { replace: true });

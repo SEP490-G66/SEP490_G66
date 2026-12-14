@@ -1,4 +1,5 @@
 using AutoMapper;
+using OZE.Application.Helpers;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
 
@@ -12,6 +13,7 @@ namespace OZE.Application.MappingProfiles
             // Variants are added by hand, only when the manager list asks for them
             CreateMap<Service, ServiceDto>()
                 .ForMember(dest => dest.Variants, opt => opt.Ignore())
+                .ForMember(dest => dest.Website, opt => opt.MapFrom(src => ServiceWebsite.ToDto(src)))
                 .ReverseMap()
                 .ForMember(dest => dest.Variants, opt => opt.Ignore());
             CreateMap<CreateServiceRequest, Service>();

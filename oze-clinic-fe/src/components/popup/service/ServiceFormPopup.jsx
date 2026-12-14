@@ -5,6 +5,7 @@ import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopu
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import ImagingServiceFields from "@/components/popup/service/ImagingServiceFields";
+import ServiceWebsiteFields from "@/components/popup/service/ServiceWebsiteFields";
 import { createService, getNextServiceCode, updateService } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
 import { ROOM_TYPES, ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
@@ -15,7 +16,9 @@ import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 const SERVICE_LIMITS = { CODE_MAX: 20, NAME_MAX: 200, DESCRIPTION_MAX: 500, PRICE_DIGITS_MAX: 9, DURATION_DIGITS_MAX: 3, RECALL_MIN: 1, RECALL_MAX: 60 };
 const ALL_JAWS = [JAWS.UPPER, JAWS.LOWER];
 const EMPTY_IMAGING = { imagingModality: "", imagingAreaMode: "", imagingDefaultArea: "", imagingAreaOptions: "", imagingJaws: ALL_JAWS };
-const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_IMAGING };
+const EMPTY_WEBSITE = { show: false, slug: "", order: "", imageUrl: "", details: "", benefits: [], steps: [] };
+const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_IMAGING, website: EMPTY_WEBSITE };
+const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Imaging settings count only for an X-ray room service with a device
 const isImagingService = (form) => form.roomType === ROOM_TYPES.XRAY && Boolean(form.imagingModality);
@@ -47,6 +50,10 @@ const validateService = (form, hasTypes) => {
     }
     if (!hasTypes && form.price === "") errors.price = requiredMessage("giá tham khảo");
     if (form.durationMinutes !== "" && Number(form.durationMinutes) === 0) errors.durationMinutes = "Thời gian phải lớn hơn 0.";
+    const slug = form.website.slug.trim();
+    if (form.website.show && !slug) errors.websiteSlug = requiredMessage("đường dẫn");
+    else if (slug && !SLUG_PATTERN.test(slug)) errors.websiteSlug = "Đường dẫn chỉ gồm chữ thường a-z, số và dấu -.";
+    if ([...form.website.benefits, ...form.website.steps].some((item) => !item.title.trim())) errors.websiteContent = "Mỗi lợi ích và mỗi bước cần có tiêu đề.";
     const recall = Number(form.recallIntervalMonths);
     if (form.recallIntervalMonths !== "" && (recall < SERVICE_LIMITS.RECALL_MIN || recall > SERVICE_LIMITS.RECALL_MAX)) {
         errors.recallIntervalMonths = `Chu kỳ tái khám từ ${SERVICE_LIMITS.RECALL_MIN} đến ${SERVICE_LIMITS.RECALL_MAX} tháng.`;
@@ -79,6 +86,15 @@ const toServiceRequest = (form, hasTypes) => ({
     roomType: form.roomType,
     description: form.description.trim(),
     ...toImagingRequest(form),
+    website: {
+        show: form.website.show,
+        slug: form.website.slug.trim(),
+        order: form.website.order,
+        imageUrl: form.website.imageUrl.trim(),
+        details: form.website.details.trim(),
+        benefits: form.website.benefits.map((benefit) => ({ icon: benefit.icon, title: benefit.title.trim(), description: benefit.description.trim() })),
+        steps: form.website.steps.map((step) => ({ icon: step.icon, title: step.title.trim() })),
+    },
 });
 
 // basePrice: the service's own price (shown only when it has no types).
@@ -95,6 +111,7 @@ const toServiceForm = (service) => ({
     imagingDefaultArea: service.imagingDefaultArea ?? "",
     imagingAreaOptions: service.imagingAreaMode === IMAGING_AREA_MODES.SIDES ? (service.imagingAreaOptions ?? "") : "",
     imagingJaws: service.imagingAreaMode === IMAGING_AREA_MODES.TEETH && splitAreaOptions(service.imagingAreaOptions).length ? splitAreaOptions(service.imagingAreaOptions) : ALL_JAWS,
+    website: service.website ?? EMPTY_WEBSITE,
 });
 
 // Placeholder of the price field when the price comes from the types, e.g. "Từ 150.000 ₫ (theo loại rẻ nhất)".
@@ -283,6 +300,16 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
                 </FormField>
 
                 {form.roomType === ROOM_TYPES.XRAY && <ImagingServiceFields idPrefix="service-form" form={form} errors={errors} onChange={setField} />}
+
+                <ServiceWebsiteFields
+                    idPrefix="service-form"
+                    website={form.website}
+                    errors={errors}
+                    onChange={(website) => {
+                        setForm((current) => ({ ...current, website }));
+                        setErrors((current) => ({ ...current, websiteSlug: undefined, websiteContent: undefined }));
+                    }}
+                />
 
                 {!editing && (
                     <section aria-labelledby="service-form-types-title" className="flex flex-col gap-3">

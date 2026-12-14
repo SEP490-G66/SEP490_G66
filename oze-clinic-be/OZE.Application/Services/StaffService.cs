@@ -57,6 +57,7 @@ namespace OZE.Application.Services
                 IsActive = true,
                 CreatedAt = now
             };
+            ApplyWebsiteProfile(staff, request);
             // Staff members sign in with their email.
             var user = new ApplicationUser
             {
@@ -131,6 +132,7 @@ namespace OZE.Application.Services
             staff.PhoneNumber = phoneNumber;
             staff.Specialization = specialization;
             staff.LicenseNumber = licenseNumber;
+            ApplyWebsiteProfile(staff, request);
             staff.UpdatedAt = ClinicClock.UtcNow;
 
             var result = await _registrationRepository.ExecuteInTransactionAsync(
@@ -207,6 +209,30 @@ namespace OZE.Application.Services
             }
 
             return await _userManager.AddToRoleAsync(user, role);
+        }
+
+        // Photo, introduction and certificates shown on the public website: only kept for doctors.
+        // Certificates are stored one per line.
+        private static void ApplyWebsiteProfile(StaffProfile staff, UpdateStaffRequest request)
+        {
+            if (request.Role != RoleConstants.DoctorRole)
+            {
+                staff.ImageUrl = null;
+                staff.Introduction = null;
+                staff.Certificates = null;
+                return;
+            }
+
+            var certificates = (request.Certificates ?? new List<string>())
+                .Select(line => line.Replace('\n', ' ').Replace('\r', ' ').Trim())
+                .Where(line => line.Length > 0)
+                .ToList();
+            var joined = certificates.Count == 0 ? null : string.Join('\n', certificates);
+            ConditionGuard.ThrowIf(joined != null && joined.Length > 2000, ErrorConstants.StaffMessage.CertificatesInvalid);
+
+            staff.ImageUrl = string.IsNullOrWhiteSpace(request.ImageUrl) ? null : request.ImageUrl.Trim();
+            staff.Introduction = string.IsNullOrWhiteSpace(request.Introduction) ? null : request.Introduction.Trim();
+            staff.Certificates = joined;
         }
 
         // Specialization and license number are only kept for doctors.
@@ -286,6 +312,9 @@ namespace OZE.Application.Services
                 Role = role,
                 Specialization = staff.Specialization,
                 LicenseNumber = staff.LicenseNumber,
+                ImageUrl = staff.ImageUrl,
+                Introduction = staff.Introduction,
+                CertificatesText = staff.Certificates,
                 HireDate = staff.HireDate,
                 IsActive = staff.IsActive,
                 UpdatedAt = staff.UpdatedAt

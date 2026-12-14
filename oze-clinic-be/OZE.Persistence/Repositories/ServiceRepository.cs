@@ -166,6 +166,23 @@ namespace OZE.Persistence.Repositories
             return new PagedResult<Service>(items, totalCount, parameters.PageNumber, parameters.PageSize);
         }
 
+        public Task<bool> ExistsBySlugAsync(string slug, int? excludeId = null, CancellationToken cancellationToken = default)
+        {
+            return _context.Services.AsNoTracking()
+                .AnyAsync(s => s.Slug == slug && (!excludeId.HasValue || s.Id != excludeId.Value), cancellationToken);
+        }
+
+        public Task<List<Service>> GetWebsiteServicesAsync(CancellationToken cancellationToken = default)
+        {
+            return _context.Services
+                .AsNoTracking()
+                .Include(s => s.Variants)
+                .Where(s => s.IsActive && !s.IsArchived && s.ShowOnWebsite && s.Slug != null)
+                .OrderBy(s => s.WebsiteOrder ?? int.MaxValue)
+                .ThenBy(s => s.ServiceName)
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<IReadOnlyList<Service>> GetActiveServicesAsync(CancellationToken cancellationToken = default)
         {
             return await _context.Services

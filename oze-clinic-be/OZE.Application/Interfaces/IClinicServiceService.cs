@@ -7,6 +7,7 @@ namespace OZE.Application.Interfaces
     {
         Task<ApiResponse<PagedResult<ServiceDto>>> GetServicesAsync(ServiceQueryParameters parameters, CancellationToken cancellationToken = default);
         Task<ApiResponse<IReadOnlyList<ServiceDto>>> GetActiveServicesAsync(CancellationToken cancellationToken = default);
+        Task<ApiResponse<List<WebsiteServiceResponse>>> GetWebsiteServicesAsync(CancellationToken cancellationToken = default);
         // Next free "DVnnn" code for a new service
         Task<ApiResponse<string>> GetNextServiceCodeAsync(CancellationToken cancellationToken = default);
         Task<ApiResponse<ServiceDto>> GetServiceByIdAsync(int id, CancellationToken cancellationToken = default);

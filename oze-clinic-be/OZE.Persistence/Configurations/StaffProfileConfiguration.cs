@@ -19,6 +19,9 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.Gender).HasMaxLength(10);
             builder.Property(x => x.Specialization).HasMaxLength(100);
             builder.Property(x => x.LicenseNumber).HasMaxLength(50);
+            builder.Property(x => x.ImageUrl).HasMaxLength(500);
+            builder.Property(x => x.Introduction).HasMaxLength(2000);
+            builder.Property(x => x.Certificates).HasMaxLength(2000);
             builder.Property(x => x.IsActive).HasDefaultValue(true).HasSentinel(true);
             builder.Property(x => x.CreatedAt).HasDefaultValueSql("SYSDATETIMEOFFSET()");
 

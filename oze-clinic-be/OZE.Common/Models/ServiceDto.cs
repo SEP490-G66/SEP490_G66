@@ -18,6 +18,8 @@ namespace OZE.Common.Models
         public bool IsActive { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }
+        // How the service is shown on the public website
+        public ServiceWebsiteDto Website { get; set; } = new();
         // Filled only when the list is asked with IncludeVariants; null otherwise
         public List<ServiceVariantDto>? Variants { get; set; }
     }

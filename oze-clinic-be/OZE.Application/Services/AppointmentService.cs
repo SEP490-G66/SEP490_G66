@@ -84,6 +84,7 @@ namespace OZE.Application.Services
                     ServiceCode = s.ServiceCode,
                     ServiceName = s.ServiceName,
                     Description = s.Description,
+                    ImageUrl = s.ImageUrl,
                     ReferencePrice = s.ReferencePrice,
                     EstimatedMinutes = s.EstimatedMinutes,
                     RequiredRoomType = s.RequiredRoomType,
