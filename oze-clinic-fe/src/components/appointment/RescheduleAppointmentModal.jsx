@@ -13,13 +13,14 @@ import { APPOINTMENT_ACTION_CODE, appointmentServiceParams, rescheduleMyAppointm
 import { getBookingDoctors, getBookingServices } from "@/services/bookingService";
 import { BOOKING_IDS, addDaysToDate, addItem, findService, getPendingSelection, itemLabel, toServiceParams } from "@/utils/booking";
 import { formatDate, formatTime, formatTimeRange, formatWeekday, getClinicToday } from "@/utils/format";
-import { BOOKING_MAX_DAYS_AHEAD, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE, MESSAGES, VALIDATION_MESSAGES } from "@/utils/messages";
+import { BOOKING_MAX_DAYS_AHEAD, BOOKING_TEXT, GENERIC_ERROR_MESSAGE, MESSAGES, VALIDATION_MESSAGES } from "@/utils/messages";
 import { invalidMessage, requiredMessage } from "@/utils/validation";
+import useClinicHotline from "@/hooks/useClinicHotline";
+import { withHotline } from "@/services/clinicContactService";
 
 const DOCTOR_ID = "reschedule-doctor";
 const DATE_ERROR_ID = "reschedule-date-error";
 
-const NOT_ALLOWED_MESSAGE = MESSAGES.MSG33.replace("[số điện thoại]", CLINIC_HOTLINE.DISPLAY);
 
 // Preferred new date: the day after the current appointment, kept inside the bookable window.
 const getPreferredDate = (appointment, today) => {
@@ -73,6 +74,7 @@ const CompareCard = ({ appointment, servicesText, servicesChanged, next }) => (
 );
 
 const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNotFound }) => {
+    const hotline = useClinicHotline();
     const focusSlotRef = useRef(false);
     const [today] = useState(getClinicToday);
     const [preferredDate] = useState(() => getPreferredDate(appointment, today));
@@ -215,10 +217,10 @@ const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNot
                 focusWeekButton();
                 return;
             case APPOINTMENT_ACTION_CODE.NOT_ALLOWED:
-                setFormAlert({ message: NOT_ALLOWED_MESSAGE, refetch: true });
+                setFormAlert({ message: withHotline(MESSAGES.MSG33, hotline), refetch: true });
                 return;
             case APPOINTMENT_ACTION_CODE.ACTIVE_PLAN:
-                setFormAlert({ message: `${BOOKING_TEXT.ERROR_ACTIVE_PLAN} ${CLINIC_HOTLINE.DISPLAY}.`, refetch: false });
+                setFormAlert({ message: `${BOOKING_TEXT.ERROR_ACTIVE_PLAN} ${hotline?.display ?? "phòng khám"}.`, refetch: false });
                 return;
             default:
                 setFormAlert({ message: GENERIC_ERROR_MESSAGE, refetch: false });

@@ -4,8 +4,8 @@ import PlanProgressSteps from "@/components/appointment/PlanProgressSteps";
 import DashboardSection from "@/components/dashboard/DashboardSection";
 import Notice from "@/components/ui/Notice";
 import { formatMonthShort, formatWeekday, parseDateOnly } from "@/utils/format";
-import { CLINIC_HOTLINE } from "@/utils/messages";
 import { getTreatmentPlanRoute } from "@/utils/routes";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const TITLE_ID = "plan-session-title";
 
@@ -13,14 +13,15 @@ const TITLE_ID = "plan-session-title";
 // doctor planned; the front desk calls to set the time, and online booking is blocked meanwhile.
 // session: findNextSession result.
 const PlanSessionSection = ({ session }) => {
+    const hotline = useClinicHotline();
     const { plan, stage, index, total } = session;
     const date = parseDateOnly(stage.scheduledDate);
     const stages = plan.stages.filter((item) => item.stageStatus !== "Cancelled").sort((a, b) => a.stageNumber - b.stageNumber);
-    const action = (
-        <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="btn btn-secondary min-h-11 md:min-h-0">
+    const action = hotline && (
+        <a href={`tel:${hotline.tel}`} className="btn btn-secondary min-h-11 md:min-h-0">
             <Phone className="size-4" aria-hidden="true" />
             Gọi lễ tân
-            <span className="sr-only"> qua số {CLINIC_HOTLINE.DISPLAY}</span>
+            <span className="sr-only"> qua số {hotline.display}</span>
         </a>
     );
 

@@ -30,6 +30,8 @@ namespace OZE.Common.Constants
         public const string BookingPendingVisitSoonHours = "Booking.PendingVisitSoonHours";
         // The desk must confirm an online booking at least this many hours before its time; later ones are auto-cancelled
         public const string BookingConfirmCutoffHours = "Booking.ConfirmCutoffHours";
+        // The clinic's hotline, shown on the website and the patient screens (e.g. "0866 866 010")
+        public const string ClinicHotline = "Clinic.Hotline";
         // The fake clinic time the clinic manager set on the admin screen (JSON, test servers only); not listed with the other settings
         public const string FakeClock = "Clinic.FakeClock";
         // Catalogs kept as JSON lists; managed on their own admin pages, not on the settings page

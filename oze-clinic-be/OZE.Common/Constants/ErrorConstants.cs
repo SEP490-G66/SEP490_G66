@@ -267,6 +267,7 @@ namespace OZE.Common.Constants
             public const string InvalidTime = "Value must be a time in HH:mm format.";
             public const string WorkTimeOrder = "Opening time must be earlier than closing time.";
             public const string ServiceCodeNotFound = "No active service has this code.";
+            public const string InvalidPhone = "Value must be a phone number of 8 to 15 digits.";
         }
 
         // Fake clinic time (clinic manager, test servers only)

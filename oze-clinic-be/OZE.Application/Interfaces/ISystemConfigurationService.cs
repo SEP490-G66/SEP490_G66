@@ -8,5 +8,7 @@ namespace OZE.Application.Interfaces
         Task<List<SystemConfigurationResponse>> GetAllAsync(CancellationToken cancellationToken = default);
         Task<SystemConfigurationResponse> GetByKeyAsync(string key, CancellationToken cancellationToken = default);
         Task<SystemConfigurationResponse> UpdateAsync(string key, string? value, string userId, CancellationToken cancellationToken = default);
+        // The clinic's contact details for everyone, signed in or not
+        Task<ClinicContactResponse> GetClinicContactAsync(CancellationToken cancellationToken = default);
     }
 }
