@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Moq;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
@@ -136,6 +136,65 @@ namespace OZE.UnitTest.Services.SystemConfigs
             var act = () => _service.UpdateAsync(ConfigKeyConstants.ClinicWorkStartTime, "17:00", "admin-user");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.WorkTimeOrder);
+        }
+    }
+
+    // Clinic hotline (Clinic.Hotline): checked as a phone number, read by everyone through api/clinic/contact
+    [Trait("Tab", "OZ-CFG-03")]
+    public class ClinicHotlineConfigTests : SystemConfigTestBase
+    {
+        private readonly SystemConfiguration _hotline = new() { ConfigKey = ConfigKeyConstants.ClinicHotline, ConfigValue = "0866 866 010", DataType = "String" };
+
+        public ClinicHotlineConfigTests()
+        {
+            _repo.Setup(r => r.GetByKeyAsync(ConfigKeyConstants.ClinicHotline, It.IsAny<CancellationToken>())).ReturnsAsync(_hotline);
+        }
+
+        // UTCID01 (N): a hotline written with spaces, dots or a leading + is kept as typed
+        [Theory]
+        [InlineData(" 0912 345 678 ", "0912 345 678")]
+        [InlineData("1900.6868", "1900.6868")]
+        [InlineData("+84 866-866-010", "+84 866-866-010")]
+        public async Task UpdateAsync_ShouldSaveAValidHotline(string value, string saved)
+        {
+            var result = await _service.UpdateAsync(ConfigKeyConstants.ClinicHotline, value, "admin-user");
+
+            result.Value.Should().Be(saved);
+            _hotline.ConfigValue.Should().Be(saved);
+        }
+
+        // UTCID02 (A): letters, too few or too many digits
+        [Theory]
+        [InlineData("hotline")]
+        [InlineData("0866 86")]
+        [InlineData("0866 866 010 123 456 7")]
+        [InlineData("0866--866")]
+        public async Task UpdateAsync_ShouldThrow_WhenHotlineIsNotAPhoneNumber(string value)
+        {
+            var act = () => _service.UpdateAsync(ConfigKeyConstants.ClinicHotline, value, "admin-user");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.InvalidPhone);
+            _hotline.ConfigValue.Should().Be("0866 866 010");
+        }
+
+        // UTCID03 (N): the public contact gives the saved hotline
+        [Fact]
+        public async Task GetClinicContactAsync_ShouldReturnTheHotline()
+        {
+            var result = await _service.GetClinicContactAsync();
+
+            result.Hotline.Should().Be("0866 866 010");
+        }
+
+        // UTCID04 (B): no hotline set yet
+        [Fact]
+        public async Task GetClinicContactAsync_ShouldReturnNull_WhenNotSet()
+        {
+            _repo.Setup(r => r.GetByKeyAsync(ConfigKeyConstants.ClinicHotline, It.IsAny<CancellationToken>())).ReturnsAsync((SystemConfiguration?)null);
+
+            var result = await _service.GetClinicContactAsync();
+
+            result.Hotline.Should().BeNull();
         }
     }
 }

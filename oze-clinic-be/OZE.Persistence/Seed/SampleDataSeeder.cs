@@ -443,6 +443,7 @@ namespace OZE.Persistence.Seed
             ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
             (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),
             (ConfigKeyConstants.SlotDurationMinutes, "30", "Int", "Độ dài một khung giờ hẹn (phút)"),
+            (ConfigKeyConstants.ClinicHotline, "0866 866 010", "String", "Số hotline của phòng khám, hiện trên website và trang của bệnh nhân"),
         };
 
         // Patients of the mocks, one record per person (the mocks gave some of them different codes on different screens).

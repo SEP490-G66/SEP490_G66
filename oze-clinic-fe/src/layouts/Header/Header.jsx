@@ -16,9 +16,10 @@ import {
     markNotificationAsRead,
 } from "@/services/notificationService";
 import { cx } from "@/utils/cx";
-import { CLINIC_HOTLINE, GUEST_HEADER_TEXT as TEXT, MESSAGES, USER_ROLES } from "@/utils/messages";
+import { GUEST_HEADER_TEXT as TEXT, MESSAGES, USER_ROLES } from "@/utils/messages";
 import { ROUTES, getSearchRoute, getServiceDetailRoute } from "@/utils/routes";
 import { serverNowMs } from "@/services/clinicTimeService";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const HOVER_CLOSE_DELAY_MS = 150;
 const FOCUSABLE_SELECTOR = "a[href], button:not([disabled]), input:not([disabled])";
@@ -882,6 +883,7 @@ const TopBar = ({ onToggleSidebar, ...toggleProps }) => (
 );
 
 const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) => {
+    const hotline = useClinicHotline();
     const location = useLocation();
     const { token, role } = useSession();
     const [openMenu, setOpenMenu] = useState(null);
@@ -935,9 +937,11 @@ const Header = ({ onToggleSidebar, sidebarOpen, sidebarId, sidebarToggleRef }) =
                         <SearchForm compact className="flex w-full max-w-md" />
                     </div>
                     <div className={`${ROW_END_CLASS} gap-4`}>
-                        <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="whitespace-nowrap text-on-primary">
-                            {TEXT.HOTLINE_LABEL} <span className="num font-semibold underline">{CLINIC_HOTLINE.DISPLAY}</span>
-                        </a>
+                        {hotline && (
+                            <a href={`tel:${hotline.tel}`} className="whitespace-nowrap text-on-primary">
+                                {TEXT.HOTLINE_LABEL} <span className="num font-semibold underline">{hotline.display}</span>
+                            </a>
+                        )}
                         {!signedIn && (
                             <div className="hidden items-center gap-2 md:flex">
                                 <Link to={ROUTES.SIGN_IN} className="btn btn-secondary border-transparent">

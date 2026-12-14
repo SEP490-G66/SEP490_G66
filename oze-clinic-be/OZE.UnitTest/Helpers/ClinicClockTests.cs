@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Moq;
+using OZE.Application.Interfaces;
 using OZE.Controllers;
 using OZE.Common.Models;
 using OZE.Common.Models.Base;
@@ -105,7 +107,7 @@ namespace OZE.UnitTest.Helpers
         {
             using (ClinicClock.Use(new DateTime(2026, 11, 29, 9, 45, 0)))
             {
-                var result = new ClinicController().GetNow();
+                var result = new ClinicController(Mock.Of<ISystemConfigurationService>()).GetNow();
 
                 var body = (result.Result as OkObjectResult)!.Value as ApiResponse<ClinicNowResponse>;
                 body!.Data!.ClinicTime.Should().Be("2026-11-29T09:45:00");

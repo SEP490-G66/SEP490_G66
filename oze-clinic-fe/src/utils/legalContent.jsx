@@ -1,11 +1,14 @@
-import { CLINIC_ADDRESS, CLINIC_EMAIL, CLINIC_HOTLINE } from "./messages";
+import { CLINIC_ADDRESS, CLINIC_EMAIL } from "./messages";
+
+// Shown as "Hotline: <số>." by LegalDocument with the hotline of the System Settings (left out while unknown)
+export const LEGAL_HOTLINE_LINE = "Hotline: [số điện thoại].";
 
 // Content of the privacy policy and terms of use pages. Keep it in line with what the system really collects and does.
 export const LEGAL_UPDATED_AT = "21/11/2026";
 
 const CONTACT_LINES = [
     `Phòng khám Nha khoa OZE, địa chỉ: ${CLINIC_ADDRESS}.`,
-    `Hotline: ${CLINIC_HOTLINE.DISPLAY}.`,
+    LEGAL_HOTLINE_LINE,
     `Email: ${CLINIC_EMAIL}.`,
 ];
 

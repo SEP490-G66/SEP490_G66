@@ -13,7 +13,7 @@ import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import { getMyAppointmentDetail } from "@/services/appointmentService";
 import { cx } from "@/utils/cx";
 import { formatClock, formatDate, formatTime, formatWeekday } from "@/utils/format";
-import { APPOINTMENT_STATUS, CLINIC_ADDRESS, CLINIC_HOTLINE, EXAMINATION_STATUS, GENERIC_ERROR_MESSAGE, NOTIFICATION_TEXT, PATIENT_APPOINTMENT_STATUS, QUEUE_STATUS } from "@/utils/messages";
+import { APPOINTMENT_STATUS, CLINIC_ADDRESS, EXAMINATION_STATUS, GENERIC_ERROR_MESSAGE, NOTIFICATION_TEXT, PATIENT_APPOINTMENT_STATUS, QUEUE_STATUS } from "@/utils/messages";
 import {
     IMAGING_QUEUE_BADGE,
     PATIENT_QUEUE_BADGE,
@@ -28,6 +28,7 @@ import {
 } from "@/utils/patientQueue";
 import { ROUTES, getMedicalRecordDetailRoute } from "@/utils/routes";
 import { serverNow } from "@/services/clinicTimeService";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const APPOINTMENT_ID_PATTERN = /^[1-9]\d{0,17}$/;
 const NOT_FOUND_TOAST_ID = "appointment-not-found";
@@ -50,7 +51,7 @@ const TEXT = {
     ARRANGED_LINK: "Gửi yêu cầu đổi hoặc hủy",
     CANCEL: "Hủy lịch",
     RESCHEDULE: "Đổi lịch",
-    CALL_RECEPTION: `Gọi lễ tân ${CLINIC_HOTLINE.DISPLAY}`,
+    CALL_RECEPTION: "Gọi lễ tân",
     AFTER_TITLE: "Sau buổi khám",
     RESULT_TITLE: "Kết quả khám",
     RESULT_TEXT: "Chẩn đoán, đơn thuốc, hẹn tái khám",
@@ -59,7 +60,7 @@ const TEXT = {
     SUPPORT_TITLE: "Cần hỗ trợ?",
     SUPPORT_IN_CLINIC: "Đang ở phòng khám: hỏi trực tiếp lễ tân tại quầy.",
     SUPPORT_CLOSED: "Gọi hotline nếu bạn cần hỏi về lịch hẹn này.",
-    CALL: `Gọi ${CLINIC_HOTLINE.DISPLAY}`,
+    CALL: "Gọi",
     QUEUE_NUMBER: "Số thứ tự",
     ROOM: "Phòng",
     QUEUE_STATE: "Trạng thái",
@@ -236,12 +237,18 @@ const getHeaderActions = (appointment, onOpen) => {
     return null;
 };
 
-const HotlineButton = ({ label = TEXT.CALL }) => (
-    <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="btn btn-secondary w-full">
-        <Phone aria-hidden="true" className="size-4" />
-        <span className="num">{label}</span>
-    </a>
-);
+const HotlineButton = ({ label = TEXT.CALL }) => {
+    const hotline = useClinicHotline();
+    if (!hotline) return null;
+    return (
+        <a href={`tel:${hotline.tel}`} className="btn btn-secondary w-full">
+            <Phone aria-hidden="true" className="size-4" />
+            <span className="num">
+                {label} {hotline.display}
+            </span>
+        </a>
+    );
+};
 
 // A visit the clinic arranged goes through a change request; one the patient booked is changed online until it is
 // confirmed, then only the front desk changes it (the backend refuses both the same way)

@@ -4,15 +4,17 @@ import { FaFacebookF, FaTiktok, FaYoutube } from "react-icons/fa";
 import LogoOze from "@/assets/logo/Logo.png";
 import useMenuServices from "@/hooks/useMenuServices";
 import { ROUTES, getServiceDetailRoute } from "@/utils/routes";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const LEGAL_LINKS = [
     { label: "Chính sách bảo mật", to: ROUTES.PRIVACY_POLICY },
     { label: "Điều khoản sử dụng", to: ROUTES.TERMS_OF_USE },
 ];
 
-const CONTACTS = [
+// The phone row comes from the hotline set in the System Settings
+const contacts = (hotline) => [
     { icon: MapPin, text: "Số nhà 55-59, tổ 4, quốc lộ 3, Đông Anh, Hà Nội" },
-    { icon: Phone, text: "0866 866 010", href: "tel:0866866010" },
+    ...(hotline ? [{ icon: Phone, text: hotline.display, href: `tel:${hotline.tel}` }] : []),
     { icon: Clock, text: "Mở cửa: Thứ 2 - Chủ Nhật" },
 ];
 
@@ -26,6 +28,7 @@ const HEADING = "font-heading text-heading-3 font-bold text-ink sm:text-heading-
 
 const Footer = () => {
     const services = useMenuServices() ?? [];
+    const hotline = useClinicHotline();
 
     return (
         <footer className="@container bg-canvas px-4 py-10 sm:px-6 sm:py-16">
@@ -37,7 +40,7 @@ const Footer = () => {
                         className="logo-on-light h-auto w-44 object-contain sm:w-56"
                     />
                     <ul className="flex flex-col gap-4">
-                        {CONTACTS.map(({ icon: Icon, text, href }) => {
+                        {contacts(hotline).map(({ icon: Icon, text, href }) => {
                             const content = (
                                 <>
                                     <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-soft" aria-hidden="true">

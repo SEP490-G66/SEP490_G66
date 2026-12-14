@@ -1,15 +1,22 @@
 import { Link } from "react-router-dom";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
+import useClinicHotline from "@/hooks/useClinicHotline";
+import { LEGAL_HOTLINE_LINE } from "@/utils/legalContent";
 import { ROUTES } from "@/utils/routes";
 
 // A text block is a paragraph; a block with items is a bullet list (intro text optional).
+// The hotline line takes the number of the System Settings; it is left out while the number is unknown.
 const Block = ({ block }) => {
+    const hotline = useClinicHotline();
     if (typeof block === "string") return <p className="mt-3 text-body-md text-body">{block}</p>;
+    const items = block.items
+        .filter((item) => item !== LEGAL_HOTLINE_LINE || hotline)
+        .map((item) => (item === LEGAL_HOTLINE_LINE ? item.replace("[số điện thoại]", hotline.display) : item));
     return (
         <>
             {block.intro && <p className="mt-3 text-body-md text-body">{block.intro}</p>}
             <ul className="mt-3 flex list-disc flex-col gap-2 pl-6 text-body-md text-body">
-                {block.items.map((item) => (
+                {items.map((item) => (
                     <li key={item}>{item}</li>
                 ))}
             </ul>

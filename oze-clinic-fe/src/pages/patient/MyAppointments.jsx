@@ -19,9 +19,10 @@ import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getMyChangeRequests, withdr
 import { getMyAppointments } from "@/services/appointmentService";
 import { getMyTreatmentPlans } from "@/services/medicalBookService";
 import { formatDate, formatTimeRange, formatWeekday } from "@/utils/format";
-import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
+import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import { ROUTES, getAppointmentDetailRoute, getTreatmentPlanRoute } from "@/utils/routes";
 import { buildUpcomingVisits, findAppointmentSession, findNextSession, visitDoctor, visitSource, visitTitle } from "@/utils/upcomingVisits";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const TITLE_ID = "my-appointments-title";
 const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
@@ -135,6 +136,7 @@ const sourceOf = (appointment, session) => {
 };
 
 const MyAppointments = () => {
+    const hotline = useClinicHotline();
     const [version, setVersion] = useState(0);
     const [modal, setModal] = useState(null);
     const [patientId] = useActivePatient();
@@ -180,10 +182,12 @@ const MyAppointments = () => {
             <button type="button" className="btn btn-secondary min-h-11 md:min-h-0" onClick={() => withdraw(currentRequest)}>
                 Rút yêu cầu
             </button>
-            <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="btn btn-primary min-h-11 md:min-h-0">
-                <Phone className="size-4" aria-hidden="true" />
-                Gọi lễ tân
-            </a>
+            {hotline && (
+                <a href={`tel:${hotline.tel}`} className="btn btn-primary min-h-11 md:min-h-0">
+                    <Phone className="size-4" aria-hidden="true" />
+                    Gọi lễ tân
+                </a>
+            )}
         </div>
     ) : (
         <div className="flex flex-wrap gap-2">
