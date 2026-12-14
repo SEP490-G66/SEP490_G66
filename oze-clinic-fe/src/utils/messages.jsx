@@ -727,7 +727,6 @@ export const RECEPTION_BOOKING_TEXT = {
 };
 
 export const BOOKING_TEXT = {
-    SERVICES_LOCKED: (hotline) => `Lịch đã xác nhận nên giữ nguyên dịch vụ. Muốn thêm dịch vụ, vui lòng gọi phòng khám ${hotline}.`,
     SERVICES_DIFFERENT_ROOMS: "Các dịch vụ đã chọn làm ở các phòng khác nhau nên không đặt chung một lịch được. Bỏ bớt dịch vụ, hoặc đặt mỗi dịch vụ một lịch.",
     SERVICES_INVALID: "Không đặt được các dịch vụ đã chọn. Bỏ bớt hoặc chọn lại dịch vụ.",
     TITLE: "Đặt lịch khám",

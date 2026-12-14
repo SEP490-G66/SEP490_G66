@@ -275,9 +275,9 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AuthMessage.EmailInvalid);
         }
 
-        // UTCID04 (N): a record with the same phone and the same name was seen before: confirmed at once, on a provisional record
+        // UTCID04 (N): a record with the same phone and the same name was seen before: still waits for the receptionist, on a provisional record
         [Fact]
-        public async Task BookAsGuestAsync_ShouldConfirm_WhenSamePhoneAndNameWasSeenBefore()
+        public async Task BookAsGuestAsync_ShouldStayPending_WhenSamePhoneAndNameWasSeenBefore()
         {
             var seen = new Patient { Id = 81, FullName = "nguyễn văn a", PhoneNumber = Phone };
             _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { seen });
@@ -287,12 +287,12 @@ namespace OZE.UnitTest.Services.Appointments
 
             var result = await _service.BookAsGuestAsync(Guest());
 
-            saved!.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            result.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            saved!.Status.Should().Be(AppointmentConstants.PendingStatus);
+            result.Status.Should().Be(AppointmentConstants.PendingStatus);
             saved.Patient.IsProvisional.Should().BeTrue();
             saved.PatientId.Should().NotBe(81);
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID04b (N): a record with the same phone and name that was never seen (no completed visit): waits for the call
@@ -377,13 +377,11 @@ namespace OZE.UnitTest.Services.Appointments
         {
             _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(UserId, null)).ReturnsAsync(_patient);
             _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(_patient.Id, null)).ReturnsAsync(false);
-            // A returning patient by default: seen once before
-            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
         }
 
         // UTCID01 (N): the signed-in patient books a free slot
         [Fact]
-        public async Task BookAsPatientAsync_ShouldCreateConfirmedAppointmentForPatient()
+        public async Task BookAsPatientAsync_ShouldCreatePendingAppointmentForPatient()
         {
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
@@ -392,7 +390,7 @@ namespace OZE.UnitTest.Services.Appointments
 
             result.Id.Should().Be(500);
             saved!.Patient.Should().BeSameAs(_patient);
-            saved.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            saved.Status.Should().Be(AppointmentConstants.PendingStatus);
             saved.Notes.Should().Be("Dau rang");
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
         }
@@ -412,7 +410,7 @@ namespace OZE.UnitTest.Services.Appointments
             result.Id.Should().Be(501);
             saved!.Patient.Should().BeSameAs(dependent);
             saved.CreatedByUserId.Should().Be(UserId);
-            saved.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            saved.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
 
         // UTCID10 (A): a patient id that is neither the account's nor one of its family members
@@ -509,42 +507,43 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
-        // UTCID08 (N): the patient has been seen at least once, so the booking is confirmed at once with no call back
+        // UTCID08 (N): the patient has been seen at least once: the booking still waits for the receptionist
         [Fact]
-        public async Task BookAsPatientAsync_ShouldBeConfirmed_WhenPatientWasSeenBefore()
+        public async Task BookAsPatientAsync_ShouldStayPending_WhenPatientWasSeenBefore()
         {
+            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
 
             var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId);
 
-            saved!.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            result.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            saved!.Status.Should().Be(AppointmentConstants.PendingStatus);
+            result.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
 
-        // UTCID09 (N): the patient gets the confirmation email, not the "request received" one
+        // UTCID09 (N): the patient gets the "request received" email, not the confirmation one
         [Fact]
-        public async Task BookAsPatientAsync_ShouldSendConfirmedEmail()
+        public async Task BookAsPatientAsync_ShouldSendRequestEmail()
         {
             _patient.Email = "benhnhan@oze.vn";
 
             await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId);
 
-            _emailSenderMock.Verify(s => s.SendEmailAsync(_patient.Email, PatientEmailTemplates.SubjectAppointmentConfirmed, It.IsAny<string>()), Times.Once);
-            _emailSenderMock.Verify(s => s.SendEmailAsync(It.IsAny<string>(), PatientEmailTemplates.SubjectAppointmentRequest, It.IsAny<string>()), Times.Never);
+            _emailSenderMock.Verify(s => s.SendEmailAsync(_patient.Email, PatientEmailTemplates.SubjectAppointmentRequest, It.IsAny<string>()), Times.Once);
+            _emailSenderMock.Verify(s => s.SendEmailAsync(It.IsAny<string>(), PatientEmailTemplates.SubjectAppointmentConfirmed, It.IsAny<string>()), Times.Never);
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID10 (N): nobody has to call back; the doctor hears about the confirmed visit at once
+        // UTCID10 (N): the desk is asked to check and confirm; the doctor is not told until it is confirmed
         [Fact]
-        public async Task BookAsPatientAsync_ShouldTellTheDoctor_AndNotAskReceptionToCall()
+        public async Task BookAsPatientAsync_ShouldAskReceptionToConfirm_AndNotTellTheDoctorYet()
         {
             await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId);
 
             _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewOnlineBookingTitle), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
             _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Once);
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID11 (N): a new patient (no completed visit) waits for the receptionist's call: request email, the desk is told,

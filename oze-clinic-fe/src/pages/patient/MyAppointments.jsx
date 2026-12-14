@@ -98,7 +98,7 @@ const getNotice = (appointment) => {
                 tone: "warning",
                 content: (
                     <>
-                        Lễ tân sẽ <strong>gọi điện cho bạn</strong> để xác nhận và tư vấn trước buổi khám. Bạn có thể đổi hoặc huỷ lịch trước khi lễ tân xác nhận.
+                        Lễ tân sẽ <strong>gọi điện cho bạn</strong> để xác nhận thông tin trước buổi khám. Bạn có thể đổi hoặc huỷ lịch trước khi lễ tân xác nhận.
                     </>
                 ),
             };
@@ -107,7 +107,7 @@ const getNotice = (appointment) => {
                 tone: "success",
                 content: (
                     <>
-                        Lịch hẹn <strong>đã được xác nhận</strong>. Bạn tự đặt lịch này nên vẫn có thể đổi hoặc huỷ trước giờ hẹn.
+                        Lịch hẹn <strong>đã được xác nhận</strong>. Muốn đổi hoặc huỷ lịch, vui lòng gọi lễ tân.
                     </>
                 ),
             };
@@ -237,7 +237,7 @@ const MyAppointments = () => {
                             <CurrentAppointmentSection
                                 appointment={current}
                                 source={sourceOf(current, session)}
-                                canChange={own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status)}
+                                canChange={own && current.status === APPOINTMENT_STATUS.PENDING}
                                 actions={!own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? askActions : undefined}
                                 notice={own || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? getNotice(current) : clinicNotice(currentRequest)}
                                 onReschedule={() => setModal(MODAL.RESCHEDULE)}

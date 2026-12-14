@@ -14,9 +14,9 @@ namespace OZE.UnitTest.Services.LeaveRequests
     // Shared setup of the leave request tabs (OZ-LEAVE-01, OZ-LEAVE-02)
     public abstract class LeaveRequestTestBase
     {
-        protected const string StaffUserId = "bs-1";
-        protected const string SubstituteUserId = "bs-2";
-        protected const string ManagerId = "ql-1";
+        protected const string StaffUserId = "doctor-a";
+        protected const string SubstituteUserId = "doctor-b";
+        protected const string ManagerId = "manager-user";
 
         protected readonly Mock<ILeaveRequestRepository> _leaveRepo = new();
         protected readonly Mock<IWorkShiftRepository> _shiftRepo = new();
@@ -24,8 +24,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
         protected readonly Mock<IAuditLogService> _audit = new();
         protected readonly LeaveRequestService _service;
 
-        protected readonly StaffProfile _staff = new() { Id = 2, UserId = StaffUserId, FullName = "Bac si A", IsActive = true };
-        protected readonly StaffProfile _substitute = new() { Id = 3, UserId = SubstituteUserId, FullName = "Bac si B", IsActive = true };
+        protected readonly StaffProfile _staff = new() { Id = 2, UserId = StaffUserId, FullName = "Doctor A", IsActive = true };
+        protected readonly StaffProfile _substitute = new() { Id = 3, UserId = SubstituteUserId, FullName = "Doctor B", IsActive = true };
         protected readonly DateOnly _leaveDate = DateOnly.FromDateTime(ClinicClock.Today).AddDays(3);
 
         protected LeaveRequestTestBase()
