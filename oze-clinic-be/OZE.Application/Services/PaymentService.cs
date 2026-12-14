@@ -50,6 +50,12 @@ namespace OZE.Application.Services
                 // Open-P1: CASH → CONFIRMED ngay; BANK/QR → PENDING
                 var isCash = method == PaymentConstants.Cash;
                 var status = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending;
+                // Cash goes into the drawer at once, so it is taken only inside an open cash session (as ConfirmAsync checks)
+                if (isCash && _cashSessions != null)
+                {
+                    var session = await _cashSessions.GetOpenByUserAsync(recordedByUserId, cancellationToken);
+                    ConditionGuard.Ensure(session != null, ErrorConstants.CashSessionMessage.NoOpenSession);
+                }
 
                 if (status == PaymentConstants.Confirmed)
                 {
@@ -172,6 +178,12 @@ namespace OZE.Application.Services
                 ConditionGuard.ThrowIf(
                     invoice.PaymentStatus == InvoiceConstants.Cancelled,
                     ErrorConstants.PaymentMessage.InvoiceNotPayable);
+
+                // A refunded invoice is closed: voiding its payment would leave a refund larger than the money received
+                ConditionGuard.ThrowIf(
+                    invoice.PaymentStatus == InvoiceConstants.Refunded
+                    || invoice.PaymentStatus == InvoiceConstants.PartiallyRefunded,
+                    ErrorConstants.PaymentMessage.PaymentNotVoidable);
 
                 ConditionGuard.Ensure(
                     payment.PaymentStatus == PaymentConstants.Confirmed,
