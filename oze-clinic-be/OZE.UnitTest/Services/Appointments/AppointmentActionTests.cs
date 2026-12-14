@@ -94,23 +94,16 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.OnlyOpenCanBeCancelled);
         }
 
-        // UTCID06 (N): a patient can cancel a confirmed appointment online before the cutoff
+        // UTCID06 (A): once confirmed, a patient cannot cancel online; only the front desk can
         [Fact]
-        public async Task CancelAppointmentAsync_ShouldCancel_WhenPatientCancelsConfirmed()
+        public async Task CancelAppointmentAsync_ShouldThrow_WhenPatientCancelsConfirmed()
         {
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
 
-            var result = await _service.CancelAppointmentAsync(Id, Reason(), _patient.UserId, _patient.UserId);
+            var act = () => _service.CancelAppointmentAsync(Id, Reason(), _patient.UserId, _patient.UserId);
 
-            result.Status.Should().Be(AppointmentConstants.CancelledStatus);
-            appointment.CancellationReason.Should().Be("Ban viec");
-            _notificationsMock.Verify(n => n.NotifyRolesAsync(
-                It.Is<IReadOnlyCollection<string>>(roles => roles.Contains(RoleConstants.ReceptionistRole)),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientCancelledTitle),
-                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentCancelledForDoctorTitle),
-                It.IsAny<CancellationToken>()), Times.Once);
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ConfirmedChangedByClinicOnly);
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
         // UTCID07 (B): less than 24 hours before the visit, a patient cannot cancel online
@@ -164,12 +157,11 @@ namespace OZE.UnitTest.Services.Appointments
 
         private static RescheduleAppointmentRequest To(TimeOnly slot) => new() { Date = NewDate, SlotStart = slot, DoctorId = DoctorId };
 
-        // UTCID02 (N): a new patient (never seen) moves their own booking; it goes back to PENDING for the desk to confirm
+        // UTCID02 (N): a patient moves their own booking that waits for confirmation; it stays PENDING for the desk to confirm
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveAndKeepPending_WhenPatientReschedules()
         {
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(0);
+            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
@@ -178,19 +170,36 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
         }
 
-        // UTCID02b (N): a returning patient (seen at least once) moves their own booking; it stays CONFIRMED and the doctor is told
+        // UTCID02b (N): a patient seen before moves their own pending booking; it still waits for the desk to confirm
         [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldStayConfirmed_WhenReturningPatientReschedules()
+        public async Task RescheduleAppointmentAsync_ShouldStayPending_WhenReturningPatientReschedules()
         {
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            _appointmentRepoMock.Setup(r => r.CountCompletedAppointmentsAsync(_patient.Id)).ReturnsAsync(1);
+            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
             appointment.AppointmentDate.Should().Be(NewDate);
+            appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientRescheduledTitle
+                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)
+                    && c.ReferenceType == NotificationConstants.Reference.Appointment && c.ReferenceId == Id.ToString()),
+                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID02c (N): the receptionist moves the booking for the patient: CONFIRMED at once; the patient's text names no doctor
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldConfirmAndTellPatientWithoutDoctorName_WhenStaffReschedules()
+        {
+            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
+
+            await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), null);
+
             appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Once);
+            _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentRescheduledTitle && !c.Message.Contains("Le Thu Ha")),
+                It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID09 (A): the new time overlaps another appointment of the same patient (a plan session, say)
@@ -217,20 +226,6 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
-        // UTCID08 (A): a patient cannot change the services of a confirmed appointment; only its time
-        [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientChangesServicesOfConfirmed()
-        {
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
-            var request = To(new TimeOnly(9, 0));
-            request.ServiceId = new List<int>();
-
-            var act = () => _service.RescheduleAppointmentAsync(Id, request, _patient.UserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServicesLockedAfterConfirm);
-            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
-        }
-
         // UTCID09 (N): a patient changes the services of a booking still waiting for confirmation
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldChangeServices_WhenPatientReschedulesPending()
@@ -244,24 +239,17 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.ReplaceServiceItems(It.IsAny<Appointment>(), It.IsAny<IEnumerable<AppointmentServiceItem>>()), Times.Once);
         }
 
-        // UTCID04 (N): a patient can move a confirmed appointment online before the cutoff; it goes back to PENDING
+        // UTCID04 (A): once confirmed, a patient cannot move it online; only the front desk can
         [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldMoveToPending_WhenPatientReschedulesConfirmed()
+        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientReschedulesConfirmed()
         {
             var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today.AddDays(5));
 
-            await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
+            var act = () => _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 
-            appointment.AppointmentDate.Should().Be(NewDate);
-            appointment.TimeSlotStart.Should().Be(new TimeOnly(9, 0));
-            appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
-            _notificationsMock.Verify(n => n.NotifyRolesAsync(
-                It.Is<IReadOnlyCollection<string>>(roles => roles.Contains(RoleConstants.ReceptionistRole)),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientRescheduledTitle),
-                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentMovedAwayTitle),
-                It.IsAny<CancellationToken>()), Times.Once);
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ConfirmedChangedByClinicOnly);
+            appointment.AppointmentDate.Should().Be(Today.AddDays(5));
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
         // UTCID05 (A): a cancelled appointment cannot be moved
@@ -297,13 +285,13 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.RescheduleDeadlinePassed);
         }
 
-        // UTCID08 (B): cutoff 0 — patient can move a confirmed visit that already started (not checked in)
+        // UTCID08 (B): cutoff 0 — patient can move a pending visit that already started (not checked in)
         [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldMoveToPending_WhenCutoffZeroAndConfirmedPastStart()
+        public async Task RescheduleAppointmentAsync_ShouldMove_WhenCutoffZeroAndPendingPastStart()
         {
             _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.BookingCancelCutoffHours)).ReturnsAsync("0");
             var startedAt = ClinicClock.Now.AddMinutes(-30);
-            var appointment = Existing(AppointmentConstants.ConfirmedStatus, DateOnly.FromDateTime(startedAt), TimeOnly.FromDateTime(startedAt));
+            var appointment = Existing(AppointmentConstants.PendingStatus, DateOnly.FromDateTime(startedAt), TimeOnly.FromDateTime(startedAt));
 
             await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), _patient.UserId);
 

@@ -245,6 +245,40 @@ namespace OZE.UnitTest.Services.Appointments
                 It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
         }
 
+        // UTCID01b (N): confirming a booking the patient made online tells the patient (time and date only, no name or code)
+        // and never the doctor
+        [Fact]
+        public async Task ConfirmAppointmentAsync_ShouldNotTellTheDoctor_WhenPatientBookedOnline()
+        {
+            var appointment = Exists(AppointmentConstants.PendingStatus);
+            appointment.CreatedByUserId = _patient.UserId;
+
+            await _service.ConfirmAppointmentAsync(500);
+
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
+            var expected = string.Format(NotificationConstants.Text.AppointmentConfirmedMessage, "09:00", appointment.AppointmentDate.ToString("dd/MM/yyyy"));
+            _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentConfirmedTitle && c.Message == expected
+                    && !c.Message.Contains(_patient.FullName) && c.ReferenceId == "500"),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID01c (N): a follow-up the clinic arranged still tells the doctor once confirmed, with a text that names nobody
+        [Fact]
+        public async Task ConfirmAppointmentAsync_ShouldTellTheDoctor_WhenFollowUpArrangedByClinic()
+        {
+            var appointment = Exists(AppointmentConstants.PendingStatus);
+            appointment.ParentAppointmentId = 400;
+            appointment.CreatedByUserId = "doctor-user";
+
+            await _service.ConfirmAppointmentAsync(500);
+
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle
+                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)),
+                It.IsAny<CancellationToken>()), Times.Once);
+        }
+
         // UTCID02 (A): only a PENDING booking can be confirmed
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldThrow_WhenNotPending()

@@ -269,4 +269,60 @@ namespace OZE.UnitTest.Services.MedicalRecords
             stages[1].Notes.Should().BeNull();
         }
     }
+
+    // OZ-MR-07 Visit history order: newest first by day and then by the time of the visit, on every view of the record
+    [Trait("Tab", "OZ-MR-07")]
+    public class VisitHistoryOrderTests : MedicalRecordTestBase
+    {
+        private const string PatientUserId = "patient-user";
+
+        public VisitHistoryOrderTests()
+        {
+            _repo.Setup(r => r.GetPatientAsync(PatientId)).ReturnsAsync(new Patient { Id = PatientId, PatientCode = "BN-03", FullName = "Lan Nguyen" });
+            _repo.Setup(r => r.GetActiveMedicalProfilesAsync(PatientId)).ReturnsAsync(new List<PatientMedicalProfile>());
+            _repo.Setup(r => r.GetPatientByUserIdAsync(PatientUserId, It.IsAny<CancellationToken>())).ReturnsAsync(new Patient { Id = PatientId, UserId = PatientUserId });
+            _repo.Setup(r => r.GetTreatmentPlansForBookAsync(PatientId, It.IsAny<CancellationToken>())).ReturnsAsync(new List<TreatmentPlan>());
+        }
+
+        // The repository gives them by day and then by when the exam was opened: the 09:00 visit was opened last
+        private static List<Examination> Visits(params Examination[] extra)
+        {
+            var nine = Visit(1, 29, new TimeOnly(9, 0), openedUtcHour: 3);
+            var nineThirty = Visit(2, 29, new TimeOnly(9, 30), openedUtcHour: 2);
+            var dayBefore = Visit(3, 28, new TimeOnly(15, 0), openedUtcHour: 8);
+            return extra.Concat(new[] { nine, nineThirty, dayBefore }).ToList();
+        }
+
+        private static Examination Visit(long id, int day, TimeOnly? slot, int openedUtcHour, DateTimeOffset? checkIn = null)
+        {
+            var exam = Exam(id);
+            exam.Appointment = new Appointment { AppointmentDate = new DateOnly(2026, 11, day), TimeSlotStart = slot, CheckInAt = checkIn };
+            exam.CreatedAt = new DateTimeOffset(2026, 11, day, openedUtcHour, 0, 0, TimeSpan.Zero);
+            return exam;
+        }
+
+        // UTCID01 (N): two visits on 29/11 at 09:00 and 09:30: the later one first, then the day before
+        [Fact]
+        public async Task GetPatientRecordAsync_ShouldListSameDayVisitsLatestTimeFirst()
+        {
+            _repo.Setup(r => r.GetExaminationsAsync(PatientId)).ReturnsAsync(Visits());
+
+            var result = await _service.GetPatientRecordAsync(DoctorUserId, PatientId);
+
+            result.Examinations.Select(x => x.Id).Should().Equal(2, 1, 3);
+        }
+
+        // UTCID02 (N): the patient's book uses the same order; a walk-in (no slot) is placed by its check-in time
+        [Fact]
+        public async Task GetMyMedicalBookAsync_ShouldListVisitsByDayThenTime()
+        {
+            // Checked in at 10:00 clinic time (03:00 UTC), opened before the others
+            var walkIn = Visit(4, 29, null, openedUtcHour: 1, checkIn: new DateTimeOffset(2026, 11, 29, 3, 0, 0, TimeSpan.Zero));
+            _repo.Setup(r => r.GetFinishedExaminationsForBookAsync(PatientId, It.IsAny<CancellationToken>())).ReturnsAsync(Visits(walkIn));
+
+            var book = await _service.GetMyMedicalBookAsync(PatientUserId);
+
+            book.Examinations.Select(x => x.Id).Should().Equal(4, 2, 1, 3);
+        }
+    }
 }

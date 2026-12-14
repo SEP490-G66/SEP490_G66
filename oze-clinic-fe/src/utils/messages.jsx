@@ -265,9 +265,8 @@ export const GUEST_BOOKING_TEXT = {
     ERR_GENDER: "Vui lòng chọn giới tính.",
     ERR_BIRTHDATE: "Vui lòng nhập ngày sinh.",
     ERR_BIRTHDATE_FUTURE: "Ngày sinh không được sau ngày hôm nay.",
-    SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ báo cho bạn qua SMS hoặc email khi lịch được xác nhận. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
-    // The phone is already known to the clinic (an account or a patient record): confirmed at once
-    SUCCESS_CONFIRMED_TEXT: "Lịch hẹn đã được xác nhận. Vui lòng đến đúng giờ và check-in tại quầy lễ tân; phí khám được thu sau buổi khám. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
+    // Every online booking waits for the receptionist's call
+    SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ gọi điện cho bạn để xác nhận lịch. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
     ERROR_HAS_UNFINISHED: "Số điện thoại này đang có một lịch hẹn chưa hoàn tất. Để đổi hoặc hủy lịch đó, vui lòng gọi",
     ERROR_ACTIVE_PLAN: "Số điện thoại này đang có kế hoạch điều trị chưa hoàn tất nên chưa đặt được lịch khám mới. Để hẹn buổi điều trị tiếp theo, vui lòng gọi",
     ERROR_MULTIPLE_RECORDS: "Số điện thoại này gắn với nhiều hồ sơ bệnh nhân. Để đặt lịch, vui lòng gọi",
@@ -287,13 +286,44 @@ export const APPOINTMENT_STATUS = {
     NO_SHOW: "NO_SHOW",
 };
 
-export const QUEUE_STATUS = { WAITING: "WAITING", CALLED: "CALLED", IN_EXAMINATION: "IN_EXAMINATION" };
+// Statuses of a queue entry as the API sends them (every room's queue: examination, imaging, minor surgery).
+// Each room's own staff does Gọi -> Có mặt / Vắng mặt -> Bắt đầu -> Hoàn thành. PAUSED: the examination while the patient
+// is at imaging (hidden from the doctor's queue). NO_SHOW: missed too many calls or never served by the end of the day.
+export const QUEUE_ENTRY_STATUS = {
+    WAITING: "WAITING",
+    CALLED: "CALLED",
+    SKIPPED: "SKIPPED",
+    NO_SHOW: "NO_SHOW",
+    ATTENDED: "ATTENDED",
+    IN_PROGRESS: "IN_PROGRESS",
+    COMPLETED: "COMPLETED",
+    PAUSED: "PAUSED",
+    CANCELLED: "CANCELLED",
+};
 
-// Badge of a row in the doctor's exam queue. Keys are QUEUE_STATUS values.
+// Badge of a queue entry status, the same on every screen (doctor, technician, reception)
+export const QUEUE_ENTRY_STATUS_LABELS = {
+    [QUEUE_ENTRY_STATUS.WAITING]: { label: "Đang chờ", badge: "badge-neutral" },
+    [QUEUE_ENTRY_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
+    [QUEUE_ENTRY_STATUS.SKIPPED]: { label: "Đã bỏ qua", badge: "badge-warning" },
+    [QUEUE_ENTRY_STATUS.NO_SHOW]: { label: "Không đến", badge: "badge-danger" },
+    [QUEUE_ENTRY_STATUS.ATTENDED]: { label: "Có mặt", badge: "badge-success" },
+    [QUEUE_ENTRY_STATUS.IN_PROGRESS]: { label: "Đang thực hiện", badge: "badge-info" },
+    [QUEUE_ENTRY_STATUS.COMPLETED]: { label: "Hoàn thành", badge: "badge-success" },
+    [QUEUE_ENTRY_STATUS.PAUSED]: { label: "Tạm dừng", badge: "badge-neutral" },
+    [QUEUE_ENTRY_STATUS.CANCELLED]: { label: "Đã hủy", badge: "badge-neutral" },
+};
+
+// Row statuses of the doctor's queue (examination and minor surgery rows)
+export const QUEUE_STATUS = { WAITING: "WAITING", SKIPPED: "SKIPPED", CALLED: "CALLED", ATTENDED: "ATTENDED", IN_EXAMINATION: "IN_EXAMINATION" };
+
+// Badge of a row in the doctor's queue. Keys are QUEUE_STATUS values.
 export const EXAM_QUEUE_STATUS = {
-    [QUEUE_STATUS.WAITING]: { label: "Đang chờ", badge: "badge-neutral" },
-    [QUEUE_STATUS.CALLED]: { label: "Đã gọi", badge: "badge-warning" },
-    [QUEUE_STATUS.IN_EXAMINATION]: { label: "Đang khám", badge: "badge-info" },
+    [QUEUE_STATUS.WAITING]: QUEUE_ENTRY_STATUS_LABELS.WAITING,
+    [QUEUE_STATUS.SKIPPED]: QUEUE_ENTRY_STATUS_LABELS.SKIPPED,
+    [QUEUE_STATUS.CALLED]: QUEUE_ENTRY_STATUS_LABELS.CALLED,
+    [QUEUE_STATUS.ATTENDED]: QUEUE_ENTRY_STATUS_LABELS.ATTENDED,
+    [QUEUE_STATUS.IN_EXAMINATION]: QUEUE_ENTRY_STATUS_LABELS.IN_PROGRESS,
     // Display only (still waiting): back from the X-ray with the visit still open
     IMAGING_DONE: { label: "Đã có kết quả chụp", badge: "badge-info" },
 };
@@ -386,6 +416,12 @@ export const PAYMENT_STATUS = { UNPAID: "UNPAID", PARTIALLY_PAID: "PARTIALLY_PAI
 
 export const EXAM_FOLLOW_UP_TEXT = {
     TITLE: "Hẹn tái khám",
+    QUESTION: "Có cần tái khám không?",
+    NO: "Không cần tái khám",
+    YES: "Cần tái khám",
+    DATE: "Ngày tái khám",
+    ERR_DATE: "Vui lòng chọn ngày tái khám.",
+    ERR_FUTURE: "Ngày tái khám phải sau hôm nay.",
     OPTIONAL: "Không bắt buộc",
     PICKED: "Đã chọn:",
     PICKED_NOTE: "Lễ tân sẽ xếp giờ và báo cho bệnh nhân.",
@@ -733,7 +769,6 @@ export const RECEPTION_BOOKING_TEXT = {
 };
 
 export const BOOKING_TEXT = {
-    SERVICES_LOCKED: (hotline) => `Lịch đã xác nhận nên giữ nguyên dịch vụ. Muốn thêm dịch vụ, vui lòng gọi phòng khám ${hotline}.`,
     SERVICES_DIFFERENT_ROOMS: "Các dịch vụ đã chọn làm ở các phòng khác nhau nên không đặt chung một lịch được. Bỏ bớt dịch vụ, hoặc đặt mỗi dịch vụ một lịch.",
     SERVICES_INVALID: "Không đặt được các dịch vụ đã chọn. Bỏ bớt hoặc chọn lại dịch vụ.",
     TITLE: "Đặt lịch khám",
@@ -842,9 +877,8 @@ export const BOOKING_TEXT = {
     NO_SLOTS_TEXT_END: "để được hỗ trợ xếp lịch.",
     ALL_DOCTORS: "Xem với mọi bác sĩ",
     SUCCESS_TITLE: "Đặt lịch khám thành công",
-    SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ báo cho bạn qua SMS hoặc email khi lịch được xác nhận. Muốn đổi hoặc hủy, vào \"Lịch hẹn sắp tới\".",
-    // Booked from an account (phone already verified): confirmed at once
-    SUCCESS_CONFIRMED_TEXT: "Lịch hẹn đã được xác nhận. Vui lòng đến đúng giờ và check-in tại quầy lễ tân; phí khám được thu sau buổi khám. Muốn đổi hoặc hủy, vào \"Lịch hẹn sắp tới\".",
+    // Every online booking waits for the receptionist's call, also one made from an account
+    SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ gọi điện cho bạn để xác nhận lịch. Muốn đổi hoặc hủy, vào \"Lịch hẹn sắp tới\".",
     SUCCESS_CODE: "Mã lịch hẹn",
     SUCCESS_TIME: "Thời gian",
     SUCCESS_DOCTOR: "Bác sĩ",
@@ -1330,8 +1364,7 @@ export const FOLLOW_UP_TEXT = {
 
 export const APPOINTMENT_ERROR_TEXT = [
     ["email already belongs to another patient record", "Email này đã thuộc hồ sơ khác. Liên kết lịch với hồ sơ đó, hoặc bỏ email trước khi tạo hồ sơ mới."],
-    ["priority can only be changed while", "Chỉ đổi được mức ưu tiên khi bệnh nhân đang chờ khám."],
-    ["reason is required when the priority", "Vui lòng nhập lý do ưu tiên."],
+    ["too early to check in", "Chưa đến giờ check-in: chỉ check-in được trước giờ hẹn một khoảng thời gian theo cấu hình phòng khám."],
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
     ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
@@ -1688,8 +1721,9 @@ export const QUEUE_TEXT = {
     TABS: { kham: "Phòng khám", xq: "Phòng chụp chiếu", tp: "Phòng tiểu phẫu" },
     SERVING: { kham: "Đang khám", xq: "Đang chụp", tp: "Đang tiểu phẫu" },
     CALLED: "Đã gọi",
+    ATTENDED: "Có mặt",
     WAITING: "Đang chờ",
-    ABSENT: "Vắng khi gọi",
+    ABSENT: "Đã bỏ qua",
     PATIENT: "Bệnh nhân",
     ALL: "Tất cả",
     SEARCH_PLACEHOLDER: "Tên, SĐT hoặc mã bệnh nhân",
@@ -1736,16 +1770,37 @@ export const QUEUE_TEXT = {
     ROOM_COLUMNS: ["Thứ tự", "Số", "Bệnh nhân", "Trạng thái", "Ưu tiên", "Check-in", "Thao tác"],
     MOVE: "Chuyển phòng",
     MOVE_FOR: (name) => `Chuyển phòng cho ${name}`,
-    PRIORITY_FOR: (name) => `Đổi mức ưu tiên cho ${name}`,
-    PRIORITY_TITLE: "Đổi mức ưu tiên",
-    PRIORITY_NOTE: "Thứ tự chờ trong phòng được xếp lại theo mức ưu tiên mới.",
-    PRIORITY_SUBMIT: "Lưu",
-    PRIORITY_SAME: "Mức ưu tiên và lý do chưa thay đổi.",
-    PRIORITY_DONE: (name) => `Đã đổi mức ưu tiên cho ${name}.`,
     WAITING_IN: (room, n) => `${room}: ${n} bệnh nhân đang chờ`,
     SESSION: { day: "Cả ngày", am: "Ca sáng", pm: "Ca chiều" },
     SESSION_LABEL: "Ca",
     SESSION_ALL: "Tất cả ca",
+    // Receptionist changes the priority of a patient waiting in a queue
+    PRIORITY_CHANGE: "Ưu tiên",
+    PRIORITY_CHANGE_FOR: (name) => `Đổi mức ưu tiên cho ${name}`,
+    PRIORITY_TITLE: "Đổi mức ưu tiên",
+    PRIORITY_DESCRIPTION: (name, number) => (number != null ? `${name} · số ${String(number).padStart(2, "0")}` : name),
+    PRIORITY_LEVEL: "Mức ưu tiên",
+    PRIORITY_LEVELS: [
+        { value: 0, label: "Thường", hint: "Theo thứ tự số" },
+        { value: 1, label: "Ưu tiên", hint: "Người cao tuổi, trẻ nhỏ, thai phụ, đau nhiều…" },
+        { value: 2, label: "Khẩn cấp", hint: "Chảy máu, chấn thương, sưng đau nặng…" },
+    ],
+    PRIORITY_REASON: "Lý do",
+    PRIORITY_REASON_PLACEHOLDER: "Nhập lý do ưu tiên",
+    PRIORITY_REASON_HINT: "Lý do được ghi vào nhật ký thao tác, chỉ nhân viên phòng khám thấy.",
+    PRIORITY_NOTE: "Hàng chờ xếp theo mức ưu tiên (Khẩn cấp, Ưu tiên, Thường), cùng mức thì theo số thứ tự.",
+    PRIORITY_SUBMIT: "Lưu mức ưu tiên",
+    PRIORITY_SAVED: (number, label) => `Đã chuyển số ${String(number ?? "").padStart(2, "0")} sang mức ${label}.`,
+    PRIORITY_STALE: (name) => `${name} vừa được gọi hoặc đã rời hàng chờ, không đổi được mức ưu tiên.`,
+    PRIORITY_REASON_TITLE: (reason) => `Lý do: ${reason}`,
+    // Room with several doctors at once: one column per chair
+    DOCTOR_TABS: "Bác sĩ trong phòng",
+    TAB_ATTENTION: "Cần xử lý",
+    CHAIR_CURRENT: "Đang phục vụ",
+    CHAIR_WAITING: (n) => `Đang chờ · ${n}`,
+    AT_IMAGING: "Đang chụp phim",
+    ROOM_WAITING_TOTAL: (n) => `Tổng đang chờ: ${n}`,
+    ROOM_DOCTORS: (n) => `${n} bác sĩ cùng ca`,
 };
 
 export const HANDOVER_TEXT = {
@@ -1853,6 +1908,16 @@ export const HANDOVER_TEXT = {
     TRANSFER_DIFF: "Chênh lệch chuyển khoản",
     TO_RECON: "Sang đối soát cuối ngày",
     TRANSFER_SYSTEM: "Chuyển khoản (hệ thống)",
+};
+
+// Đối soát cuối ngày (manager): receipts undone at the desk that day
+export const UNDONE_RECEIPTS_TEXT = {
+    TITLE: "Phiếu thu đã hoàn tác trong ngày",
+    COLUMNS: ["Mã phiếu thu", "Bệnh nhân", "Số tiền", "Người hoàn tác", "Thời điểm", "Lý do"],
+    EMPTY: "Không có phiếu thu nào bị hoàn tác trong ngày này.",
+    LOADING: "Đang tải…",
+    LOAD_ERROR: "Không tải được danh sách phiếu thu đã hoàn tác.",
+    RETRY: "Thử lại",
 };
 
 export const RECON_TEXT = {
@@ -2019,7 +2084,7 @@ export const BILLING_TEXT = {
         PENDING: ["Chờ xác nhận", "badge-warning"],
         CONFIRMED: ["Đã thanh toán", "badge-success"],
         FAILED: ["Thất bại", "badge-danger"],
-        VOIDED: ["Đã huỷ", "badge-danger"],
+        VOIDED: ["Đã hoàn tác", "badge-danger"],
         REFUNDED: ["Đã hoàn tiền", "badge-neutral"],
     },
     OVERPAID: "Thu thừa",
@@ -2084,6 +2149,17 @@ export const CASHIER_PATIENT_OPTION_LIMIT = 20;
 export const CASHIER_POS_TEXT = {
     DOC_TITLE: "Thu tiền",
     TITLE: "Thu tiền",
+    // Lập lại a receipt after Hoàn tác
+    REDO_NOTE: (code, amount) => `Đang lập lại phiếu ${code} (${amount}) vừa hoàn tác: các khoản và số tiền của phiếu cũ đã được điền sẵn. Sửa số tiền rồi lập phiếu, hoặc chọn bệnh nhân khác nếu thu nhầm người.`,
+    REDO_OTHER_PATIENT: "Chọn bệnh nhân khác",
+    REDO_DISMISS: "Bỏ điền sẵn",
+    ITEMS: "Các khoản thanh toán",
+    COL_ITEM: "Khoản",
+    COL_VALUE: "Giá trị",
+    COL_LEFT: "Còn phải thu",
+    COL_STATUS: "Trạng thái",
+    COL_TAKE: "Thu lần này",
+    PICK: (name) => `Chọn ${name}`,
     DUE_TITLE: "Khoản cần thu",
     DUE_TOTAL: "Tổng còn phải thu",
     LEFT: "Còn phải thu",
@@ -2110,6 +2186,7 @@ export const CASHIER_POS_TEXT = {
     METHOD_SHORT: { CASH: "Tiền mặt", BANK_TRANSFER: "QR" },
     PAY: (amount, method) => `Thu ${amount} · ${method}`,
     ERR_AMOUNT: "Nhập số tiền lớn hơn 0.",
+    ERR_NONE: "Chọn ít nhất một khoản.",
     ERR_OVER: (max) => `Tối đa ${max.toLocaleString("vi-VN")} ₫.`,
     REVIEW: "Kiểm tra phiếu thu",
     MADE_BY: (name) => `Người lập: ${name}`,
@@ -2121,7 +2198,8 @@ export const CASHIER_POS_TEXT = {
     RECEIPT_TOTAL: "Tổng phiếu",
     STATUS: "Trạng thái",
     REASON: "Lý do",
-    VOIDED_BY: "Người huỷ",
+    VOIDED_BY: "Người hoàn tác",
+    REPORTED: "Đã báo quản lý",
     PRINT: "In phiếu thu",
     CLOSE: "Đóng",
     HISTORY: "Phiếu thu của bệnh nhân",
@@ -2131,6 +2209,7 @@ export const CASHIER_POS_TEXT = {
     // Quản lý phiếu thu
     LIST_TITLE: "Quản lý phiếu thu",
     LIST_DOC_TITLE: "Quản lý phiếu thu – OZE",
+    LIST_DESC: "Xác nhận hoặc báo thất bại chuyển khoản, hoàn tác phiếu ghi sai để lập lại và báo sai sót cho quản lý.",
     SCOPE: "Xem theo",
     SCOPES: { day: "Một ngày", all: "Tất cả các ngày" },
     DATE: "Ngày",
@@ -2139,7 +2218,7 @@ export const CASHIER_POS_TEXT = {
     FILTER_ALL: "Tất cả",
     // One day: what the whole day took, whatever is typed or filtered
     DAY_TAKEN: "Đã thu trong ngày",
-    DAY_VOIDED: "Đã huỷ",
+    DAY_VOIDED: "Đã hoàn tác",
     RECEIPT_COUNT: (n) => `${n} phiếu`,
     COUNT: (range, total) => ["Hiển thị ", range, " trên ", total, " phiếu"],
     PAGE_SIZE_LABEL: "Số dòng mỗi trang",
@@ -2156,8 +2235,10 @@ export const CASHIER_POS_TEXT = {
     EMPTY: "Không có phiếu thu.",
     CONFIRM: "Xác nhận",
     REJECT: "Báo thất bại",
-    VOID: "Huỷ phiếu",
+    VOID: "Hoàn tác phiếu",
     REPORT: "Báo sai sót",
+    WAIT_MANAGER: "Chờ quản lý xử lý",
+    // A receipt paying a treatment session or an X-ray let the patient through: set right by a refund, never undone
     // A button needing an open shift, while none is open
     NEED_SHIFT: (action) => `${action} (cần mở ca thu ngân)`,
     CONFIRM_TITLE: (code) => `Xác nhận chuyển khoản ${code}`,
@@ -2166,19 +2247,37 @@ export const CASHIER_POS_TEXT = {
     CHECKED: (amount) => `Đã đối chiếu sao kê, nhận đúng ${amount}`,
     CONFIRM_SUBMIT: "Xác nhận đã nhận tiền",
     REJECT_TITLE: (code) => `Báo thất bại phiếu thu ${code}`,
-    VOID_TITLE: (code) => `Huỷ phiếu thu ${code}`,
+    VOID_TITLE: (code) => `Hoàn tác phiếu thu ${code}`,
     REPORT_TITLE: (code) => `Báo sai sót phiếu ${code}`,
     REJECT_REASON: "Lý do thất bại",
     REJECT_HINT: "Ví dụ: không thấy tiền về, sai số tiền",
-    VOID_REASON: "Lý do huỷ",
+    VOID_REASON: "Lý do hoàn tác",
+    VOID_HINT: "Ví dụ: chọn nhầm bệnh nhân, nhập sai số tiền",
     REPORT_REASON: "Mô tả sai sót",
-    VOID_NOTE: "Huỷ phiếu chỉ sửa dữ liệu ghi sai, không trả tiền cho bệnh nhân. Các khoản trong phiếu quay lại Còn phải thu.",
+    VOID_NOTE: "Hoàn tác chỉ sửa dữ liệu ghi sai, không trả tiền cho bệnh nhân. Các khoản trong phiếu quay lại Còn phải thu, rồi màn lập phiếu thu mở sẵn nội dung phiếu này để bạn chọn lại bệnh nhân hoặc nhập lại số tiền.",
     REJECT_NOTE: "Phiếu chuyển sang Thất bại. Các khoản trong phiếu quay lại Còn phải thu để thu lại.",
     REPORT_NOTE: "Ca thu phiếu này đã đóng. Quản lý sẽ kiểm tra và xử lý.",
     PATIENT: "Bệnh nhân",
     AMOUNT: "Số tiền",
     TAKEN_AT: "Thời gian lập",
-    DONE: { CONFIRM: "Đã xác nhận phiếu thu.", REJECT: "Đã chuyển phiếu thu sang Thất bại.", VOID: "Đã huỷ phiếu thu.", REPORT: "Đã báo quản lý." },
+    DONE: { CONFIRM: "Đã xác nhận phiếu thu.", REJECT: "Đã chuyển phiếu thu sang Thất bại.", VOID: "Đã hoàn tác phiếu thu. Hãy lập lại phiếu đúng.", REPORT: "Đã báo quản lý." },
+    // A transfer receipt still waiting for the money (till and Quản lý phiếu thu)
+    PENDING_BAR: (code, amount) => `Phiếu ${code} đang chờ chuyển khoản · ${amount}`,
+    PENDING_BAR_HINT: "Phiếu tự xác nhận khi tiền về đúng số tiền và nội dung.",
+    PENDING_BAR_IN_TILL: "Các khoản của phiếu đã được chọn sẵn bên dưới. Đổi hình thức hoặc số tiền rồi bấm Thu để cập nhật phiếu.",
+    PAY_UPDATED: (code) => `Đã cập nhật phiếu ${code}.`,
+    REOPEN_QR: "Mở lại mã QR",
+    EDIT: "Sửa phiếu",
+    EDIT_TITLE: (code) => `Sửa phiếu thu ${code}`,
+    EDIT_DESC: "Giữ nguyên mã phiếu và nội dung chuyển khoản; đổi khoản thu, số tiền hoặc hình thức.",
+    EDIT_MAX: (amount) => `Tối đa ${amount}`,
+    EDIT_OLD_TOTAL: "Tổng phiếu trước khi sửa",
+    EDIT_NEW_TOTAL: "Tổng phiếu sau khi sửa",
+    EDIT_CASH_NOTE: "Chọn tiền mặt: phiếu được xác nhận ngay khi lưu, như phiếu tiền mặt.",
+    EDIT_SAVE: "Lưu thay đổi",
+    EDIT_SAVE_CASH: "Lưu và xác nhận đã nhận tiền mặt",
+    EDIT_SAVED: (code) => `Đã sửa phiếu ${code}. Mã QR đã cập nhật số tiền mới.`,
+    EDIT_SAVED_CASH: (code) => `Đã sửa phiếu ${code} và xác nhận đã nhận tiền mặt.`,
 };
 
 export const CASHIER_TEXT = {
@@ -2223,11 +2322,11 @@ export const CASHIER_TEXT = {
         SETTLED: ["Đã thanh toán", "badge-success"],
     },
     RECEIPT_STATUS: {
-        // Payment state diagram: UNPAID -> PENDING -> PAID | FAILED, cash straight to PAID; PAID -> VOIDED at the desk
+        // Payment state diagram: UNPAID -> PENDING -> PAID | FAILED, cash straight to PAID; PAID -> VOIDED (Hoàn tác) at the desk
         CONFIRMED: ["Đã thanh toán", "badge-success"],
         PENDING: ["Chờ xác nhận", "badge-warning"],
         FAILED: ["Thất bại", "badge-danger"],
-        VOIDED: ["Đã huỷ", "badge-danger"],
+        VOIDED: ["Đã hoàn tác", "badge-danger"],
         REFUNDED: ["Đã hoàn tiền", "badge-neutral"],
     },
     PERIOD_LABEL: (seq) => `Đợt ${seq}`,
@@ -2339,6 +2438,9 @@ export const CASHIER_TEXT = {
     RECEIPT_CONFIRMED: "Đã xác nhận phiếu thu.",
     RECEIPT_REJECTED: "Đã chuyển phiếu thu sang Thất bại.",
     RECEIPT_TITLE: (id) => `Phiếu thu ${id}`,
+    // A receipt line that pays only part of its items (giá đầy đủ của từng mục, rồi số tiền thu lần này)
+    RECEIPT_PAID_NOW: "Đã thu lần này",
+    RECEIPT_PARTIAL_NOTE: "Thu một phần: giá trên là giá đầy đủ của từng mục.",
     RECEIPT_RECEIVED_BY: (name) => `Người thu: ${name}`,
     RECEIPT_REF: (ref) => `Mã giao dịch: ${ref}`,
     CLOSE: "Đóng",
@@ -2356,17 +2458,21 @@ export const CASHIER_TEXT = {
     QR_RECEIVED_TOAST: "Đã nhận tiền thành công",
     QR_FAILED: "Chuyển khoản thất bại, phiếu không được ghi nhận.",
     QR_NOT_SET: "Chưa cấu hình tài khoản nhận chuyển khoản (SePay), không hiện được mã QR.",
+    QR_COPY: (label) => `Sao chép ${label.toLowerCase()}`,
+    QR_COPIED: "Đã sao chép.",
+    QR_COPY_FAILED: "Không sao chép được. Hãy chọn và sao chép bằng tay.",
+    EDIT_RECEIPT: "Sửa phiếu",
     TRANSFER_RECEIVED: (id) => `Đã nhận chuyển khoản cho phiếu ${id}.`,
 
     ERRORS: {
         REASON_REQUIRED: "Vui lòng nhập lý do.",
         REFERENCE_REQUIRED: "Nhập mã giao dịch ngân hàng sau khi đối chiếu sao kê.",
         REFERENCE_USED: "Mã giao dịch này đã được ghi nhận cho phiếu khác.",
-        NOT_VOIDABLE: "Chỉ huỷ được phiếu đã thu.",
+        NOT_VOIDABLE: "Chỉ hoàn tác được phiếu đã thu.",
+        NOT_YOUR_RECEIPT: "Chỉ lễ tân đã thu phiếu này mới hoàn tác được.",
         SHIFT_OF_RECEIPT_CLOSED: "Ca thu phiếu này đã đóng. Hãy báo quản lý.",
-        SHIFT_OF_RECEIPT_OPEN: "Ca thu phiếu này còn mở. Hãy huỷ phiếu.",
+        SHIFT_OF_RECEIPT_OPEN: "Ca thu phiếu này còn mở. Hãy hoàn tác phiếu.",
         ALREADY_REPORTED: "Phiếu này đã được báo quản lý.",
-        RECEIPT_LOCKED: "Phiếu thu tiền buổi điều trị hoặc tiền chụp không huỷ hay báo sai sót được. Sai sót xử lý bằng hoàn tiền.",
         NO_PATIENT: "Không tìm thấy bệnh nhân.",
         NO_PLAN: "Không tìm thấy kế hoạch điều trị.",
         NO_RECEIPT: "Không tìm thấy phiếu thu.",
@@ -2379,6 +2485,7 @@ export const CASHIER_TEXT = {
         NO_LINES: "Chưa chọn dịch vụ nào để thu.",
         OVER_CEILING: "Số tiền vượt số còn phải thu. Tải lại trang để xem số mới nhất.",
         NOT_PENDING: "Phiếu thu không còn ở trạng thái chờ xác nhận.",
+        NOT_EDITABLE: "Chỉ sửa được phiếu chuyển khoản đang chờ tiền. Có thể tiền đã về: tải lại để xem phiếu mới nhất.",
         BAD_STATUS: "Trạng thái phiếu thu không hợp lệ.",
         SHIFT_CLOSED: "Chưa mở ca thu ngân.",
         DATE_RANGE: "Từ ngày phải trước hoặc bằng Đến ngày.",

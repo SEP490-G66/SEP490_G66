@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import ConfirmExamDialog from "@/components/examination/ConfirmExamDialog";
+import MinorSurgeryPanel from "@/components/examination/MinorSurgeryPanel";
 import QueueCurrentBanner from "@/components/examination/QueueCurrentBanner";
 import MyShiftBar from "@/components/staff/MyShiftBar";
 import DataTable from "@/components/ui/DataTable";
@@ -12,7 +13,16 @@ import PageHeader from "@/components/ui/PageHeader";
 import SearchInput from "@/components/ui/SearchInput";
 import StatusBadge from "@/components/ui/StatusBadge";
 import usePagedList from "@/hooks/usePagedList";
-import { callPatient, getExamWorkspace, markAbsent, startExamination } from "@/services/examinationService";
+import {
+    attendPatient,
+    callPatient,
+    completeMinorSurgery,
+    getExamWorkspace,
+    markAbsent,
+    saveMinorSurgeryProcedures,
+    startExamination,
+    startMinorSurgery,
+} from "@/services/examinationService";
 import { cx } from "@/utils/cx";
 import { EXAM_QUEUE_STATUS, GENERIC_ERROR_MESSAGE, QUEUE_STATUS } from "@/utils/messages";
 import { ROUTES, getDoctorPatientRoute } from "@/utils/routes";
@@ -21,14 +31,20 @@ const PAGE_SIZE = 8;
 const TITLE_ID = "doctor-queue-title";
 const DONE = "DONE";
 
-const ROW_STATUS = { ...EXAM_QUEUE_STATUS, [DONE]: { label: "Đã khám", badge: "badge-success" } };
+const ROW_STATUS = { ...EXAM_QUEUE_STATUS, [DONE]: { label: "Hoàn thành", badge: "badge-success" } };
 
 const STATUS_OPTIONS = [
-    { value: QUEUE_STATUS.WAITING, label: "Đang chờ" },
-    { value: QUEUE_STATUS.CALLED, label: "Đã gọi" },
-    { value: QUEUE_STATUS.IN_EXAMINATION, label: "Đang khám" },
-    { value: DONE, label: "Đã khám" },
+    { value: QUEUE_STATUS.WAITING, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.WAITING].label },
+    { value: QUEUE_STATUS.SKIPPED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.SKIPPED].label },
+    { value: QUEUE_STATUS.CALLED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.CALLED].label },
+    { value: QUEUE_STATUS.ATTENDED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.ATTENDED].label },
+    { value: QUEUE_STATUS.IN_EXAMINATION, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.IN_EXAMINATION].label },
+    { value: DONE, label: ROW_STATUS[DONE].label },
 ];
+
+// Called, present or being served: one patient at a time (the backend refuses another call)
+const IN_ROOM = [QUEUE_STATUS.IN_EXAMINATION, QUEUE_STATUS.ATTENDED, QUEUE_STATUS.CALLED];
+const WAITING = [QUEUE_STATUS.WAITING, QUEUE_STATUS.SKIPPED];
 
 const SMALL_BUTTON = "h-9 px-3 max-md:h-11";
 
@@ -37,7 +53,14 @@ const normalize = (value) => String(value ?? "").normalize("NFC").trim().toLocal
 // Patients still in the queue, then those already seen this shift
 const toRows = (workspace) => [
     ...workspace.queue,
-    ...workspace.done.map((item) => ({ id: `done-${item.id}`, queueNumber: item.queueNumber, patientName: item.patientName, status: DONE, finishedAt: item.finishedAt })),
+    ...workspace.done.map((item) => ({
+        id: `done-${item.id}`,
+        queueNumber: item.queueNumber,
+        patientName: item.patientName,
+        status: DONE,
+        surgery: item.surgery,
+        finishedAt: item.finishedAt,
+    })),
 ];
 
 const matches = (row, keyword) => !keyword || [row.patientName, row.patientCode, String(row.queueNumber)].some((field) => normalize(field).includes(keyword));
@@ -46,6 +69,7 @@ const matches = (row, keyword) => !keyword || [row.patientName, row.patientCode,
 const detailOf = (row) =>
     [
         row.patientCode,
+        row.surgery && "Tiểu phẫu",
         // "Chuyển từ Phòng khám · BS. Lê Thu Hà · Nhổ răng 38" for a patient referred to this room
         row.note,
         row.status === DONE && row.finishedAt && `Xong lúc ${row.finishedAt}`,
@@ -54,8 +78,10 @@ const detailOf = (row) =>
         .filter(Boolean)
         .join(" · ");
 
-// "Hàng chờ" of the doctor's room for the current shift: who is in, who is waiting, who is done.
-// One patient is in the room at a time, so "Gọi vào khám" waits until the one called / examined is finished.
+// "Hàng chờ" of the doctor's room for the current shift: who is in, who is waiting, who is done. Examination rows and, for
+// the doctor of the minor surgery room, patients sent there after their examination (row.surgery).
+// Each row goes Gọi -> Có mặt / Vắng mặt -> Bắt đầu -> Hoàn thành. One patient is in the room at a time, so "Gọi" waits
+// until the one called / present / served is finished. "Bắt đầu khám" also opens the examination page.
 const DoctorQueuePage = () => {
     const navigate = useNavigate();
     const [workspace, setWorkspace] = useState(null);
@@ -83,8 +109,8 @@ const DoctorQueuePage = () => {
     const visible = rows.filter((row) => (!status || row.status === status) && matches(row, keyword));
     const list = usePagedList(visible, { pageSize: PAGE_SIZE, resetKey: `${keyword}|${status}` });
 
-    const inRoom = rows.find((row) => row.status === QUEUE_STATUS.IN_EXAMINATION) ?? rows.find((row) => row.status === QUEUE_STATUS.CALLED) ?? null;
-    const waitingCount = rows.filter((row) => row.status === QUEUE_STATUS.WAITING).length;
+    const inRoom = IN_ROOM.map((value) => rows.find((row) => row.status === value)).find(Boolean) ?? null;
+    const waitingCount = rows.filter((row) => WAITING.includes(row.status)).length;
     const shift = workspace?.shift;
 
     // Runs a queue action and shows the new queue; true when it worked
@@ -102,12 +128,21 @@ const DoctorQueuePage = () => {
     };
 
     const openExam = () => navigate(ROUTES.DOCTOR_EXAMINATION);
-    const start = async (id) => {
-        if (await run(startExamination, id)) openExam();
+    // "Bắt đầu": an examination opens the examination page; a minor surgery is recorded on this page
+    const start = async (row) => {
+        if (row.surgery) {
+            await run(startMinorSurgery, row.id);
+            return;
+        }
+        if (await run(startExamination, row.id)) openExam();
     };
     const confirmAbsent = async () => {
         if (await run(markAbsent, absent.id)) setAbsent(null);
     };
+    const saveProcedures = (procedures) => run((id) => saveMinorSurgeryProcedures(id, procedures), inRoom.id);
+    const finishSurgery = () => run(completeMinorSurgery, inRoom.id);
+
+    const startLabel = (row) => (row.surgery ? "Bắt đầu tiểu phẫu" : "Bắt đầu khám");
 
     const actionsOf = (row) => {
         if (row.status === DONE) return null;
@@ -120,8 +155,20 @@ const DoctorQueuePage = () => {
             return (
                 <>
                     {recordLink}
-                    <button type="button" className={cx("btn btn-primary", SMALL_BUTTON)} onClick={openExam}>
-                        Mở lượt khám
+                    {!row.surgery && (
+                        <button type="button" className={cx("btn btn-primary", SMALL_BUTTON)} onClick={openExam}>
+                            Mở lượt khám
+                        </button>
+                    )}
+                </>
+            );
+        }
+        if (row.status === QUEUE_STATUS.ATTENDED) {
+            return (
+                <>
+                    {recordLink}
+                    <button type="button" className={cx("btn btn-primary", SMALL_BUTTON)} disabled={busy} onClick={() => start(row)}>
+                        {startLabel(row)}
                     </button>
                 </>
             );
@@ -130,8 +177,8 @@ const DoctorQueuePage = () => {
             return (
                 <>
                     {recordLink}
-                    <button type="button" className={cx("btn btn-primary", SMALL_BUTTON)} disabled={busy} onClick={() => start(row.id)}>
-                        Bắt đầu khám
+                    <button type="button" className={cx("btn btn-primary", SMALL_BUTTON)} disabled={busy} onClick={() => run(attendPatient, row.id)}>
+                        Có mặt
                     </button>
                     <button type="button" className={cx("btn btn-secondary", SMALL_BUTTON)} disabled={busy} onClick={() => setAbsent(row)}>
                         Vắng mặt
@@ -147,7 +194,7 @@ const DoctorQueuePage = () => {
                 title={inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
                 onClick={() => run(callPatient, row.id)}
             >
-                Gọi vào khám
+                {row.status === QUEUE_STATUS.SKIPPED ? "Gọi lại" : "Gọi"}
             </button>
         );
     };
@@ -176,7 +223,11 @@ const DoctorQueuePage = () => {
                 <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                         {row.patientName}
-                        {row.priority && <span className="badge badge-warning">Ưu tiên</span>}
+                        {row.priority && (
+                            <span className={cx("badge", row.priorityLevel >= 2 ? "badge-danger" : "badge-warning")} title={row.priorityReason ? `Lý do: ${row.priorityReason}` : undefined}>
+                                {row.priorityLevel >= 2 ? "Khẩn cấp" : "Ưu tiên"}
+                            </span>
+                        )}
                     </p>
                     {detailOf(row) && <p className="text-caption text-muted">{detailOf(row)}</p>}
                 </div>
@@ -211,7 +262,7 @@ const DoctorQueuePage = () => {
                     </div>
                 )}
 
-                {inRoom?.status === QUEUE_STATUS.IN_EXAMINATION && (
+                {inRoom?.status === QUEUE_STATUS.IN_EXAMINATION && !inRoom.surgery && (
                     <QueueCurrentBanner
                         title={`Đang khám số ${inRoom.queueNumber} · ${inRoom.patientName}`}
                         text="Chỉ gọi bệnh nhân tiếp theo khi hoàn thành lượt khám này."
@@ -222,13 +273,33 @@ const DoctorQueuePage = () => {
                         }
                     />
                 )}
+                {inRoom?.status === QUEUE_STATUS.IN_EXAMINATION && inRoom.surgery && (
+                    <>
+                        <QueueCurrentBanner
+                            title={`Đang tiểu phẫu số ${inRoom.queueNumber} · ${inRoom.patientName}`}
+                            text={inRoom.note || "Ghi các thủ thuật đã làm rồi bấm “Hoàn thành tiểu phẫu”."}
+                        />
+                        <MinorSurgeryPanel item={inRoom} busy={busy} onSave={saveProcedures} onComplete={finishSurgery} />
+                    </>
+                )}
                 {inRoom?.status === QUEUE_STATUS.CALLED && (
                     <QueueCurrentBanner
                         title={`Đã gọi số ${inRoom.queueNumber} · ${inRoom.patientName}`}
-                        text="Bấm “Bắt đầu khám” khi bệnh nhân vào phòng, hoặc báo vắng mặt."
+                        text="Bấm “Có mặt” khi bệnh nhân vào phòng, hoặc báo vắng mặt."
                         action={
-                            <button type="button" className="btn btn-primary shrink-0" disabled={busy} onClick={() => start(inRoom.id)}>
-                                Bắt đầu khám
+                            <button type="button" className="btn btn-primary shrink-0" disabled={busy} onClick={() => run(attendPatient, inRoom.id)}>
+                                Có mặt
+                            </button>
+                        }
+                    />
+                )}
+                {inRoom?.status === QUEUE_STATUS.ATTENDED && (
+                    <QueueCurrentBanner
+                        title={`Số ${inRoom.queueNumber} · ${inRoom.patientName} đã có mặt`}
+                        text={inRoom.surgery ? "Bấm “Bắt đầu tiểu phẫu” để ghi thủ thuật." : "Bấm “Bắt đầu khám” để mở lượt khám."}
+                        action={
+                            <button type="button" className="btn btn-primary shrink-0" disabled={busy} onClick={() => start(inRoom)}>
+                                {startLabel(inRoom)}
                             </button>
                         }
                     />
@@ -264,7 +335,7 @@ const DoctorQueuePage = () => {
             {absent && (
                 <ConfirmExamDialog
                     title="Báo vắng mặt"
-                    description={`Số ${absent.queueNumber} · ${absent.patientName} không vào phòng? Bệnh nhân bị đẩy xuống cuối hàng chờ. Bạn có thể gọi lại sau.`}
+                    description={`Số ${absent.queueNumber} · ${absent.patientName} không vào phòng? Bệnh nhân chuyển sang “Đã bỏ qua” ở cuối hàng chờ, bạn có thể gọi lại sau. Vắng mặt quá số lần cho phép khi chưa khám thì lượt khám chuyển sang “Không đến”.`}
                     confirmLabel="Báo vắng mặt"
                     danger
                     busy={busy}

@@ -100,14 +100,16 @@ namespace OZE.Persistence.Repositories
         {
             return _context.RefundAdjustmentRequests
                 .AsNoTracking()
-                .Where(x => x.Status == "Processed" && x.ProcessedAt != null && x.ProcessedAt >= from && x.ProcessedAt < to)
+                .Where(x => x.RequestType == PaymentConstants.RefundRequestType.Refund
+                    && x.Status == PaymentConstants.RefundRequestStatus.Processed
+                    && x.ProcessedAt != null && x.ProcessedAt >= from && x.ProcessedAt < to)
                 .Select(x => new RefundOfDayItem
                 {
                     Id = x.Id,
                     InvoiceNumber = x.Invoice.InvoiceNumber,
                     PatientName = x.Invoice.Patient.FullName,
-                    // Money given back = requested amount minus the work already done
-                    Amount = x.Amount - (x.WorkDoneAmount ?? 0m),
+                    // Amount is already the money given back: approving sets it to paid − work done (same as the cash session)
+                    Amount = x.Amount,
                     ProcessedAt = x.ProcessedAt
                 })
                 .ToListAsync(cancellationToken);

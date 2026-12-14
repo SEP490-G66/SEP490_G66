@@ -224,7 +224,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             notifications.Verify(n => n.NotifyPatientAsync(3,
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.TreatmentPlanUpdatedForPatientTitle
-                    && c.Message.StartsWith("BS. Trần Minh Khoa ") && c.Message.Contains("Dieu tri nha chu v2")
+                    && c.Message.StartsWith("Bác sĩ đã cập nhật") && c.Message.Contains("Dieu tri nha chu v2")
                     && c.Message.Contains("phiên bản 2") && c.Message.Contains("2 buổi")
                     && c.ReferenceType == NotificationConstants.Reference.TreatmentPlan && c.ReferenceId == NewPlanId.ToString()),
                 It.IsAny<CancellationToken>()), Times.Once);

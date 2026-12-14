@@ -70,6 +70,7 @@ namespace OZE.Application.Services
                 }
 
                 answer.Accession = info.AccessionNumber;
+                answer.PatientId = info.PatientId;
                 answer.SopInstanceUid = info.SopInstanceUid;
                 var requestId = ParseAccession(info.AccessionNumber);
                 if (info.AccessionNumber == null)
@@ -134,11 +135,14 @@ namespace OZE.Application.Services
             var info = _dicomReader.Read(file.Data);
             ConditionGuard.Ensure(info != null, string.Format(ErrorConstants.ImagingCaptureMessage.DicomInvalid, name));
 
+            // A file names its own request: one exported for another request (another patient) never goes here
+            ConditionGuard.Ensure(
+                ParseAccession(info!.AccessionNumber) == request!.Id,
+                string.Format(ErrorConstants.ImagingCaptureMessage.DicomOtherRequest, name, info.AccessionNumber?.Trim() ?? "-", request.Id));
+
             // The same checks as the inspection: the screen may be old, the database decides
             var hash = Hash(file.Data);
-            var error = ParseAccession(info!.AccessionNumber) != request!.Id
-                ? ImagingDicomConstants.ErrorRequestNotFound
-                : StateError(request)
+            var error = StateError(request)
                   ?? (Compare(info, request).Any(c => c.Status == ImagingDicomConstants.StatusBad) ? ImagingDicomConstants.ErrorMismatch : null)
                   ?? (await _captureRepository.HasResultAsync(info.SopInstanceUid, hash, cancellationToken) ? ImagingDicomConstants.ErrorDuplicate : null)
                   ?? (KeptCount(request) >= request.RequiredImageCount ? ImagingDicomConstants.ErrorFull : null);

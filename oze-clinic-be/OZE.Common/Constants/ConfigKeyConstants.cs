@@ -22,6 +22,8 @@ namespace OZE.Common.Constants
         public const string ClinicWorkEndTime = "Clinic.WorkEndTime";
         // Time (HH:mm) after which the visits of the day still open are closed: no-show, or cancelled
         public const string ClinicEndOfDayTime = "Clinic.EndOfDayTime";
+        // Missed calls ("Vắng mặt") allowed before a patient not examined yet leaves the examination queue as no-show
+        public const string QueueMaxSkips = "Queue.MaxSkips";
         // A PENDING appointment not confirmed within this many hours of being booked (or rescheduled) is overdue
         public const string BookingPendingConfirmHours = "Booking.PendingConfirmHours";
         // A PENDING appointment whose visit starts within this many hours is overdue, however recently it was booked

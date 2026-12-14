@@ -457,6 +457,15 @@ namespace OZE.Application.Services
                 oldValues: new { FollowUpDate = oldDate, FollowUpNotes = oldNotes },
                 newValues: new { FollowUpDate = examination.FollowUpDate, FollowUpNotes = examination.FollowUpNotes });
 
+            // A new follow-up day: the front desk calls the patient to book the time (no names in the text)
+            if (examination.FollowUpDate.HasValue && examination.FollowUpDate != oldDate)
+            {
+                await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
+                    new NotificationContent(NotificationConstants.Text.FollowUpToScheduleTitle,
+                        string.Format(NotificationConstants.Text.FollowUpToScheduleMessage, examination.FollowUpDate.Value.ToString("dd/MM/yyyy")),
+                        NotificationConstants.Reference.Examination, examination.Id.ToString()), cancellationToken: cancellationToken));
+            }
+
             return ToWorkResponse(examination);
         }
 
@@ -533,10 +542,10 @@ namespace OZE.Application.Services
             examination.FollowUpReminderCount += 1;
             examination.UpdatedAt = now;
 
-            var reminderText = await SendFollowUpNotificationsAsync(examination, followUpDate!.Value);
+            await SendFollowUpNotificationsAsync(examination, followUpDate!.Value);
 
             await _examinationRepository.SaveChangesAsync(cancellationToken);
-            await NotifyFollowUpReminderAsync(examination, reminderText, cancellationToken);
+            await NotifyFollowUpReminderAsync(examination, followUpDate.Value, cancellationToken);
 
             await _auditLogService.LogAsync(
                 AuditConstants.FollowUpReminded,
@@ -575,7 +584,6 @@ namespace OZE.Application.Services
 
             var now = ClinicClock.UtcNow;
             var successfulExams = new List<(Examination Exam, DateOnly FollowUpDate)>();
-            var reminderTexts = new Dictionary<long, string>();
             var syncLock = new object();
 
             // Tối ưu 1: Gửi SMS/Email song song có kiểm soát (MaxDegreeOfParallelism = 5)
@@ -599,7 +607,6 @@ namespace OZE.Application.Services
                     lock (syncLock)
                     {
                         successfulExams.Add((exam, followUpDate));
-                        reminderTexts[exam.Id] = msg;
                     }
                 }
                 catch (Exception ex)
@@ -635,9 +642,9 @@ namespace OZE.Application.Services
             }
 
             // In-app notifications once the reminders are saved, one at a time (the DbContext is not thread-safe)
-            foreach (var (exam, _) in successfulExams)
+            foreach (var (exam, followUpDate) in successfulExams)
             {
-                await NotifyFollowUpReminderAsync(exam, reminderTexts[exam.Id], cancellationToken);
+                await NotifyFollowUpReminderAsync(exam, followUpDate, cancellationToken);
             }
 
             // Tối ưu 4: Ghi Audit Log và lập danh sách kết quả phản hồi
@@ -670,14 +677,15 @@ namespace OZE.Application.Services
             return response;
         }
 
-        private static string BuildFollowUpMessage(Examination exam, DateOnly followUpDate)
+        // The email names the doctor; the in-app text (withDoctor: false) never does
+        private static string BuildFollowUpMessage(Examination exam, DateOnly followUpDate, bool withDoctor = true)
         {
             var followUpAppt = exam.FollowUpAppointment;
             var notes = string.IsNullOrWhiteSpace(exam.FollowUpNotes) ? string.Empty : $" Ghi chú: {exam.FollowUpNotes.Trim()}.";
 
             if (followUpAppt != null && followUpAppt.TimeSlotStart.HasValue)
             {
-                var doctorName = followUpAppt.Doctor?.FullName ?? exam.Doctor?.FullName;
+                var doctorName = withDoctor ? followUpAppt.Doctor?.FullName ?? exam.Doctor?.FullName : null;
                 var doctorText = !string.IsNullOrWhiteSpace(doctorName) ? $" với {doctorName}" : string.Empty;
                 return $"Phòng khám OZE nhắc bạn có lịch hẹn tái khám vào lúc {followUpAppt.TimeSlotStart.Value:HH\\:mm} ngày {followUpAppt.AppointmentDate:dd/MM/yyyy}{doctorText}.{notes}";
             }
@@ -705,18 +713,18 @@ namespace OZE.Application.Services
             }
         }
 
-        // Email only; returns the text so the same words go to the in-app notification after the save
-        private async Task<string> SendFollowUpNotificationsAsync(Examination examination, DateOnly followUpDate)
+        // Email only
+        private async Task SendFollowUpNotificationsAsync(Examination examination, DateOnly followUpDate)
         {
             var msg = BuildFollowUpMessage(examination, followUpDate);
             await SendExternalRemindersAsync(examination.Patient, msg, examination.Id);
-            return msg;
         }
 
-        // In-app, for a patient with an account
-        private Task NotifyFollowUpReminderAsync(Examination examination, string message, CancellationToken cancellationToken) =>
+        // In-app, for a patient with an account: the same words as the email but without the doctor's name
+        private Task NotifyFollowUpReminderAsync(Examination examination, DateOnly followUpDate, CancellationToken cancellationToken) =>
             NotifyAsync(n => n.NotifyUsersAsync(new[] { examination.Patient?.UserId },
-                new NotificationContent(NotificationConstants.Text.FollowUpReminderTitle, message, NotificationConstants.Reference.Examination, examination.Id.ToString()), cancellationToken));
+                new NotificationContent(NotificationConstants.Text.FollowUpReminderTitle, BuildFollowUpMessage(examination, followUpDate, withDoctor: false),
+                    NotificationConstants.Reference.Examination, examination.Id.ToString()), cancellationToken));
 
         // In-app notifications are optional so unit tests can build the service without them
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);

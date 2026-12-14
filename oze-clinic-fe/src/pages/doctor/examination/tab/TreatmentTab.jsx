@@ -28,10 +28,10 @@ const SAVED_STATUSES = ["Approved", "InProgress", "Completed"];
 const BACK_TO_PLAN = "Quay lại Phương án điều trị";
 
 // Step 4 "Điều trị": today's session of the plan. Left: the session (plan, service, planned content), the visit's exam and
-// diagnoses for reference, the procedures done (procedure, unit, quantity, unit price, amount) and the result with a note.
+// diagnoses for reference, the procedures done (procedure, unit, quantity, unit price, amount) and a note.
 // Right: the plan's progress, the session's cost (planned, actual, difference) and, after the last session, the follow-up day.
 // record.treatment is the saved draft; changes are saved automatically (the session's stage is started on the first
-// change, then its procedures, result and note saved) and passed to onTreatmentChange.
+// change, then its procedures and note saved) and passed to onTreatmentChange.
 // "Hoàn thành buổi điều trị" completes the session's stage (onPlanChange gets the new plan) then onComplete (the
 // prescription). It does not end the visit: "Kết thúc lượt khám" does.
 // draft: the visit header's save hook and autosave status (useExamDraft).
@@ -207,7 +207,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                         onEdit={(item) => setDialog({ type: "edit", item })}
                         onRemove={(item) => setDialog({ type: "delete", item })}
                     />
-                    <TreatmentNoteCard result={draft.result} note={draft.note} onChange={(changes) => setDraft({ ...draft, ...changes })} />
+                    <TreatmentNoteCard note={draft.note} onChange={(changes) => setDraft({ ...draft, ...changes })} />
                     {/* Completes today's session of the plan (its actual cost goes to the cashier), then the prescription */}
                     <div className="flex justify-end">
                         <button type="button" className="btn btn-primary" disabled={disabled} onClick={completeSession}>

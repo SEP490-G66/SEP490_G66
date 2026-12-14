@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
-import { toast } from "react-toastify";
 import { money } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError, PageSkeleton } from "@/components/cashier/cashierUi";
+import EditReceiptDialog from "@/components/cashier/EditReceiptDialog";
+import { ConfirmDialog, ReasonDialog } from "@/components/cashier/ReceiptActionDialogs";
 import ReceiptView from "@/components/cashier/ReceiptView";
 import { dateTimeText } from "@/components/cashier/cashierFormat";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import IconLinkButton from "@/components/ui/IconLinkButton";
-import Modal from "@/components/ui/Modal";
 import Pagination from "@/components/ui/Pagination";
 import RowMenu from "@/components/ui/RowMenu";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
 import { clinicToday } from "@/services/receptionService";
-import { confirmTransferByHand, getReceiptList, rejectTransfer, reportReceipt, voidReceipt } from "@/services/cashierService";
+import { getReceiptList } from "@/services/cashierService";
 import { METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { addDays } from "@/utils/calendar";
 import { cx } from "@/utils/cx";
@@ -32,132 +32,6 @@ const FILTERS = [
     [RECEIPT_STATUS.FAILED, CASHIER_TEXT.RECEIPT_STATUS.FAILED[0]],
     [RECEIPT_STATUS.VOIDED, CASHIER_TEXT.RECEIPT_STATUS.VOIDED[0]],
 ];
-
-// What a reason dialog does: reject a waiting transfer (BR-TT-08), void a receipt taken by mistake while its shift is
-// open (BR-TT-09), or report it to the manager once that shift is closed (BR-TT-13)
-const REASON_ACTION = {
-    reject: { title: T.REJECT_TITLE, label: T.REJECT_REASON, note: T.REJECT_NOTE, hint: T.REJECT_HINT, submit: T.REJECT, run: rejectTransfer, done: T.DONE.REJECT, primary: false },
-    void: { title: T.VOID_TITLE, label: T.VOID_REASON, note: T.VOID_NOTE, submit: T.VOID, run: voidReceipt, done: T.DONE.VOID, primary: false },
-    report: { title: T.REPORT_TITLE, label: T.REPORT_REASON, note: T.REPORT_NOTE, submit: T.REPORT, run: reportReceipt, done: T.DONE.REPORT, primary: true },
-};
-
-// What the receptionist is about to change: who, when, how, what it paid and how much
-const Summary = ({ receipt }) => (
-    <dl className="mt-3 space-y-1.5 text-body-sm">
-        <div className="flex justify-between gap-4">
-            <dt className="text-muted">{T.PATIENT}</dt>
-            <dd className="m-0 text-right font-semibold text-ink">
-                {receipt.patientName} <span className="num font-normal text-muted">· {receipt.patientCode}</span>
-            </dd>
-        </div>
-        <div className="flex justify-between gap-4">
-            <dt className="text-muted">{T.TAKEN_AT}</dt>
-            <dd className="num m-0 text-ink">{dateTimeText(receipt.createdAt)}</dd>
-        </div>
-        <div className="flex justify-between gap-4">
-            <dt className="text-muted">{T.COLS.METHOD}</dt>
-            <dd className="m-0 text-right text-ink">
-                {CASHIER_TEXT.METHODS[receipt.method] ?? receipt.method}
-                {receipt.ref && <span className="num block text-caption text-muted">{receipt.ref}</span>}
-            </dd>
-        </div>
-        <div className="flex justify-between gap-4">
-            <dt className="text-muted">{T.COLS.ITEMS}</dt>
-            <dd className="m-0 text-right text-ink">
-                {receipt.items.map((item, i) => (
-                    <span key={i} className="block">
-                        {item}
-                    </span>
-                ))}
-            </dd>
-        </div>
-        <div className="flex justify-between gap-4 border-t border-border pt-1.5">
-            <dt className="font-semibold text-ink">{T.AMOUNT}</dt>
-            <dd className="num m-0 font-semibold text-ink">{money(receipt.total)}</dd>
-        </div>
-    </dl>
-);
-
-const ReasonDialog = ({ kind, receipt, onClose, onDone }) => {
-    const action = REASON_ACTION[kind];
-    const [reason, setReason] = useState("");
-    const [saving, setSaving] = useState(false);
-    const submit = async () => {
-        setSaving(true);
-        const result = await action.run({ patientId: receipt.patientId, receiptId: receipt.id, reason });
-        setSaving(false);
-        if (!result.success) {
-            toast.error(result.message);
-            return;
-        }
-        toast.success(action.done);
-        onDone();
-    };
-    return (
-        <Modal title={action.title(receipt.id)} onClose={() => !saving && onClose()} closeDisabled={saving}>
-            <Summary receipt={receipt} />
-            {action.note && <p className="mt-3 text-body-sm text-muted">{action.note}</p>}
-            <div className="field mt-3">
-                <label htmlFor="receipt-reason" className="label label-required">
-                    {action.label}
-                </label>
-                <textarea id="receipt-reason" className="input" maxLength={500} placeholder={action.hint} value={reason} onChange={(e) => setReason(e.target.value)} />
-            </div>
-            <div className="modal-actions">
-                <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
-                    {T.CLOSE}
-                </button>
-                <button type="button" className={cx("btn", action.primary ? "btn-primary" : "btn-danger")} disabled={saving || !reason.trim()} onClick={submit}>
-                    {saving && <span className="btn-spinner" aria-hidden="true" />}
-                    {action.submit}
-                </button>
-            </div>
-        </Modal>
-    );
-};
-
-// BR-TT-07a: confirming a transfer by hand is the fallback when SePay did not report it. The receptionist reads the
-// bank transaction code on the statement; the backend refuses a code already used.
-const ConfirmDialog = ({ receipt, onClose, onDone }) => {
-    const [reference, setReference] = useState("");
-    const [checked, setChecked] = useState(false);
-    const [saving, setSaving] = useState(false);
-    const submit = async () => {
-        setSaving(true);
-        const result = await confirmTransferByHand({ patientId: receipt.patientId, receiptId: receipt.id, reference });
-        setSaving(false);
-        if (!result.success) {
-            toast.error(result.message);
-            return;
-        }
-        toast.success(T.DONE.CONFIRM);
-        onDone();
-    };
-    return (
-        <Modal title={T.CONFIRM_TITLE(receipt.id)} onClose={() => !saving && onClose()} closeDisabled={saving}>
-            <Summary receipt={receipt} />
-            <div className="field mt-3">
-                <label htmlFor="bank-code" className="label label-required">
-                    {T.BANK_CODE}
-                </label>
-                <input id="bank-code" className="input" maxLength={100} value={reference} onChange={(e) => setReference(e.target.value)} />
-            </div>
-            <label className="mt-3 flex items-center gap-2 text-body-sm text-ink">
-                <input type="checkbox" className="size-4 accent-primary" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-                {T.CHECKED(money(receipt.total))}
-            </label>
-            <div className="modal-actions">
-                <button type="button" className="btn btn-secondary" disabled={saving} onClick={onClose}>
-                    {T.CLOSE}
-                </button>
-                <button type="button" className="btn btn-primary" disabled={saving || !reference.trim() || !checked} onClick={submit}>
-                    {saving && <span className="btn-spinner" aria-hidden="true" />}
-                    {T.CONFIRM_SUBMIT}
-                </button>
-            </div>
-        </Modal>
-    );
-};
 
 // Quản lý phiếu thu: the receipts of one day (with what that day took) or of every day, a page at a time, transfers
 // waiting to be confirmed first, with what may be done to each now. Search, scope, day, status, page and page size live
@@ -226,8 +100,20 @@ const CashierReceipts = () => {
         from: ROUTES.RECEPTION_RECEIPTS,
         listSearch: `?${params}`,
     };
-    const done = () => {
+    const navigate = useNavigate();
+    // After Hoàn tác the receptionist issues the receipt again: the till of that patient opens with what the undone
+    // receipt held (items, amounts, method), and from there another patient can be picked
+    const done = (kind) => {
+        const undone = kind === "void" ? dialog?.receipt : null;
         setDialog(null);
+        if (undone) {
+            navigate(getCashierAccountRoute(undone.patientId), {
+                state: {
+                    redo: { id: undone.id, method: undone.method, total: undone.total, patientName: undone.patientName, lines: undone.lines },
+                },
+            });
+            return;
+        }
         setVersion((v) => v + 1);
     };
     const clearFilters = () => {
@@ -248,8 +134,9 @@ const CashierReceipts = () => {
         ...more,
     });
     const menuOf = (r) => {
-        if (r.status === RECEIPT_STATUS.PENDING && r.method !== METHOD.CASH) return [shiftItem(T.CONFIRM, "confirm", r), shiftItem(T.REJECT, "reject", r)];
-        if (r.status !== RECEIPT_STATUS.CONFIRMED || r.locked) return [];
+        if (r.status === RECEIPT_STATUS.PENDING && r.method !== METHOD.CASH)
+            return [shiftItem(T.CONFIRM, "confirm", r), shiftItem(T.REJECT, "reject", r), shiftItem(T.EDIT, "edit", r)];
+        if (r.status !== RECEIPT_STATUS.CONFIRMED) return [];
         if (r.shiftOpen) return [shiftItem(T.VOID, "void", r, { danger: true })];
         return r.report ? [] : [{ label: T.REPORT, onSelect: () => setDialog({ kind: "report", receipt: r }) }];
     };
@@ -513,6 +400,17 @@ const CashierReceipts = () => {
                     describe={(line) => dialog.receipt.items[dialog.receipt.lines.indexOf(line)] ?? ""}
                     onClose={() => setDialog(null)}
                     onSettled={() => setVersion((v) => v + 1)}
+                />
+            )}
+            {dialog?.kind === "edit" && (
+                <EditReceiptDialog
+                    patientId={dialog.receipt.patientId}
+                    receiptId={dialog.receipt.id}
+                    onClose={() => setDialog(null)}
+                    onSaved={(saved) => {
+                        setVersion((v) => v + 1);
+                        setDialog({ kind: "view", receipt: { ...dialog.receipt, ...saved, items: saved.lines.map((l) => l.name), total: saved.lines.reduce((t, l) => t + l.amount, 0) } });
+                    }}
                 />
             )}
             {dialog?.kind === "confirm" && <ConfirmDialog receipt={dialog.receipt} onClose={() => setDialog(null)} onDone={done} />}

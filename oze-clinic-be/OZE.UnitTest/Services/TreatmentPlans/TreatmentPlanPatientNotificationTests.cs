@@ -30,21 +30,27 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             _notifications.Verify(n => n.NotifyPatientAsync(3,
                 It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.TreatmentPlanCreatedForPatientTitle
-                    && c.Message.Contains("BS. Trần Minh Khoa") && c.Message.Contains("Dieu tri tuy rang 36") && c.Message.Contains("1 buổi")
+                    && !c.Message.Contains("Trần Minh Khoa") && c.Message.StartsWith("Bác sĩ ") && c.Message.Contains("Dieu tri tuy rang 36") && c.Message.Contains("1 buổi")
                     && c.ReferenceType == NotificationConstants.Reference.TreatmentPlan && c.ReferenceId == PlanId.ToString()),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // In-app texts name nobody: neither the patient's nor the doctor's text has a name in it
         [Fact]
-        public async Task ApproveAsync_ShouldNotRepeatTheTitle_WhenTheDoctorNameAlreadyHasIt()
+        public async Task ApproveAsync_ShouldNotNameThePatientOrTheDoctor()
         {
             _plan.CreatedByDoctor = new StaffProfile { Id = 5, FullName = "BS. Lê Thu Hà" };
+            _plan.Patient = new Patient { Id = 3, FullName = "Phạm Thị Hoa", PatientCode = "BN000003" };
 
             await _withNotifications.ApproveAsync(PlanId, new ApproveTreatmentPlanRequest { AcceptedStageIds = new List<long> { 302 } },
                 DoctorUserId, canViewAll: false);
 
             _notifications.Verify(n => n.NotifyPatientAsync(3,
-                It.Is<NotificationContent>(c => c.Message.StartsWith("BS. Lê Thu Hà ") && !c.Message.Contains("BS. BS.")),
+                It.Is<NotificationContent>(c => !c.Message.Contains("Lê Thu Hà") && !c.Message.Contains("BS.")),
+                It.IsAny<CancellationToken>()), Times.Once);
+            _notifications.Verify(n => n.NotifyStaffAsync(5,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.TreatmentPlanApprovedTitle
+                    && c.Message.Contains("Dieu tri tuy rang 36") && !c.Message.Contains("Phạm Thị Hoa") && !c.Message.Contains("BN000003")),
                 It.IsAny<CancellationToken>()), Times.Once);
         }
 

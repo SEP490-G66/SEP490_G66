@@ -80,13 +80,14 @@ const loadActivePlans = async (patientId) => {
 const loadRoomEntry = async (patientId) => {
     const room = await call(() => api.get("/api/doctor-room"));
     const entry = room.success ? (room.data?.queue ?? []).find((item) => item.patientId === patientId) : null;
-    return entry ? { appointmentId: entry.appointmentId, status: entry.status, reason: entry.reason ?? "" } : null;
+    return entry ? { appointmentId: entry.appointmentId, status: entry.status, surgery: entry.queueType === "MinorSurgery", reason: entry.reason ?? "" } : null;
 };
 
 // The patient the doctor is examining right now (patient id), or null: "Hồ sơ bệnh án" then opens that record
 export const getPatientInExam = async ({ signal } = {}) => {
     const room = await call(() => api.get("/api/doctor-room", { signal }));
-    const entry = room.success ? (room.data?.queue ?? []).find((item) => item.status === "IN_PROGRESS") : null;
+    // An examination (a minor surgery is served from "Hàng chờ")
+    const entry = room.success ? (room.data?.queue ?? []).find((item) => item.status === "IN_PROGRESS" && item.queueType !== "MinorSurgery") : null;
     return entry?.patientId ?? null;
 };
 

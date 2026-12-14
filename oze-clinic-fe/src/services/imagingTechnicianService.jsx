@@ -32,6 +32,10 @@ const MESSAGES = [
     [/and cannot be received/i, "Có chỉ định đã được tiếp nhận hoặc đã đóng. Tải lại hàng chờ."],
     [/choose the imaging requests to receive/i, "Không có chỉ định nào để tiếp nhận."],
     [/is not a DICOM file OZE can read/i, "File không phải DICOM đọc được."],
+    [
+        /^(.*) is for accession (.+), not for imaging request (IR-\d+)\.$/i,
+        (match) => `${match[1]} là file của ${match[2]}, không phải của ${match[3]}. Chọn đúng file đã xuất cho ${match[3]}.`,
+    ],
     [/cannot be accepted: DUPLICATE/i, "File này đã có trong kho ảnh."],
     [/cannot be accepted: FULL/i, "Chỉ định đã đủ số ảnh."],
     [/cannot be accepted: MISMATCH/i, "Thông tin trong file lệch với phiếu OZE."],
@@ -49,8 +53,11 @@ const MESSAGES = [
     [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
     [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
     [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
-    // "Gọi vào chụp" / "Vắng mặt"
+    // "Gọi vào chụp" / "Có mặt" / "Vắng mặt" / "Tiếp nhận"
     [/Only a number that is waiting can be called/i, "Bệnh nhân đã được gọi hoặc đã vào phòng chụp. Tải lại hàng chờ."],
+    [/You already have a patient called|already have a patient in the imaging room/i, "Bạn đang có bệnh nhân được gọi hoặc đang chụp. Hoàn thành hoặc báo vắng mặt trước khi gọi người tiếp theo."],
+    [/Only a called patient can be marked present/i, "Chỉ báo có mặt được bệnh nhân vừa gọi."],
+    [/Mark the patient present before starting/i, "Bấm “Có mặt” khi bệnh nhân vào phòng chụp, rồi mới tiếp nhận."],
     [/Only a number that has been called can be skipped/i, "Chỉ báo vắng mặt được bệnh nhân đã gọi."],
     [/not waiting in the imaging queue/i, "Bệnh nhân không còn trong hàng chờ chụp. Tải lại hàng chờ."],
 ];
@@ -58,7 +65,9 @@ const MESSAGES = [
 const translate = (response) => {
     if (response.success || !response.message) return response;
     const match = MESSAGES.find(([pattern]) => pattern.test(response.message));
-    return match ? { ...response, message: match[1] } : response;
+    if (!match) return response;
+    const [pattern, text] = match;
+    return { ...response, message: typeof text === "function" ? text(response.message.match(pattern)) : text };
 };
 
 const success = (data, message = null) => ({ success: true, message, data, errors: null });
@@ -80,7 +89,10 @@ export const completeImagingRequest = async (id) => {
 // "Gọi vào chụp": the patient of this order (all their orders) is told to come to the imaging room. data: their queue rows.
 export const callImagingPatient = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/call`)));
 
-// "Vắng mặt": the called patient is not there and waits again behind the others; they are told. data: their queue rows.
+// "Có mặt": the called patient is in the imaging room; "Tiếp nhận" (receive) comes next. data: their queue rows.
+export const markImagingPresent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/attend`)));
+
+// "Vắng mặt": the called patient is not there and waits again behind the others ("Đã bỏ qua"); they are told. data: their queue rows.
 export const markImagingAbsent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/absent`)));
 
 // ---- Receive and DICOM upload (the capture software exports .dcm files; OZE routes each one by its Accession No.) ----

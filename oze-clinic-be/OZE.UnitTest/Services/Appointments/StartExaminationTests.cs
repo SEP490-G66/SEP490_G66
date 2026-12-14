@@ -66,6 +66,64 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.UpdateAsync(appointment), Times.Once);
             _queueServiceMock.Verify(q => q.UpdateStatusAsync(200, "Examination", "IN_PROGRESS", It.IsAny<CancellationToken>()), Times.Once);
         }
+
+        private Appointment CheckedInWithEntry(string entryStatus)
+        {
+            var appointment = new Appointment
+            {
+                Id = 201, PatientId = 55, DoctorId = DoctorId, Status = AppointmentConstants.CheckedInStatus, AppointmentDate = Today
+            };
+            _appointmentRepoMock.Setup(r => r.GetByIdWithExaminationAsync(201, It.IsAny<CancellationToken>())).ReturnsAsync(appointment);
+            _appointmentRepoMock.Setup(r => r.HasAppointmentInServiceAsync(DoctorId, Today, It.IsAny<long>())).ReturnsAsync(false);
+            _queueServiceMock.Setup(q => q.GetActiveEntryAsync(201, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 5, AppointmentId = 201, QueueType = QueueConstants.ExaminationType, Status = entryStatus });
+            return appointment;
+        }
+
+        // "Gọi" -> "Có mặt" -> "Bắt đầu khám": a patient only waiting or called is not started yet
+        [Theory]
+        [InlineData(QueueConstants.Waiting)]
+        [InlineData(QueueConstants.Called)]
+        [InlineData(QueueConstants.Skipped)]
+        [InlineData(QueueConstants.Paused)]
+        public async Task StartExaminationAsync_ShouldThrow_WhenPatientNotMarkedPresent(string entryStatus)
+        {
+            var appointment = CheckedInWithEntry(entryStatus);
+
+            var act = () => _service.StartExaminationAsync(201, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.AttendBeforeStart);
+            appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+            _appointmentRepoMock.Verify(r => r.SaveStartedExaminationAsync(It.IsAny<Appointment>(), It.IsAny<Examination>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // The patient marked present (ATTENDED) is started: the entry is IN_PROGRESS
+        [Fact]
+        public async Task StartExaminationAsync_ShouldStart_WhenPatientMarkedPresent()
+        {
+            var appointment = CheckedInWithEntry(QueueConstants.Attended);
+
+            await _service.StartExaminationAsync(201, DoctorUserId);
+
+            appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
+            _queueServiceMock.Verify(q => q.UpdateStatusAsync(201, QueueConstants.ExaminationType, QueueConstants.InProgress, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // An examination finished before minor surgery (visit still IN_SERVICE) is not reopened from the doctor's queue
+        [Fact]
+        public async Task StartExaminationAsync_ShouldThrow_WhenExaminationFinishedBeforeSurgery()
+        {
+            var appointment = new Appointment
+            {
+                Id = 202, PatientId = 55, DoctorId = DoctorId, Status = AppointmentConstants.InServiceStatus, AppointmentDate = Today,
+                Examination = new Examination { Id = 78, AppointmentId = 202, DoctorId = DoctorId, ExaminationStatus = "Locked" }
+            };
+            _appointmentRepoMock.Setup(r => r.GetByIdWithExaminationAsync(202, It.IsAny<CancellationToken>())).ReturnsAsync(appointment);
+
+            var act = () => _service.StartExaminationAsync(202, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.OnlyCheckedInCanBeStarted);
+        }
     }
 
     // OZ-APPT-18 StartExamination

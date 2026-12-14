@@ -51,8 +51,6 @@ namespace OZE.Application.Interfaces
         Task<bool> HasAppointmentInServiceAsync(int doctorId, DateOnly date, long exceptAppointmentId);
         // True when the patient has an appointment of today or later that is not finished yet
         Task<bool> HasUnfinishedAppointmentAsync(int patientId, long? excludeAppointmentId = null);
-        // How many of the patient's appointments are completed (visits, follow-ups and plan sessions)
-        Task<int> CountCompletedAppointmentsAsync(int patientId);
         // A family member's provisional record linked to an existing record: its other appointments follow
         Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId);
         Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date);

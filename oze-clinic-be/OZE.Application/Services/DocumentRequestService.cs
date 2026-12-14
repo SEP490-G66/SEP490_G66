@@ -79,7 +79,7 @@ namespace OZE.Application.Services
             // The patient uploads the file in "Phim và tài liệu" (the visit is still open, so it is not in the medical book yet)
             await NotifyAsync(n => n.NotifyPatientAsync(examination.PatientId,
                 new NotificationContent(NotificationConstants.Text.DocumentRequestedTitle,
-                    string.Format(NotificationConstants.Text.DocumentRequestedMessage, DoctorTitle(doctor.FullName), documentName),
+                    string.Format(NotificationConstants.Text.DocumentRequestedMessage, documentName),
                     NotificationConstants.Reference.DocumentRequest, documentRequest.Id.ToString()), cancellationToken));
 
             documentRequest.RequestedByDoctor = doctor;
@@ -148,7 +148,7 @@ namespace OZE.Application.Services
 
             await NotifyAsync(n => n.NotifyPatientAsync(request.PatientId,
                 new NotificationContent(NotificationConstants.Text.DocumentRequestCancelledTitle,
-                    string.Format(NotificationConstants.Text.DocumentRequestCancelledMessage, DoctorTitle(doctor.FullName), request.DocumentName),
+                    string.Format(NotificationConstants.Text.DocumentRequestCancelledMessage, request.DocumentName),
                     NotificationConstants.Reference.DocumentRequest, request.Id.ToString()), cancellationToken));
 
             return ToResponse(request);
@@ -248,7 +248,7 @@ namespace OZE.Application.Services
             // The doctor who asked can open the files
             await NotifyAsync(n => n.NotifyStaffAsync(request.RequestedByDoctorId,
                 new NotificationContent(NotificationConstants.Text.DocumentSubmittedTitle,
-                    string.Format(NotificationConstants.Text.DocumentSubmittedMessage, request.Patient?.FullName?.Trim() ?? string.Empty, documents.Count, request.DocumentName),
+                    string.Format(NotificationConstants.Text.DocumentSubmittedMessage, documents.Count, request.DocumentName),
                     NotificationConstants.Reference.DocumentRequest, request.Id.ToString()), cancellationToken));
 
             return ToResponse(request);
@@ -286,9 +286,6 @@ namespace OZE.Application.Services
 
         // In-app notifications are optional so unit tests can build the service without them
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
-
-        private static string DoctorTitle(string? fullName) =>
-            string.IsNullOrWhiteSpace(fullName) ? "Bác sĩ" : $"BS. {fullName.Trim()}";
 
         private static DocumentRequestResponse ToResponse(DocumentRequest request)
         {

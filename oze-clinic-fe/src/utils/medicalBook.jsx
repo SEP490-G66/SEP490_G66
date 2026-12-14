@@ -1,4 +1,4 @@
-import { formatDate, formatTimeRange, formatWeekday, getClinicDateTimeParts, getClinicToday } from "./format";
+import { formatDate, formatTime, formatTimeRange, formatWeekday, getClinicDateTimeParts, getClinicToday } from "./format";
 import { imagingTypeLabel } from "./imagingRequest";
 import { APPOINTMENT_STATUS, MEDICAL_RECORD_ADDENDUM_TYPE, MEDICAL_RECORD_HISTORY_GROUPS, MEDICAL_RECORD_TEXT, PAYMENT_HISTORY_STATUS, PLAN_STATUS } from "./messages";
 
@@ -51,12 +51,17 @@ const toVisitInvoice = (invoice) => {
     return { id: invoice.id, code: invoice.invoiceNumber ?? "", description: invoice.treatmentPlanName ?? "", amount: toNumber(invoice.finalAmount), status: PAYMENT_HISTORY_STATUS[status] };
 };
 
+// "2026-11-29 09:30": day and time of a visit, to list visits newest first. The time is the booked slot; a walk-in has
+// none, so its check-in (else the exam start) is used
+const visitSortKey = (exam) => `${exam.date ?? ""} ${formatTime(exam.timeSlotStart) || clinicTime(exam.checkInAt) || clinicTime(exam.startedAt)}`;
+
 const toVisit = (exam, invoicesByAppointment) => {
     const services = list(exam.services).filter(Boolean);
     const invoices = invoicesByAppointment.get(exam.appointmentId) ?? [];
     return {
         id: exam.id,
         isoDate: exam.date ?? "",
+        sortKey: visitSortKey(exam),
         code: exam.appointmentCode ?? "",
         stt: exam.queueNumber ?? null,
         date: formatDate(exam.date),
@@ -276,7 +281,10 @@ const addPlanFinance = (plan, { invoices, visits, upcoming }) => {
 export const toMedicalRecord = (book, { invoices = [], appointments = [] } = {}) => {
     const invoicesByAppointment = new Map();
     for (const invoice of invoices.filter((item) => item.appointmentId != null)) invoicesByAppointment.set(invoice.appointmentId, [...(invoicesByAppointment.get(invoice.appointmentId) ?? []), invoice]);
-    const visits = list(book.examinations).map((exam) => toVisit(exam, invoicesByAppointment));
+    // Newest first (day, then time), as the backend sends them
+    const visits = list(book.examinations)
+        .map((exam) => toVisit(exam, invoicesByAppointment))
+        .sort((a, b) => b.sortKey.localeCompare(a.sortKey));
     const plans = list(book.treatmentPlans).map((plan) => toPlan(plan, visits));
     for (const visit of visits) visit.planLink = planLinkOf(visit, plans);
     const upcoming = toUpcoming(appointments);

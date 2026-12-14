@@ -130,5 +130,43 @@ namespace OZE.UnitTest.Services.Examinations
             result.Should().NotBeNull();
             exam.FollowUpDate.Should().Be(futureDate);
         }
-    }
+            // A new follow-up day: the receptionists are told to call the patient and book the time, with no names in the text
+        [Fact]
+        public async Task SetFollowUpAsync_ShouldNotifyReceptionists_WhenNewDayIsSet()
+        {
+            var exam = CreateTestExamination();
+            _examinationRepoMock.Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>())).ReturnsAsync(exam);
+            var day = DateOnly.FromDateTime(ClinicClock.Today.AddDays(14));
+            NotificationContent? sent = null;
+            _notificationsMock
+                .Setup(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Callback<IReadOnlyCollection<string>, NotificationContent, string?, CancellationToken>((_, c, _, _) => sent = c)
+                .Returns(Task.CompletedTask);
+
+            await _service.SetFollowUpAsync(DoctorUserId, ExaminationId, new SaveFollowUpRequest { FollowUpDate = day });
+
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(
+                It.Is<IReadOnlyCollection<string>>(r => r.Contains(RoleConstants.ReceptionistRole)),
+                It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+            sent!.Title.Should().Be(NotificationConstants.Text.FollowUpToScheduleTitle);
+            sent.Message.Should().Contain(day.ToString("dd/MM/yyyy"));
+            sent.Message.Should().NotContain(exam.Patient!.FullName).And.NotContain(exam.Doctor!.FullName!);
+        }
+
+        // The same day saved again, or the follow-up removed: nobody is notified
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task SetFollowUpAsync_ShouldNotNotify_WhenDayUnchangedOrRemoved(bool sameDay)
+        {
+            var exam = CreateTestExamination();
+            var day = DateOnly.FromDateTime(ClinicClock.Today.AddDays(14));
+            exam.FollowUpDate = day;
+            _examinationRepoMock.Setup(r => r.GetForWorkAsync(ExaminationId, It.IsAny<CancellationToken>())).ReturnsAsync(exam);
+
+            await _service.SetFollowUpAsync(DoctorUserId, ExaminationId, new SaveFollowUpRequest { FollowUpDate = sameDay ? day : null });
+
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<NotificationContent>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+}
 }

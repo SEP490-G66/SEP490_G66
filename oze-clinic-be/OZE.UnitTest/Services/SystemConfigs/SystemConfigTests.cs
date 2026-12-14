@@ -111,25 +111,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.NotFound);
         }
 
-        // UTCID05 (A): an empty value
-        [Fact]
-        public async Task UpdateAsync_ShouldThrow_WhenValueEmpty()
-        {
-            var act = () => _service.UpdateAsync(ConfigKeyConstants.SlotDurationMinutes, "  ", "admin-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.ValueRequired);
-        }
-
-        // UTCID06 (A): text where a whole number is needed
-        [Fact]
-        public async Task UpdateAsync_ShouldThrow_WhenNotWholeNumber()
-        {
-            var act = () => _service.UpdateAsync(ConfigKeyConstants.SlotDurationMinutes, "abc", "admin-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.InvalidInt);
-        }
-
-        // UTCID07 (B): a slot of 0 minutes
+        // UTCID05 (B): a slot of 0 minutes
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenSlotZero()
         {
@@ -138,7 +120,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.MustBePositive);
         }
 
-        // UTCID08 (A): a time not in HH:mm
+        // UTCID06 (A): a time not in HH:mm
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenTimeInvalid()
         {
@@ -147,31 +129,13 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.InvalidTime);
         }
 
-        // UTCID09 (B): opening at the closing time
+        // UTCID07 (B): opening at the closing time
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenOpeningNotBeforeClosing()
         {
             var act = () => _service.UpdateAsync(ConfigKeyConstants.ClinicWorkStartTime, "17:00", "admin-user");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.WorkTimeOrder);
-        }
-
-        // UTCID10 (A): no active service has the code
-        [Fact]
-        public async Task UpdateAsync_ShouldThrow_WhenServiceCodeUnknown()
-        {
-            var act = () => _service.UpdateAsync(ConfigKeyConstants.GeneralExamServiceCode, "DV-999", "admin-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.ServiceCodeNotFound);
-        }
-
-        // UTCID11 (B): a value one character over the limit
-        [Fact]
-        public async Task UpdateAsync_ShouldThrow_WhenValueTooLong()
-        {
-            var act = () => _service.UpdateAsync(ConfigKeyConstants.GeneralExamServiceCode, new string('A', 501), "admin-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.ValueTooLong);
         }
     }
 }

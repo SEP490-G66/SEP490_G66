@@ -45,7 +45,7 @@ namespace OZE.Application.Helpers
 
             await notifications.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
                 new NotificationContent(NotificationConstants.Text.PayAtDeskTitle,
-                    string.Format(NotificationConstants.Text.PayAtDeskMessage, patient.Name, patient.Code, urgent.Amount.ToString("N0", Vietnamese)),
+                    string.Format(NotificationConstants.Text.PayAtDeskMessage, urgent.Amount.ToString("N0", Vietnamese)),
                     NotificationConstants.Reference.CashierPatient, patientId.ToString()),
                 cancellationToken: cancellationToken);
         }

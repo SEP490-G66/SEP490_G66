@@ -14,10 +14,5 @@ namespace OZE.Application.Interfaces
             long paymentId,
             string confirmedByUserId,
             CancellationToken cancellationToken = default);
-
-        Task<PaymentResponse> VoidAsync(
-            long paymentId,
-            string voidedByUserId,
-            CancellationToken cancellationToken = default);
     }
 }

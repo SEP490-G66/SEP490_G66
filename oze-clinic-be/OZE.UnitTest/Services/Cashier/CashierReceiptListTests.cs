@@ -34,8 +34,6 @@ namespace OZE.UnitTest.Services.Cashier
                 .ReturnsAsync((IReadOnlyCollection<CashierPatientInfo> patients, CancellationToken _) => patients.Select(AccountOf).ToList());
             _repo.Setup(r => r.GetOpenSessionStartsAsync(It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Dictionary<string, DateTimeOffset>());
-            _repo.Setup(r => r.GetInvoicesWithImagingChargesAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new HashSet<long>());
         }
 
         private CashierAccountResponse AccountOf(CashierPatientInfo patient) => new()

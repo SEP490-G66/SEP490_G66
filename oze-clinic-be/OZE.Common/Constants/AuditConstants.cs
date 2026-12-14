@@ -20,7 +20,14 @@ namespace OZE.Common.Constants
         public const string AppointmentDoctorReassigned = "APPOINTMENT_DOCTOR_REASSIGNED";
         // A booking made without an account was linked to an existing record, or its provisional record made real, at check-in
         public const string AppointmentPatientResolved = "APPOINTMENT_PATIENT_RESOLVED";
+        // The examination was finished and the patient sent to the minor surgery room's queue (the visit stays open)
         public const string AppointmentReferredMinorSurgery = "APPOINTMENT_REFERRED_MINOR_SURGERY";
+        // The surgery doctor finished the minor surgery: its procedures are on the visit invoice and the visit is completed
+        public const string MinorSurgeryCompleted = "MINOR_SURGERY_COMPLETED";
+        // A patient called too many times and never there left the examination queue as no-show
+        public const string QueueNoShow = "QUEUE_NO_SHOW";
+        // The receptionist changed the priority of a patient waiting in a queue (examination, imaging or minor surgery)
+        public const string QueuePriorityChanged = "QUEUE_PRIORITY_CHANGED";
         public const string ShiftStarted = "STAFF_SHIFT_STARTED";
         public const string ShiftAutoAbsent = "STAFF_SHIFT_AUTO_ABSENT";
         public const string ShiftEnded = "STAFF_SHIFT_ENDED";
@@ -29,6 +36,7 @@ namespace OZE.Common.Constants
         public const string AppointmentNoShowReverted = "APPOINTMENT_NO_SHOW_REVERTED";
         public const string StaffScheduleEntity = "StaffSchedule";
         public const string AppointmentEntity = "Appointment";
+        public const string QueueEntryEntity = "QueueEntry";
         public const string ExaminationEntity = "Examination";
 
         public const string InvoiceEntity = "Invoice";
@@ -41,7 +49,6 @@ namespace OZE.Common.Constants
 
         public const string PaymentRecorded = "PAYMENT_RECORDED";
         public const string PaymentConfirmed = "PAYMENT_CONFIRMED";
-        public const string PaymentVoided = "PAYMENT_VOIDED";
 
         // Cashier pages: the receipt code is the entity id of a receipt
         public const string TreatmentPlanEntity = "TreatmentPlan";
@@ -51,6 +58,7 @@ namespace OZE.Common.Constants
         public const string ReceiptRejected = "RECEIPT_REJECTED";
         public const string ReceiptVoided = "RECEIPT_VOIDED";
         public const string ReceiptReported = "RECEIPT_REPORTED";
+        public const string ReceiptEdited = "RECEIPT_EDITED";
 
         public const string RefundRequested = "REFUND_REQUESTED";
         public const string RefundWorkDoneSet = "REFUND_WORK_DONE_SET";

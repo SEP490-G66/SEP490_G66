@@ -13,7 +13,8 @@ const getPeopleAheadText = (peopleAhead) => {
 };
 
 const QueueTicket = ({ queue }) => {
-    if (queue?.status === QUEUE_STATUS.WAITING && queue.queueNumber != null) {
+    // Waiting, or missed a call and waiting to be called again
+    if ((queue?.status === QUEUE_STATUS.WAITING || queue?.status === QUEUE_STATUS.SKIPPED) && queue.queueNumber != null) {
         const peopleAheadText = getPeopleAheadText(queue.peopleAhead);
         return (
             <div className="flex shrink-0 flex-col items-center rounded-md border border-border bg-canvas px-6 py-3 text-center">

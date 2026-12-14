@@ -48,6 +48,7 @@ namespace OZE.Persistence.DbContexts
         public DbSet<TreatmentPlan> TreatmentPlans => Set<TreatmentPlan>();
         public DbSet<TreatmentPlanStage> TreatmentPlanStages => Set<TreatmentPlanStage>();
         public DbSet<TreatmentStageProcedure> TreatmentStageProcedures => Set<TreatmentStageProcedure>();
+        public DbSet<MinorSurgeryProcedure> MinorSurgeryProcedures => Set<MinorSurgeryProcedure>();
         public DbSet<ClinicalRecordAddendum> ClinicalRecordAddenda => Set<ClinicalRecordAddendum>();
 
         // Prescriptions

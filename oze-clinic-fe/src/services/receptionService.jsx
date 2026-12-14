@@ -95,10 +95,24 @@ export const findPatientsByPhone = (subscriber, config = {}) =>
 // ----- queue (M4) -----
 export const getWaitingList = (config = {}) => call(() => api.get("/api/appointments/waiting-list", config));
 
-// A patient still waiting in a doctor's queue; reason is required above normal (staff only, never shown to the patient)
-export const setAppointmentPriority = async (id, priority, reason) => {
-    const result = await call(() => api.post(`/api/appointments/${id}/priority`, { priority, reason: priority > PRIORITY.NORMAL ? reason : null }));
-    return result.success ? result : { ...result, message: appointmentErrorText(result) };
+// Backend refusals of a priority change, in the receptionist's words
+const PRIORITY_ERRORS = [
+    [/only the receptionist/i, "Chỉ lễ tân được đổi mức ưu tiên."],
+    [/only be changed while the patient is waiting/i, "Bệnh nhân vừa được gọi hoặc đã rời hàng chờ, không đổi được mức ưu tiên."],
+    [/why the priority is changed/i, "Vui lòng nhập lý do đổi mức ưu tiên."],
+    [/at most 500 characters/i, "Lý do tối đa 500 ký tự."],
+    [/Priority must be/i, "Mức ưu tiên không hợp lệ."],
+    [/not in today's queue/i, "Số này không thuộc hàng chờ hôm nay."],
+    [/Queue number not found/i, "Không tìm thấy số trong hàng chờ."],
+];
+
+// The receptionist moves a patient waiting in any queue (examination, imaging, minor surgery) to
+// PRIORITY.NORMAL / HIGH / URGENT; the reason is required (audited)
+export const changeQueuePriority = async (entryId, priority, reason) => {
+    const result = await call(() => api.post(`/api/queues/${entryId}/priority`, { priority, reason }));
+    if (result.success) return result;
+    const known = PRIORITY_ERRORS.find(([pattern]) => pattern.test(result.message ?? ""));
+    return known ? { ...result, message: known[1] } : result;
 };
 
 // reason is required: it goes into the notification the patient receives

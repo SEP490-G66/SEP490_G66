@@ -118,7 +118,7 @@ namespace OZE.Application.Services
                 null,
                 new { invoice.InvoiceNumber, invoice.PatientId, invoice.FinalAmount, invoice.PaymentStatus });
             await NotifyAsync(n => n.NotifyPatientAsync(invoice.PatientId,
-                new NotificationContent(NotificationConstants.Text.InvoiceCreatedTitle, string.Format(NotificationConstants.Text.InvoiceCreatedMessage, invoice.InvoiceNumber, NotificationFormat.Money(invoice.FinalAmount)),
+                new NotificationContent(NotificationConstants.Text.InvoiceCreatedTitle, string.Format(NotificationConstants.Text.InvoiceCreatedMessage, NotificationFormat.Money(invoice.FinalAmount)),
                     NotificationConstants.Reference.Invoice, invoice.Id.ToString()), cancellationToken));
 
             return ToResponse(invoice, patient?.FullName);
@@ -419,7 +419,7 @@ namespace OZE.Application.Services
         {
             for (var attempt = 0; attempt < 10; attempt++)
             {
-                var number = $"{InvoiceConstants.NumberPrefix}-{ClinicClock.UtcDateTime:yyMMdd}-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}";
+                var number = $"{InvoiceConstants.NumberPrefix}-{ClinicClock.Now:yyMMdd}-{RandomNumberGenerator.GetInt32(0, 1_000_000):D6}";
                 if (!await _invoiceRepository.ExistsByNumberAsync(number, cancellationToken))
                 {
                     return number;

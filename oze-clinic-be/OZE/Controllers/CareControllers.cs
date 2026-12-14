@@ -86,8 +86,8 @@ namespace OZE.Controllers
         }
     }
 
-    // End-of-day reconciliation (manager)
-    [Authorize(Roles = RoleConstants.ClinicManagerRole)]
+    // End-of-day reconciliation: the receptionist may read it, only the manager confirms it
+    [Authorize(Roles = RoleConstants.ClinicManagerRole + "," + RoleConstants.ReceptionistRole)]
     [Route("api/reconciliations")]
     public class ReconciliationsController : BaseApiController
     {
@@ -109,6 +109,7 @@ namespace OZE.Controllers
         /// Close the day. Refused while a drawer of that day is open; notes required when something does not add up.
         /// </summary>
         [HttpPost("daily/{date}/confirm")]
+        [Authorize(Roles = RoleConstants.ClinicManagerRole)]
         public async Task<ActionResult<ApiResponse<DailyReconciliationResponse>>> ConfirmAsync(
             DateOnly date,
             [FromBody] ConfirmReconciliationRequest? request,

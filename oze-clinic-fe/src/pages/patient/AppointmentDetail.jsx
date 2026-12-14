@@ -38,12 +38,14 @@ const FINISHED_EXAMINATION_STATUSES = [EXAMINATION_STATUS.COMPLETED, EXAMINATION
 const CLOSED_STATUSES = [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW];
 const MOBILE_ACTION_CLASS = "col-span-2 min-h-11 md:min-h-0";
 const CHANGE_ACTION_CLASS = "min-h-11 md:min-h-0";
-const CHANGEABLE_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED];
+// The patient changes a booking online only while it waits for confirmation; once confirmed only the front desk changes it
+const CHANGEABLE_STATUSES = [APPOINTMENT_STATUS.PENDING];
 const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
 
 const TEXT = {
     CHANGE_TITLE: "Đổi hoặc hủy lịch",
-    CHANGE_HINT: "Bạn có thể tự đổi hoặc hủy lịch trước khi báo có mặt tại quầy. Cần hỗ trợ, vui lòng gọi lễ tân.",
+    CHANGE_HINT: "Bạn có thể tự đổi hoặc hủy lịch trước khi lễ tân xác nhận. Cần hỗ trợ, vui lòng gọi lễ tân.",
+    CHANGE_HINT_CONFIRMED: "Lịch hẹn đã được xác nhận. Muốn đổi hoặc hủy lịch, vui lòng gọi lễ tân.",
     ARRANGED_HINT: "Lịch này do phòng khám sắp xếp. Muốn đổi hoặc hủy, hãy gửi yêu cầu ở trang Lịch hẹn sắp tới hoặc gọi lễ tân.",
     ARRANGED_LINK: "Gửi yêu cầu đổi hoặc hủy",
     CANCEL: "Hủy lịch",
@@ -241,9 +243,11 @@ const HotlineButton = ({ label = TEXT.CALL }) => (
     </a>
 );
 
-const ChangePanel = ({ own }) => (
+// A visit the clinic arranged goes through a change request; one the patient booked is changed online until it is
+// confirmed, then only the front desk changes it (the backend refuses both the same way)
+const ChangePanel = ({ own, confirmed }) => (
     <DashboardSection id="appointment-change" title={TEXT.CHANGE_TITLE}>
-        <p className="text-body-sm">{own ? TEXT.CHANGE_HINT : TEXT.ARRANGED_HINT}</p>
+        <p className="text-body-sm">{!own ? TEXT.ARRANGED_HINT : confirmed ? TEXT.CHANGE_HINT_CONFIRMED : TEXT.CHANGE_HINT}</p>
         {!own && (
             <Link to={ROUTES.APPOINTMENTS} className="btn btn-primary w-full">
                 {TEXT.ARRANGED_LINK}
@@ -267,7 +271,7 @@ const SidePanel = ({ appointment }) => {
     switch (appointment.status) {
         case APPOINTMENT_STATUS.PENDING:
         case APPOINTMENT_STATUS.CONFIRMED:
-            return <ChangePanel own={appointment.bookedByPatient} />;
+            return <ChangePanel own={appointment.bookedByPatient} confirmed={appointment.status === APPOINTMENT_STATUS.CONFIRMED} />;
         case APPOINTMENT_STATUS.COMPLETED:
             return (
                 <DashboardSection id="appointment-after" title={TEXT.AFTER_TITLE}>

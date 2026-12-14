@@ -58,6 +58,7 @@ namespace OZE.Persistence
             services.AddScoped<IAuditLogRepository, AuditLogRepository>();
             services.AddScoped<ISystemConfigurationRepository, SystemConfigurationRepository>();
             services.AddScoped<IQueueRepository, QueueRepository>();
+            services.AddScoped<IMinorSurgeryRepository, MinorSurgeryRepository>();
             services.AddScoped<IInvoiceRepository, InvoiceRepository>();
             services.AddScoped<IPaymentRepository, PaymentRepository>();
             services.AddScoped<IRefundRepository, RefundRepository>();

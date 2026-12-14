@@ -1,4 +1,5 @@
-import { useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, useRef, useState, useSyncExternalStore } from "react";
+import PageFallback from "@/components/ui/PageFallback";
 import { Outlet, useLocation } from "react-router-dom";
 import Header from "./Header/Header.jsx";
 import Sidebar from "./Sidebar/Sidebar.jsx";
@@ -97,10 +98,14 @@ const AppLayout = ({ publicPage = false }) => {
                 <ErrorBoundary key={getPageGroupKey(location.pathname)}>
                     {showProfileSwitcher && <PatientProfileSwitcher />}
                     {publicPage ? (
-                        <Outlet />
+                        <Suspense fallback={<PageFallback />}>
+                            <Outlet />
+                        </Suspense>
                     ) : (
                         <div className="mx-auto w-full max-w-app" data-role={role}>
-                            <Outlet />
+                            <Suspense fallback={<PageFallback />}>
+                                <Outlet />
+                            </Suspense>
                         </div>
                     )}
                 </ErrorBoundary>
