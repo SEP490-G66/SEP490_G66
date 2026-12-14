@@ -12,6 +12,9 @@ namespace OZE.Domain.Entities
         public string? ReceiptCode { get; set; }
         // Set when the line pays one treatment session (đợt) of the plan
         public long? TreatmentPlanStageId { get; set; }
+        // What this line pays, as a JSON array of ids: invoice lines of the visit (VISIT_SERVICE) or procedures of the
+        // session (PERIOD). Null for lines paid by amount only (older receipts)
+        public string? PaidItems { get; set; }
         // Who took the money at the desk (ConfirmedByUserId is who confirmed it)
         public string? CreatedByUserId { get; set; }
         public DateTimeOffset? PaidAt { get; set; }

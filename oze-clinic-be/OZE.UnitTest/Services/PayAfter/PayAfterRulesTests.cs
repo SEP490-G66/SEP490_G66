@@ -62,6 +62,32 @@ namespace OZE.UnitTest.Services.PayAfter
             error.Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionNotNext);
         }
 
+        // Two services planned for the same day (lấy cao răng, then nhổ răng khôn): both are done in this visit
+        [Fact]
+        public async Task DoSessionTodayAsync_ShouldAllow_TheNextSessionOfAnotherService()
+        {
+            _stage1.ServiceId = 13;
+            _stage2.ServiceId = 4;
+
+            await _withCashier.DoSessionTodayAsync(PlanId, 301, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
+            await _withCashier.DoSessionTodayAsync(PlanId, 302, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
+
+            _stage1.AppointmentId.Should().Be(_visit.Id);
+            _stage2.AppointmentId.Should().Be(_visit.Id);
+        }
+
+        // Sessions of one service stay in order: the second extraction waits for the first
+        [Fact]
+        public async Task DoSessionTodayAsync_ShouldRefuse_TheSecondSessionOfTheSameService()
+        {
+            _stage1.ServiceId = 4;
+            _stage2.ServiceId = 4;
+
+            var act = () => _withCashier.DoSessionTodayAsync(PlanId, 302, new DoSessionTodayRequest { ExaminationId = ExaminationId }, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionNotNext);
+        }
+
         [Fact]
         public async Task DoSessionTodayAsync_ShouldRefuse_WithoutAnExaminationGoingOn()
         {

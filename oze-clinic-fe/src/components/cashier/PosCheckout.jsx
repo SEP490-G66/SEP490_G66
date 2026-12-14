@@ -3,7 +3,6 @@ import { money } from "@/components/reception/receptionUtils";
 import { METHOD } from "@/utils/cashier";
 import { cx } from "@/utils/cx";
 import { CASHIER_POS_TEXT as T } from "@/utils/messages";
-import { amountError } from "./posRows";
 
 const METHODS = [
     { value: METHOD.CASH, icon: Banknote },
@@ -28,7 +27,7 @@ export const PosCheckoutPanel = ({ checkout }) => (
                 {checkout.lines.map((l) => (
                     <div key={l.key} className="flex justify-between gap-4">
                         <dt className="min-w-0 truncate text-muted">{l.short}</dt>
-                        <dd className="num m-0 text-ink">{amountError(l, l.amount) ? "—" : money(l.amount)}</dd>
+                        <dd className="num m-0 text-ink">{money(l.amount)}</dd>
                     </div>
                 ))}
             </dl>

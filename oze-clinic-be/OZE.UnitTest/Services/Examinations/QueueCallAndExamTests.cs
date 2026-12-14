@@ -217,7 +217,7 @@ namespace OZE.UnitTest.Services.Examinations
     {
         public AttendQueueEntryTests()
         {
-            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         }
 
         // UTCID01 (N): CALLED -> ATTENDED
@@ -229,7 +229,7 @@ namespace OZE.UnitTest.Services.Examinations
             var result = await _service.AttendAsync(EntryId, DoctorUserId);
 
             result.Status.Should().Be(QueueConstants.Attended);
-            _queueRepo.Verify(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>()), Times.Once);
+            _queueRepo.Verify(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID02 (A): only a called patient can be marked present
@@ -245,7 +245,7 @@ namespace OZE.UnitTest.Services.Examinations
             var act = () => _service.AttendAsync(EntryId, DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.OnlyCalledCanAttend);
-            _queueRepo.Verify(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queueRepo.Verify(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID03 (A): a doctor cannot mark another doctor's patient
@@ -264,7 +264,7 @@ namespace OZE.UnitTest.Services.Examinations
         public async Task AttendAsync_ShouldThrow_WhenNoLongerCalled()
         {
             Entry(QueueConstants.Called);
-            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
 
             var act = () => _service.AttendAsync(EntryId, DoctorUserId);
 

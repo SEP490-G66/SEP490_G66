@@ -1,4 +1,4 @@
-import { SOON_MINUTES, minutesLeft, useClinicMinute } from "@/utils/visitTime";
+import { SOON_MINUTES, examMinutes, minutesLeft, useClinicMinute } from "@/utils/visitTime";
 
 // "Quá giờ 15 phút" once the time held has passed, "Còn 4 phút" just before; nothing otherwise
 export const OverrunBadge = ({ slotEnd, now }) => {
@@ -7,10 +7,22 @@ export const OverrunBadge = ({ slotEnd, now }) => {
     return left < 0 ? <span className="badge badge-danger">Quá giờ {-left} phút</span> : <span className="badge badge-warning">Còn {left} phút</span>;
 };
 
-// The time line of the visit in the exam header: booked time, when the exam started, time left or over
-const VisitTime = ({ slotStart, slotEnd, startedAt }) => {
+// "Thời gian khám 12 phút", with "Tạm dừng" while the patient is at imaging
+const ExamDuration = ({ minutes, paused }) => (
+    <span className="inline-flex items-center gap-1.5">
+        Thời gian khám <b className="num text-ink">{minutes}</b> phút
+        {paused && <span className="badge badge-neutral">Tạm dừng</span>}
+    </span>
+);
+
+// The time line of the visit in the exam header: booked time, when the exam started, examination time so far
+// (counted from "Có mặt", without the time at imaging), time left or over
+const VisitTime = ({ slotStart, slotEnd, startedAt, elapsedSeconds = 0, runningSince }) => {
     const now = useClinicMinute();
-    if (!slotStart || !slotEnd) return null;
+    const spent = startedAt ? examMinutes(elapsedSeconds, runningSince) : null;
+    if (!slotStart || !slotEnd) {
+        return spent === null ? null : <ExamDuration minutes={spent} paused={!runningSince} />;
+    }
     const left = minutesLeft(slotEnd, now);
     const started = startedAt
         ? new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(startedAt))
@@ -25,6 +37,7 @@ const VisitTime = ({ slotStart, slotEnd, startedAt }) => {
                     Bắt đầu khám <b className="num text-ink">{started}</b>
                 </span>
             )}
+            {spent !== null && <ExamDuration minutes={spent} paused={!runningSince} />}
             {left > SOON_MINUTES ? (
                 <span>
                     Còn <b className="num text-ink">{left}</b> phút

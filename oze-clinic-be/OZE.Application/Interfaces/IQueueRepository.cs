@@ -29,8 +29,9 @@ namespace OZE.Application.Interfaces
         Task<bool> TryUpdatePriorityAsync(long id, int priority, string? reason, CancellationToken cancellationToken = default);
         // The visit keeps the priority of its examination entry, so the waiting list orders it the same way
         Task UpdateAppointmentPriorityAsync(long appointmentId, int priority, string? reason, DateTimeOffset at, CancellationToken cancellationToken = default);
-        // "Có mặt": a called patient is in the room; false when the entry is no longer in the called state
-        Task<bool> TryMarkAttendedAsync(long id, CancellationToken cancellationToken = default);
+        // "Có mặt": a called patient is in the room; false when the entry is no longer in the called state. With clockAt,
+        // the examination clock starts then, the first time only (back from imaging it waits for "Tiếp tục khám")
+        Task<bool> TryMarkAttendedAsync(long id, DateTimeOffset? clockAt = null, CancellationToken cancellationToken = default);
         // A called patient who is not there: SKIPPED behind the others (missed calls + 1), or NO_SHOW when noShow;
         // false when the entry is no longer in the called state
         Task<bool> TryMoveBackAsync(long id, bool noShow, DateTimeOffset at, CancellationToken cancellationToken = default);

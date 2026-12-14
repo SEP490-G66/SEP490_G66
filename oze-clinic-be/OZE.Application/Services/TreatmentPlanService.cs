@@ -727,11 +727,8 @@ namespace OZE.Application.Services
                 stage!.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled,
                 ErrorConstants.TreatmentPlanMessage.StageNotScheduled);
 
-            var earlierStageOpen = plan.Stages.Any(s =>
-                s.StageNumber < stage.StageNumber
-                && s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
-                && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
-            ConditionGuard.ThrowIf(earlierStageOpen, ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
+            // Sessions of one service go in order; other services of the plan can be done the same day
+            ConditionGuard.ThrowIf(NextOpenOfLine(plan, stage)?.Id != stage.Id, ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
 
             var now = ClinicClock.UtcNow;
             stage.StageStatus = TreatmentPlanConstants.StageStatus.InProgress;
@@ -768,12 +765,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 stage!.StageStatus == TreatmentPlanConstants.StageStatus.Scheduled,
                 ErrorConstants.TreatmentPlanMessage.StageNotScheduled);
-            var next = plan.Stages
-                .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
-                    && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
-                .OrderBy(s => s.StageNumber)
-                .FirstOrDefault();
-            ConditionGuard.Ensure(next?.Id == stage.Id, ErrorConstants.TreatmentPlanMessage.SessionNotNext);
+            // The next session of its own service: what the plan set for several services can be done in one visit
+            ConditionGuard.Ensure(NextOpenOfLine(plan, stage)?.Id == stage.Id, ErrorConstants.TreatmentPlanMessage.SessionNotNext);
 
             var examination = await _treatmentPlanRepository.GetExaminationWithVisitAsync(request.ExaminationId, cancellationToken);
             ConditionGuard.Ensure(
@@ -952,6 +945,29 @@ namespace OZE.Application.Services
                 foreach (var procedure in procedures) stage.Procedures.Add(procedure);
             }
             if (stage.Procedures.Count > 0) stage.ActualCost = ProcedureCost(stage.Procedures);
+        }
+
+        // A service line of the plan: the sessions in a row with the same service and type (as the plan page groups them).
+        // Its first session not done or cancelled is the one that may be done next.
+        internal static TreatmentPlanStage? NextOpenOfLine(TreatmentPlan plan, TreatmentPlanStage stage)
+        {
+            var ordered = plan.Stages.OrderBy(s => s.StageNumber).ToList();
+            var index = ordered.FindIndex(s => s.Id == stage.Id);
+            if (index < 0)
+            {
+                return null;
+            }
+            static bool SameLine(TreatmentPlanStage a, TreatmentPlanStage b) =>
+                a.ServiceId == b.ServiceId && a.ServiceVariantId == b.ServiceVariantId;
+            var start = index;
+            while (start > 0 && SameLine(ordered[start - 1], stage))
+            {
+                start--;
+            }
+            return ordered.Skip(start)
+                .TakeWhile(s => SameLine(s, stage))
+                .FirstOrDefault(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Completed
+                    && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
         }
 
         private static decimal ProcedureCost(IEnumerable<TreatmentStageProcedure> procedures) =>

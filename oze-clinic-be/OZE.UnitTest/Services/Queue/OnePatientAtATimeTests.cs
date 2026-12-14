@@ -204,7 +204,7 @@ namespace OZE.UnitTest.Services.Queue
         public async Task AttendAppointmentAsync_ShouldMarkCalledEntriesAttended()
         {
             ImagingEntries((1, AppointmentId, QueueConstants.Called), (2, AppointmentId, QueueConstants.Called));
-            _queueRepo.Setup(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset?>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 
             var attended = await _service.AttendAppointmentAsync(AppointmentId, QueueConstants.ImagingType);
 

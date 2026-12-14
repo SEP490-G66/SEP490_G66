@@ -32,6 +32,8 @@ namespace OZE.Common.Models
         public DateTimeOffset? CheckInAt { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
         public DateTimeOffset? CompletedAt { get; set; }
+        // Examination time in minutes, without the time spent at imaging
+        public int? ExamMinutes { get; set; }
         public string? DoctorName { get; set; }
         public List<string> Services { get; set; } = new();
         public string? ChiefComplaint { get; set; }

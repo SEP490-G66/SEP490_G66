@@ -139,6 +139,20 @@ namespace OZE.Application.Services
                 return time.ToString(TimeFormat, CultureInfo.InvariantCulture);
             }
 
+            if (config.ConfigKey == ConfigKeyConstants.ClinicBreakStartTime || config.ConfigKey == ConfigKeyConstants.ClinicBreakEndTime)
+            {
+                ConditionGuard.Ensure(TimeOnly.TryParseExact(trimmed, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var at),
+                    ErrorConstants.SystemConfigMessage.InvalidTime);
+                var otherKey = config.ConfigKey == ConfigKeyConstants.ClinicBreakStartTime ? ConfigKeyConstants.ClinicBreakEndTime : ConfigKeyConstants.ClinicBreakStartTime;
+                var other = await _repository.GetByKeyAsync(otherKey, cancellationToken);
+                if (other != null && TimeOnly.TryParseExact(other.ConfigValue, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var otherAt))
+                {
+                    var (from, to) = config.ConfigKey == ConfigKeyConstants.ClinicBreakStartTime ? (at, otherAt) : (otherAt, at);
+                    ConditionGuard.Ensure(from < to, ErrorConstants.SystemConfigMessage.BreakTimeOrder);
+                }
+                return at.ToString(TimeFormat, CultureInfo.InvariantCulture);
+            }
+
             if (config.ConfigKey == ConfigKeyConstants.ClinicEndOfDayTime)
             {
                 ConditionGuard.Ensure(TimeOnly.TryParseExact(trimmed, TimeFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var closeAt),

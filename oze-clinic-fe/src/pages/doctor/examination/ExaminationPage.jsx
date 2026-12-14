@@ -205,7 +205,15 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
                 name={record.patient.name}
                 services={record.services}
                 status={status}
-                timing={<VisitTime slotStart={item.slotStart} slotEnd={item.slotEnd} startedAt={item.startedAt} />}
+                timing={
+                    <VisitTime
+                        slotStart={item.slotStart}
+                        slotEnd={item.slotEnd}
+                        startedAt={item.startedAt}
+                        elapsedSeconds={item.elapsedSeconds}
+                        runningSince={item.runningSince}
+                    />
+                }
                 actions={
                     <>
                         <button type="button" className="btn btn-secondary" disabled={busy || referring} onClick={() => setRefer("room")}>

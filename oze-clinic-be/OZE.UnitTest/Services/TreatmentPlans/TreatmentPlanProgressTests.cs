@@ -165,6 +165,18 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
         }
 
+        // UTCID05b (N): a session of another service can start while the first service is not done
+        [Fact]
+        public async Task StartStageAsync_ShouldStart_WhenEarlierStageIsAnotherService()
+        {
+            _stage1.ServiceId = 13;
+            _stage2.ServiceId = 4;
+
+            await _service.StartStageAsync(PlanId, 302, DoctorUserId);
+
+            _stage2.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.InProgress);
+        }
+
         // UTCID06 (A): the stage is not in this plan
         [Fact]
         public async Task StartStageAsync_ShouldThrow_WhenStageNotFound()

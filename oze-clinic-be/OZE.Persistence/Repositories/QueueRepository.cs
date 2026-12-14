@@ -190,11 +190,16 @@ namespace OZE.Persistence.Repositories
                     .SetProperty(x => x.UpdatedAt, at), cancellationToken);
         }
 
-        public async Task<bool> TryMarkAttendedAsync(long id, CancellationToken cancellationToken = default)
+        public async Task<bool> TryMarkAttendedAsync(long id, DateTimeOffset? clockAt = null, CancellationToken cancellationToken = default)
         {
-            var rows = await _context.QueueEntries
-                .Where(x => x.Id == id && x.Status == QueueConstants.Called)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, QueueConstants.Attended), cancellationToken);
+            var query = _context.QueueEntries.Where(x => x.Id == id && x.Status == QueueConstants.Called);
+            var rows = clockAt == null
+                ? await query.ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, QueueConstants.Attended), cancellationToken)
+                : await query.ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Status, QueueConstants.Attended)
+                    // Both read the values before the update: the clock starts only on the first "Có mặt"
+                    .SetProperty(x => x.RunningSince, x => x.StartedAt == null ? clockAt : x.RunningSince)
+                    .SetProperty(x => x.StartedAt, x => x.StartedAt ?? clockAt), cancellationToken);
             return rows == 1;
         }
 

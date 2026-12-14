@@ -324,6 +324,7 @@ namespace OZE.Application.Services
                 CheckInAt = exam.Appointment.CheckInAt,
                 StartedAt = turn?.StartedAt,
                 CompletedAt = turn?.CompletedAt,
+                ExamMinutes = turn?.CompletedAt == null ? null : (int)Math.Round(turn.ElapsedSeconds / 60.0),
                 DoctorName = exam.Doctor?.FullName,
                 Services = exam.Appointment.ServiceItems
                     .Select(i => i.Variant == null ? i.Service.ServiceName : $"{i.Service.ServiceName} · {i.Variant.VariantName}")

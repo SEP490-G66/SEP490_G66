@@ -215,13 +215,15 @@ const sentLinesOf = (lines) => {
     const sent = [];
     lines.forEach((line) => {
         if (line.kind !== LINE.VISIT_SERVICE) {
-            sent.push({ kind: line.kind, planId: line.planId, periodId: line.periodId ?? null, amount: line.amount });
+            sent.push({ kind: line.kind, planId: line.planId, periodId: line.periodId ?? null, amount: line.amount, itemIds: line.itemIds?.length ? line.itemIds : undefined });
             return;
         }
         const same = visits.get(line.visitId);
-        if (same) same.amount += line.amount;
-        else {
-            const next = { kind: line.kind, visitId: line.visitId, amount: line.amount };
+        if (same) {
+            same.amount += line.amount;
+            if (line.itemIds?.length) same.itemIds = [...(same.itemIds ?? []), ...line.itemIds];
+        } else {
+            const next = { kind: line.kind, visitId: line.visitId, amount: line.amount, itemIds: line.itemIds?.length ? line.itemIds : undefined };
             visits.set(line.visitId, next);
             sent.push(next);
         }

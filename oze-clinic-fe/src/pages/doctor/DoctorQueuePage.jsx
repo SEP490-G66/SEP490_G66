@@ -142,7 +142,7 @@ const DoctorQueuePage = () => {
     const saveProcedures = (procedures) => run((id) => saveMinorSurgeryProcedures(id, procedures), inRoom.id);
     const finishSurgery = () => run(completeMinorSurgery, inRoom.id);
 
-    const startLabel = (row) => (row.surgery ? "Bắt đầu tiểu phẫu" : "Bắt đầu khám");
+    const startLabel = (row) => (row.surgery ? "Bắt đầu tiểu phẫu" : row.returning ? "Tiếp tục khám" : "Bắt đầu khám");
 
     const actionsOf = (row) => {
         if (row.status === DONE) return null;
@@ -296,7 +296,7 @@ const DoctorQueuePage = () => {
                 {inRoom?.status === QUEUE_STATUS.ATTENDED && (
                     <QueueCurrentBanner
                         title={`Số ${inRoom.queueNumber} · ${inRoom.patientName} đã có mặt`}
-                        text={inRoom.surgery ? "Bấm “Bắt đầu tiểu phẫu” để ghi thủ thuật." : "Bấm “Bắt đầu khám” để mở lượt khám."}
+                        text={inRoom.surgery ? "Bấm “Bắt đầu tiểu phẫu” để ghi thủ thuật." : inRoom.returning ? "Đã có kết quả chụp. Bấm “Tiếp tục khám” để khám tiếp." : "Bấm “Bắt đầu khám” để mở lượt khám."}
                         action={
                             <button type="button" className="btn btn-primary shrink-0" disabled={busy} onClick={() => start(inRoom)}>
                                 {startLabel(inRoom)}

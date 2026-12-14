@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -20,6 +20,9 @@ namespace OZE.Common.Constants
         public const string CheckInEarlyMinutes = "CheckIn.EarlyMinutes";
         public const string ClinicWorkStartTime = "Clinic.WorkStartTime";
         public const string ClinicWorkEndTime = "Clinic.WorkEndTime";
+        // Lunch break (HH:mm): no appointment slot starts or runs inside it
+        public const string ClinicBreakStartTime = "Clinic.BreakStartTime";
+        public const string ClinicBreakEndTime = "Clinic.BreakEndTime";
         // Time (HH:mm) after which the visits of the day still open are closed: no-show, or cancelled
         public const string ClinicEndOfDayTime = "Clinic.EndOfDayTime";
         // Missed calls ("Vắng mặt") allowed before a patient not examined yet leaves the examination queue as no-show

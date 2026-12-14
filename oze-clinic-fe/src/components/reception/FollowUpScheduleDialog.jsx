@@ -5,14 +5,15 @@ import { DialogActions } from "./shared";
 import { phoneText } from "./receptionUtils";
 import { appointmentErrorText, clinicToday, rescheduleAppointment, scheduleFollowUpAppointment } from "@/services/receptionService";
 import { FOLLOW_UP_TEXT as TEXT } from "@/utils/messages";
-import { addDays } from "@/utils/calendar";
+import { addDays, dmy } from "@/utils/calendar";
 
 const SLOT_TAKEN = "time slot is no longer available";
 
 const FollowUpScheduleDialog = ({ item, mode, doctors, onClose, onSaved }) => {
     const move = mode === "move";
     const today = clinicToday();
-    const [doctorId, setDoctorId] = useState("");
+    // Booking a follow-up starts with the doctor of the visit (any doctor can still be picked)
+    const [doctorId, setDoctorId] = useState(() => (!move && doctors.some((d) => d.id === item.doctorId) ? String(item.doctorId) : ""));
     const [slot, setSlot] = useState(null);
     const [pickerKey, setPickerKey] = useState(0);
     const [slotError, setSlotError] = useState(null);
@@ -43,7 +44,7 @@ const FollowUpScheduleDialog = ({ item, mode, doctors, onClose, onSaved }) => {
     };
 
     return (
-        <Modal title={move ? TEXT.MOVE_TITLE : TEXT.BOOK_TITLE} description={move ? TEXT.MOVE_SUB : TEXT.BOOK_SUB} size="md" onClose={onClose} closeDisabled={busy}>
+        <Modal title={move ? TEXT.MOVE_TITLE : TEXT.BOOK_TITLE} description={move ? TEXT.MOVE_SUB : undefined} size="lg" onClose={onClose} closeDisabled={busy}>
             <form
                 noValidate
                 className="mt-5 space-y-4"
@@ -56,6 +57,7 @@ const FollowUpScheduleDialog = ({ item, mode, doctors, onClose, onSaved }) => {
                     <p className="text-body-sm font-semibold text-ink">
                         {item.patientName} · <span className="num">{item.patientCode}</span> · <span className="num">{phoneText(item.patientPhoneNumber)}</span>
                     </p>
+                    {!move && item.followUpDate && <p className="num mt-0.5 text-body-sm text-muted">{TEXT.DOCTOR_DAY(dmy(item.followUpDate))}</p>}
                 </div>
                 <div className="field">
                     <label className="label" htmlFor="fu-schedule-doctor">
