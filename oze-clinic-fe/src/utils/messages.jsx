@@ -91,7 +91,6 @@ export const OTP_RESEND_SECONDS = 60;
 
 export const RESET_PASSWORD_REDIRECT_MS = 3000;
 
-export const CLINIC_HOTLINE = { DISPLAY: "0866 866 010", TEL: "0866866010" };
 
 export const CLINIC_EMAIL = "nhakhoaoze@gmail.com";
 

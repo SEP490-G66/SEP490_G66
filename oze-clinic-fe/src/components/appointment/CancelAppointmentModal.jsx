@@ -6,16 +6,18 @@ import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import { APPOINTMENT_ACTION_CODE, cancelMyAppointment } from "@/services/appointmentService";
 import { formatDate, formatTime } from "@/utils/format";
-import { CANCEL_REASON_MAX_LENGTH, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE, MESSAGES } from "@/utils/messages";
+import { CANCEL_REASON_MAX_LENGTH, GENERIC_ERROR_MESSAGE, MESSAGES } from "@/utils/messages";
+import useClinicHotline from "@/hooks/useClinicHotline";
+import { withHotline } from "@/services/clinicContactService";
 
 const REASON_ID = "cancel-reason";
 
-const NOT_ALLOWED_MESSAGE = MESSAGES.MSG31.replace("[số điện thoại]", CLINIC_HOTLINE.DISPLAY);
 
 const getSuccessMessage = (appointment) =>
     MESSAGES.MSG29.replace("[ngày]", formatDate(appointment.appointmentDate)).replace("[giờ]", formatTime(appointment.timeSlotStart));
 
 const CancelAppointmentModal = ({ appointment, onClose, onCancelled, onNotFound }) => {
+    const hotline = useClinicHotline();
     const reasonRef = useRef(null);
     const [reason, setReason] = useState("");
     const [reasonError, setReasonError] = useState(null);
@@ -45,7 +47,7 @@ const CancelAppointmentModal = ({ appointment, onClose, onCancelled, onNotFound 
             return;
         }
         const notAllowed = result.code === APPOINTMENT_ACTION_CODE.NOT_ALLOWED;
-        setFormAlert({ message: notAllowed ? NOT_ALLOWED_MESSAGE : GENERIC_ERROR_MESSAGE, refetch: notAllowed });
+        setFormAlert({ message: notAllowed ? withHotline(MESSAGES.MSG31, hotline) : GENERIC_ERROR_MESSAGE, refetch: notAllowed });
     };
 
     return (

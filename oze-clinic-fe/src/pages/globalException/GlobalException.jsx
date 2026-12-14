@@ -3,18 +3,18 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import LogoOze from "@/assets/logo/Logo.png";
 import useSession from "../../hooks/useSession";
 import { Exception } from "../../utils/globalException";
-import { CLINIC_EMAIL, CLINIC_HOTLINE } from "../../utils/messages";
+import { CLINIC_EMAIL } from "../../utils/messages";
 import { ROUTES, getPostLoginRoute } from "../../utils/routes";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const DEFAULT_CODE = 404;
 
-const findException = (code) =>
-    Exception.find((item) => item.code === Number(code)) ??
-    Exception.find((item) => item.code === DEFAULT_CODE);
+const findException = (code) => Exception.find((item) => item.code === Number(code)) ?? Exception.find((item) => item.code === DEFAULT_CODE);
 
 // Shows a global error by HTTP code: from the `code` prop (catch-all route) or the /error/:code param.
 // Unknown codes fall back to 404. Always full screen, never inside a layout.
 const GlobalException = ({ code }) => {
+    const hotline = useClinicHotline();
     const params = useParams();
     const navigate = useNavigate();
     const { token } = useSession();
@@ -32,9 +32,7 @@ const GlobalException = ({ code }) => {
 
     const card = (
         <div className="card-public mx-auto max-w-2xl md:p-12">
-            <span className="inline-block rounded-full bg-danger-soft px-3 py-1 text-label text-danger">
-                {error["label-status"]}
-            </span>
+            <span className="inline-block rounded-full bg-danger-soft px-3 py-1 text-label text-danger">{error["label-status"]}</span>
 
             <h1 className="mt-4 text-heading-1 text-ink md:text-display-md">
                 <span className="num">{error.code}</span> - {error.title}
@@ -60,11 +58,17 @@ const GlobalException = ({ code }) => {
             <hr className="my-8 border-border" />
 
             <p className="text-body-md text-body">
-                Cần hỗ trợ gấp? Liên hệ số điện thoại:{" "}
-                <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="num font-semibold text-primary underline-offset-4 hover:underline">
-                    {CLINIC_HOTLINE.DISPLAY}
-                </a>{" "}
-                hoặc email:{" "}
+                Cần hỗ trợ gấp?{" "}
+                {hotline && (
+                    <>
+                        Liên hệ số điện thoại:{" "}
+                        <a href={`tel:${hotline.tel}`} className="num font-semibold text-primary underline-offset-4 hover:underline">
+                            {hotline.display}
+                        </a>{" "}
+                        hoặc email:{" "}
+                    </>
+                )}
+                {!hotline && <>Liên hệ email: </>}
                 <a href={`mailto:${CLINIC_EMAIL}`} className="font-semibold text-primary underline-offset-4 hover:underline">
                     {CLINIC_EMAIL}
                 </a>{" "}
