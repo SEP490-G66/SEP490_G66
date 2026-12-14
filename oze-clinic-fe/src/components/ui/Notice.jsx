@@ -10,7 +10,8 @@ const TONES = {
 // Short message strip under a card or inside a form (Figma "Notice"). Put the key phrase in <strong>.
 const Notice = ({ tone = "neutral", live = false, className, children }) => (
     <p role={live ? "status" : undefined} className={cx(TONES[tone] ?? TONES.neutral, "[&_strong]:font-semibold", className)}>
-        {children}
+        {/* One flex item: .alert is a flex row, so loose text and <strong> would each become an item with a gap between */}
+        <span>{children}</span>
     </p>
 );
 

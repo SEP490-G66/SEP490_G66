@@ -11,7 +11,7 @@ import PatientPlansTab from "@/components/reception/PatientPlansTab";
 import PatientSummaryCard from "@/components/reception/PatientSummaryCard";
 import WalkInMismatchDialog from "@/components/reception/WalkInMismatchDialog";
 import { Card, EmptyState, WalkInDialog } from "@/components/reception/shared";
-import { clinicClock, ddmm, hhmm, money } from "@/components/reception/receptionUtils";
+import { clinicClock, ddmm, hhmm } from "@/components/reception/receptionUtils";
 import { useDialogSession, useFocusOnEnter, useLoadGuard, usePageTitle, usePatientRecordNav } from "@/hooks/usePatientRecordNav";
 import {
     clinicToday,
@@ -27,16 +27,12 @@ import { requestNavigate } from "@/utils/errorHandler";
 import { PATIENT_RECORD_TEXT as TEXT } from "@/utils/messages";
 import {
     LABEL_PAGE_SIZE,
-    OPEN_INVOICE_STATUSES,
     bookingBlock,
     checkInTimeText,
-    invoiceLabels,
     onDutyDoctors,
     readPatientId,
     readTab,
     safeListSearch,
-    upcomingAppointment,
-    upcomingText,
     walkInBlock,
     walkInToday,
 } from "@/utils/patientRecord";
@@ -51,7 +47,7 @@ const TAB_PREFIX = "pr-tabs";
 const TAB_PAGE_SIZE = 20;
 const REFRESH_MS = 5 * 60 * 1000;
 const TAB_LIST = [TABS.INFO, TABS.APPOINTMENTS, TABS.PLANS, TABS.INVOICES].map((key) => ({ key, label: TEXT.TABS[key] }));
-const INITIAL_SEQ = { patient: 0, invoices: 0, appointments: 0, doctors: 0, [TABS.APPOINTMENTS]: 0, [TABS.PLANS]: 0, [TABS.INVOICES]: 0 };
+const INITIAL_SEQ = { patient: 0, appointments: 0, doctors: 0, [TABS.APPOINTMENTS]: 0, [TABS.PLANS]: 0, [TABS.INVOICES]: 0 };
 
 const formatBookingError = (result) => errorText(result);
 
@@ -89,7 +85,6 @@ const ReceptionPatientDetail = () => {
     const { tab, fixed: tabFixed } = readTab(location.search);
     const baseKey = `${loadKey}.${reload}`;
     const [seq, setSeq] = useState(INITIAL_SEQ);
-    const [invoiceRes, setInvoiceRes] = useState(null);
     const [apptRes, setApptRes] = useState(null);
     const [doctorRes, setDoctorRes] = useState(null);
     const [tabRes, setTabRes] = useState({});
@@ -109,7 +104,6 @@ const ReceptionPatientDetail = () => {
 
     const key = (name) => `${baseKey}|${seq[name]}`;
     const patientKey = key("patient");
-    const invoiceKey = key("invoices");
     const apptKey = key("appointments");
     const doctorKey = key("doctors");
     const tabKey = key(tab);
@@ -142,19 +136,6 @@ const ReceptionPatientDetail = () => {
         });
         return () => controller.abort();
     }, [id, patientKey]);
-
-    useEffect(() => {
-        if (!id) return undefined;
-        const controller = new AbortController();
-        Promise.all(OPEN_INVOICE_STATUSES.map((paymentStatus) => getPatientInvoices(id, { paymentStatus, pageSize: LABEL_PAGE_SIZE }, { ...READ, signal: controller.signal }))).then(
-            (results) => {
-                if (controller.signal.aborted || results.some((r) => r.aborted)) return;
-                const ok = results.every((r) => r.success);
-                setInvoiceRes({ key: invoiceKey, ok, pages: ok ? results.map((r) => r.data) : null });
-            },
-        );
-        return () => controller.abort();
-    }, [id, invoiceKey]);
 
     useEffect(() => {
         if (!id) return undefined;
@@ -267,7 +248,7 @@ const ReceptionPatientDetail = () => {
     };
 
     const reloadAfterVisit = () => {
-        const names = ["invoices", "appointments"];
+        const names = ["appointments"];
         if (tabRes[TABS.APPOINTMENTS]) names.push(TABS.APPOINTMENTS);
         bump(...names);
     };
@@ -416,26 +397,6 @@ const ReceptionPatientDetail = () => {
     const doctorList = doctorsReady?.ok ? onDutyDoctors(doctorsReady.shifts, clock.now) : [];
     const doctors = { status: doctorsReady ? (doctorsReady.ok ? "ready" : "error") : "loading", items: doctorList };
 
-    const labels = [];
-    if (patient) {
-        (patient.medicalProfiles ?? [])
-            .filter((m) => m.recordType === "Allergy" && m.status === "Active" && String(m.title ?? "").trim())
-            .forEach((m) => labels.push({ key: `allergy-${m.id}`, text: TEXT.LABEL_ALLERGY(m.title), badge: "badge-danger" }));
-        if (invoiceRes?.key === invoiceKey) {
-            if (!invoiceRes.ok) labels.push({ key: "debt-error", text: TEXT.LABEL_DEBT_ERROR, badge: "badge-neutral", retry: "invoices" });
-            else {
-                const info = invoiceLabels(invoiceRes.pages);
-                if (info.incomplete) labels.push({ key: "debt", text: TEXT.LABEL_DEBT_PARTIAL, badge: "badge-danger" });
-                else if (info.debt > 0) labels.push({ key: "debt", text: TEXT.LABEL_DEBT(money(info.debt)), badge: "badge-danger" });
-                if (info.pendingCount > 0) labels.push({ key: "pending", text: TEXT.LABEL_PENDING(info.pendingCount), badge: "badge-warning" });
-            }
-        }
-        if (appointments.status === "ready") {
-            const next = upcomingAppointment(appointments.items, today, clock.now);
-            if (next) labels.push({ key: "upcoming", text: upcomingText(next, today), badge: "badge-info" });
-        }
-    }
-
     const walkIn = patient ? { block: walkInBlock({ patient, appointments, doctors, today }), onClick: () => openDialog("walkIn") } : null;
     const book = patient ? { block: bookingBlock({ appointments, today }), onClick: () => openDialog("book") } : null;
     const patientError = patientCurrent && !patientCurrent.ok && !patientCurrent.gone;
@@ -462,7 +423,6 @@ const ReceptionPatientDetail = () => {
                 <PatientSummaryCard
                     patient={patient}
                     h1Ref={h1Ref}
-                    labels={labels}
                     editLink={{ to: id ? getReceptionPatientEditRoute(id) : listHref, state: nav.linkState() }}
                     walkIn={walkIn}
                     book={book}
