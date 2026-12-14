@@ -81,17 +81,14 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             VerifyNotSaved();
         }
 
-        // UTCID05 (A): the cashier says the session is not paid yet
+        // UTCID05 (N): a session is done before it is paid; the cashier is told so the plan invoice follows its cost
         [Fact]
-        public async Task PerformSessionAsync_ShouldThrow_WhenSessionNotPaid()
+        public async Task PerformSessionAsync_ShouldCompleteAndTellCashier_WhenNotPaidYet()
         {
-            _cashier.Setup(c => c.CanDoSessionAsync(3, PlanId, 301, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            await _withCashier.PerformSessionAsync(301, Request(), DoctorUserId);
 
-            var act = () => _withCashier.PerformSessionAsync(301, Request(), DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.SessionNotPaid);
-            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
-            VerifyNotSaved();
+            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Completed);
+            _cashier.Verify(c => c.OnSessionChangedAsync(PlanId, 301, 5, It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

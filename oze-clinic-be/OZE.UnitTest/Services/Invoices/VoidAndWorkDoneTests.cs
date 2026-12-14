@@ -131,7 +131,7 @@ namespace OZE.UnitTest.Services.Invoices
         public SetWorkDoneAmountTests()
         {
             _service = new RefundService(_refundRepo.Object, _invoiceRepo.Object, new Mock<IAuditLogService>().Object);
-            _invoice.Payments.Add(new Payment { Id = 50, InvoiceId = 9, Amount = 400000, PaymentStatus = PaymentConstants.Confirmed, Purpose = PaymentConstants.PurposeRegular });
+            _invoice.Payments.Add(new Payment { Id = 50, InvoiceId = 9, Amount = 400000, PaymentStatus = PaymentConstants.Confirmed });
             _request = new RefundAdjustmentRequest
             {
                 Id = 60,
