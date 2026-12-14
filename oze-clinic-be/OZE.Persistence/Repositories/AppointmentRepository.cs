@@ -362,8 +362,11 @@ namespace OZE.Persistence.Repositories
                     && x.AppointmentDate == date
                     && x.Id != exceptAppointmentId
                     && x.Status == AppointmentConstants.InServiceStatus
+                    // Not busy with a patient who is back in the queue, at imaging (PAUSED) or whose examination is
+                    // finished (sent to minor surgery)
                     && !x.QueueEntries.Any(q => q.QueueType == QueueConstants.ExaminationType
-                        && (q.Status == QueueConstants.Waiting || q.Status == QueueConstants.Called)));
+                        && (q.Status == QueueConstants.Waiting || q.Status == QueueConstants.Called || q.Status == QueueConstants.Skipped
+                            || q.Status == QueueConstants.Attended || q.Status == QueueConstants.Paused || q.Status == QueueConstants.Completed)));
         }
 
         public Task MovePatientAppointmentsAsync(int fromPatientId, int toPatientId) =>
@@ -381,12 +384,6 @@ namespace OZE.Persistence.Repositories
                     && (excludeAppointmentId == null || x.Id != excludeAppointmentId.Value)
                     && x.AppointmentDate >= today
                     && AppointmentConstants.UnfinishedStatuses.Contains(x.Status));
-        }
-
-        public async Task<int> CountCompletedAppointmentsAsync(int patientId)
-        {
-            return await _context.Appointments
-                .CountAsync(x => x.PatientId == patientId && x.Status == AppointmentConstants.CompletedStatus);
         }
 
         public async Task<List<Appointment>> GetPatientAppointmentsOnDateAsync(int patientId, DateOnly date)
@@ -497,8 +494,9 @@ namespace OZE.Persistence.Repositories
                 // The session and its plan only; the plan's sessions are loaded after the page (LoadPlanSessionsAsync)
                 .Include(x => x.TreatmentPlanStage)
                     .ThenInclude(x => x!.TreatmentPlan)
-                // The active examination entry only: room and queue number of a patient in the clinic
-                .Include(x => x.QueueEntries.Where(q => q.QueueType == QueueConstants.ExaminationType && QueueConstants.ActiveStatuses.Contains(q.Status)))
+                // The active examination (or, after it, minor surgery) entry only: room and queue number of a patient in the clinic
+                .Include(x => x.QueueEntries.Where(q => (q.QueueType == QueueConstants.ExaminationType || q.QueueType == QueueConstants.MinorSurgeryType)
+                    && QueueConstants.ActiveStatuses.Contains(q.Status)))
                     .ThenInclude(q => q.Room)
                 .AsQueryable();
 

@@ -13,6 +13,8 @@ namespace OZE.Common.Models
         // Null when the file can go to the store; otherwise one of ImagingDicomConstants.Error*
         public string? Error { get; set; }
         public string? Accession { get; set; }
+        // Patient ID written in the file (its own tag), so the screen can say whose picture it is
+        public string? PatientId { get; set; }
         public long? RequestId { get; set; }
         public string? SopInstanceUid { get; set; }
         // One row per field: what the file says, what OZE has, ok / warn / bad

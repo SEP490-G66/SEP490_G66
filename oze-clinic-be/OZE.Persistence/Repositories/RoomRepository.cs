@@ -12,7 +12,7 @@ namespace OZE.Persistence.Repositories
 {
     public class RoomRepository : IRoomRepository
     {
-        private static readonly string[] OccupyingStatuses = { QueueConstants.Called, QueueConstants.InProgress };
+        private static readonly string[] OccupyingStatuses = { QueueConstants.Called, QueueConstants.Attended, QueueConstants.InProgress };
 
         private readonly AppIdentityDbContext _context;
 

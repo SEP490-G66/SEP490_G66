@@ -13,16 +13,21 @@ import XrayRequestDialog from "@/components/examination/XrayRequestDialog";
 import useSession from "@/hooks/useSession";
 import { createDocumentRequest } from "@/services/documentRequestService";
 import {
+    QUEUE_TYPE,
+    attendPatient,
     endExamination,
     extendVisit,
     finalizePrescription,
     getExamRecord,
     getExamWorkspace,
+    markAbsent,
     referToMinorSurgery,
     requestXray,
+    saveFollowUpDate,
     saveMedicalHistory,
     startExamination,
 } from "@/services/examinationService";
+import { getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE, QUEUE_STATUS } from "@/utils/messages";
 import { DOCTOR_EXAM_STEP_PATHS, ROUTES, getDoctorExamStepRoute } from "@/utils/routes";
 import ClinicalExamTab from "./tab/ClinicalExamTab";
@@ -44,7 +49,6 @@ const STEP_TITLES = {
 };
 
 // "2026-11-02" -> "02/11/2026"
-const dmy = (date) => (date ? String(date).slice(0, 10).split("-").reverse().join("/") : null);
 
 // The tabs of a visit (index = STEP). Each tab is a component in ./tab; render gets what the frame shares: the queue
 // item, the record, busy, the record updaters (on*Change), goTo(step), draft (the header's save hook and autosave status).
@@ -94,14 +98,18 @@ const EXAM_TABS = {
             record={record}
             busy={busy}
             onPrescriptionChange={handlers.onPrescriptionChange}
-            onFollowUpChange={(followUp) => handlers.onTreatmentChange({ ...record.treatment, followUp })}
             draft={draft}
         />
     ),
 };
 
-// Patient in the room: the one being examined, else the one called. Others are called in from "Hàng chờ".
-const patientInRoom = (queue) => queue.find((item) => item.status === QUEUE_STATUS.IN_EXAMINATION) ?? queue.find((item) => item.status === QUEUE_STATUS.CALLED) ?? null;
+// Patient in the room: the one being examined, else the one present, else the one called. Others are called in from
+// "Hàng chờ". Minor surgery rows are served on "Hàng chờ", not here.
+const IN_ROOM = [QUEUE_STATUS.IN_EXAMINATION, QUEUE_STATUS.ATTENDED, QUEUE_STATUS.CALLED];
+const patientInRoom = (queue) => {
+    const exams = queue.filter((item) => item.queueType !== QUEUE_TYPE.MINOR_SURGERY);
+    return IN_ROOM.map((status) => exams.find((item) => item.status === status)).find(Boolean) ?? null;
+};
 
 // Exam in progress (Figma): the step title, the patient header with "Kết thúc lượt khám", then the step. Steps save by
 // themselves (autosave); there is no "Lưu nháp" button, so a manual save cannot race the autosave.
@@ -170,9 +178,17 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
         onReload();
     };
 
+    // "Kết thúc khám & chuyển tiểu phẫu": like "Kết thúc lượt khám" (the step is saved, the prescription finalized), then
+    // the patient goes to the minor surgery room's queue
     const sendToSurgery = async (request) => {
         setReferring(true);
         await saveRef.current?.();
+        const finalized = await finalizePrescription(item.id, record.prescription);
+        if (!finalized.success) {
+            setReferring(false);
+            toast.error(finalized.message ?? GENERIC_ERROR_MESSAGE);
+            return;
+        }
         const response = await referToMinorSurgery(item.id, request);
         setReferring(false);
         if (!response.success) {
@@ -325,9 +341,20 @@ const ExaminationPage = () => {
         onPrescriptionChange: updateRecord("prescription"),
     };
 
-    // "Kết thúc lượt khám": the prescription is finalized first (the visit cannot end on a draft with medicines)
-    const endVisit = async () => {
+    // "Kết thúc lượt khám": the follow-up day is saved (the front desk is notified), then the prescription is finalized
+    // (the visit cannot end on a draft with medicines), then the visit ends
+    const endVisit = async (followUpDate) => {
         setBusy(true);
+        const current = (record.data.treatment.followUp ?? null)?.date ?? null;
+        if (followUpDate !== undefined && followUpDate !== current) {
+            const saved = await saveFollowUpDate(selected.id, followUpDate);
+            if (!saved.success) {
+                setBusy(false);
+                toast.error(saved.message ?? GENERIC_ERROR_MESSAGE);
+                return;
+            }
+            recordHandlers.onTreatmentChange({ ...record.data.treatment, followUp: followUpDate ? { date: followUpDate } : null });
+        }
         const finalized = await finalizePrescription(selected.id, record.data.prescription);
         setBusy(false);
         if (!finalized.success) {
@@ -340,8 +367,21 @@ const ExaminationPage = () => {
     const renderMain = () => {
         if (loadFailed) return <p role="alert" className="alert alert-danger">{GENERIC_ERROR_MESSAGE}</p>;
         if (!workspace) return <div className="skeleton h-64 rounded-lg" aria-hidden="true" />;
-        if (!selected) return <NoExamView waitingCount={queue.filter((item) => item.status === QUEUE_STATUS.WAITING).length} />;
-        if (selected.status === QUEUE_STATUS.CALLED) return <CalledExamView item={selected} busy={busy} onStart={() => runAction(startExamination, selected.id)} />;
+        if (!selected) {
+            const waiting = queue.filter((item) => item.status === QUEUE_STATUS.WAITING || item.status === QUEUE_STATUS.SKIPPED);
+            return <NoExamView waitingCount={waiting.length} />;
+        }
+        if (selected.status === QUEUE_STATUS.CALLED || selected.status === QUEUE_STATUS.ATTENDED) {
+            return (
+                <CalledExamView
+                    item={selected}
+                    busy={busy}
+                    onAttend={() => runAction(attendPatient, selected.id)}
+                    onAbsent={() => runAction(markAbsent, selected.id)}
+                    onStart={() => runAction(startExamination, selected.id)}
+                />
+            );
+        }
         if (record?.id === selectedId && record.failed) return <p role="alert" className="alert alert-danger">Không tải được hồ sơ của bệnh nhân này.</p>;
         if (!recordReady) return <div className="skeleton h-64 rounded-lg" aria-hidden="true" />;
         return (
@@ -372,8 +412,10 @@ const ExaminationPage = () => {
                         diagnoses: data.exam.diagnoses.length,
                         treatments: data.treatment.items.length,
                         medicines: data.prescription.items.length,
-                        followUpDate: dmy((data.followUp ?? data.treatment.followUp)?.date),
                     }}
+                    followUp={data.treatment.followUp ?? null}
+                    booked={data.followUp ?? null}
+                    today={getClinicToday()}
                     busy={busy}
                     onConfirm={endVisit}
                     onClose={() => setEnding(false)}

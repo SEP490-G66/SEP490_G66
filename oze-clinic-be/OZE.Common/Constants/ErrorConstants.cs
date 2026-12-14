@@ -98,6 +98,7 @@ namespace OZE.Common.Constants
             public const string ProcedureExists = "A procedure with this name is already in the list.";
             public const string ProcedureNameInvalid = "The procedure name is required and has at most 300 characters.";
             public const string ProcedureUnitInvalid = "Choose a unit from the list.";
+            public const string ProcedurePriceInvalid = "Enter the procedure price: a whole number of VND from 0 to 1,000,000,000.";
             public const string ProcedureSaved = "Procedure saved.";
             public const string ProcedureUnknown = "Choose each procedure from the clinic's list.";
         }
@@ -307,6 +308,7 @@ namespace OZE.Common.Constants
             // MSG66
             public const string InvalidActualCost = "Actual cost is invalid. Please check again.";
             public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, and a quantity from 1 to 1000.";
+            public const string ProcedurePriceRequired = "Enter the price of each procedure that is not in the clinic's list (0 if free).";
             public const string StageResultTooLong = "The treatment result is at most 2000 characters.";
             public const string ScheduledDateInvalid = "Scheduled date is invalid. Please check again.";
             // MSG67
@@ -496,9 +498,6 @@ namespace OZE.Common.Constants
             public const string ShiftNotEnded = "This shift has not been ended";
             public const string ShiftTimeOver = "The time of this shift is over, it cannot be reopened";
             public const string RoomInUse = "The room is already used by another doctor's shift";
-            // Texts sent to the patient; {0} doctor, {1} time, {2} date
-            public const string ShiftEndedWaitingNotice = "OZE Dental: {0} has ended the shift. Please see the front desk to be moved to another doctor.";
-            public const string ShiftEndedUpcomingNotice = "OZE Dental: {0} has ended the shift early. Your appointment at {1} on {2} needs to change. Please contact the front desk to reschedule.";
             public const string ShiftEndedNoticeSubject = "OZE Dental - Your appointment needs to change";
             public const string ShiftReopenedReason ="The shift was reopened after it had been ended by mistake";
             public const string NoShowReason ="The doctor ended the shift before the patient was examined";
@@ -577,6 +576,26 @@ namespace OZE.Common.Constants
             public const string DoctorAlreadyHasPatient = "You already have a patient. Mark that patient absent or finish the visit before calling another one";
             public const string PatientAtImaging = "This patient is at imaging. The patient comes back to your queue when the result is sent";
             public const string NotInImagingQueue = "This patient is not waiting in the imaging queue";
+            public const string OnlyCalledCanAttend = "Only a patient who has been called can be marked present";
+            public const string NotYourPatientToMark = "You can only mark your own patients";
+            public const string AttendBeforeStart = "Mark the patient present before starting";
+            public const string TechnicianNotFound = "Imaging technician profile not found";
+            public const string PriorityOnlyReceptionist = "Only the receptionist can change the priority of a patient in the queue";
+            public const string PriorityOnlyWaiting = "The priority can only be changed while the patient is waiting in the queue";
+            public const string PriorityChangeReasonRequired = "Please enter why the priority is changed";
+            public const string PriorityReasonTooLong = "The reason can be at most 500 characters";
+            public const string TechnicianAlreadyHasPatient = "You already have a patient in the imaging room. Mark that patient absent or send the result before calling another one";
+        }
+
+        // The minor surgery room: call, present, start, procedures, finish (after the examination, same visit)
+        public static class MinorSurgeryMessage
+        {
+            public const string NotMinorSurgery = "This number is not in the minor surgery queue";
+            public const string NotYourPatient = "You can only serve your own patients of the minor surgery room";
+            public const string NotInProgress = "Start the minor surgery before recording its procedures or finishing it";
+            public const string NoProcedures = "Record at least one procedure before finishing the minor surgery";
+            public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, content of at most 500 characters and a price of at least 0";
+            public const string VisitNotInService = "This visit is no longer in progress";
         }
 
         public static class ImagingRequestMessage
@@ -707,6 +726,7 @@ namespace OZE.Common.Constants
             public const string DicomInvalid = "{0} is not a DICOM file OZE can read.";
             public const string DicomRejected = "{0} cannot be accepted: {1}.";
             public const string DicomAccepted = "Image accepted into the store.";
+            public const string DicomOtherRequest = "{0} is for accession {1}, not for imaging request IR-{2}.";
             public const string RequestNotReceived = "Imaging request IR-{0} has not been received yet.";
             public const string NotEnoughImages = "Imaging request IR-{0} needs {1} image(s) but has {2}.";
             public const string ManualSourceRequired = "Please enter the image source.";
@@ -772,11 +792,9 @@ namespace OZE.Common.Constants
             public const string PaymentNotFound = "Payment not found.";
             public const string PaymentNotPending = "Only pending payments can be confirmed.";
             public const string PaymentNotConfirmable = "Payment cannot be confirmed.";
-            public const string PaymentNotVoidable = "Payment cannot be voided.";
             public const string TransactionReferenceDuplicate = "Transaction reference already exists.";
             public const string PaymentRecorded = "Payment has been recorded.";
             public const string PaymentConfirmed = "Payment has been confirmed.";
-            public const string PaymentVoided = "Payment has been voided.";
             public const string AccessDenied = "You do not have access to this payment.";
             public const string ConcurrencyConflict = "Payment data was modified by another user. Please reload and try again.";
             public const string ConfirmAtCashier = "This payment belongs to a cashier receipt. Confirm it on the cashier screen.";
@@ -900,7 +918,6 @@ namespace OZE.Common.Constants
         // Cashier pages (Thanh toán, Theo đợt, Ghi nhận thu tiền)
         public static class CashierMessage
         {
-            public const string ReceiptLocked = "This receipt pays a treatment session or an X-ray and cannot be voided or reported.";
             public const string PatientNotFound = "Patient not found.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
@@ -918,14 +935,17 @@ namespace OZE.Common.Constants
             public const string ReceiptSaved = "Receipt has been recorded.";
             public const string ReceiptConfirmed = "Receipt has been confirmed.";
             public const string ReceiptRejected = "Receipt has been rejected.";
+            public const string ReceiptNotEditable = "Only a transfer receipt still waiting for the money can be changed. The money may have arrived already: reload the receipt.";
+            public const string ReceiptEdited = "Receipt has been changed.";
             public const string ReasonRequired = "Please enter a reason.";
             public const string ReferenceRequired = "Enter the bank transaction code after checking the bank statement.";
             public const string ReferenceUsed = "This bank transaction code has already been recorded on another receipt.";
-            public const string ReceiptNotVoidable = "Only a receipt already taken can be voided.";
+            public const string ReceiptNotVoidable = "Only a receipt already taken can be undone.";
             public const string ShiftClosed = "The shift that took this receipt is closed. Report it to the manager.";
-            public const string ShiftStillOpen = "The shift that took this receipt is still open. Void it instead.";
+            public const string ShiftStillOpen = "The shift that took this receipt is still open. Undo it instead.";
+            public const string NotYourReceipt = "Only the receptionist who took this receipt can undo it.";
             public const string AlreadyReported = "This receipt has already been reported to the manager.";
-            public const string ReceiptVoided = "Receipt has been voided.";
+            public const string ReceiptUndone = "Receipt has been undone.";
             public const string ReceiptReported = "The mistake has been reported to the manager.";
             public const string StatusInvalid = "Receipt status must be CONFIRMED, PENDING, FAILED, VOIDED, REFUNDED or REPORTED.";
             public const string DebtAgeInvalid = "Debt age must be lt7, 7to30 or gt30.";

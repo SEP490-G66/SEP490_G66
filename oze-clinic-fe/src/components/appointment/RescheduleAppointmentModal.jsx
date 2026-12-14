@@ -335,7 +335,7 @@ const RescheduleAppointmentModal = ({ appointment, onClose, onRescheduled, onNot
                 <div className="modal-actions">
                     <p className="mr-auto hidden items-center gap-2 text-body-sm text-muted sm:flex">
                         <CalendarClock className="size-4" aria-hidden="true" />
-                        Nếu bạn chưa từng khám tại phòng khám, lịch đổi sẽ chờ lễ tân xác nhận lại.
+                        Lịch đổi sẽ chờ xác nhận lại: lễ tân sẽ gọi điện cho bạn để xác nhận.
                     </p>
                     <button type="button" className="btn btn-secondary" disabled={sending} onClick={close}>
                         Hủy bỏ

@@ -179,13 +179,13 @@ namespace OZE.Application.Services
                 Notified = alreadyNotified.Concat(newlyNotified.Select(x => x.Appointment.Id)).Distinct().ToList()
             });
 
-            await NotifyShiftEndedAsync(doctor.FullName, newlyNotified);
+            await NotifyShiftEndedAsync(newlyNotified);
             // The desk moves the waiting patients and reschedules the booked ones
             var left = response.WaitingAppointmentIds.Count + response.UpcomingAppointmentIds.Count;
             if (left > 0)
             {
                 await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
-                    new NotificationContent(NotificationConstants.Text.ShiftEndedReceptionTitle, string.Format(NotificationConstants.Text.ShiftEndedReceptionMessage, doctor.FullName, left),
+                    new NotificationContent(NotificationConstants.Text.ShiftEndedReceptionTitle, string.Format(NotificationConstants.Text.ShiftEndedReceptionMessage, left),
                         NotificationConstants.Reference.WorkShift, shift.Id.ToString())));
             }
             return response;
@@ -196,13 +196,14 @@ namespace OZE.Application.Services
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
 
         // In-app only; SMS/email are not used when a shift ends
-        private async Task NotifyShiftEndedAsync(string doctorName, List<(Appointment Appointment, bool Waiting)> patients)
+        // No doctor name in the text: the patient opens the appointment for the details
+        private async Task NotifyShiftEndedAsync(List<(Appointment Appointment, bool Waiting)> patients)
         {
             foreach (var (appointment, waiting) in patients)
             {
                 var message = waiting
-                    ? string.Format(ErrorConstants.DoctorScheduleMessage.ShiftEndedWaitingNotice, doctorName)
-                    : string.Format(ErrorConstants.DoctorScheduleMessage.ShiftEndedUpcomingNotice, doctorName,
+                    ? NotificationConstants.Text.ShiftEndedWaitingMessage
+                    : string.Format(NotificationConstants.Text.ShiftEndedUpcomingMessage,
                         appointment.TimeSlotStart?.ToString("HH:mm"), appointment.AppointmentDate.ToString("dd/MM/yyyy"));
                 await NotifyAsync(n => n.NotifyPatientAsync(appointment.PatientId,
                     new NotificationContent(NotificationConstants.Text.AppointmentShiftEndedTitle, message, NotificationConstants.Reference.Appointment, appointment.Id.ToString())));
@@ -329,7 +330,7 @@ namespace OZE.Application.Services
             // A patient who was waiting leaves the queue board
             if (oldStatus == AppointmentConstants.CheckedInStatus && _queueService != null)
             {
-                await _queueService.UpdateStatusAsync(appointment.Id, QueueConstants.ExaminationType, QueueConstants.Cancelled);
+                await _queueService.UpdateStatusAsync(appointment.Id, QueueConstants.ExaminationType, QueueConstants.NoShow);
             }
 
             if (_auditLogService != null)

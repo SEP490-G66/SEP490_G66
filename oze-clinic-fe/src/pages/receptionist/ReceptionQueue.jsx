@@ -4,12 +4,27 @@ import { toast } from "react-toastify";
 import QueueKindFilter from "@/components/reception-queue/QueueKindFilter";
 import QueueRoomDetail from "@/components/reception-queue/QueueRoomDetail";
 import QueueRoomList from "@/components/reception-queue/QueueRoomList";
+import QueuePriorityDialog from "@/components/reception-queue/QueuePriorityDialog";
 import QueueMoveDialog from "@/components/reception/QueueMoveDialog";
 import { clockOf, report, useDoctorsOnDuty } from "@/components/reception/receptionUtils";
 import useAppointmentLink from "@/hooks/useAppointmentLink";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
-import { getQueueEntries, getTodayAppointments, getWaitingList, reassignDoctor } from "@/services/receptionService";
-import { EMPTY_QUEUE_FILTERS, QUEUE_TABS, entryRows, examRooms, examRows, matchesQueue, orderRows, otherRooms, waitingCount } from "@/utils/queueBoard";
+import { changeQueuePriority, getQueueEntries, getTodayAppointments, getWaitingList, reassignDoctor } from "@/services/receptionService";
+import {
+    EMPTY_QUEUE_FILTERS,
+    QUEUE_TABS,
+    canChangePriority,
+    entryRows,
+    examRooms,
+    examRows,
+    groupRooms,
+    isWaitingRow,
+    matchesQueue,
+    orderRows,
+    otherRooms,
+    splitDoctors,
+    waitingCount,
+} from "@/utils/queueBoard";
 import { QUEUE_TEXT as TEXT } from "@/utils/messages";
 import { fitsRoomTypes } from "@/utils/constants/room";
 import { serverNow } from "@/services/clinicTimeService";
@@ -60,6 +75,8 @@ const ReceptionQueue = () => {
     const [data, setData] = useState(null);
     const [version, setVersion] = useState(0);
     const [dialog, setDialog] = useState(null);
+    // The row whose priority is being changed
+    const [priorityRow, setPriorityRow] = useState(null);
     const [tick, setTick] = useState(0);
     const { doctors } = useDoctorsOnDuty(version * 1000 + tick);
     const requestId = useRef(0);
@@ -92,22 +109,31 @@ const ReceptionQueue = () => {
     const serving = (data?.today ?? []).filter((a) => a.status === "IN_SERVICE");
     // A doctor on approved leave today has no room; patients still assigned to them keep a room of their own (examRooms)
     const onDuty = doctors.filter((d) => d.status !== "OnLeave");
-    const allRooms = [...examRooms(onDuty, waiting, serving), ...otherRooms(data?.entries ?? [])];
+    const { examDoctors, surgeons } = splitDoctors(onDuty);
+    const allRooms = [...examRooms(examDoctors, waiting, serving), ...otherRooms(data?.entries ?? [], surgeons)];
     const allRows = orderRows([...examRows(waiting, serving, data?.entries ?? []), ...entryRows(data?.entries ?? [])], allRooms);
     const roomOf = new Map(allRooms.map((r) => [r.key, r]));
+    // A room worked by several doctors at once is one card with a column per chair (members = the doctors' rooms)
+    const units = groupRooms(allRooms);
     const tabOf = (row) => roomOf.get(row.roomKey)?.tab;
     const isWaiting = (row) => row.state !== "serving";
     // Rooms with no known shift (imaging, minor surgery from the queue) are never hidden by the shift filter
     const inSession = (r) => !session || !r?.session || r.session === session || r.session === "day";
     const sessionRows = allRows.filter((r) => inSession(roomOf.get(r.roomKey)));
 
-    const counts = Object.fromEntries([["all", sessionRows.filter(isWaiting).length], ...QUEUE_TABS.map((t) => [t, sessionRows.filter((r) => isWaiting(r) && tabOf(r) === t).length])]);
+    // Counted as waiting: in line for a room (not served now, not away at imaging)
+    const counts = Object.fromEntries([["all", sessionRows.filter(isWaitingRow).length], ...QUEUE_TABS.map((t) => [t, sessionRows.filter((r) => isWaitingRow(r) && tabOf(r) === t).length])]);
+    const unitInSession = (u) => u.members.some(inSession);
     const groups = QUEUE_TABS.filter((t) => kind === "all" || t === kind)
-        .map((t) => ({ kind: t, rooms: allRooms.filter((r) => r.tab === t && inSession(r)).map((r) => ({ ...r, waiting: waitingCount(allRows, r.key) })) }))
+        .map((t) => ({
+            kind: t,
+            rooms: units.filter((u) => u.tab === t && unitInSession(u)).map((u) => ({ ...u, waiting: u.members.reduce((sum, m) => sum + waitingCount(allRows, m.key), 0) })),
+        }))
         .filter((g) => g.rooms.length);
     const shownRooms = groups.flatMap((g) => g.rooms);
-    const room = shownRooms.find((r) => r.key === selected) ?? shownRooms[0];
-    const roomRows = room ? allRows.filter((r) => r.roomKey === room.key) : [];
+    // selected may name the card or one of its doctors (a link, a search hit)
+    const room = shownRooms.find((r) => r.key === selected || r.members.some((m) => m.key === selected)) ?? shownRooms[0];
+    const roomRows = room ? allRows.filter((r) => room.members.some((m) => m.key === r.roomKey)) : [];
 
     const search = { ...EMPTY_QUEUE_FILTERS, keyword };
     const hit = (row) => Boolean(keyword.trim()) && isWaiting(row) && matchesQueue(row, search);
@@ -182,6 +208,30 @@ const ReceptionQueue = () => {
         }
     };
 
+    // The priority dialog closes when the patient was called or left meanwhile
+    const livePriority = priorityRow && allRows.find((r) => r.key === priorityRow.key);
+    const priorityStale = Boolean(priorityRow && !priorityRow.busy && (!livePriority || !canChangePriority(livePriority)));
+    const priorityStaleName = priorityStale ? priorityRow.patientName : null;
+    useEffect(() => {
+        if (priorityStaleName) toast.info(TEXT.PRIORITY_STALE(priorityStaleName));
+    }, [priorityStaleName]);
+
+    const savePriority = async (row, { priority, reason }) => {
+        if (acting.current) return;
+        acting.current = true;
+        setPriorityRow((r) => r && { ...r, busy: true });
+        try {
+            const result = await changeQueuePriority(row.entryId, priority, reason);
+            const label = TEXT.PRIORITY_LEVELS.find((l) => l.value === priority)?.label ?? "";
+            report(result, TEXT.PRIORITY_SAVED(row.number, label));
+            if (result.success) setPriorityRow(null);
+            else setPriorityRow((r) => r && { ...r, busy: false });
+            reload();
+        } finally {
+            acting.current = false;
+        }
+    };
+
     const bookedLater = (r) => r.ended && (data?.today ?? []).some((a) => a.doctorId === r.doctorId && ["PENDING", "CONFIRMED"].includes(a.status));
 
     const body = () => {
@@ -196,9 +246,11 @@ const ReceptionQueue = () => {
                     hit={hit}
                     highlightId={highlightId}
                     canMove={canMove}
-                    onMove={(row) => setDialog({ rows: [row], from: room.key })}
-                    onMoveAll={(rows, reason = TEXT.MOVE_REASON_ENDED(room.staff)) => setDialog({ rows, from: room.key, reason })}
-                    bookedLater={bookedLater(room)}
+                    onMove={(row) => setDialog({ rows: [row], from: row.roomKey })}
+                    onMoveAll={(rows, chair = room, reason = TEXT.MOVE_REASON_ENDED(chair.staff)) => setDialog({ rows, from: chair.key, reason })}
+                    canPriority={canChangePriority}
+                    onPriority={(row) => setPriorityRow(row)}
+                    bookedLater={bookedLater}
                     footer={data.at && <p className="border-t border-border px-5.5 py-2.5 text-caption text-muted">{TEXT.UPDATED_AT(clockOf(data.at), REFRESH_MS / 1000)}</p>}
                 />
             </div>
@@ -243,6 +295,10 @@ const ReceptionQueue = () => {
             )}
 
             {body()}
+
+            {priorityRow && !priorityStale && (
+                <QueuePriorityDialog row={priorityRow} onClose={() => setPriorityRow(null)} onSubmit={(choice) => savePriority(priorityRow, choice)} />
+            )}
 
             {dialog && !stale && (
                 <QueueMoveDialog

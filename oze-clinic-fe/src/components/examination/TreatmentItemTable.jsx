@@ -7,7 +7,16 @@ import RowActions from "./RowActions";
 // session costs (the plan's cost was only an estimate). No discount.
 // onAdd / onEdit(item) / onRemove(item) open the dialogs (owned by the parent); without them the table is read-only.
 // error: shown under the table (e.g. no procedure when the session is completed).
-const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
+// emptyText / totalLabel: wording for another use (the minor surgery room).
+const TreatmentItemTable = ({
+    items = [],
+    error,
+    onAdd,
+    onEdit,
+    onRemove,
+    emptyText = "Chưa có thủ thuật nào. Thêm những gì đã làm trong buổi điều trị.",
+    totalLabel = "Tổng chi phí buổi điều trị",
+}) => {
     const editable = Boolean(onEdit || onRemove);
     const amountOf = (item) => (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0);
     const total = items.reduce((sum, item) => sum + amountOf(item), 0);
@@ -28,7 +37,7 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
             className="overflow-hidden"
         >
             {items.length === 0 ? (
-                <p className="px-5 py-6 text-center text-muted">Chưa có thủ thuật nào. Thêm những gì đã làm trong buổi điều trị.</p>
+                <p className="px-5 py-6 text-center text-muted">{emptyText}</p>
             ) : (
                 <div className="table-wrap rounded-none border-0">
                     <table className="table table-stack-sm [&_td]:px-4 [&_th]:px-4">
@@ -69,7 +78,7 @@ const TreatmentItemTable = ({ items = [], error, onAdd, onEdit, onRemove }) => {
                         <tfoot>
                             <tr>
                                 <th scope="row" colSpan={2} className="py-3 text-right text-body-sm font-medium text-body">
-                                    Tổng chi phí buổi điều trị
+                                    {totalLabel}
                                 </th>
                                 <td className="num py-3 text-right text-body font-semibold text-ink">{formatNumber(total)} ₫</td>
                                 {editable && <td />}

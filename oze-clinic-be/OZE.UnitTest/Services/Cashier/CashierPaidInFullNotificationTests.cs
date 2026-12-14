@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Cashier
 
         private void VerifyPaidNotice(Times times) =>
             _notifications.Verify(n => n.NotifyPatientAsync(PatientId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PaymentConfirmedTitle && c.Message.Contains("HD-0070")
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PaymentConfirmedTitle && !c.Message.Contains("HD-0070")
                     && c.ReferenceType == NotificationConstants.Reference.Invoice && c.ReferenceId == "70"),
                 It.IsAny<CancellationToken>()), times);
 

@@ -8,7 +8,8 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-ReferMinorSurgery: "Chỉ định chuyển phòng · tiểu phẫu" — the doctor hands the visit to the minor surgery room
+    // OZ-APPT-ReferMinorSurgery: "Kết thúc khám & chuyển tiểu phẫu" — the doctor finishes the examination and queues the
+    // patient for the minor surgery room; the visit stays IN_SERVICE until the surgery is done
     [Trait("Tab", "OZ-APPT-REFER")]
     public class ReferMinorSurgeryTests : AppointmentQueueTestBase
     {
@@ -20,7 +21,10 @@ namespace OZE.UnitTest.Services.Appointments
 
         public ReferMinorSurgeryTests()
         {
-            _examination = new Examination { Id = 50, AppointmentId = Id, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress };
+            _examination = new Examination
+            {
+                Id = 50, AppointmentId = Id, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress, ClinicalNotes = "Rang 38 moc lech"
+            };
             _appointment = new Appointment
             {
                 Id = Id,
@@ -51,31 +55,64 @@ namespace OZE.UnitTest.Services.Appointments
         private void TodayShifts(params StaffSchedule[] shifts) =>
             _appointmentRepoMock.Setup(r => r.GetDoctorShiftsInRangeAsync(Today, Today, null)).ReturnsAsync(shifts.ToList());
 
-        private void ExpectTransfer() =>
+        private void ExpectSurgeryEntry() =>
             _queueServiceMock
-                .Setup(q => q.TransferAsync(Id, QueueConstants.ExaminationType, _surgeryRoom.Id, SurgeonId, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new QueueEntry { Id = 1, AppointmentId = Id, QueueNumber = 8 });
+                .Setup(q => q.EnqueueAsync(Id, QueueConstants.MinorSurgeryType, _surgeryRoom.Id, SurgeonId, It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 1, AppointmentId = Id, QueueNumber = 8, QueueType = QueueConstants.MinorSurgeryType });
 
         private static ReferMinorSurgeryRequest Request() => new() { Note = "Nho rang 38" };
 
-        // UTCID01 (N): the visit and the patient go to the minor surgery room's queue, with a note of where they come from
+        // UTCID01 (N): "Kết thúc & chuyển tiểu phẫu": the examination is finished here (record locked, exam entry COMPLETED),
+        // the patient waits in the minor surgery room's queue with a note of where they come from, and the visit stays
+        // IN_SERVICE with the doctor who examined the patient
         [Fact]
-        public async Task ReferToMinorSurgeryAsync_ShouldHandVisitToSurgeryDoctor()
+        public async Task ReferToMinorSurgeryAsync_ShouldFinishExaminationAndQueueForSurgery()
         {
             string? note = null;
             _queueServiceMock
-                .Setup(q => q.TransferAsync(Id, QueueConstants.ExaminationType, _surgeryRoom.Id, SurgeonId, It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-                .Callback<long, string, int?, int, string?, CancellationToken>((_, _, _, _, n, _) => note = n)
+                .Setup(q => q.EnqueueAsync(Id, QueueConstants.MinorSurgeryType, _surgeryRoom.Id, SurgeonId, It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Callback<long, string, int?, int?, int, string?, CancellationToken>((_, _, _, _, _, n, _) => note = n)
                 .ReturnsAsync(new QueueEntry { Id = 1, AppointmentId = Id, QueueNumber = 8 });
 
             var result = await _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
 
-            _appointment.DoctorId.Should().Be(SurgeonId);
-            _examination.DoctorId.Should().Be(SurgeonId);
-            _appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
+            _appointment.DoctorId.Should().Be(DoctorId);
+            _appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
+            _examination.ExaminationStatus.Should().Be("Locked");
+            _examination.LockedByUserId.Should().Be(DoctorUserId);
+            _queueServiceMock.Verify(q => q.UpdateStatusAsync(Id, QueueConstants.ExaminationType, QueueConstants.Completed, It.IsAny<CancellationToken>()), Times.Once);
             note.Should().Be("Chuyển từ Phong kham 2 · BS. Le Thu Ha · Nho rang 38");
             result.RoomName.Should().Be("Phong tieu phau");
             result.QueueNumber.Should().Be(8);
+            _auditLogMock.Verify(a => a.LogAsync(AuditConstants.AppointmentReferredMinorSurgery, AuditConstants.AppointmentEntity, Id.ToString(),
+                It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
+        }
+
+        // UTCID08 (A): the examination must be complete to be finished: nothing recorded yet -> not sent to surgery
+        [Fact]
+        public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenExaminationHasNothingRecorded()
+        {
+            _examination.ClinicalNotes = null;
+
+            var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.NothingRecorded);
+            _examination.ExaminationStatus.Should().Be(ExaminationConstants.InProgress);
+            _queueServiceMock.Verify(q => q.EnqueueAsync(It.IsAny<long>(), QueueConstants.MinorSurgeryType, It.IsAny<int?>(), It.IsAny<int?>(),
+                It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID09 (A): only after the examination: a patient whose examination entry is paused (at imaging) or not taken in
+        // is not sent from here
+        [Fact]
+        public async Task ReferToMinorSurgeryAsync_ShouldThrow_WhenExamEntryNotInProgress()
+        {
+            _queueServiceMock.Setup(q => q.GetActiveEntryAsync(Id, QueueConstants.ExaminationType, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new QueueEntry { Id = 3, AppointmentId = Id, QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Paused });
+
+            var act = () => _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReferOnlyInExamination);
         }
 
         // UTCID02 (A): only the doctor of the visit can refer the patient
@@ -128,11 +165,11 @@ namespace OZE.UnitTest.Services.Appointments
         public async Task ReferToMinorSurgeryAsync_ShouldRefer_WhenRoomShiftNotStarted()
         {
             TodayShifts(ShiftOf(SurgeonId, _surgeryRoom, started: false));
-            ExpectTransfer();
+            ExpectSurgeryEntry();
 
             var result = await _service.ReferToMinorSurgeryAsync(Id, Request(), DoctorUserId);
 
-            _appointment.DoctorId.Should().Be(SurgeonId);
+            _appointment.Status.Should().Be(AppointmentConstants.InServiceStatus);
             result.RoomName.Should().Be("Phong tieu phau");
         }
 

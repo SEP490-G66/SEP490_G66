@@ -66,9 +66,58 @@ namespace OZE.UnitTest.Services.Catalogs
         [Fact]
         public async Task CreateProcedureAsync_ShouldThrow_WhenUnitInvalid()
         {
-            var act = () => _service.CreateProcedureAsync(new SaveProcedureCatalogItemRequest { Name = "Trám composite", Unit = "Viên" });
+            var act = () => _service.CreateProcedureAsync(new SaveProcedureCatalogItemRequest { Name = "Trám composite", Price = 400000, Unit = "Viên" });
 
             (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.CatalogMessage.ProcedureUnitInvalid);
+        }
+
+        // UTCID06 (N): a procedure is saved with its price; the unit may be left out
+        [Fact]
+        public async Task CreateProcedureAsync_ShouldSavePrice()
+        {
+            ProcedureCatalogItem? saved = null;
+            _repo.Setup(r => r.AddProcedureAsync(It.IsAny<ProcedureCatalogItem>(), It.IsAny<CancellationToken>()))
+                .Callback<ProcedureCatalogItem, CancellationToken>((x, _) => saved = x);
+
+            var result = await _service.CreateProcedureAsync(new SaveProcedureCatalogItemRequest { Name = " Lấy cao răng ", Price = 300000 });
+
+            (saved!.Name, saved.Price, saved.Unit).Should().Be(("Lấy cao răng", 300000m, ""));
+            result.Price.Should().Be(300000);
+        }
+
+        // UTCID07 (B): a free procedure (price 0) is allowed
+        [Fact]
+        public async Task CreateProcedureAsync_ShouldAllowZeroPrice()
+        {
+            var result = await _service.CreateProcedureAsync(new SaveProcedureCatalogItemRequest { Name = "Khám tư vấn", Price = 0 });
+
+            result.Price.Should().Be(0);
+        }
+
+        // UTCID08 (A): no price, a negative one, a fraction of a dong or one too large is refused
+        [Theory]
+        [InlineData(null)]
+        [InlineData(-1d)]
+        [InlineData(1500.5)]
+        [InlineData(1000000001d)]
+        public async Task CreateProcedureAsync_ShouldThrow_WhenPriceInvalid(double? price)
+        {
+            var act = () => _service.CreateProcedureAsync(new SaveProcedureCatalogItemRequest { Name = "Trám răng", Price = (decimal?)price });
+
+            (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.CatalogMessage.ProcedurePriceInvalid);
+        }
+
+        // UTCID09 (N): a change of price is saved
+        [Fact]
+        public async Task UpdateProcedureAsync_ShouldChangePrice()
+        {
+            var item = new ProcedureCatalogItem { Id = 3, Name = "Trám răng", Price = 400000, IsActive = true };
+            _repo.Setup(r => r.GetTrackedProcedureAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(item);
+
+            await _service.UpdateProcedureAsync(3, new SaveProcedureCatalogItemRequest { Name = "Trám răng", Price = 450000 });
+
+            item.Price.Should().Be(450000);
+            _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID05 (N): a procedure can be turned off
@@ -78,7 +127,7 @@ namespace OZE.UnitTest.Services.Catalogs
             var item = new ProcedureCatalogItem { Id = 3, Name = "Trám composite", Unit = "Răng", IsActive = true };
             _repo.Setup(r => r.GetTrackedProcedureAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(item);
 
-            await _service.UpdateProcedureAsync(3, new SaveProcedureCatalogItemRequest { Name = "Trám composite", Unit = "Răng", IsActive = false });
+            await _service.UpdateProcedureAsync(3, new SaveProcedureCatalogItemRequest { Name = "Trám composite", Price = 400000, Unit = "Răng", IsActive = false });
 
             item.IsActive.Should().BeFalse();
             _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
@@ -134,11 +183,12 @@ namespace OZE.UnitTest.Services.Catalogs
         public ProceduresFromCatalogTests()
         {
             _withCatalog = new TreatmentPlanService(_planRepo.Object, _staffRepo.Object, _medicalRecordRepo.Object, _serviceRepo.Object, catalog: _catalog.Object);
-            _catalog.Setup(r => r.GetProceduresByIdsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>()))
+            _catalog.Setup(r => r.GetProceduresAsync(true, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<ProcedureCatalogItem>
                 {
-                    new() { Id = 1, Name = "Trám composite", Unit = "Răng", IsActive = true },
-                    new() { Id = 2, Name = "Lấy tủy", Unit = "Răng", IsActive = false }
+                    new() { Id = 1, Name = "Trám composite", Price = 400000, Unit = "Răng", IsActive = true },
+                    new() { Id = 2, Name = "Lấy tủy", Price = 800000, Unit = "Răng", IsActive = false },
+                    new() { Id = 3, Name = "Lấy cao răng", Price = 300000, IsActive = true }
                 });
             _stage1.StageStatus = TreatmentPlanConstants.StageStatus.InProgress;
         }
@@ -176,7 +226,7 @@ namespace OZE.UnitTest.Services.Catalogs
 
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Cạo vôi", Unit = "Lần", Quantity = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Cạo vôi", Unit = "Lần", Quantity = 1, UnitPrice = 0 } }
             }, DoctorUserId);
 
             _stage1.Procedures.Single().Name.Should().Be("Cạo vôi");
@@ -188,7 +238,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = " Nắn chỉnh khớp cắn ", Quantity = 2 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = " Nắn chỉnh khớp cắn ", Quantity = 2, UnitPrice = 250000 } }
             }, DoctorUserId);
 
             var saved = _stage1.Procedures.Single();
@@ -196,6 +246,87 @@ namespace OZE.UnitTest.Services.Catalogs
             saved.Name.Should().Be("Nắn chỉnh khớp cắn");
             saved.Unit.Should().BeEmpty();
             saved.Quantity.Should().Be(2);
+            saved.UnitPrice.Should().Be(250000);
+        }
+
+        // UTCID05 (N): a typed name equal to an active entry (case and spaces ignored) is that entry, at the list's price
+        // whatever price was sent
+        [Theory]
+        [InlineData("Lấy cao răng", 999999d)]
+        [InlineData("  lấy CAO răng ", 0d)]
+        [InlineData("LẤY CAO RĂNG", null)]
+        public async Task UpdateStageAsync_ShouldUseCatalogPrice_WhenTypedNameMatches(string name, double? sentPrice)
+        {
+            await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = name, Quantity = 1, UnitPrice = (decimal?)sentPrice } }
+            }, DoctorUserId);
+
+            var saved = _stage1.Procedures.Single();
+            (saved.ProcedureCatalogItemId, saved.Name, saved.UnitPrice).Should().Be((3, "Lấy cao răng", 300000m));
+            _stage1.ActualCost.Should().Be(300000);
+        }
+
+        // UTCID06 (N): one picked from the list by id is charged at the list's price too
+        [Fact]
+        public async Task UpdateStageAsync_ShouldUseCatalogPrice_WhenPickedById()
+        {
+            await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = 1, Name = "Trám composite", Quantity = 1, UnitPrice = 1 } }
+            }, DoctorUserId);
+
+            _stage1.Procedures.Single().UnitPrice.Should().Be(400000);
+        }
+
+        // UTCID07 (B): accents must match: "Lay cao rang" is not the list's "Lấy cao răng", so the price sent is used
+        [Fact]
+        public async Task UpdateStageAsync_ShouldUseSentPrice_WhenNameDiffersInAccents()
+        {
+            await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay cao rang", Quantity = 1, UnitPrice = 30000 } }
+            }, DoctorUserId);
+
+            var saved = _stage1.Procedures.Single();
+            (saved.ProcedureCatalogItemId, saved.UnitPrice).Should().Be(((int?)null, 30000m));
+        }
+
+        // UTCID08 (A): a procedure the list lacks needs a price
+        [Fact]
+        public async Task UpdateStageAsync_ShouldThrow_WhenUnlistedProcedureHasNoPrice()
+        {
+            var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Nắn chỉnh khớp cắn", Quantity = 1 } }
+            }, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
+        }
+
+        // UTCID09 (A): a negative price is refused
+        [Fact]
+        public async Task UpdateStageAsync_ShouldThrow_WhenPriceNegative()
+        {
+            var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Nắn chỉnh khớp cắn", Quantity = 1, UnitPrice = -1 } }
+            }, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+        }
+
+        // UTCID10 (B): a name matching only an entry turned off is saved as typed, at the price sent
+        [Fact]
+        public async Task UpdateStageAsync_ShouldNotMatchTurnedOffEntryByName()
+        {
+            await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
+            {
+                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lấy tủy", Quantity = 1, UnitPrice = 700000 } }
+            }, DoctorUserId);
+
+            var saved = _stage1.Procedures.Single();
+            (saved.ProcedureCatalogItemId, saved.UnitPrice).Should().Be(((int?)null, 700000m));
         }
     }
 }

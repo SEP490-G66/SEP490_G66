@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
+import { money } from "@/components/reception/receptionUtils";
 import BackLink from "@/components/navigation/BackLink";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import { LoadError, PageSkeleton } from "@/components/cashier/cashierUi";
@@ -9,61 +10,96 @@ import { PosReceiptDialog, PosReviewDialog } from "@/components/cashier/PosDialo
 import PosDueList from "@/components/cashier/PosDueList";
 import PosOtherItems from "@/components/cashier/PosOtherItems";
 import PosReceiptHistory from "@/components/cashier/PosReceiptHistory";
-import { amountError, rowsOf } from "@/components/cashier/posRows";
+import { amountError, rowKeyOf, rowsOf } from "@/components/cashier/posRows";
+import { ConfirmDialog, ReasonDialog } from "@/components/cashier/ReceiptActionDialogs";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
-import { collect, getPaymentAccount, getReceipts } from "@/services/cashierService";
-import { LINE, METHOD } from "@/utils/cashier";
+import { collect, getEditableReceipt, getPaymentAccount, getReceipts, updateReceipt } from "@/services/cashierService";
+import { LINE, METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { safeListSearch } from "@/utils/patientRecord";
 import { ROUTES } from "@/utils/routes";
+
+const POS_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
+// A transfer receipt still waiting for the money
+const waitingTransfer = (receipt) => receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
+const totalOf = (receipt) => receipt.lines.reduce((s, l) => s + l.amount, 0);
+// What a receipt pays, by till row
+const amountsByRow = (lines) => {
+    const map = new Map();
+    (lines ?? []).forEach((l) => {
+        const key = rowKeyOf(l);
+        if (key) map.set(key, (map.get(key) ?? 0) + l.amount);
+    });
+    return map;
+};
 
 // Thu tiền: one patient at the till (BR-TT-01..07). Pick the items, set the amount of each, pick cash or a QR transfer,
 // check the receipt, then save it. Cash counts at once; a transfer waits for SePay (or a confirmation by hand).
 const CashierPos = () => {
     const { patientId } = useParams();
     const location = useLocation();
+    const navigate = useNavigate();
     const lock = useCashShiftLock();
+    // Lập lại after Hoàn tác (from Quản lý phiếu thu): what the undone receipt held starts ticked with its amounts
+    const redo = location.state?.redo ?? null;
+    const redoAmounts = useMemo(() => (redo ? amountsByRow(redo.lines) : null), [redo]);
     const [state, setState] = useState(null);
     const [version, setVersion] = useState(0);
     const [picked, setPicked] = useState({});
     const [amounts, setAmounts] = useState({});
-    const [method, setMethod] = useState(METHOD.CASH);
+    const [method, setMethod] = useState(() => (POS_METHODS.includes(redo?.method) ? redo.method : METHOD.CASH));
     const [review, setReview] = useState(null);
     const [saving, setSaving] = useState(false);
     const [shown, setShown] = useState(null);
+    // A waiting transfer being confirmed or failed by hand: { kind: "confirm" | "reject", receipt }
+    const [act, setAct] = useState(null);
 
     usePageTitle(T.DOC_TITLE);
 
     useEffect(() => {
         let active = true;
-        Promise.all([getPaymentAccount(patientId), getReceipts({ patientId })]).then(([account, receipts]) => {
+        Promise.all([getPaymentAccount(patientId), getReceipts({ patientId })]).then(async ([account, receipts]) => {
+            const list = receipts.success ? receipts.data : [];
+            // The newest transfer still waiting goes back into the till: its items start ticked with its amounts and its
+            // method, and Thanh toán changes that receipt (same code) instead of making a second one
+            const waiting = list.find(waitingTransfer) ?? null;
+            const editable = waiting ? await getEditableReceipt({ patientId, receiptId: waiting.id }) : null;
             if (!active) return;
+            const editing = editable?.success ? editable.data.receipt : null;
             setState({
                 key: `${patientId}|${version}`,
-                account,
-                receipts: receipts.success ? receipts.data : [],
+                account: editing ? { success: true, data: editable.data.view } : account,
+                receipts: list,
+                editing,
             });
             setPicked({});
             setAmounts({});
+            if (editing && !redo) setMethod(POS_METHODS.includes(editing.method) ? editing.method : METHOD.BANK_TRANSFER);
         });
         return () => {
             active = false;
         };
+        // redo only seeds the first load
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [patientId, version]);
 
     const loading = state?.key !== `${patientId}|${version}`;
     const view = !loading && state?.account.success ? state.account.data : null;
     const rows = useMemo(() => (view ? rowsOf(view) : []), [view]);
+    const editing = view ? (state.editing ?? null) : null;
+    const editAmounts = useMemo(() => (editing ? amountsByRow(editing.lines) : null), [editing]);
+    const seed = redoAmounts ?? editAmounts;
     const dueRows = rows.filter((r) => r.take > 0 && !r.ahead);
     // Sessions not done yet: paid ahead only when the patient asks, so they start unticked
     const aheadRows = rows.filter((r) => r.take > 0 && r.ahead);
     const otherRows = rows.filter((r) => r.take <= 0);
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
-    const isPicked = (row) => picked[row.key] ?? (row.ahead ? urgentKeys.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => amounts[row.key] ?? row.take;
+    const isPicked = (row) =>
+        picked[row.key] ?? (seed ? seed.has(row.key) : row.ahead ? urgentKeys.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
+    const amountOf = (row) => amounts[row.key] ?? seed?.get(row.key) ?? row.take;
     const lines = [...dueRows, ...aheadRows].filter(isPicked).map((row) => ({ ...row, amount: amountOf(row) }));
     const total = lines.reduce((s, l) => s + l.amount, 0);
     const valid = lines.every((l) => !amountError(l, l.amount));
@@ -90,14 +126,15 @@ const CashierPos = () => {
 
     const listSearch = safeListSearch(location.state?.listSearch);
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${listSearch}`;
+    // Done with the receipt being issued again (saved, or dismissed): drop it so a reload starts clean
+    const endRedo = () => navigate(`${location.pathname}${location.search}`, { replace: true, state: { ...location.state, redo: undefined } });
 
     const save = async () => {
         setSaving(true);
-        const result = await collect({
-            patientId: Number(patientId),
-            method,
-            lines: review.lines.map((l) => ({ ...l.line, amount: l.amount })),
-        });
+        const sent = review.lines.map((l) => ({ ...l.line, amount: l.amount }));
+        const result = editing
+            ? await updateReceipt({ patientId: Number(patientId), receiptId: editing.id, method: review.method, lines: sent })
+            : await collect({ patientId: Number(patientId), method: review.method, lines: sent });
         setSaving(false);
         if (!result.success) {
             toast.error(result.message);
@@ -112,12 +149,23 @@ const CashierPos = () => {
             })),
         };
         setReview(null);
+        if (redo) endRedo();
         setShown(named);
-        toast.success(T.SAVED(result.data.id));
+        toast.success(!editing ? T.SAVED(result.data.id) : review.method === METHOD.CASH ? T.EDIT_SAVED_CASH(result.data.id) : T.PAY_UPDATED(result.data.id));
     };
 
     const closeShown = () => {
         setShown(null);
+        setVersion((v) => v + 1);
+    };
+
+    // Waiting transfers of this patient, in the shape the confirm / reject dialogs show
+    const rowNames = new Map(rows.map((r) => [r.key, r.name]));
+    const lineName = (line) => rowNames.get(rowKeyOf(line)) ?? (line.items ?? []).map((x) => x.name).join(", ");
+    const waitingReceipts = view ? state.receipts.filter(waitingTransfer) : [];
+    const asItem = (r) => ({ ...r, patientId: Number(patientId), patientName: view.name, patientCode: view.code, items: r.lines.map(lineName), total: totalOf(r) });
+    const actDone = () => {
+        setAct(null);
         setVersion((v) => v + 1);
     };
 
@@ -142,6 +190,34 @@ const CashierPos = () => {
                 )}
             </div>
             <ShiftLockAlert lock={lock} />
+            {redo && (
+                <div role="status" className="alert alert-info flex flex-wrap items-center gap-3">
+                    <span className="min-w-60 flex-1">{T.REDO_NOTE(redo.id, money(redo.total ?? 0))}</span>
+                    <Link to={ROUTES.RECEPTION_PAYMENTS} className="btn btn-secondary h-9">
+                        {T.REDO_OTHER_PATIENT}
+                    </Link>
+                    <button type="button" className="btn btn-secondary h-9" onClick={endRedo}>
+                        {T.REDO_DISMISS}
+                    </button>
+                </div>
+            )}
+            {view &&
+                waitingReceipts.map((r) => (
+                    <div key={r.id} role="status" className="alert alert-info flex flex-wrap items-center gap-3">
+                        <span className="min-w-60 flex-1">
+                            <b className="num text-ink">{T.PENDING_BAR(r.id, money(totalOf(r)))}</b>
+                            <span className="block text-caption">{r.id === editing?.id ? T.PENDING_BAR_IN_TILL : T.PENDING_BAR_HINT}</span>
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                            <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "confirm", receipt: r })}>
+                                {T.CONFIRM_SUBMIT}
+                            </button>
+                            <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "reject", receipt: r })}>
+                                {T.REJECT}
+                            </button>
+                        </div>
+                    </div>
+                ))}
             {loading ? (
                 <PageSkeleton />
             ) : !view ? (
@@ -184,6 +260,8 @@ const CashierPos = () => {
             )}
             {review && <PosReviewDialog patient={view} review={review} saving={saving} onBack={() => setReview(null)} onSave={save} />}
             {shown && <PosReceiptDialog patientId={Number(patientId)} receipt={shown} onClose={closeShown} onSettled={(status) => setShown((r) => (r ? { ...r, status } : r))} />}
+            {act?.kind === "confirm" && <ConfirmDialog receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
+            {act?.kind === "reject" && <ReasonDialog kind="reject" receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
         </div>
     );
 };

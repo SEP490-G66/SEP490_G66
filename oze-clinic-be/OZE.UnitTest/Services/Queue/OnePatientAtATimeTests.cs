@@ -38,6 +38,7 @@ namespace OZE.UnitTest.Services.Queue
         // UTCID01 (A): the doctor already called a patient: another one cannot be called
         [Theory]
         [InlineData(QueueConstants.Called)]
+        [InlineData(QueueConstants.Attended)]
         [InlineData(QueueConstants.InProgress)]
         public async Task CallAsync_ShouldThrow_WhenDoctorAlreadyHasPatient(string status)
         {
@@ -49,28 +50,41 @@ namespace OZE.UnitTest.Services.Queue
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.DoctorAlreadyHasPatient);
         }
 
-        // UTCID02 (N): the other patient was sent to the X-ray (waiting again): the doctor is free to call
-        [Fact]
-        public async Task CallAsync_ShouldCall_WhenOtherPatientWentToImaging()
+        // UTCID02 (N): the other patient was sent to the X-ray (examination PAUSED) or missed the call (SKIPPED): the
+        // doctor is free to call
+        [Theory]
+        [InlineData(QueueConstants.Paused)]
+        [InlineData(QueueConstants.Skipped)]
+        [InlineData(QueueConstants.Waiting)]
+        public async Task CallAsync_ShouldCall_WhenOtherPatientNotWithDoctor(string status)
         {
             var entry = Entry(QueueConstants.Waiting);
-            DoctorEntries(entry, Other(301, QueueConstants.Waiting));
-            _queueRepo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<QueueEntry> { new() { Id = 900, AppointmentId = 301, QueueType = QueueConstants.ImagingType, Status = QueueConstants.Waiting } });
+            DoctorEntries(entry, Other(301, status));
 
             var result = await _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
 
             result.Status.Should().Be(QueueConstants.Called);
         }
 
-        // UTCID03 (A): a patient at imaging cannot be called into the doctor's room
+        // UTCID02b (N): a SKIPPED patient (end of the queue) can be called again
+        [Fact]
+        public async Task CallAsync_ShouldCallAgain_WhenSkipped()
+        {
+            var entry = Entry(QueueConstants.Skipped);
+            entry.SkipCount = 1;
+            DoctorEntries(entry);
+
+            var result = await _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Called);
+        }
+
+        // UTCID03 (A): a patient at imaging (examination entry PAUSED) cannot be called into the doctor's room
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenPatientAtImaging()
         {
-            var entry = Entry(QueueConstants.Waiting);
+            var entry = Entry(QueueConstants.Paused);
             DoctorEntries(entry);
-            _queueRepo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<QueueEntry> { new() { Id = 900, AppointmentId = entry.AppointmentId, QueueType = QueueConstants.ImagingType, Status = QueueConstants.InProgress } });
 
             var act = () => _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
 
@@ -88,7 +102,7 @@ namespace OZE.UnitTest.Services.Queue
             var act = () => _service.CallNextAsync(QueueConstants.ExaminationType, doctorUserId: DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.DoctorAlreadyHasPatient);
-            _queueRepo.Verify(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queueRepo.Verify(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID06 (N): the doctor's patient was marked absent (waiting again): "call next" works
@@ -116,8 +130,8 @@ namespace OZE.UnitTest.Services.Queue
         public ImagingQueueCallTests()
         {
             _service = new QueueService(_queueRepo.Object, new Mock<IRoomRepository>().Object, new Mock<ILogger<QueueService>>().Object, _notifications.Object);
-            _queueRepo.Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-            _queueRepo.Setup(r => r.TryMoveBackAsync(It.IsAny<long>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMoveBackAsync(It.IsAny<long>(), It.IsAny<bool>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         }
 
         private void ImagingEntries(params (long Id, long AppointmentId, string Status)[] entries)
@@ -143,7 +157,7 @@ namespace OZE.UnitTest.Services.Queue
 
             called.Select(x => x.Id).Should().BeEquivalentTo(new long[] { 1, 2 });
             called.Should().OnlyContain(x => x.Status == QueueConstants.Called);
-            _queueRepo.Verify(r => r.TryMarkCalledAsync(3, It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queueRepo.Verify(r => r.TryMarkCalledAsync(3, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
             _notifications.Verify(n => n.NotifyPatientAsync(3,
                 It.Is<NotificationContent>(c => c.Message == NotificationConstants.Text.YourTurnImagingMessage), It.IsAny<CancellationToken>()), Times.Once);
         }
@@ -178,9 +192,67 @@ namespace OZE.UnitTest.Services.Queue
 
             var skipped = await _service.SkipAppointmentAsync(AppointmentId, QueueConstants.ImagingType);
 
-            skipped.Should().HaveCount(2).And.OnlyContain(x => x.Status == QueueConstants.Waiting && x.SkipCount == 1 && x.CalledAt == null);
+            skipped.Should().HaveCount(2).And.OnlyContain(x => x.Status == QueueConstants.Skipped && x.SkipCount == 1 && x.CalledAt == null);
+            // Mid-visit: never closed as no-show from the imaging room
+            _queueRepo.Verify(r => r.TryMoveBackAsync(It.IsAny<long>(), true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
             _notifications.Verify(n => n.NotifyPatientAsync(3,
                 It.Is<NotificationContent>(c => c.Message == NotificationConstants.Text.MissedImagingTurnMessage), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID04b (N): "Có mặt": the called entries of the visit are ATTENDED
+        [Fact]
+        public async Task AttendAppointmentAsync_ShouldMarkCalledEntriesAttended()
+        {
+            ImagingEntries((1, AppointmentId, QueueConstants.Called), (2, AppointmentId, QueueConstants.Called));
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            var attended = await _service.AttendAppointmentAsync(AppointmentId, QueueConstants.ImagingType);
+
+            attended.Should().HaveCount(2).And.OnlyContain(x => x.Status == QueueConstants.Attended);
+        }
+
+        // UTCID04c (A): "Có mặt" before "Gọi"
+        [Fact]
+        public async Task AttendAppointmentAsync_ShouldThrow_WhenNotCalled()
+        {
+            ImagingEntries((1, AppointmentId, QueueConstants.Waiting));
+
+            var act = () => _service.AttendAppointmentAsync(AppointmentId, QueueConstants.ImagingType);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.OnlyCalledCanAttend);
+        }
+
+        // UTCID04d (A): the technician already has a patient called, present or being imaged: another cannot be called
+        [Theory]
+        [InlineData(QueueConstants.Called)]
+        [InlineData(QueueConstants.Attended)]
+        [InlineData(QueueConstants.InProgress)]
+        public async Task CallAppointmentAsync_ShouldThrow_WhenTechnicianAlreadyHasPatient(string status)
+        {
+            ImagingEntries((1, AppointmentId, QueueConstants.Waiting));
+            _queueRepo.Setup(r => r.GetStaffProfileIdByUserIdAsync("tech", It.IsAny<CancellationToken>())).ReturnsAsync(8);
+            _queueRepo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, 8, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<QueueEntry> { new() { Id = 7, AppointmentId = 777, QueueType = QueueConstants.ImagingType, Status = status, AssignedStaffId = 8 } });
+
+            var act = () => _service.CallAppointmentAsync(AppointmentId, QueueConstants.ImagingType, "tech");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.TechnicianAlreadyHasPatient);
+            _queueRepo.Verify(r => r.TryMarkCalledAsync(It.IsAny<long>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID04e (N): the technician is free: the call records who called
+        [Fact]
+        public async Task CallAppointmentAsync_ShouldAssignTechnician_WhenFree()
+        {
+            ImagingEntries((1, AppointmentId, QueueConstants.Skipped));
+            _queueRepo.Setup(r => r.GetStaffProfileIdByUserIdAsync("tech", It.IsAny<CancellationToken>())).ReturnsAsync(8);
+            _queueRepo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, 8, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<QueueEntry>());
+
+            var called = await _service.CallAppointmentAsync(AppointmentId, QueueConstants.ImagingType, "tech");
+
+            called.Should().ContainSingle().Which.AssignedStaffId.Should().Be(8);
+            _queueRepo.Verify(r => r.TryMarkCalledAsync(1, null, 8, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID05 (A): only a called patient can be marked absent
@@ -221,9 +293,8 @@ namespace OZE.UnitTest.Services.Queue
             _service = new DoctorRoomService(_repo.Object);
             _repo.Setup(r => r.GetStaffProfileIdByUserIdAsync(DoctorUserId, It.IsAny<CancellationToken>())).ReturnsAsync(5);
             _repo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, 5, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<QueueEntry> { Waiting(1), Waiting(2), Waiting(3) });
-            _repo.Setup(r => r.GetActiveEntriesAsync(QueueConstants.ImagingType, null, null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<QueueEntry> { new() { Id = 90, AppointmentId = 1, QueueType = QueueConstants.ImagingType, Status = QueueConstants.Waiting } });
+                // Patient 1 is at imaging: the examination entry is PAUSED
+                .ReturnsAsync(new List<QueueEntry> { Paused(1), Waiting(2), Waiting(3) });
             _repo.Setup(r => r.GetServiceItemsAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<AppointmentServiceItem>());
             _repo.Setup(r => r.GetCompletedTodayAsync(QueueConstants.ExaminationType, 5, It.IsAny<CancellationToken>()))
@@ -241,7 +312,14 @@ namespace OZE.UnitTest.Services.Queue
             Appointment = new Appointment { Id = appointmentId, Patient = new Patient { FullName = $"Patient {appointmentId}" } }
         };
 
-        // UTCID01 (N): only the patients not at imaging are listed
+        private static QueueEntry Paused(long appointmentId)
+        {
+            var entry = Waiting(appointmentId);
+            entry.Status = QueueConstants.Paused;
+            return entry;
+        }
+
+        // UTCID01 (N): only the patients not at imaging (examination entry not PAUSED) are listed
         [Fact]
         public async Task GetAsync_ShouldLeaveOutPatientsAtImaging()
         {
@@ -300,7 +378,7 @@ namespace OZE.UnitTest.Services.Queue
         {
             await _service.CallPatientAsync(12);
 
-            _queue.Verify(q => q.CallAppointmentAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<CancellationToken>()), Times.Once);
+            _queue.Verify(q => q.CallAppointmentAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID03 (N): "Vắng mặt" moves the visit of the request back
@@ -321,7 +399,7 @@ namespace OZE.UnitTest.Services.Queue
             var act = () => _service.CallPatientAsync(12);
 
             await act.Should().ThrowAsync<BadRequestException>();
-            _queue.Verify(q => q.CallAppointmentAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+            _queue.Verify(q => q.CallAppointmentAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // UTCID05 (N): receiving the requests puts the patient's imaging queue entries IN_PROGRESS
@@ -332,10 +410,47 @@ namespace OZE.UnitTest.Services.Queue
             _repo.Setup(r => r.GetTrackedByIdsAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new List<ImagingRequest> { _retake });
 
+            // "Có mặt" done: the patient is in the imaging room
+            _queue.Setup(q => q.IsInRoomAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
             await _service.ReceiveAsync("tech", new ReceiveImagingRequests { RequestIds = new List<long> { 12 } });
 
             _retake.RequestStatus.Should().Be(ImagingRequestConstants.InProgress);
             _queue.Verify(q => q.StartAppointmentAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID06 (A): "Bắt đầu" before "Có mặt": a patient only called is not taken in
+        [Fact]
+        public async Task ReceiveAsync_ShouldThrow_WhenPatientNotMarkedPresent()
+        {
+            _staff.Setup(s => s.GetByUserIdAsync("tech")).ReturnsAsync(new StaffProfile { Id = 8, UserId = "tech" });
+            _repo.Setup(r => r.GetTrackedByIdsAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<ImagingRequest> { _retake });
+            _queue.Setup(q => q.IsInRoomAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+            var act = () => _service.ReceiveAsync("tech", new ReceiveImagingRequests { RequestIds = new List<long> { 12 } });
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.AttendBeforeStart);
+            _retake.RequestStatus.Should().Be(ImagingRequestConstants.Pending);
+            _queue.Verify(q => q.StartAppointmentAsync(It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID07 (N): "Có mặt" marks the visit of the request present in the imaging room
+        [Fact]
+        public async Task MarkPresentAsync_ShouldAttendVisitOfRequest()
+        {
+            await _service.MarkPresentAsync(12);
+
+            _queue.Verify(q => q.AttendAppointmentAsync(AppointmentId, QueueConstants.ImagingType, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID08 (N): "Gọi vào chụp" records the technician who called (one patient at a time per technician)
+        [Fact]
+        public async Task CallPatientAsync_ShouldPassTechnician()
+        {
+            await _service.CallPatientAsync(12, "tech");
+
+            _queue.Verify(q => q.CallAppointmentAsync(AppointmentId, QueueConstants.ImagingType, "tech", It.IsAny<CancellationToken>()), Times.Once);
         }
     }
 }

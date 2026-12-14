@@ -80,15 +80,44 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// The patient was called but is not there: the number goes back to waiting behind everyone who was not skipped, so others
-        /// can go first. A patient still absent when the morning ends is marked NO_SHOW.
+        /// "Có mặt": the called patient is in the room (ATTENDED). The doctor then starts the examination or the minor surgery.
+        /// A doctor is only allowed to mark own patients.
+        /// </summary>
+        [HttpPost("{id:long}/attend")]
+        [Authorize(Roles = $"{RoleConstants.DoctorRole},{RoleConstants.ReceptionistRole},{RoleConstants.ClinicManagerRole}")]
+        public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> AttendAsync(long id, CancellationToken cancellationToken)
+        {
+            var result = await _queueService.AttendAsync(id, LimitedDoctorUserId, cancellationToken);
+            return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, $"Number {result.QueueNumber} is in the room."));
+        }
+
+        /// <summary>
+        /// "Vắng mặt": the patient was called but is not there. The number is SKIPPED behind everyone who was not skipped and
+        /// can be called again; a patient not examined yet who misses more calls than Queue.MaxSkips becomes NO_SHOW.
         /// </summary>
         [HttpPost("{id:long}/skip")]
         [Authorize(Roles = $"{RoleConstants.DoctorRole},{RoleConstants.ReceptionistRole},{RoleConstants.DentalImagingTechnicianRole},{RoleConstants.ClinicManagerRole}")]
         public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> SkipAsync(long id, CancellationToken cancellationToken)
         {
             var result = await _queueService.SkipAsync(id, LimitedDoctorUserId, cancellationToken);
-            return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, $"Number {result.QueueNumber} was not there and has moved back in the queue."));
+            return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, result.Status == QueueConstants.NoShow
+                ? $"Number {result.QueueNumber} missed too many calls and is marked as not coming."
+                : $"Number {result.QueueNumber} was not there and has moved back in the queue."));
+        }
+
+        /// <summary>
+        /// The receptionist changes the priority of a patient waiting in a queue (examination, imaging or minor surgery):
+        /// 0 Thường, 1 Ưu tiên, 2 Khẩn cấp, always with a reason. Only while the entry is WAITING or SKIPPED.
+        /// </summary>
+        [HttpPost("{id:long}/priority")]
+        [Authorize(Roles = RoleConstants.ReceptionistRole)]
+        public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> ChangePriorityAsync(
+            long id,
+            [FromBody] SetPriorityRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _queueService.ChangePriorityAsync(id, request, User.IsInRole(RoleConstants.ReceptionistRole), cancellationToken);
+            return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, $"Priority of number {result.QueueNumber} updated."));
         }
 
         // Reception and managers work for the whole clinic; a doctor on their own is limited to their own patients

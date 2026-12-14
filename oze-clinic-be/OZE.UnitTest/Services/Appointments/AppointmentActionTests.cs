@@ -180,8 +180,26 @@ namespace OZE.UnitTest.Services.Appointments
 
             appointment.AppointmentDate.Should().Be(NewDate);
             appointment.Status.Should().Be(AppointmentConstants.PendingStatus);
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(),
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle), It.IsAny<CancellationToken>()), Times.Never);
+            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
+            _notificationsMock.Verify(n => n.NotifyRolesAsync(It.IsAny<IReadOnlyCollection<string>>(),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.PatientRescheduledTitle
+                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)
+                    && c.ReferenceType == NotificationConstants.Reference.Appointment && c.ReferenceId == Id.ToString()),
+                It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID02c (N): the receptionist moves the booking for the patient: CONFIRMED at once; the patient's text names no doctor
+        [Fact]
+        public async Task RescheduleAppointmentAsync_ShouldConfirmAndTellPatientWithoutDoctorName_WhenStaffReschedules()
+        {
+            var appointment = Existing(AppointmentConstants.PendingStatus, Today.AddDays(5));
+
+            await _service.RescheduleAppointmentAsync(Id, To(new TimeOnly(9, 0)), null);
+
+            appointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+            _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentRescheduledTitle && !c.Message.Contains("Le Thu Ha")),
+                It.IsAny<CancellationToken>()), Times.Once);
         }
 
         // UTCID09 (A): the new time overlaps another appointment of the same patient (a plan session, say)

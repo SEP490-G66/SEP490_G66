@@ -6,6 +6,8 @@ using OZE.Domain.Entities;
 
 namespace OZE.Application.Interfaces
 {
+    // Every queue (examination, imaging, minor surgery) goes WAITING -> CALLED -> ATTENDED -> IN_PROGRESS -> COMPLETED,
+    // done by the room's own staff: "Gọi" -> "Có mặt" / "Vắng mặt" -> "Bắt đầu" -> "Hoàn thành" (QueueConstants).
     public interface IQueueService
     {
         Task<QueueEntry> EnqueueAsync(
@@ -17,6 +19,7 @@ namespace OZE.Application.Interfaces
             string? notes = null,
             CancellationToken cancellationToken = default);
 
+        // Moves the open entry of that queue to newStatus (timestamps follow); null when the visit is not in that queue
         Task<QueueEntry?> UpdateStatusAsync(
             long appointmentId,
             string queueType,
@@ -30,6 +33,14 @@ namespace OZE.Application.Interfaces
             int priority,
             CancellationToken cancellationToken = default);
 
+        // The receptionist moves a patient waiting in a queue (WAITING or SKIPPED, any queue) to Thường / Ưu tiên / Khẩn cấp,
+        // always with a reason. The examination queue keeps the visit's priority in line (waiting list order). Audited.
+        Task<QueueEntryResponse> ChangePriorityAsync(
+            long queueEntryId,
+            SetPriorityRequest request,
+            bool byReceptionist,
+            CancellationToken cancellationToken = default);
+
         // Without patient details the board is safe to show on a public screen: masked name, no code, no notes
         Task<List<QueueEntryResponse>> GetQueueEntriesAsync(
             string? queueType = null,
@@ -37,24 +48,29 @@ namespace OZE.Application.Interfaces
             bool includePatientDetails = false,
             CancellationToken cancellationToken = default);
 
-        // Calls this very number instead of the first in line, e.g. when the patient first in line is not there.
-        // A doctor can only call own patients of the examination queue.
+        // "Gọi": calls this very number instead of the first in line, e.g. when the patient first in line is not there.
+        // A doctor can only call own patients of the examination and minor surgery queues, and only while no other patient
+        // of theirs is called, present or being served.
         Task<QueueEntryResponse> CallAsync(
             long queueEntryId,
             int? roomId = null,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default);
 
-        // The patient was called but is not there: keeps the number, goes back to waiting behind everyone who was not skipped, so
-        // others can go first. A doctor can only do this for own patients of the examination queue.
+        // "Có mặt": the called patient is in the room (ATTENDED); the room's staff starts when ready
+        Task<QueueEntryResponse> AttendAsync(
+            long queueEntryId,
+            string? doctorUserId = null,
+            CancellationToken cancellationToken = default);
+
+        // "Vắng mặt": the patient was called but is not there. SKIPPED: keeps the number, goes behind everyone who was not
+        // skipped and can be called again. A patient of the examination queue not examined yet who misses more calls than
+        // Queue.MaxSkips becomes NO_SHOW, and so does the visit.
         Task<QueueEntryResponse> SkipAsync(
             long queueEntryId,
             string? doctorUserId = null,
             CancellationToken cancellationToken = default);
 
-        // A doctor is on duty only between "start shift" and "end shift". Off duty (not started yet, or ended) there are no new
-        // patients to call or to examine; the ones already examined (back from the X-ray) are still theirs, and an examination
-        // in progress is finished as usual.
         // Moves the open entry to another doctor and room, keeping its number, missed calls and priority (null when not queued)
         Task<QueueEntry?> ReassignAsync(
             long appointmentId,
@@ -63,35 +79,33 @@ namespace OZE.Application.Interfaces
             int? assignedStaffId,
             CancellationToken cancellationToken = default);
 
-        // Hands the open entry to another doctor and room as a patient waiting there (also from IN_PROGRESS: the visit is
-        // handed over), keeping its number and priority; notes is shown in the new doctor's queue. Null when not queued
-        Task<QueueEntry?> TransferAsync(
-            long appointmentId,
-            string queueType,
-            int? roomId,
-            int assignedStaffId,
-            string? notes,
-            CancellationToken cancellationToken = default);
-
         // The open entry of that queue (null when not queued)
         Task<QueueEntry?> GetActiveEntryAsync(
             long appointmentId,
             string queueType,
             CancellationToken cancellationToken = default);
 
+        // A doctor is on duty only between "start shift" and "end shift". Off duty (not started yet, or ended) there are no new
+        // patients to call or to examine; the ones already examined are still theirs.
         Task<bool> IsDoctorOffDutyAsync(int staffId, CancellationToken cancellationToken = default);
 
         // A patient of the imaging queue holds one entry per order; these act on all the open entries of the visit at once.
-        // Call: every entry waiting is called and the patient is told to come to the imaging room.
-        Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+        // Call: every entry waiting is called by the technician (technicianUserId) and the patient is told to come in.
+        Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, string? technicianUserId = null, CancellationToken cancellationToken = default);
 
-        // Called and not there: the entries go back to waiting behind the others (missed calls + 1) and the patient is told
+        // "Có mặt": the called patient is in the room
+        Task<List<QueueEntry>> AttendAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+
+        // Called and not there: the entries are SKIPPED behind the others (missed calls + 1) and the patient is told
         Task<List<QueueEntry>> SkipAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
+
+        // True when the patient was marked present ("Có mặt") or is already being served in that queue
+        Task<bool> IsInRoomAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
 
         // The patient is taken in: every open entry of the visit becomes IN_PROGRESS
         Task StartAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default);
 
-        // A doctor (doctorUserId) is only handed the patients booked with that doctor in the examination queue
+        // A doctor (doctorUserId) is only handed the patients assigned to that doctor
         Task<QueueEntryResponse?> CallNextAsync(
             string queueType,
             int? roomId = null,

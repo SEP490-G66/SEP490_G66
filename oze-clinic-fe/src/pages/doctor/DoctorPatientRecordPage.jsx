@@ -16,10 +16,12 @@ import { DOCTOR_PATIENTS_LIST_ROUTE, ROUTES } from "@/utils/routes";
 // The list itself, even while a patient is being examined (the plain route would open this record again)
 const BACK = { to: DOCTOR_PATIENTS_LIST_ROUTE, label: "Hồ sơ bệnh án" };
 
-// The patient is in the doctor's room today: being examined, or called / waiting
+// The patient is in the doctor's room today: being examined, present, called or waiting
 const ROOM_BADGE = {
     IN_PROGRESS: { label: "Đang khám", badge: "badge-info" },
+    ATTENDED: { label: "Có mặt", badge: "badge-success" },
     CALLED: { label: "Đã gọi", badge: "badge-warning" },
+    SKIPPED: { label: "Đã bỏ qua", badge: "badge-warning" },
     WAITING: { label: "Trong hàng chờ", badge: "badge-neutral" },
 };
 
@@ -87,7 +89,7 @@ const DoctorPatientRecordPage = () => {
                 description={description}
                 badge={roomBadge && <span className={`badge ${roomBadge.badge}`}>{roomBadge.label}</span>}
                 actions={
-                    roomEntry?.status === "IN_PROGRESS" && (
+                    roomEntry?.status === "IN_PROGRESS" && !roomEntry.surgery && (
                         <Link to={ROUTES.DOCTOR_EXAMINATION} className="btn btn-primary">
                             Mở lượt khám
                         </Link>

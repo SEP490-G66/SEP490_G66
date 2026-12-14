@@ -28,8 +28,8 @@ namespace OZE.UnitTest.Services.Examinations
             _roomRepo.Setup(r => r.CountOccupiedAsync(It.IsAny<int>(), It.IsAny<CancellationToken>())).ReturnsAsync(0);
             _service = new QueueService(_queueRepo.Object, _roomRepo.Object, new Mock<ILogger<QueueService>>().Object);
             _queueRepo.Setup(r => r.GetStaffProfileIdByUserIdAsync(DoctorUserId, It.IsAny<CancellationToken>())).ReturnsAsync(DoctorId);
-            _queueRepo.Setup(r => r.TryMarkCalledAsync(EntryId, It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-            _queueRepo.Setup(r => r.TryMoveBackAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMarkCalledAsync(EntryId, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            _queueRepo.Setup(r => r.TryMoveBackAsync(EntryId, It.IsAny<bool>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
         }
 
         protected QueueEntry Entry(string status, int assignedTo = DoctorId, DateTimeOffset? createdAt = null)
@@ -127,17 +127,65 @@ namespace OZE.UnitTest.Services.Examinations
     [Trait("Tab", "OZ-Q-04")]
     public class SkipQueueEntryTests : QueueEntryTestBase
     {
-        // UTCID01 (N): a called patient who is not there goes back to waiting, one more missed call counted
+        // UTCID01 (N): a called patient who is not there is SKIPPED (end of the queue, can be called again), one more missed call
         [Fact]
-        public async Task SkipAsync_ShouldMoveBackToWaiting_WhenCalled()
+        public async Task SkipAsync_ShouldMarkSkipped_WhenCalled()
         {
             Entry(QueueConstants.Called);
 
             var result = await _service.SkipAsync(EntryId, DoctorUserId);
 
-            result.Status.Should().Be(QueueConstants.Waiting);
+            result.Status.Should().Be(QueueConstants.Skipped);
             result.SkipCount.Should().Be(1);
             result.CalledAt.Should().BeNull();
+            _queueRepo.Verify(r => r.TryMoveBackAsync(EntryId, false, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+            _queueRepo.Verify(r => r.TryMarkAppointmentNoShowAsync(It.IsAny<long>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID04 (B): missed calls above Queue.MaxSkips (3): the entry is NO_SHOW and so is the visit never examined
+        [Fact]
+        public async Task SkipAsync_ShouldMarkNoShow_WhenSkippedMoreThanAllowed()
+        {
+            var entry = Entry(QueueConstants.Called);
+            entry.SkipCount = 3;
+            entry.Appointment.Status = AppointmentConstants.CheckedInStatus;
+            _queueRepo.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.QueueMaxSkips, It.IsAny<CancellationToken>())).ReturnsAsync("3");
+            _queueRepo.Setup(r => r.TryMarkAppointmentNoShowAsync(300, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            var result = await _service.SkipAsync(EntryId, DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.NoShow);
+            result.SkipCount.Should().Be(4);
+            _queueRepo.Verify(r => r.TryMoveBackAsync(EntryId, true, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+            _queueRepo.Verify(r => r.TryMarkAppointmentNoShowAsync(300, It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID05 (B): exactly at the limit the patient can still be called again
+        [Fact]
+        public async Task SkipAsync_ShouldStaySkipped_WhenAtTheLimit()
+        {
+            var entry = Entry(QueueConstants.Called);
+            entry.SkipCount = 2;
+            entry.Appointment.Status = AppointmentConstants.CheckedInStatus;
+
+            var result = await _service.SkipAsync(EntryId, DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Skipped);
+            result.SkipCount.Should().Be(3);
+        }
+
+        // UTCID06 (N): a patient already examined (back from the X-ray) is never dropped, however often missed
+        [Fact]
+        public async Task SkipAsync_ShouldStaySkipped_WhenAlreadyExamined()
+        {
+            var entry = Entry(QueueConstants.Called);
+            entry.SkipCount = 9;
+            entry.Appointment.Status = AppointmentConstants.InServiceStatus;
+            entry.Appointment.Examination = new Examination { Id = 1, AppointmentId = 300 };
+
+            var result = await _service.SkipAsync(EntryId, DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Skipped);
         }
 
         // UTCID02 (A): only a called number can be skipped
@@ -160,6 +208,67 @@ namespace OZE.UnitTest.Services.Examinations
             var act = () => _service.SkipAsync(EntryId, DoctorUserId);
 
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.NotYourPatient);
+        }
+    }
+
+    // "Có mặt": the called patient is in the doctor's room (then "Bắt đầu khám")
+    [Trait("Tab", "OZ-Q-04")]
+    public class AttendQueueEntryTests : QueueEntryTestBase
+    {
+        public AttendQueueEntryTests()
+        {
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        }
+
+        // UTCID01 (N): CALLED -> ATTENDED
+        [Fact]
+        public async Task AttendAsync_ShouldMarkAttended_WhenCalled()
+        {
+            Entry(QueueConstants.Called);
+
+            var result = await _service.AttendAsync(EntryId, DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Attended);
+            _queueRepo.Verify(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // UTCID02 (A): only a called patient can be marked present
+        [Theory]
+        [InlineData(QueueConstants.Waiting)]
+        [InlineData(QueueConstants.Skipped)]
+        [InlineData(QueueConstants.Paused)]
+        [InlineData(QueueConstants.InProgress)]
+        public async Task AttendAsync_ShouldThrow_WhenNotCalled(string status)
+        {
+            Entry(status);
+
+            var act = () => _service.AttendAsync(EntryId, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.OnlyCalledCanAttend);
+            _queueRepo.Verify(r => r.TryMarkAttendedAsync(It.IsAny<long>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // UTCID03 (A): a doctor cannot mark another doctor's patient
+        [Fact]
+        public async Task AttendAsync_ShouldThrow_WhenPatientOfAnotherDoctor()
+        {
+            Entry(QueueConstants.Called, assignedTo: 99);
+
+            var act = () => _service.AttendAsync(EntryId, DoctorUserId);
+
+            (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.NotYourPatientToMark);
+        }
+
+        // UTCID04 (B): marked absent at the same moment: the update finds no CALLED entry
+        [Fact]
+        public async Task AttendAsync_ShouldThrow_WhenNoLongerCalled()
+        {
+            Entry(QueueConstants.Called);
+            _queueRepo.Setup(r => r.TryMarkAttendedAsync(EntryId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+
+            var act = () => _service.AttendAsync(EntryId, DoctorUserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.QueueMessage.OnlyCalledCanAttend);
         }
     }
 
