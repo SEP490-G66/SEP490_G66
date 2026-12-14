@@ -28,6 +28,7 @@ const backendErrors = {
     "The amount is more than what is still owed.": errors.OVER_CEILING,
     "Receipt not found.": errors.NO_RECEIPT,
     "Only a receipt waiting for confirmation can be confirmed or rejected.": errors.NOT_PENDING,
+    "Only a transfer receipt still waiting for the money can be changed. The money may have arrived already: reload the receipt.": errors.NOT_EDITABLE,
     "This visit has no service to collect.": errors.NO_LINES,
     "You have no open cash session. Open one first.": errors.SHIFT_CLOSED,
     "Payment method must be one of: CASH, BANK_TRANSFER, QR_TRANSFER.": errors.BAD_METHOD,
@@ -210,7 +211,7 @@ const saveReceipt = async ({ patientId, method, ref, note, lines }) => {
 };
 
 // Walk-in money is counted for the whole visit: lines of the same visit go as one line
-export const collect = ({ patientId, lines, method, ref, note }) => {
+const sentLinesOf = (lines) => {
     const visits = new Map();
     const sent = [];
     lines.forEach((line) => {
@@ -226,7 +227,31 @@ export const collect = ({ patientId, lines, method, ref, note }) => {
             sent.push(next);
         }
     });
-    return saveReceipt({ patientId, method, ref, note, lines: sent });
+    return sent;
+};
+
+export const collect = ({ patientId, lines, method, ref, note }) => saveReceipt({ patientId, method, ref, note, lines: sentLinesOf(lines) });
+
+// Sửa phiếu: a transfer receipt still waiting, with the patient worked out as if that receipt were not there (its own
+// amounts are not held while it is being changed). data = { receipt, view }
+export const getEditableReceipt = async ({ patientId, receiptId }) => {
+    const loaded = await loadAccount(patientId);
+    if (!loaded.success) return loaded;
+    const receipt = loaded.data.receipts.find((r) => r.id === receiptId);
+    if (!receipt) return fail(errors.NO_RECEIPT);
+    if (receipt.status !== RECEIPT_STATUS.PENDING || receipt.method === "CASH") return fail(errors.NOT_EDITABLE);
+    const others = { ...loaded.data, receipts: loaded.data.receipts.filter((r) => r.id !== receiptId) };
+    return ok({ receipt, view: viewOf(others) });
+};
+
+// Same code, new items / amounts / method; cash confirms it at once (the backend checks every rule again)
+export const updateReceipt = async ({ patientId, receiptId, method, lines }) => {
+    const shift = await checkShift();
+    if (!shift.success) return shift;
+    const result = await request(() =>
+        api.put(`/api/cashier/patients/${patientId}/receipts/${encodeURIComponent(receiptId)}`, { paymentMethod: method, lines: sentLinesOf(lines) }),
+    );
+    return result.success ? ok(withClinicTimes(result.data), result.message) : result;
 };
 
 // ---------- Quản lý phiếu thu ----------

@@ -23,9 +23,11 @@ import {
     markAbsent,
     referToMinorSurgery,
     requestXray,
+    saveFollowUpDate,
     saveMedicalHistory,
     startExamination,
 } from "@/services/examinationService";
+import { getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE, QUEUE_STATUS } from "@/utils/messages";
 import { DOCTOR_EXAM_STEP_PATHS, ROUTES, getDoctorExamStepRoute } from "@/utils/routes";
 import ClinicalExamTab from "./tab/ClinicalExamTab";
@@ -47,7 +49,6 @@ const STEP_TITLES = {
 };
 
 // "2026-11-02" -> "02/11/2026"
-const dmy = (date) => (date ? String(date).slice(0, 10).split("-").reverse().join("/") : null);
 
 // The tabs of a visit (index = STEP). Each tab is a component in ./tab; render gets what the frame shares: the queue
 // item, the record, busy, the record updaters (on*Change), goTo(step), draft (the header's save hook and autosave status).
@@ -97,7 +98,6 @@ const EXAM_TABS = {
             record={record}
             busy={busy}
             onPrescriptionChange={handlers.onPrescriptionChange}
-            onFollowUpChange={(followUp) => handlers.onTreatmentChange({ ...record.treatment, followUp })}
             draft={draft}
         />
     ),
@@ -341,9 +341,20 @@ const ExaminationPage = () => {
         onPrescriptionChange: updateRecord("prescription"),
     };
 
-    // "Kết thúc lượt khám": the prescription is finalized first (the visit cannot end on a draft with medicines)
-    const endVisit = async () => {
+    // "Kết thúc lượt khám": the follow-up day is saved (the front desk is notified), then the prescription is finalized
+    // (the visit cannot end on a draft with medicines), then the visit ends
+    const endVisit = async (followUpDate) => {
         setBusy(true);
+        const current = (record.data.treatment.followUp ?? null)?.date ?? null;
+        if (followUpDate !== undefined && followUpDate !== current) {
+            const saved = await saveFollowUpDate(selected.id, followUpDate);
+            if (!saved.success) {
+                setBusy(false);
+                toast.error(saved.message ?? GENERIC_ERROR_MESSAGE);
+                return;
+            }
+            recordHandlers.onTreatmentChange({ ...record.data.treatment, followUp: followUpDate ? { date: followUpDate } : null });
+        }
         const finalized = await finalizePrescription(selected.id, record.data.prescription);
         setBusy(false);
         if (!finalized.success) {
@@ -401,8 +412,10 @@ const ExaminationPage = () => {
                         diagnoses: data.exam.diagnoses.length,
                         treatments: data.treatment.items.length,
                         medicines: data.prescription.items.length,
-                        followUpDate: dmy((data.followUp ?? data.treatment.followUp)?.date),
                     }}
+                    followUp={data.treatment.followUp ?? null}
+                    booked={data.followUp ?? null}
+                    today={getClinicToday()}
                     busy={busy}
                     onConfirm={endVisit}
                     onClose={() => setEnding(false)}

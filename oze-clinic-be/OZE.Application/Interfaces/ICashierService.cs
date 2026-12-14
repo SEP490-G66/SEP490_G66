@@ -34,6 +34,9 @@ namespace OZE.Application.Interfaces
         /// <summary>Tạo biên lai / phiếu thu tiền mới cho bệnh nhân.</summary>
         Task<CashierReceiptData> CreateReceiptAsync(CreateReceiptRequest request, string userId, CancellationToken cancellationToken = default);
 
+        // A transfer receipt still waiting: its items, amounts and method are replaced, its code stays (cash confirms it)
+        Task<CashierReceiptData> UpdateReceiptAsync(int patientId, string receiptId, UpdateReceiptRequest request, string userId, CancellationToken cancellationToken = default);
+
         /// <summary>Xác nhận phiếu thu tiền đã hoàn tất giao dịch.</summary>
         Task<CashierReceiptData> ConfirmReceiptAsync(int patientId, string receiptId, string userId, string? transactionReference, CancellationToken cancellationToken = default);
 

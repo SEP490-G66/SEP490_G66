@@ -5,75 +5,34 @@ import BackLink from "@/components/navigation/BackLink";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import { money } from "@/components/reception/receptionUtils";
 import { LabelBadge, LoadError, PageSkeleton, Stat, Stats } from "@/components/cashier/cashierUi";
+import { rowKeyOf, rowsOf } from "@/components/cashier/posRows";
+import { ConfirmDialog, ReasonDialog } from "@/components/cashier/ReceiptActionDialogs";
 import ReceiptLines from "@/components/cashier/ReceiptLines";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import TransferQrPanel from "@/components/cashier/TransferQrPanel";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import Modal from "@/components/ui/Modal";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
-import { collect, getPaymentAccount, getReceipts } from "@/services/cashierService";
+import { collect, getEditableReceipt, getPaymentAccount, getReceipts, updateReceipt } from "@/services/cashierService";
 import { LINE, METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { cx } from "@/utils/cx";
-import { formatDate } from "@/utils/format";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { safeListSearch } from "@/utils/patientRecord";
 import { ROUTES } from "@/utils/routes";
 
 const POS_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 
-const statusOf = ({ ready, left, take }) => {
-    if (!ready) return "NOT_YET";
-    if (left <= 0) return "PAID";
-    return take > 0 ? "DUE" : "PENDING";
-};
+// A transfer receipt still waiting for the money
+const waitingTransfer = (receipt) => receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
+const totalOf = (receipt) => receipt.lines.reduce((s, l) => s + l.amount, 0);
 
-// Every amount this patient can owe, as rows of the till: each treatment session (đợt, BR-TT-01) and each walk-in
-// visit. Only what was done takes money. take = the most that may be taken now (pending transfers are held).
-const rowsOf = (view) => {
-    const rows = [];
-    view.plans.forEach((plan) => {
-        plan.periods.forEach((p) => {
-            const value = p.amount;
-            rows.push({
-                key: `period:${p.id}`,
-                group: "PERIOD",
-                name: T.PERIOD_ITEM(p.seq, p.name || plan.name),
-                // Done: the day it was done; not yet: the day booked
-                sub: [plan.name, p.date && (p.finished ? T.DONE_ON(formatDate(p.date)) : T.BOOKED_ON(formatDate(p.date)))].filter(Boolean).join(" · "),
-                value,
-                left: p.finished ? p.due : value - p.paid,
-                take: p.collectable ? p.ceiling : 0,
-                ready: p.finished,
-                line: { kind: LINE.PERIOD, planId: plan.id, periodId: p.id },
-            });
-        });
-    });
-    view.visits
-        .filter((v) => v.remaining > 0)
-        .forEach((v) => {
-            const services = v.services.map((s) => s.name).join(", ");
-            rows.push({
-                key: `visit:${v.id}`,
-                group: "VISIT",
-                name: T.VISIT_ITEM(formatDate(v.date), services),
-                value: v.amount,
-                left: v.remaining,
-                take: v.ceiling,
-                ready: true,
-                line: { kind: LINE.VISIT_SERVICE, visitId: v.id },
-            });
-        });
-    return rows.map((row) => ({ ...row, status: statusOf(row) }));
-};
-
-// The till row a line of a receipt paid (PLAN lines of older receipts have no row)
-const rowKeyOf = (line) => (line.kind === LINE.PERIOD ? `period:${line.periodId}` : line.kind === LINE.VISIT_SERVICE ? `visit:${line.visitId}` : null);
-
+// A waiting transfer is changed from the till itself (Thanh toán), so the dialog only shows it
 const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
-    const total = receipt.lines.reduce((s, l) => s + l.amount, 0);
-    const waiting = receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
+    const total = totalOf(receipt);
+    const waiting = waitingTransfer(receipt);
     return (
         <Modal
+            size="lg"
             title={T.RECEIPT(receipt.id)}
             description={[receipt.createdAt?.replace("T", " "), receipt.receivedBy && T.MADE_BY(receipt.receivedBy)].filter(Boolean).join(" · ")}
             onClose={onClose}
@@ -81,7 +40,7 @@ const ReceiptDialog = ({ patientId, receipt, onClose, onSettled }) => {
             <ReceiptLines lines={receipt.lines} describe={(line) => line.name} className="mt-3" />
             <div className="mt-3 flex items-baseline justify-between rounded-lg bg-primary-softer px-4 py-3">
                 <span className="text-muted">{T.RECEIPT_TOTAL}</span>
-                <span className="num font-heading text-heading-3 font-bold text-ink">{money(total)}</span>
+                <span className="num font-heading text-heading-3 font-bold whitespace-nowrap text-ink">{money(total)}</span>
             </div>
             <div className="mt-3 flex items-center justify-between text-body-sm">
                 <span className="text-muted">{T.STATUS}</span>
@@ -123,34 +82,58 @@ const CashierPos = () => {
     const [review, setReview] = useState(null);
     const [saving, setSaving] = useState(false);
     const [shown, setShown] = useState(null);
+    // A waiting transfer being worked on: { kind: "edit" | "confirm" | "reject", receipt }
+    const [act, setAct] = useState(null);
 
     usePageTitle(T.DOC_TITLE);
 
     useEffect(() => {
         let active = true;
-        Promise.all([getPaymentAccount(patientId), getReceipts({ patientId })]).then(([account, receipts]) => {
+        Promise.all([getPaymentAccount(patientId), getReceipts({ patientId })]).then(async ([account, receipts]) => {
+            const list = receipts.success ? receipts.data : [];
+            // The newest transfer still waiting goes back into the till: its items start ticked with its amounts and its
+            // method, and Thanh toán changes that receipt (same code) instead of making a second one
+            const waiting = list.find(waitingTransfer) ?? null;
+            const editable = waiting ? await getEditableReceipt({ patientId, receiptId: waiting.id }) : null;
             if (!active) return;
+            const editing = editable?.success ? editable.data.receipt : null;
             setState({
                 key: `${patientId}|${version}`,
-                account,
-                receipts: receipts.success ? receipts.data : [],
+                account: editing ? { success: true, data: editable.data.view } : account,
+                receipts: list,
+                editing,
             });
             setPicked({});
             setAmounts({});
+            if (editing && !redo) setMethod(POS_METHODS.includes(editing.method) ? editing.method : METHOD.BANK_TRANSFER);
         });
         return () => {
             active = false;
         };
+        // redo only seeds the first load
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [patientId, version]);
 
     const loading = state?.key !== `${patientId}|${version}`;
     const view = !loading && state?.account.success ? state.account.data : null;
     const rows = useMemo(() => (view ? rowsOf(view) : []), [view]);
+    const editing = view ? (state.editing ?? null) : null;
+    // What the waiting transfer pays, by till row
+    const editAmounts = useMemo(() => {
+        if (!editing) return null;
+        const map = new Map();
+        editing.lines.forEach((l) => {
+            const key = rowKeyOf(l);
+            if (key) map.set(key, (map.get(key) ?? 0) + l.amount);
+        });
+        return map;
+    }, [editing]);
     const takeable = rows.filter((r) => r.take > 0);
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
-    const isPicked = (row) => picked[row.key] ?? (redoAmounts ? redoAmounts.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => amounts[row.key] ?? String(redoAmounts?.get(row.key) ?? row.take);
+    const seed = redoAmounts ?? editAmounts;
+    const isPicked = (row) => picked[row.key] ?? (seed ? seed.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
+    const amountOf = (row) => amounts[row.key] ?? String(seed?.get(row.key) ?? row.take);
     const lines = takeable.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
     const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
     // BR-TT-05: partial payments are fine, more than what is still owed is not
@@ -169,11 +152,10 @@ const CashierPos = () => {
 
     const save = async () => {
         setSaving(true);
-        const result = await collect({
-            patientId: Number(patientId),
-            method,
-            lines: review.lines.map((l) => ({ ...l.line, amount: l.amount })),
-        });
+        const sent = review.lines.map((l) => ({ ...l.line, amount: l.amount }));
+        const result = editing
+            ? await updateReceipt({ patientId: Number(patientId), receiptId: editing.id, method: review.method, lines: sent })
+            : await collect({ patientId: Number(patientId), method: review.method, lines: sent });
         setSaving(false);
         if (!result.success) {
             toast.error(result.message);
@@ -190,11 +172,22 @@ const CashierPos = () => {
         setReview(null);
         if (redo) endRedo();
         setShown(named);
-        toast.success(T.SAVED(result.data.id));
+        toast.success(!editing ? T.SAVED(result.data.id) : review.method === METHOD.CASH ? T.EDIT_SAVED_CASH(result.data.id) : T.PAY_UPDATED(result.data.id));
     };
 
     const closeShown = () => {
         setShown(null);
+        setVersion((v) => v + 1);
+    };
+
+    // Waiting transfers of this patient, with each line named like its till row
+    const rowNames = new Map(rows.map((r) => [r.key, r.name]));
+    const lineName = (line) => rowNames.get(rowKeyOf(line)) ?? (line.items ?? []).map((x) => x.name).join(", ");
+    const waitingReceipts = view ? state.receipts.filter(waitingTransfer) : [];
+    // The shape the confirm / reject dialogs show
+    const asItem = (r) => ({ ...r, patientId: Number(patientId), patientName: view.name, patientCode: view.code, items: r.lines.map(lineName), total: totalOf(r) });
+    const actDone = () => {
+        setAct(null);
         setVersion((v) => v + 1);
     };
 
@@ -234,6 +227,22 @@ const CashierPos = () => {
                 <LoadError onRetry={() => setVersion((v) => v + 1)} />
             ) : (
                 <>
+                    {waitingReceipts.map((r) => (
+                        <div key={r.id} role="status" className="alert alert-info flex flex-wrap items-center gap-3">
+                            <span className="min-w-60 flex-1">
+                                <b className="num text-ink">{T.PENDING_BAR(r.id, money(totalOf(r)))}</b>
+                                <span className="block text-caption">{r.id === editing?.id ? T.PENDING_BAR_IN_TILL : T.PENDING_BAR_HINT}</span>
+                            </span>
+                            <div className="flex flex-wrap gap-2">
+                                <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "confirm", receipt: r })}>
+                                    {T.CONFIRM_SUBMIT}
+                                </button>
+                                <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "reject", receipt: r })}>
+                                    {T.REJECT}
+                                </button>
+                            </div>
+                        </div>
+                    ))}
                     <Stats>
                         <Stat label={CASHIER_TEXT.NOW_DUE} value={money(view.owed)} tone="primary" />
                         {view.pending > 0 && <Stat label={CASHIER_TEXT.PENDING_TOTAL} value={money(view.pending)} />}
@@ -419,7 +428,16 @@ const CashierPos = () => {
                     </div>
                 </Modal>
             )}
-            {shown && <ReceiptDialog patientId={Number(patientId)} receipt={shown} onClose={closeShown} onSettled={(status) => setShown((r) => (r ? { ...r, status } : r))} />}
+            {shown && (
+                <ReceiptDialog
+                    patientId={Number(patientId)}
+                    receipt={shown}
+                    onClose={closeShown}
+                    onSettled={(status) => setShown((r) => (r ? { ...r, status } : r))}
+                />
+            )}
+            {act?.kind === "confirm" && <ConfirmDialog receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
+            {act?.kind === "reject" && <ReasonDialog kind="reject" receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
         </div>
     );
 };

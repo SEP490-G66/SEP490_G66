@@ -93,6 +93,19 @@ namespace OZE.Controllers
             return Ok(ApiResponse<CashierReceiptListResponse>.SuccessResult(result));
         }
 
+        /// <summary>Sửa phiếu chuyển khoản đang chờ tiền: thay các khoản, số tiền và hình thức, giữ mã phiếu (nội dung chuyển khoản).
+        /// Chỉ khi mọi dòng còn chờ; đổi sang tiền mặt thì phiếu được xác nhận ngay.</summary>
+        [HttpPut("patients/{patientId:int}/receipts/{receiptId}")]
+        public async Task<ActionResult<ApiResponse<CashierReceiptData>>> UpdateReceiptAsync(
+            [FromRoute] int patientId,
+            [FromRoute] string receiptId,
+            [FromBody] UpdateReceiptRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _cashierService.UpdateReceiptAsync(patientId, receiptId, request, CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<CashierReceiptData>.SuccessResult(result, ErrorConstants.CashierMessage.ReceiptEdited));
+        }
+
         /// <summary>Xác nhận tay một phiếu chuyển khoản (dự phòng khi SePay không báo về): cần mã giao dịch trên sao kê.</summary>
         [HttpPost("patients/{patientId:int}/receipts/{receiptId}/confirm")]
         public async Task<ActionResult<ApiResponse<CashierReceiptData>>> ConfirmReceiptAsync(

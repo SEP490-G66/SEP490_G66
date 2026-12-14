@@ -231,6 +231,135 @@ namespace OZE.Application.Services
             }, cancellationToken);
         }
 
+        // Sửa phiếu: a transfer receipt still waiting for the money gets new items, amounts and method, and keeps its code (the
+        // QR content). Same checks as a new receipt, its own old amounts no longer held. Switching to cash confirms it at once
+        // for the receptionist editing it. The receipt lock makes the SePay matcher wait for the edit (and the reverse), so
+        // a transfer that arrives afterwards is matched against the new total.
+        public async Task<CashierReceiptData> UpdateReceiptAsync(
+            int patientId,
+            string receiptId,
+            UpdateReceiptRequest request,
+            string userId,
+            CancellationToken cancellationToken = default)
+        {
+            var paidInFull = new List<PaidInvoice>();
+            var receipt = await _cashierRepository.ExecuteInTransactionAsync(async () =>
+            {
+                await EnsureOpenSessionAsync(userId, cancellationToken);
+
+                var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
+                ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
+                var id = receiptId?.Trim() ?? string.Empty;
+                await _cashierRepository.LockReceiptAsync(id, cancellationToken);
+
+                var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);
+                ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
+                ConditionGuard.Ensure(
+                    payments.All(p => p.ReceiptCode == id && p.PaymentStatus == PaymentConstants.Pending && p.PaymentMethod != PaymentConstants.Cash),
+                    ErrorConstants.CashierMessage.ReceiptNotEditable);
+                payments = payments.OrderBy(p => p.Id).ToList();
+
+                var method = PaymentMethodHelper.Normalize(request.PaymentMethod);
+                var lines = request.Lines ?? new List<CreateReceiptLineRequest>();
+
+                // The receipt's own amounts are not held any more: only the other receipts count against the ceiling
+                var account = await LoadAccountAsync(patient!, cancellationToken);
+                account.Receipts.RemoveAll(r => r.Id == id);
+                var error = CashierCalculator.ReceiptError(account, lines);
+                ConditionGuard.ThrowIf(error != null, error ?? string.Empty);
+
+                var oldValues = new
+                {
+                    method = payments[0].PaymentMethod,
+                    total = payments.Sum(p => p.Amount),
+                    lines = payments.Select(p => new { invoiceId = p.InvoiceId, periodId = p.TreatmentPlanStageId, amount = p.Amount }).ToList()
+                };
+
+                var now = ClinicClock.UtcNow;
+                var isCash = method == PaymentConstants.Cash;
+                var first = payments[0];
+                var reference = isCash ? null : payments.Select(p => p.TransactionReference).FirstOrDefault(r => r != null);
+                var notes = payments.Select(p => p.Notes).FirstOrDefault(n => n != null);
+                // Cash goes into the drawer of the one editing; a transfer stays with the one who made the receipt
+                var takenBy = isCash ? NullIfEmpty(userId) : first.CreatedByUserId;
+                var touched = new HashSet<Invoice>(payments.Select(p => p.Invoice));
+                var invoices = new Dictionary<string, Invoice>();
+
+                // The rows of the receipt are reused in order; extra new lines are added, lines left over are removed
+                for (var index = 0; index < lines.Count; index++)
+                {
+                    var line = lines[index];
+                    var kind = line.Kind.Trim().ToUpperInvariant();
+                    var invoice = kind == CashierConstants.LineKind.VisitService
+                        ? await GetVisitInvoiceAsync(invoices, patient!.Id, line.VisitId!.Value, userId, now, cancellationToken)
+                        : await GetPlanInvoiceAsync(invoices, line.PlanId!.Value, userId, now, cancellationToken);
+
+                    Payment payment;
+                    if (index < payments.Count)
+                    {
+                        payment = payments[index];
+                        if (!ReferenceEquals(payment.Invoice, invoice))
+                        {
+                            payment.Invoice.Payments.Remove(payment);
+                            payment.Invoice = invoice;
+                            invoice.Payments.Add(payment);
+                        }
+                    }
+                    else
+                    {
+                        payment = new Payment { Invoice = invoice, ReceiptCode = id, CreatedAt = first.CreatedAt };
+                        invoice.Payments.Add(payment);
+                    }
+
+                    payment.Amount = line.Amount;
+                    payment.PaymentMethod = method;
+                    payment.PaymentStatus = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending;
+                    payment.TreatmentPlanStageId = kind == CashierConstants.LineKind.Period ? line.PeriodId : null;
+                    payment.TransactionReference = index == 0 ? reference : null;
+                    payment.Notes = index == 0 ? notes : null;
+                    payment.CreatedByUserId = takenBy;
+                    payment.PaidAt = isCash ? now : null;
+                    payment.ConfirmedByUserId = isCash ? NullIfEmpty(userId) : null;
+                    touched.Add(invoice);
+                }
+
+                foreach (var extra in payments.Skip(lines.Count))
+                {
+                    extra.Invoice.Payments.Remove(extra);
+                    _cashierRepository.RemovePayment(extra);
+                }
+
+                foreach (var invoice in touched)
+                {
+                    ConditionGuard.ThrowIf(InvoiceMoneyHelper.GetNetPaidAmount(invoice) > invoice.FinalAmount, ErrorConstants.CashierMessage.OverCeiling);
+                    // Touching every invoice the receipt was or is on makes its RowVersion catch anything saved meanwhile
+                    InvoiceMoneyHelper.Recalculate(invoice);
+                    invoice.UpdatedAt = now;
+                }
+
+                await _cashierRepository.SaveChangesAsync(cancellationToken);
+                paidInFull.Clear();
+                if (isCash)
+                {
+                    paidInFull.AddRange(PaidInFull(touched.SelectMany(i => i.Payments).Where(p => p.ReceiptCode == id)));
+                }
+                await SafeAuditAsync(AuditConstants.ReceiptEdited, AuditConstants.ReceiptEntity, id, oldValues,
+                    new
+                    {
+                        patientId,
+                        method,
+                        total = lines.Sum(l => l.Amount),
+                        lines = lines.Select(l => new { kind = l.Kind, planId = l.PlanId, periodId = l.PeriodId, visitId = l.VisitId, amount = l.Amount }).ToList(),
+                        status = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending,
+                        userId
+                    });
+
+                return await LoadReceiptAsync(patient!, id, cancellationToken);
+            }, cancellationToken);
+            await NotifyPaidInFullAsync(paidInFull, cancellationToken);
+            return receipt;
+        }
+
         // Confirming by hand is the fallback when the bank gateway did not report the transfer: the receptionist reads the
         // transaction code on the bank statement, and a code already on a receipt cannot be used again (BR-TT-07a)
         public async Task<CashierReceiptData> ConfirmReceiptAsync(int patientId, string receiptId, string userId, string? transactionReference, CancellationToken cancellationToken = default)
@@ -265,6 +394,8 @@ namespace OZE.Application.Services
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
 
                 var id = receiptId?.Trim() ?? string.Empty;
+                // Same lock as Sửa phiếu and the SePay matcher
+                await _cashierRepository.LockReceiptAsync(id, cancellationToken);
                 var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(payments.Count > 0, ErrorConstants.CashierMessage.ReceiptNotFound);
                 ConditionGuard.Ensure(payments.All(p => p.PaymentStatus == PaymentConstants.Pending), ErrorConstants.CashierMessage.ReceiptNotPending);
@@ -646,6 +777,11 @@ namespace OZE.Application.Services
             }
 
             var code = transaction.ReceiptCode;
+            if (code != null)
+            {
+                // Waits for a Sửa phiếu of this receipt still saving, then reads the lines as they are now (the new total)
+                await _cashierRepository.LockReceiptAsync(code, cancellationToken);
+            }
             var payments = code == null ? new List<Payment>() : await _cashierRepository.GetTrackedReceiptPaymentsByCodeAsync(code, cancellationToken);
             if (payments.Count == 0)
             {
@@ -1213,11 +1349,14 @@ namespace OZE.Application.Services
 
         private static string PhoneLocal(string digits) => digits.StartsWith("84", StringComparison.Ordinal) ? "0" + digits[2..] : digits;
 
-        private async Task SafeAuditAsync(string action, string entity, string entityId, object newValues)
+        private Task SafeAuditAsync(string action, string entity, string entityId, object newValues) =>
+            SafeAuditAsync(action, entity, entityId, null, newValues);
+
+        private async Task SafeAuditAsync(string action, string entity, string entityId, object? oldValues, object newValues)
         {
             try
             {
-                await _auditLogService.LogAsync(action, entity, entityId, null, newValues);
+                await _auditLogService.LogAsync(action, entity, entityId, oldValues, newValues);
             }
             catch
             {

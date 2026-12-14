@@ -43,6 +43,18 @@ namespace OZE.Common.Models
         public List<CreateReceiptLineRequest> Lines { get; set; } = new();
     }
 
+    /// <summary>Sửa phiếu chuyển khoản đang chờ: thay các khoản, số tiền và hình thức, giữ mã phiếu.</summary>
+    public class UpdateReceiptRequest
+    {
+        [Required]
+        [MaxLength(20)]
+        public string PaymentMethod { get; set; } = string.Empty;
+
+        [Required]
+        [MinLength(1)]
+        public List<CreateReceiptLineRequest> Lines { get; set; } = new();
+    }
+
     public class CreateReceiptLineRequest
     {
         [Required]

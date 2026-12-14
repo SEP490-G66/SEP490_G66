@@ -726,6 +726,7 @@ namespace OZE.Common.Constants
             public const string DicomInvalid = "{0} is not a DICOM file OZE can read.";
             public const string DicomRejected = "{0} cannot be accepted: {1}.";
             public const string DicomAccepted = "Image accepted into the store.";
+            public const string DicomOtherRequest = "{0} is for accession {1}, not for imaging request IR-{2}.";
             public const string RequestNotReceived = "Imaging request IR-{0} has not been received yet.";
             public const string NotEnoughImages = "Imaging request IR-{0} needs {1} image(s) but has {2}.";
             public const string ManualSourceRequired = "Please enter the image source.";
@@ -934,6 +935,8 @@ namespace OZE.Common.Constants
             public const string ReceiptSaved = "Receipt has been recorded.";
             public const string ReceiptConfirmed = "Receipt has been confirmed.";
             public const string ReceiptRejected = "Receipt has been rejected.";
+            public const string ReceiptNotEditable = "Only a transfer receipt still waiting for the money can be changed. The money may have arrived already: reload the receipt.";
+            public const string ReceiptEdited = "Receipt has been changed.";
             public const string ReasonRequired = "Please enter a reason.";
             public const string ReferenceRequired = "Enter the bank transaction code after checking the bank statement.";
             public const string ReferenceUsed = "This bank transaction code has already been recorded on another receipt.";

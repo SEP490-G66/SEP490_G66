@@ -1,11 +1,30 @@
 import { useEffect, useRef, useState } from "react";
+import { Copy } from "lucide-react";
 import { toast } from "react-toastify";
 import { money } from "@/components/reception/receptionUtils";
 import { getReceiptStatus, getTransferAccount } from "@/services/cashierService";
 import { RECEIPT_STATUS } from "@/utils/cashier";
+import { cx } from "@/utils/cx";
 import { CASHIER_TEXT as TEXT } from "@/utils/messages";
 
 const POLL_MS = 4000;
+
+// Copies one bank detail, for a patient typing the transfer by hand
+const CopyButton = ({ text, label }) => {
+    const copy = async () => {
+        try {
+            await navigator.clipboard.writeText(text);
+            toast.success(TEXT.QR_COPIED);
+        } catch {
+            toast.error(TEXT.QR_COPY_FAILED);
+        }
+    };
+    return (
+        <button type="button" className="btn btn-icon btn-secondary size-8 shrink-0 max-md:size-11" aria-label={label} title={label} onClick={copy}>
+            <Copy className="size-4" aria-hidden="true" />
+        </button>
+    );
+};
 
 // Transfer content: the receipt code without dashes, which banks keep as typed (PT-261130-123456 -> PT261130123456)
 const transferContentOf = (receiptId) => String(receiptId).replace(/[^A-Za-z0-9]/g, "");
@@ -56,28 +75,31 @@ const TransferQrPanel = ({ patientId, receipt, amount, onSettled }) => {
     if (!account.enabled) return <p className="alert alert-warning mt-4">{TEXT.QR_NOT_SET}</p>;
 
     const content = transferContentOf(receipt.id);
+    const details = [
+        { key: "bank", label: TEXT.QR_BANK, value: account.bankCode },
+        { key: "account", label: TEXT.QR_ACCOUNT, value: account.accountNumber, copy: true, num: true },
+        account.accountName && { key: "name", label: TEXT.QR_ACCOUNT_NAME, value: account.accountName },
+        { key: "amount", label: TEXT.QR_AMOUNT, value: money(amount), copy: String(amount), num: true, nowrap: true },
+        { key: "content", label: TEXT.QR_CONTENT, value: content, copy: true, num: true },
+    ].filter(Boolean);
     return (
-        <section aria-labelledby="transfer-qr-title" className="mt-4 rounded-lg border border-border p-4">
+        // Laid out by the width of the dialog, not of the screen: QR beside the details only when both fit
+        <section aria-labelledby="transfer-qr-title" className="@container mt-4 min-w-0 rounded-lg border border-border p-4">
             <h3 id="transfer-qr-title" className="mb-3 font-semibold text-ink">
                 {TEXT.QR_TITLE}
             </h3>
-            <div className="grid items-center gap-4 sm:grid-cols-[12rem_minmax(0,1fr)]">
+            <div className="grid gap-4 @lg:grid-cols-[12rem_minmax(0,1fr)] @lg:items-center">
                 <img src={qrUrlOf(account, amount, content)} alt={TEXT.QR_ALT(money(amount))} width={192} height={192} className="mx-auto size-48 rounded-lg bg-white" />
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-body-sm">
-                    <dt className="text-muted">{TEXT.QR_BANK}</dt>
-                    <dd className="m-0 text-ink">{account.bankCode}</dd>
-                    <dt className="text-muted">{TEXT.QR_ACCOUNT}</dt>
-                    <dd className="num m-0 font-semibold text-ink">{account.accountNumber}</dd>
-                    {account.accountName && (
-                        <>
-                            <dt className="text-muted">{TEXT.QR_ACCOUNT_NAME}</dt>
-                            <dd className="m-0 text-ink">{account.accountName}</dd>
-                        </>
-                    )}
-                    <dt className="text-muted">{TEXT.QR_AMOUNT}</dt>
-                    <dd className="num m-0 font-semibold text-ink">{money(amount)}</dd>
-                    <dt className="text-muted">{TEXT.QR_CONTENT}</dt>
-                    <dd className="num m-0 font-semibold text-ink">{content}</dd>
+                <dl className="m-0 min-w-0 divide-y divide-border text-body-sm">
+                    {details.map((d) => (
+                        <div key={d.key} className="flex items-center justify-between gap-3 py-1.5">
+                            <dt className="shrink-0 text-muted">{d.label}</dt>
+                            <dd className="m-0 flex min-w-0 items-center justify-end gap-1 text-right">
+                                <span className={cx("min-w-0 font-semibold text-ink", d.num && "num", d.nowrap ? "whitespace-nowrap" : d.num ? "break-all" : "break-words")}>{d.value}</span>
+                                {d.copy && <CopyButton text={d.copy === true ? d.value : d.copy} label={TEXT.QR_COPY(d.label)} />}
+                            </dd>
+                        </div>
+                    ))}
                 </dl>
             </div>
             <p role="status" className={`mt-3 text-body-sm ${waiting ? "text-muted" : status === RECEIPT_STATUS.CONFIRMED ? "font-semibold text-success" : "font-semibold text-danger"}`}>

@@ -410,6 +410,12 @@ export const PAYMENT_STATUS = { UNPAID: "UNPAID", PARTIALLY_PAID: "PARTIALLY_PAI
 
 export const EXAM_FOLLOW_UP_TEXT = {
     TITLE: "Hẹn tái khám",
+    QUESTION: "Có cần tái khám không?",
+    NO: "Không cần tái khám",
+    YES: "Cần tái khám",
+    DATE: "Ngày tái khám",
+    ERR_DATE: "Vui lòng chọn ngày tái khám.",
+    ERR_FUTURE: "Ngày tái khám phải sau hôm nay.",
     OPTIONAL: "Không bắt buộc",
     PICKED: "Đã chọn:",
     PICKED_NOTE: "Lễ tân sẽ xếp giờ và báo cho bệnh nhân.",
@@ -2238,6 +2244,23 @@ export const CASHIER_POS_TEXT = {
     AMOUNT: "Số tiền",
     TAKEN_AT: "Thời gian lập",
     DONE: { CONFIRM: "Đã xác nhận phiếu thu.", REJECT: "Đã chuyển phiếu thu sang Thất bại.", VOID: "Đã hoàn tác phiếu thu. Hãy lập lại phiếu đúng.", REPORT: "Đã báo quản lý." },
+    // A transfer receipt still waiting for the money (till and Quản lý phiếu thu)
+    PENDING_BAR: (code, amount) => `Phiếu ${code} đang chờ chuyển khoản · ${amount}`,
+    PENDING_BAR_HINT: "Phiếu tự xác nhận khi tiền về đúng số tiền và nội dung.",
+    PENDING_BAR_IN_TILL: "Các khoản của phiếu đã được chọn sẵn bên dưới. Đổi hình thức hoặc số tiền rồi bấm Thanh toán để cập nhật phiếu.",
+    PAY_UPDATED: (code) => `Đã cập nhật phiếu ${code}.`,
+    REOPEN_QR: "Mở lại mã QR",
+    EDIT: "Sửa phiếu",
+    EDIT_TITLE: (code) => `Sửa phiếu thu ${code}`,
+    EDIT_DESC: "Giữ nguyên mã phiếu và nội dung chuyển khoản; đổi khoản thu, số tiền hoặc hình thức.",
+    EDIT_MAX: (amount) => `Tối đa ${amount}`,
+    EDIT_OLD_TOTAL: "Tổng phiếu trước khi sửa",
+    EDIT_NEW_TOTAL: "Tổng phiếu sau khi sửa",
+    EDIT_CASH_NOTE: "Chọn tiền mặt: phiếu được xác nhận ngay khi lưu, như phiếu tiền mặt.",
+    EDIT_SAVE: "Lưu thay đổi",
+    EDIT_SAVE_CASH: "Lưu và xác nhận đã nhận tiền mặt",
+    EDIT_SAVED: (code) => `Đã sửa phiếu ${code}. Mã QR đã cập nhật số tiền mới.`,
+    EDIT_SAVED_CASH: (code) => `Đã sửa phiếu ${code} và xác nhận đã nhận tiền mặt.`,
 };
 
 export const CASHIER_TEXT = {
@@ -2421,6 +2444,10 @@ export const CASHIER_TEXT = {
     QR_RECEIVED_TOAST: "Đã nhận tiền thành công",
     QR_FAILED: "Chuyển khoản thất bại, phiếu không được ghi nhận.",
     QR_NOT_SET: "Chưa cấu hình tài khoản nhận chuyển khoản (SePay), không hiện được mã QR.",
+    QR_COPY: (label) => `Sao chép ${label.toLowerCase()}`,
+    QR_COPIED: "Đã sao chép.",
+    QR_COPY_FAILED: "Không sao chép được. Hãy chọn và sao chép bằng tay.",
+    EDIT_RECEIPT: "Sửa phiếu",
     TRANSFER_RECEIVED: (id) => `Đã nhận chuyển khoản cho phiếu ${id}.`,
 
     ERRORS: {
@@ -2444,6 +2471,7 @@ export const CASHIER_TEXT = {
         NO_LINES: "Chưa chọn dịch vụ nào để thu.",
         OVER_CEILING: "Số tiền vượt số còn phải thu. Tải lại trang để xem số mới nhất.",
         NOT_PENDING: "Phiếu thu không còn ở trạng thái chờ xác nhận.",
+        NOT_EDITABLE: "Chỉ sửa được phiếu chuyển khoản đang chờ tiền. Có thể tiền đã về: tải lại để xem phiếu mới nhất.",
         BAD_STATUS: "Trạng thái phiếu thu không hợp lệ.",
         SHIFT_CLOSED: "Chưa mở ca thu ngân.",
         DATE_RANGE: "Từ ngày phải trước hoặc bằng Đến ngày.",

@@ -242,8 +242,13 @@ const ImagingCapturePage = () => {
         addInspected(files, response.data);
     };
 
-    // Files exported on "Phần mềm máy chụp" for this patient and not picked yet
-    const lastExports = exports.filter((entry) => entry.patientCode === patient?.patientCode && !picked.some((item) => item.file === entry.file));
+    // Files exported on "Phần mềm máy chụp" for this patient and one of its received requests, not picked yet
+    const lastExports = exports.filter(
+        (entry) =>
+            entry.patientCode === patient?.patientCode &&
+            received.some((order) => `IR-${order.id}`.toLowerCase() === entry.accession?.toLowerCase()) &&
+            !picked.some((item) => item.file === entry.file),
+    );
     const useLastExports = async () => {
         const files = lastExports.map((entry) => entry.file);
         // Each exported file is offered once: after this it is in the picked list or already in the image store
@@ -282,7 +287,7 @@ const ImagingCapturePage = () => {
         answers.forEach((info, position) => {
             const file = files[position];
             if (info.error && info.error !== DICOM_ERRORS.MISMATCH) {
-                errors.push(dicomErrorText(info));
+                errors.push(dicomErrorText(info, patient?.patientCode));
             } else if (next.some((entry) => entry.info.sopInstanceUid && entry.info.sopInstanceUid === info.sopInstanceUid)) {
                 errors.push(`"${info.fileName}" đã có trong danh sách.`);
             } else {
@@ -633,11 +638,14 @@ const ImagingCapturePage = () => {
                     <AppointmentTabs tabs={TABS} selected={tab} onSelect={setTab} idPrefix="imaging" labelledBy={undefined} />
                     <div id="imaging-panel" role="tabpanel" aria-labelledby={`imaging-tab-${tab}`} className="flex flex-col gap-4">
                         <div hidden={tab !== "device"}>
+                            {/* A new patient starts a new case on the machine: nothing typed, shot or exported for the
+                                previous patient (or their requests) is left there */}
                             <CaptureSoftwarePanel
+                                key={patient?.id ?? "none"}
                                 devices={devices}
                                 services={services}
                                 fillFrom={patient && received.length ? { ...patient, orders: received } : null}
-                                onExported={(file, patientCode) => setExports((current) => [...current, { file, patientCode }])}
+                                onExported={(file, patientCode, accession) => setExports((current) => [...current, { file, patientCode, accession }])}
                                 onBackToOze={() => {
                                     setTab("oze");
                                     if (patient && received.length && (step === STEP.ENTER || step === STEP.RECEIVE)) goStep(STEP.UPLOAD);

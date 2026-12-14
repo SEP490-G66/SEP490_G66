@@ -95,6 +95,9 @@ namespace OZE.Common.Constants
         // Lines of one receipt share PT-yyMMdd-xxxxxx; a payment recorded on its own reads as P{id}
         public const string ReceiptCodePrefix = "PT";
         public const string SinglePaymentPrefix = "P";
+        // sp_getapplock resource of one receipt (edit, confirm, SePay matcher)
+        public const string ReceiptLockPrefix = "receipt:";
+        public const int ReceiptLockTimeoutMilliseconds = 10000;
 
         public const int SearchMaxLength = 100;
         public const int DefaultPageSize = 20;

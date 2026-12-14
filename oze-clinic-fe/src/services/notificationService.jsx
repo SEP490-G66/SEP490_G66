@@ -39,6 +39,8 @@ const REFERENCE_PAGES = {
     Examination: {
         [PATIENT]: (id) => generatePath(ROUTES.MEDICAL_RECORD_DETAIL, { examinationId: id }),
         [DOCTOR]: ROUTES.DOCTOR_IMAGING_REVIEWS,
+        // A follow-up day set by the doctor: the front desk books the time in "Nhắc tái khám"
+        [RECEPTIONIST]: ROUTES.RECEPTION_FOLLOW_UPS,
     },
     TreatmentPlan: {
         [PATIENT]: (id) => getTreatmentPlanRoute(id),

@@ -457,6 +457,15 @@ namespace OZE.Application.Services
                 oldValues: new { FollowUpDate = oldDate, FollowUpNotes = oldNotes },
                 newValues: new { FollowUpDate = examination.FollowUpDate, FollowUpNotes = examination.FollowUpNotes });
 
+            // A new follow-up day: the front desk calls the patient to book the time (no names in the text)
+            if (examination.FollowUpDate.HasValue && examination.FollowUpDate != oldDate)
+            {
+                await NotifyAsync(n => n.NotifyRolesAsync(new[] { RoleConstants.ReceptionistRole },
+                    new NotificationContent(NotificationConstants.Text.FollowUpToScheduleTitle,
+                        string.Format(NotificationConstants.Text.FollowUpToScheduleMessage, examination.FollowUpDate.Value.ToString("dd/MM/yyyy")),
+                        NotificationConstants.Reference.Examination, examination.Id.ToString()), cancellationToken: cancellationToken));
+            }
+
             return ToWorkResponse(examination);
         }
 

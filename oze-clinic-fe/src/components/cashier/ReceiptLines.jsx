@@ -13,7 +13,7 @@ const ReceiptLines = ({ lines, describe, className }) => (
             if (!items.length) {
                 return [
                     <li key={index} className="flex items-start justify-between gap-4 px-4 py-2.5 text-body-sm">
-                        <span className="text-ink">{describe(line)}</span>
+                        <span className="min-w-0 break-words text-ink">{describe(line)}</span>
                         <b className="num whitespace-nowrap text-ink">{money(line.amount)}</b>
                     </li>,
                 ];
@@ -21,7 +21,7 @@ const ReceiptLines = ({ lines, describe, className }) => (
             if (!line.partial) {
                 return items.map((item, i) => (
                     <li key={`${index}-${i}`} className="flex items-start justify-between gap-4 px-4 py-2.5 text-body-sm">
-                        <span className="text-ink">{item.name}</span>
+                        <span className="min-w-0 break-words text-ink">{item.name}</span>
                         <b className="num whitespace-nowrap text-ink">{money(item.amount)}</b>
                     </li>
                 ));
@@ -32,7 +32,7 @@ const ReceiptLines = ({ lines, describe, className }) => (
                     <ul className="mt-1 space-y-1">
                         {items.map((item, i) => (
                             <li key={i} className="flex items-start justify-between gap-4 text-body">
-                                <span>{item.name}</span>
+                                <span className="min-w-0 break-words">{item.name}</span>
                                 <span className="num whitespace-nowrap">{money(item.amount)}</span>
                             </li>
                         ))}

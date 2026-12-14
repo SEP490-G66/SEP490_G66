@@ -37,6 +37,7 @@ export const AUDIT_ACTION_LABELS = {
     PAYMENT_VOIDED: { label: "Huỷ thanh toán", variant: "danger" },
     PAYMENT_REMINDED: { label: "Nhắc thanh toán", variant: "info" },
     RECEIPT_VOIDED: { label: "Hoàn tác phiếu thu", variant: "danger" },
+    RECEIPT_EDITED: { label: "Sửa phiếu thu", variant: "warning" },
     INSTALLMENT_PLAN_CREATED: { label: "Tạo kế hoạch trả góp", variant: "success" },
     INSTALLMENT_PERIOD_PAID: { label: "Thanh toán kỳ trả góp", variant: "success" },
     REFUND_REQUESTED: { label: "Yêu cầu hoàn tiền", variant: "info" },

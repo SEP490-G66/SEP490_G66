@@ -57,6 +57,7 @@ namespace OZE.Common.Constants
         public const string ReceiptRejected = "RECEIPT_REJECTED";
         public const string ReceiptVoided = "RECEIPT_VOIDED";
         public const string ReceiptReported = "RECEIPT_REPORTED";
+        public const string ReceiptEdited = "RECEIPT_EDITED";
 
         public const string RefundRequested = "REFUND_REQUESTED";
         public const string RefundWorkDoneSet = "REFUND_WORK_DONE_SET";

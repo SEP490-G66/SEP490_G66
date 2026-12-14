@@ -183,7 +183,8 @@ export const DICOM_ERRORS = {
     MISMATCH: "MISMATCH",
 };
 
-export const dicomErrorText = ({ fileName, accession, error }) => {
+// patientCode: the patient chosen on "Chụp chiếu"; patientId: the Patient ID written in the file
+export const dicomErrorText = ({ fileName, accession, patientId, error }, patientCode) => {
     const name = `"${fileName}"`;
     switch (error) {
         case DICOM_ERRORS.NOT_DICOM:
@@ -191,8 +192,9 @@ export const dicomErrorText = ({ fileName, accession, error }) => {
         case DICOM_ERRORS.NO_ACCESSION:
             return `${name} không có mã mục chụp (Accession), không biết thuộc chỉ định nào.`;
         case DICOM_ERRORS.REQUEST_NOT_FOUND:
+            return `${name} có mã mục chụp ${accession}, không có chỉ định chụp nào mang mã này.`;
         case DICOM_ERRORS.OTHER_PATIENT:
-            return `${name} có mã mục chụp ${accession}, không thuộc chỉ định nào của bệnh nhân này.`;
+            return `${name} là file của ${accession}${patientId ? ` (bệnh nhân ${patientId})` : ""}, không phải chỉ định của bệnh nhân đang chọn${patientCode ? ` (${patientCode})` : ""}. Trên Phần mềm máy chụp, bấm "Ca mới", "Điền theo bệnh nhân đang chọn ở OZE" rồi chụp và xuất lại.`;
         case DICOM_ERRORS.NOT_RECEIVED:
             return `${name} thuộc ${accession} nhưng mục này chưa tiếp nhận.`;
         case DICOM_ERRORS.CLOSED:

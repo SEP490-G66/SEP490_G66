@@ -524,6 +524,22 @@ namespace OZE.Persistence.Repositories
             await _context.Payments.AddAsync(payment, cancellationToken);
         }
 
+        // Held until the transaction ends: editing a waiting receipt and the SePay matcher wait for each other, then read
+        // what the other saved
+        public async Task LockReceiptAsync(string receiptCode, CancellationToken cancellationToken = default)
+        {
+            var resource = $"{CashierConstants.ReceiptLockPrefix}{receiptCode}";
+            await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                DECLARE @result int;
+                EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = {CashierConstants.ReceiptLockTimeoutMilliseconds};
+                IF @result < 0 THROW 50002, 'Could not get the receipt lock.', 1;", cancellationToken);
+        }
+
+        public void RemovePayment(Payment payment)
+        {
+            _context.Payments.Remove(payment);
+        }
+
         public async Task<T> ExecuteInTransactionAsync<T>(Func<Task<T>> action, CancellationToken cancellationToken = default)
         {
             var strategy = _context.Database.CreateExecutionStrategy();

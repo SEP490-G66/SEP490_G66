@@ -32,6 +32,10 @@ const MESSAGES = [
     [/and cannot be received/i, "Có chỉ định đã được tiếp nhận hoặc đã đóng. Tải lại hàng chờ."],
     [/choose the imaging requests to receive/i, "Không có chỉ định nào để tiếp nhận."],
     [/is not a DICOM file OZE can read/i, "File không phải DICOM đọc được."],
+    [
+        /^(.*) is for accession (.+), not for imaging request (IR-\d+)\.$/i,
+        (match) => `${match[1]} là file của ${match[2]}, không phải của ${match[3]}. Chọn đúng file đã xuất cho ${match[3]}.`,
+    ],
     [/cannot be accepted: DUPLICATE/i, "File này đã có trong kho ảnh."],
     [/cannot be accepted: FULL/i, "Chỉ định đã đủ số ảnh."],
     [/cannot be accepted: MISMATCH/i, "Thông tin trong file lệch với phiếu OZE."],
@@ -61,7 +65,9 @@ const MESSAGES = [
 const translate = (response) => {
     if (response.success || !response.message) return response;
     const match = MESSAGES.find(([pattern]) => pattern.test(response.message));
-    return match ? { ...response, message: match[1] } : response;
+    if (!match) return response;
+    const [pattern, text] = match;
+    return { ...response, message: typeof text === "function" ? text(response.message.match(pattern)) : text };
 };
 
 const success = (data, message = null) => ({ success: true, message, data, errors: null });

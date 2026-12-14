@@ -66,6 +66,8 @@ namespace OZE.Common.Constants
             public const string FollowUpPendingMessage = "Phòng khám đã xếp lịch tái khám cho bạn lúc {0} ngày {1}. Lễ tân sẽ liên hệ để xác nhận lịch.";
             public const string FollowUpProposedMessage = "Bác sĩ đã hẹn bạn tái khám lúc {0} ngày {1}. Phòng khám sẽ liên hệ để xác nhận lịch.";
             public const string FollowUpReminderTitle = "Nhắc lịch tái khám";
+            public const string FollowUpToScheduleTitle = "Có lịch tái khám cần xếp";
+            public const string FollowUpToScheduleMessage = "Bác sĩ vừa hẹn một bệnh nhân tái khám ngày {0}. Vui lòng liên hệ bệnh nhân để xếp giờ.";
             public const string YourTurnTitle = "Đến lượt bạn";
             public const string YourTurnMessage = "Số {0}, mời bạn vào {1}.";
             // Receptionist: a patient comes to the desk to pay after the visit (what was done in it)
