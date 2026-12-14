@@ -8,7 +8,6 @@ const CLINIC_TIME_ZONE = "Asia/Ho_Chi_Minh";
 
 export const UNFINISHED_STATUSES = ["PENDING", "CONFIRMED", "CHECKED_IN", "IN_SERVICE"];
 
-export const OPEN_INVOICE_STATUSES = ["UNPAID", "PARTIALLY_PAID", "PENDING_CONFIRMATION"];
 
 export const LABEL_PAGE_SIZE = 100;
 
@@ -215,22 +214,7 @@ export const PLAN_STATUS = {
     Rejected: [TEXT.PLAN_STATUS.Rejected, "badge-neutral"],
 };
 
-export const invoiceLabels = (pages) => {
-    const [unpaid, partial, pending] = pages;
-    const items = (page) => page?.items ?? [];
-    const overflow = pages.some((page) => Number(page?.totalCount ?? 0) > items(page).length);
-    const pendingCount = Math.max(Number(pending?.totalCount ?? 0), items(pending).length);
-    const debt = [...items(unpaid), ...items(partial)].reduce((sum, i) => sum + Number(i.remainingAmount ?? 0), 0);
-    return { debt, pendingCount, incomplete: overflow || pendingCount > 0 };
-};
-
 const byDateTime = (a, b) => `${a.appointmentDate}${a.timeSlotStart ?? ""}`.localeCompare(`${b.appointmentDate}${b.timeSlotStart ?? ""}`);
-
-export const upcomingAppointment = (items, today, now) =>
-    [...(items ?? [])]
-        .filter((a) => ["PENDING", "CONFIRMED"].includes(a.status) && a.appointmentDate >= today)
-        .filter((a) => !(a.appointmentDate === today && a.timeSlotStart && hhmm(a.timeSlotStart) < now))
-        .sort(byDateTime)[0] ?? null;
 
 export const blockingAppointment = (items, today) =>
     [...(items ?? [])].filter((a) => UNFINISHED_STATUSES.includes(a.status) && a.appointmentDate >= today).sort(byDateTime)[0] ?? null;
@@ -241,9 +225,6 @@ export const walkInToday = (items, day) =>
     (items ?? []).find((a) => isWalkIn(a) && a.appointmentDate === day && UNFINISHED_STATUSES.includes(a.status)) ?? null;
 
 const dayWord = (date, today) => (date === today ? TEXT.TODAY_WORD : ddmm(date));
-
-export const upcomingText = (a, today) =>
-    a.appointmentDate === today ? TEXT.LABEL_UPCOMING_TODAY(hhmm(a.timeSlotStart) ?? "") : TEXT.LABEL_UPCOMING(ddmm(a.appointmentDate), hhmm(a.timeSlotStart));
 
 export const checkInTimeText = (a, today) => {
     const time = clinicTimeOf(a.checkInAt);
@@ -293,18 +274,20 @@ export const onDutyDoctors = (shifts, now) => {
     return [...map.values()];
 };
 
-const scheduleBlock = (appointments, today, reason) => {
+// A blocking appointment: head says which one, hint says what to do instead (shown together when both actions are blocked)
+const scheduleBlock = (appointments, today, hint) => {
     if (appointments.status === "loading") return { text: TEXT.REASON_CHECKING };
     if (appointments.status === "error") return { text: TEXT.REASON_CHECK_ERROR, retry: "appointments" };
     const blocking = blockingAppointment(appointments.items, today);
-    if (blocking) return { text: reason(blockedText(blocking, today)), checkIn: true };
-    return null;
+    if (!blocking) return null;
+    const head = TEXT.BLOCKED_HEAD(blockedText(blocking, today));
+    return { text: `${head} ${hint}`, head, hint, checkIn: true };
 };
 
 export const walkInBlock = ({ patient, appointments, doctors, today }) => {
     if (!isValidPhone(patient.phoneNumber)) return { text: patient.userId ? TEXT.REASON_NO_PHONE_ACCOUNT : TEXT.REASON_NO_PHONE };
     if (!isCompactPhone(patient.phoneNumber)) return { text: patient.userId ? TEXT.REASON_BAD_FORMAT_ACCOUNT : TEXT.REASON_BAD_FORMAT };
-    const schedule = scheduleBlock(appointments, today, TEXT.REASON_BLOCKED_WALK_IN);
+    const schedule = scheduleBlock(appointments, today, TEXT.BLOCKED_HINT_WALK_IN);
     if (schedule) return schedule;
     if (doctors.status === "loading") return { text: TEXT.REASON_DOCTORS_LOADING };
     if (doctors.status === "error") return { text: TEXT.REASON_DOCTORS_ERROR, retry: "doctors" };
@@ -312,7 +295,7 @@ export const walkInBlock = ({ patient, appointments, doctors, today }) => {
     return null;
 };
 
-export const bookingBlock = ({ appointments, today }) => scheduleBlock(appointments, today, TEXT.REASON_BLOCKED_BOOKING);
+export const bookingBlock = ({ appointments, today }) => scheduleBlock(appointments, today, TEXT.BLOCKED_HINT_BOOKING);
 
 export const WALK_IN_NAME_MAX = 100;
 

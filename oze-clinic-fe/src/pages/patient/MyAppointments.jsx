@@ -177,6 +177,14 @@ const MyAppointments = () => {
         reload();
     };
 
+    // A confirmed own booking can only be changed by the front desk: the patient calls
+    const callActions = hotline && (
+        <a href={`tel:${hotline.tel}`} className="btn btn-primary min-h-11 md:min-h-0">
+            <Phone className="size-4" aria-hidden="true" />
+            Gọi lễ tân <span className="num">{hotline.display}</span>
+        </a>
+    );
+
     const askActions = currentRequest ? (
         <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary min-h-11 md:min-h-0" onClick={() => withdraw(currentRequest)}>
@@ -185,7 +193,7 @@ const MyAppointments = () => {
             {hotline && (
                 <a href={`tel:${hotline.tel}`} className="btn btn-primary min-h-11 md:min-h-0">
                     <Phone className="size-4" aria-hidden="true" />
-                    Gọi lễ tân
+                    Gọi lễ tân <span className="num">{hotline.display}</span>
                 </a>
             )}
         </div>
@@ -242,7 +250,15 @@ const MyAppointments = () => {
                                 appointment={current}
                                 source={sourceOf(current, session)}
                                 canChange={own && current.status === APPOINTMENT_STATUS.PENDING}
-                                actions={!own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? askActions : undefined}
+                                actions={
+                                    own
+                                        ? current.status === APPOINTMENT_STATUS.CONFIRMED
+                                            ? callActions || undefined
+                                            : undefined
+                                        : [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status)
+                                          ? askActions
+                                          : undefined
+                                }
                                 notice={own || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? getNotice(current) : clinicNotice(currentRequest)}
                                 onReschedule={() => setModal(MODAL.RESCHEDULE)}
                                 onCancel={() => setModal(MODAL.CANCEL)}
