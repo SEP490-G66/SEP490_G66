@@ -2682,6 +2682,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("EstimatedMinutes")
                         .HasColumnType("int");
 
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("ImagingAreaMode")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -2731,8 +2735,28 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<bool>("ShowOnWebsite")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Slug")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTimeOffset?>("UpdatedAt")
                         .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("WebsiteBenefits")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("WebsiteDetails")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("WebsiteOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("WebsiteSteps")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
@@ -2744,6 +2768,10 @@ namespace OZE.Persistence.Migrations
                     b.HasIndex("ServiceCode")
                         .IsUnique()
                         .HasDatabaseName("IX_Services_ServiceCode");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasFilter("[Slug] IS NOT NULL");
 
                     b.ToTable("Services", null, t =>
                         {
@@ -2828,6 +2856,10 @@ namespace OZE.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Certificates")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("datetimeoffset")
@@ -2847,6 +2879,14 @@ namespace OZE.Persistence.Migrations
 
                     b.Property<DateOnly?>("HireDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Introduction")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()

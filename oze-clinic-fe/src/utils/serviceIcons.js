@@ -1,0 +1,57 @@
+import {
+    Activity,
+    AlignCenter,
+    Baby,
+    BadgeCheck,
+    Bandage,
+    Brush,
+    CalendarCheck,
+    CircleCheck,
+    ClipboardList,
+    Droplets,
+    Gem,
+    HeartPulse,
+    Layers,
+    MessageCircle,
+    Ruler,
+    ScanLine,
+    ShieldCheck,
+    Smile,
+    Sparkles,
+    Stethoscope,
+    Sun,
+    Syringe,
+    Utensils,
+    Wrench,
+} from "lucide-react";
+
+// Icons the clinic manager can pick for the benefit cards and process steps of a service page; the database keeps the name
+export const SERVICE_ICONS = {
+    Activity,
+    AlignCenter,
+    Baby,
+    BadgeCheck,
+    Bandage,
+    Brush,
+    CalendarCheck,
+    ClipboardList,
+    Droplets,
+    Gem,
+    HeartPulse,
+    Layers,
+    MessageCircle,
+    Ruler,
+    ScanLine,
+    ShieldCheck,
+    Smile,
+    Sparkles,
+    Stethoscope,
+    Sun,
+    Syringe,
+    Utensils,
+    Wrench,
+};
+
+export const SERVICE_ICON_NAMES = Object.keys(SERVICE_ICONS);
+
+export const getServiceIcon = (name) => SERVICE_ICONS[name] ?? CircleCheck;

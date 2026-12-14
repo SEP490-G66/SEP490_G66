@@ -30,5 +30,15 @@ namespace OZE.Common.Models
         // Required for doctors (BR-088); ignored for other roles.
         [MaxLength(50, ErrorMessage = ErrorConstants.StaffMessage.LicenseNumberInvalid)]
         public string? LicenseNumber { get; set; }
+
+        // What the public website shows of a doctor; ignored for other roles.
+        // Photo path (e.g. /images/doctors/doctor-1.png), introduction, certificates one per item.
+        [MaxLength(500, ErrorMessage = ErrorConstants.StaffMessage.ImageUrlInvalid)]
+        public string? ImageUrl { get; set; }
+
+        [MaxLength(2000, ErrorMessage = ErrorConstants.StaffMessage.IntroductionInvalid)]
+        public string? Introduction { get; set; }
+
+        public List<string>? Certificates { get; set; }
     }
 }

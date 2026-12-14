@@ -17,6 +17,9 @@ namespace OZE.Application.Interfaces
         Task<List<ServiceUpcomingAppointment>> GetUpcomingAppointmentsAsync(int serviceId, DateOnly today, CancellationToken cancellationToken = default);
         Task<bool> ExistsByCodeAsync(string serviceCode, int? excludeId = null, CancellationToken cancellationToken = default);
         Task<bool> ExistsByNameAsync(string serviceName, int? excludeId = null, CancellationToken cancellationToken = default);
+        Task<bool> ExistsBySlugAsync(string slug, int? excludeId = null, CancellationToken cancellationToken = default);
+        // Active services shown on the public website, in menu order, with their variants
+        Task<List<Service>> GetWebsiteServicesAsync(CancellationToken cancellationToken = default);
         Task<PagedResult<Service>> GetAllAsync(ServiceQueryParameters parameters, CancellationToken cancellationToken = default);
         Task<IReadOnlyList<Service>> GetActiveServicesAsync(CancellationToken cancellationToken = default);
         Task<bool> IsServiceInUseAsync(int serviceId, CancellationToken cancellationToken = default);

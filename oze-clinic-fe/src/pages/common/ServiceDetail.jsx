@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import Breadcrumb from "@/components/navigation/Breadcrumb";
 import SectionHeading from "@/components/ui/SectionHeading";
 import ImageCard from "@/components/ui/ImageCard";
-import { getServiceBySlug, isMenuSlug, loadMenuService } from "@/services/dentalService";
+import { loadMenuService } from "@/services/dentalService";
 import { PUBLIC_SERVICE_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES, getErrorRoute } from "@/utils/routes";
 
@@ -80,21 +80,18 @@ const StepsSection = ({ steps }) => (
     </section>
 );
 
-// A service of the header menu is read from the database; the other pages keep the website content
+// The service of the website at this address, from the database: undefined while it loads, null when there is none
 const useService = (slug) => {
-    const fromMenu = isMenuSlug(slug);
     const [loaded, setLoaded] = useState({ slug: null, service: null });
 
     useEffect(() => {
-        if (!fromMenu) return undefined;
         let active = true;
         loadMenuService(slug).then((service) => active && setLoaded({ slug, service }));
         return () => {
             active = false;
         };
-    }, [slug, fromMenu]);
+    }, [slug]);
 
-    if (!fromMenu) return getServiceBySlug(slug);
     return loaded.slug === slug ? loaded.service : undefined;
 };
 

@@ -4,8 +4,9 @@ import Breadcrumb from "@/components/navigation/Breadcrumb";
 import CertificateViewer from "@/components/doctor/CertificateViewer";
 import Pagination from "@/components/ui/Pagination";
 import SearchInput from "@/components/ui/SearchInput";
+import useDoctors from "@/hooks/useDoctors";
 import usePublicList from "@/hooks/usePublicList";
-import { getDoctorsPageIntro, searchDoctors } from "@/services/doctorService";
+import { filterDoctors, getDoctorsPageIntro } from "@/services/doctorService";
 import { PUBLIC_DOCTOR_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 import DoctorIntro from "./homepage/DoctorIntro.jsx";
@@ -18,7 +19,8 @@ const BREADCRUMB = [{ label: TEXT.HOME, href: ROUTES.HOME }, { label: TEXT.TITLE
 
 const DoctorList = () => {
     const listRef = useRef(null);
-    const { keyword, page, totalPages, items: doctors, setKeyword, setPage } = usePublicList(searchDoctors, PAGE_SIZE);
+    const allDoctors = useDoctors();
+    const { keyword, page, totalPages, items: doctors, setKeyword, setPage } = usePublicList((text) => filterDoctors(allDoctors ?? [], text), PAGE_SIZE, allDoctors !== null);
     const [viewer, setViewer] = useState(null);
 
     const changePage = (target) => {
@@ -50,7 +52,7 @@ const DoctorList = () => {
                     <p className="max-w-4xl text-body-lg text-body">{getDoctorsPageIntro()}</p>
                 </div>
 
-                {doctors.length > 0 ? (
+                {allDoctors === null ? null : doctors.length > 0 ? (
                     <>
                         <ul ref={listRef} aria-label={TEXT.LIST_LABEL} className="flex scroll-mt-24 flex-col gap-8">
                             {doctors.map((doctor) => (

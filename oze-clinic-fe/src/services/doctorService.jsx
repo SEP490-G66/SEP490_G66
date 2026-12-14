@@ -1,24 +1,45 @@
-import { DOCTORS_PAGE_INTRO, MOCK_DOCTORS } from "../utils/data/mockDoctors";
+import placeholderImage from "@/assets/placeholder/placeholder.svg";
+import { DOCTORS_PAGE_INTRO } from "../utils/data/mockDoctors";
+import api from "./api";
 import { toSearchText } from "./dentalService";
+import { call } from "./receptionService";
 
-const MOCK_DELAY_MS = 300;
+const LICENSE_PREFIX = "Giấy phép hành nghề số";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A doctor of the database as the website shows it: photo, introduction and certificates are columns of the doctor
+const toPublicDoctor = (row) => ({
+    id: row.id,
+    fullName: row.fullName.replace(/^BS\.\s*/, ""),
+    displayTitle: "Bác sĩ",
+    position: row.specialization,
+    introduction: row.introduction ?? "",
+    certificateLines: row.licenseNumber ? [...(row.certificates ?? []), `${LICENSE_PREFIX} ${row.licenseNumber}`] : (row.certificates ?? []),
+    imageUrl: row.imageUrl || placeholderImage,
+    certificateImages: [],
+    hasProfile: Boolean(row.imageUrl),
+});
 
-export const getDoctors = async () => {
-    await wait(MOCK_DELAY_MS);
+// Active doctors from the database, those with a photo first; loaded once and shared by the home page, doctor list and search
+let doctorsRequest = null;
 
-    return { success: true, message: null, data: MOCK_DOCTORS, errors: null };
+export const getDoctors = () => {
+    if (!doctorsRequest) {
+        doctorsRequest = call(() => api.get("/api/doctors", { params: { pageSize: 100 }, skipErrorPage: true })).then((result) => {
+            if (!result.success) {
+                doctorsRequest = null;
+                return result;
+            }
+            const doctors = (result.data?.items ?? []).map(toPublicDoctor);
+            return { ...result, data: [...doctors.filter((doctor) => doctor.hasProfile), ...doctors.filter((doctor) => !doctor.hasProfile)] };
+        });
+    }
+    return doctorsRequest;
 };
-
-export const getPublicDoctors = () => MOCK_DOCTORS;
 
 export const getDoctorsPageIntro = () => DOCTORS_PAGE_INTRO;
 
-export const searchDoctors = (keyword) => {
+export const filterDoctors = (doctors, keyword) => {
     const text = toSearchText(keyword);
-    if (!text) return MOCK_DOCTORS;
-    return MOCK_DOCTORS.filter((doctor) =>
-        toSearchText(`${doctor.displayTitle} ${doctor.fullName} ${doctor.position}`).includes(text),
-    );
+    if (!text) return doctors;
+    return doctors.filter((doctor) => toSearchText(`${doctor.displayTitle} ${doctor.fullName} ${doctor.position}`).includes(text));
 };
