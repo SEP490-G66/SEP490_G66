@@ -404,7 +404,7 @@ namespace OZE.Common.Constants
             public const string OnlyOpenCanBeCancelled = "Only an appointment that is pending or confirmed can be cancelled";
             public const string CancelDeadlinePassed = "It is too close to the appointment time to cancel online. Please call the clinic";
             public const string OnlyOpenCanBeRescheduled = "Only an appointment that is pending or confirmed can be rescheduled";
-            public const string ServicesLockedAfterConfirm = "A confirmed appointment keeps its services. Please contact the clinic to add a service";
+            public const string ConfirmedChangedByClinicOnly = "This appointment has been confirmed. Please call the clinic to reschedule or cancel it";
             public const string RescheduleDeadlinePassed = "It is too close to the appointment time to reschedule online. Please call the clinic";
             public const string ReasonRequired = "Cancellation reason is required";
             public const string OnlyConfirmedCanBeCheckedIn = "Only a confirmed appointment can be checked in";

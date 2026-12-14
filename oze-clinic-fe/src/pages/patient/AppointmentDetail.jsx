@@ -38,12 +38,14 @@ const FINISHED_EXAMINATION_STATUSES = [EXAMINATION_STATUS.COMPLETED, EXAMINATION
 const CLOSED_STATUSES = [APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW];
 const MOBILE_ACTION_CLASS = "col-span-2 min-h-11 md:min-h-0";
 const CHANGE_ACTION_CLASS = "min-h-11 md:min-h-0";
-const CHANGEABLE_STATUSES = [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED];
+// The patient changes a booking online only while it waits for confirmation; once confirmed only the front desk changes it
+const CHANGEABLE_STATUSES = [APPOINTMENT_STATUS.PENDING];
 const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
 
 const TEXT = {
     CHANGE_TITLE: "Đổi hoặc hủy lịch",
-    CHANGE_HINT: "Bạn có thể tự đổi hoặc hủy lịch trước khi báo có mặt tại quầy. Cần hỗ trợ, vui lòng gọi lễ tân.",
+    CHANGE_HINT: "Bạn có thể tự đổi hoặc hủy lịch trước khi lễ tân xác nhận. Cần hỗ trợ, vui lòng gọi lễ tân.",
+    CHANGE_HINT_CONFIRMED: "Lịch hẹn đã được xác nhận. Muốn đổi hoặc hủy lịch, vui lòng gọi lễ tân.",
     CANCEL: "Hủy lịch",
     RESCHEDULE: "Đổi lịch",
     CALL_RECEPTION: `Gọi lễ tân ${CLINIC_HOTLINE.DISPLAY}`,
@@ -238,9 +240,9 @@ const HotlineButton = ({ label = TEXT.CALL }) => (
     </a>
 );
 
-const ChangePanel = () => (
+const ChangePanel = ({ confirmed }) => (
     <DashboardSection id="appointment-change" title={TEXT.CHANGE_TITLE}>
-        <p className="text-body-sm">{TEXT.CHANGE_HINT}</p>
+        <p className="text-body-sm">{confirmed ? TEXT.CHANGE_HINT_CONFIRMED : TEXT.CHANGE_HINT}</p>
         <HotlineButton label={TEXT.CALL_RECEPTION} />
     </DashboardSection>
 );
@@ -259,7 +261,7 @@ const SidePanel = ({ appointment }) => {
     switch (appointment.status) {
         case APPOINTMENT_STATUS.PENDING:
         case APPOINTMENT_STATUS.CONFIRMED:
-            return <ChangePanel />;
+            return <ChangePanel confirmed={appointment.status === APPOINTMENT_STATUS.CONFIRMED} />;
         case APPOINTMENT_STATUS.COMPLETED:
             return (
                 <DashboardSection id="appointment-after" title={TEXT.AFTER_TITLE}>
