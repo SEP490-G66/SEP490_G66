@@ -9,7 +9,8 @@ export const OPEN_STATE = "OPEN";
 
 export const ALL_STATE = "all";
 
-export const DEFAULT_STATE = "PENDING";
+// A follow-up day the doctor just set has no time yet: the front desk's first job, so the page opens on it
+export const DEFAULT_STATE = "NONE";
 
 export const FILTER_STATES = Object.keys(TEXT.STATE_OPTIONS);
 

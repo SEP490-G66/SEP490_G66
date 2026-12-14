@@ -308,6 +308,63 @@ namespace OZE.Application.Helpers
             return null;
         }
 
+        // The items picked on each line (ItemIds): each one belongs to that visit or session, is picked once, is not on
+        // another receipt that is paid or waiting, and the line takes exactly their prices (what is left of them)
+        public static string? ItemsError(CashierAccountResponse account, IReadOnlyList<CreateReceiptLineRequest> requestLines)
+        {
+            var active = account.Receipts
+                .Where(r => r.Status == CashierConstants.ReceiptStatus.Confirmed || r.Status == CashierConstants.ReceiptStatus.Pending)
+                .SelectMany(r => r.Lines)
+                .ToList();
+            var picked = new HashSet<string>();
+
+            foreach (var line in requestLines)
+            {
+                if (line.ItemIds is not { Count: > 0 }) continue;
+                var kind = line.Kind?.Trim().ToUpperInvariant() ?? string.Empty;
+                List<CashierVisitServiceData> items;
+                List<CashierReceiptLineData> paidLines;
+                if (kind == CashierConstants.LineKind.VisitService)
+                {
+                    items = account.Visits.FirstOrDefault(v => v.Id == line.VisitId)?.Services ?? new();
+                    paidLines = active.Where(l => l.Kind == CashierConstants.LineKind.VisitService && l.VisitId == line.VisitId).ToList();
+                }
+                else if (kind == CashierConstants.LineKind.Period)
+                {
+                    items = account.Plans.FirstOrDefault(p => p.Id == line.PlanId)?.Periods.FirstOrDefault(x => x.Id == line.PeriodId)?.Items ?? new();
+                    paidLines = active.Where(l => l.Kind == CashierConstants.LineKind.Period && l.PeriodId == line.PeriodId).ToList();
+                }
+                else
+                {
+                    return ErrorConstants.CashierMessage.KindInvalid;
+                }
+
+                var paidIds = paidLines.SelectMany(l => l.ItemIds).ToHashSet();
+                // Older receipts paid by amount only cover the items in order
+                var covered = paidLines.Where(l => l.ItemIds.Count == 0).Sum(l => l.Amount);
+                decimal expected = 0;
+                foreach (var item in items.Where(i => !paidIds.Contains(i.Id)))
+                {
+                    var take = Math.Min(item.Amount, covered);
+                    covered -= take;
+                    if (!line.ItemIds.Contains(item.Id)) continue;
+                    if (item.Amount - take <= 0) return ErrorConstants.CashierMessage.ItemAlreadyPaid;
+                    expected += item.Amount - take;
+                }
+
+                foreach (var id in line.ItemIds)
+                {
+                    if (!picked.Add($"{kind}:{id}")) return ErrorConstants.CashierMessage.ItemAlreadyPaid;
+                    if (paidIds.Contains(id)) return ErrorConstants.CashierMessage.ItemAlreadyPaid;
+                    if (items.All(i => i.Id != id)) return ErrorConstants.CashierMessage.ItemNotOnLine;
+                }
+
+                if (line.Amount != expected) return ErrorConstants.CashierMessage.ItemAmountMismatch;
+            }
+
+            return null;
+        }
+
         public static CashierPatientSummaryResponse ToSummary(CashierPatientInfo patient, PatientView view) => new()
         {
             Id = patient.Id,

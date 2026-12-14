@@ -259,6 +259,7 @@ namespace OZE.Common.Constants
             public const string InvalidJson = "Value must be valid JSON.";
             public const string InvalidTime = "Value must be a time in HH:mm format.";
             public const string WorkTimeOrder = "Opening time must be earlier than closing time.";
+            public const string BreakTimeOrder = "The break must start before it ends, inside working hours.";
             public const string ServiceCodeNotFound = "No active service has this code.";
         }
 
@@ -309,7 +310,7 @@ namespace OZE.Common.Constants
             public const string EarlierStageNotCompleted = "Cannot start this stage because an earlier stage is not completed.";
             public const string StageNotScheduled = "Cannot start this stage because it is not scheduled.";
             public const string SessionTodayNeedsExamination = "A session is done today only during an examination of this patient that you are doing.";
-            public const string SessionNotNext = "Only the next session of the plan can be done today.";
+            public const string SessionNotNext = "Only the next session of this service can be done today.";
             public const string StageNotInProgress = "Cannot update or complete this stage because it is not in progress.";
             public const string PlanNotInProgress = "Cannot complete this stage because the plan is not in progress.";
             // MSG07 / BR-187
@@ -933,6 +934,9 @@ namespace OZE.Common.Constants
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
             public const string NoLines = "Add at least one item to the receipt.";
+            public const string ItemNotOnLine = "An item picked is not part of this visit or session.";
+            public const string ItemAlreadyPaid = "An item picked is already paid or waiting for a transfer.";
+            public const string ItemAmountMismatch = "The amount must be the total of the items picked.";
             public const string AmountInvalid = "Amount must be a whole number greater than 0.";
             public const string KindInvalid = "Unknown receipt line.";
             public const string WrongPatient = "An item of the receipt does not belong to this patient.";

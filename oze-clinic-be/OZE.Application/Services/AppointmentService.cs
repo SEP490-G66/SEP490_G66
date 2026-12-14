@@ -538,7 +538,37 @@ namespace OZE.Application.Services
         }
 
         // What decides the slots, read once per request
-        private sealed record SlotRules(DateOnly Today, DateOnly LastDay, int SlotMinutes, DateTime EarliestStart, TimeSpan Duration, string RequiredRoomType);
+        // Hours: the clinic's opening hours and lunch break; a slot is offered only inside them, whatever the shift says
+        private sealed record SlotRules(DateOnly Today, DateOnly LastDay, int SlotMinutes, DateTime EarliestStart, TimeSpan Duration, string RequiredRoomType)
+        {
+            public ClinicHours Hours { get; init; } = ClinicHours.Default;
+        }
+
+        // Opening hours (8h–19h) with a lunch break (12h–13h30) by default; each can be changed in the settings
+        public sealed record ClinicHours(TimeOnly Open, TimeOnly Close, TimeOnly BreakStart, TimeOnly BreakEnd)
+        {
+            public static readonly ClinicHours Default = new(new TimeOnly(8, 0), new TimeOnly(19, 0), new TimeOnly(12, 0), new TimeOnly(13, 30));
+
+            // The slot start..end lies inside opening hours and does not touch the break (end wrapped past midnight is out)
+            public bool Allows(TimeOnly start, TimeOnly end) =>
+                end > start && start >= Open && end <= Close && !(start < BreakEnd && BreakStart < end);
+        }
+
+        private async Task<ClinicHours> LoadClinicHoursAsync()
+        {
+            async Task<TimeOnly> Read(string key, TimeOnly fallback) =>
+                TimeOnly.TryParseExact(await GetConfigValueAsync(key), "HH:mm", System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None, out var time) ? time : fallback;
+
+            var d = ClinicHours.Default;
+            var hours = new ClinicHours(
+                await Read(ConfigKeyConstants.ClinicWorkStartTime, d.Open),
+                await Read(ConfigKeyConstants.ClinicWorkEndTime, d.Close),
+                await Read(ConfigKeyConstants.ClinicBreakStartTime, d.BreakStart),
+                await Read(ConfigKeyConstants.ClinicBreakEndTime, d.BreakEnd));
+            // Settings that make no sense fall back to the default hours rather than closing every slot
+            return hours.Open < hours.Close && hours.BreakStart <= hours.BreakEnd ? hours : d;
+        }
 
         private async Task<SlotRules> LoadSlotRulesAsync(List<BookingLine> lines, TreatmentPlanStage? session)
         {
@@ -553,7 +583,10 @@ namespace OZE.Application.Services
                 slotMinutes,
                 ClinicClock.Now.AddHours(minHoursAhead),
                 TimeSpan.FromMinutes(HeldMinutesOf(lines, session, slotMinutes)),
-                RoomTypeOf(lines.Select(l => l.Service.RequiredRoomType), session != null));
+                RoomTypeOf(lines.Select(l => l.Service.RequiredRoomType), session != null))
+            {
+                Hours = await LoadClinicHoursAsync()
+            };
         }
 
         // BR-SCH-02: an exam visit or routine follow-up holds one slot, whatever needs the patient picked.
@@ -598,6 +631,12 @@ namespace OZE.Application.Services
                     if (end < start || end > shift.ShiftEnd)
                     {
                         break;
+                    }
+
+                    // Only inside the clinic's opening hours, never across the lunch break
+                    if (!rules.Hours.Allows(start, end))
+                    {
+                        continue;
                     }
 
                     var isTaken = booked.Any(a => a.DoctorId == shift.StaffProfileId

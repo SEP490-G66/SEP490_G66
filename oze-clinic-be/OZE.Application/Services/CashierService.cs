@@ -169,6 +169,7 @@ namespace OZE.Application.Services
             return _cashierRepository.ExecuteInTransactionAsync(async () =>
             {
                 await EnsureOpenSessionAsync(userId, cancellationToken);
+                _bookedItems.Clear();
 
                 var patient = await _cashierRepository.GetPatientAsync(request.PatientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
@@ -177,7 +178,7 @@ namespace OZE.Application.Services
 
                 // Same checks as the FE, on the data as it is now (pending transfers count against the ceiling)
                 var account = await LoadAccountAsync(patient!, cancellationToken);
-                var error = CashierCalculator.ReceiptError(account, lines);
+                var error = CashierCalculator.ReceiptError(account, lines) ?? CashierCalculator.ItemsError(account, lines);
                 ConditionGuard.ThrowIf(error != null, error ?? string.Empty);
 
                 var now = ClinicClock.UtcNow;
@@ -202,6 +203,7 @@ namespace OZE.Application.Services
                         PaymentMethod = method,
                         PaymentStatus = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending,
                         TreatmentPlanStageId = kind == CashierConstants.LineKind.Period ? line.PeriodId : null,
+                        PaidItems = PaidItemsJson.Write(line.ItemIds),
                         ReceiptCode = code,
                         // The transaction reference is unique, so it goes on the first line of the receipt only
                         TransactionReference = index == 0 ? reference : null,
@@ -222,6 +224,7 @@ namespace OZE.Application.Services
                 }
 
                 await _cashierRepository.SaveChangesAsync(cancellationToken);
+                await ResolveBookedItemsAsync(invoices.Values.SelectMany(i => i.Payments).Where(p => p.ReceiptCode == code), cancellationToken);
                 // Replaced, not added to: the execution strategy may run this block again
                 paidInFull.Clear();
                 paidInFull.AddRange(PaidInFull(invoices.Values.SelectMany(i => i.Payments).Where(p => p.ReceiptCode == code)));
@@ -247,6 +250,7 @@ namespace OZE.Application.Services
             var receipt = await _cashierRepository.ExecuteInTransactionAsync(async () =>
             {
                 await EnsureOpenSessionAsync(userId, cancellationToken);
+                _bookedItems.Clear();
 
                 var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
@@ -266,7 +270,7 @@ namespace OZE.Application.Services
                 // The receipt's own amounts are not held any more: only the other receipts count against the ceiling
                 var account = await LoadAccountAsync(patient!, cancellationToken);
                 account.Receipts.RemoveAll(r => r.Id == id);
-                var error = CashierCalculator.ReceiptError(account, lines);
+                var error = CashierCalculator.ReceiptError(account, lines) ?? CashierCalculator.ItemsError(account, lines);
                 ConditionGuard.ThrowIf(error != null, error ?? string.Empty);
 
                 var oldValues = new
@@ -316,6 +320,7 @@ namespace OZE.Application.Services
                     payment.PaymentMethod = method;
                     payment.PaymentStatus = isCash ? PaymentConstants.Confirmed : PaymentConstants.Pending;
                     payment.TreatmentPlanStageId = kind == CashierConstants.LineKind.Period ? line.PeriodId : null;
+                    payment.PaidItems = PaidItemsJson.Write(line.ItemIds);
                     payment.TransactionReference = index == 0 ? reference : null;
                     payment.Notes = index == 0 ? notes : null;
                     payment.CreatedByUserId = takenBy;
@@ -339,6 +344,7 @@ namespace OZE.Application.Services
                 }
 
                 await _cashierRepository.SaveChangesAsync(cancellationToken);
+                await ResolveBookedItemsAsync(touched.SelectMany(i => i.Payments).Where(p => p.ReceiptCode == id), cancellationToken);
                 paidInFull.Clear();
                 if (isCash)
                 {
@@ -933,6 +939,23 @@ namespace OZE.Application.Services
             return invoice;
         }
 
+        // Booked services made into invoice lines while taking the money (appointment service item id -> invoice line)
+        private readonly Dictionary<long, InvoiceItem> _bookedItems = new();
+
+        // A line paid a booked service not on the invoice yet (-id): once the invoice line is saved, it keeps its id
+        private async Task ResolveBookedItemsAsync(IEnumerable<Payment> payments, CancellationToken cancellationToken)
+        {
+            var changed = false;
+            foreach (var payment in payments)
+            {
+                var ids = PaidItemsJson.Read(payment.PaidItems);
+                if (!ids.Any(id => id < 0)) continue;
+                payment.PaidItems = PaidItemsJson.Write(ids.Select(id => id < 0 && _bookedItems.TryGetValue(-id, out var item) ? item.Id : id));
+                changed = true;
+            }
+            if (changed) await _cashierRepository.SaveChangesAsync(cancellationToken);
+        }
+
         private async Task<Invoice> GetVisitInvoiceAsync(
             Dictionary<string, Invoice> cache, int patientId, long appointmentId, string userId, DateTimeOffset now, CancellationToken cancellationToken)
         {
@@ -982,7 +1005,7 @@ namespace OZE.Application.Services
             var items = appointment!.ServiceItems
                 .Where(s => !done.Contains(s.ServiceId))
                 .OrderBy(s => s.Id)
-                .Select((s, index) => new InvoiceItem
+                .Select((s, index) => _bookedItems[s.Id] = new InvoiceItem
                 {
                     ServiceId = s.ServiceId,
                     ServiceName = InvoiceLineName.Of(s),
@@ -1036,7 +1059,7 @@ namespace OZE.Application.Services
             var order = invoice.Items.Count == 0 ? 0 : invoice.Items.Max(i => i.SortOrder) + 1;
             foreach (var s in missing)
             {
-                invoice.Items.Add(new InvoiceItem
+                invoice.Items.Add(_bookedItems[s.Id] = new InvoiceItem
                 {
                     ServiceId = s.ServiceId,
                     ServiceName = InvoiceLineName.Of(s),

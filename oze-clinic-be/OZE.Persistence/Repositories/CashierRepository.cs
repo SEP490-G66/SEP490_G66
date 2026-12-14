@@ -226,7 +226,8 @@ namespace OZE.Persistence.Repositories
                 if (finished)
                 {
                     var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessionServices.GetValueOrDefault(appointment.Id));
-                    services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking }));
+                    // Not on the invoice yet: -id of the booked service (its invoice line is made when the money is taken)
+                    services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = -s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking }));
                     amount += missing.Sum(s => s.PriceAtBooking);
                 }
             }
@@ -236,7 +237,7 @@ namespace OZE.Persistence.Repositories
                 services = appointment.ServiceItems
                     .Where(s => !done.Contains(s.ServiceId))
                     .OrderBy(s => s.Id)
-                    .Select(s => new CashierVisitServiceData { Id = s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking })
+                    .Select(s => new CashierVisitServiceData { Id = -s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking })
                     .ToList();
                 amount = services.Sum(s => s.Amount);
             }
@@ -336,7 +337,8 @@ namespace OZE.Persistence.Repositories
                 PlanId = invoice.TreatmentPlanId,
                 PeriodId = payment.TreatmentPlanStageId,
                 VisitId = invoice.TreatmentPlanId.HasValue ? null : invoice.AppointmentId,
-                Amount = payment.Amount
+                Amount = payment.Amount,
+                ItemIds = PaidItemsJson.Read(payment.PaidItems)
             };
         }
 

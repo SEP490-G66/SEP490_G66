@@ -72,6 +72,11 @@ namespace OZE.Common.Models
 
         [Range(1, double.MaxValue)]
         public decimal Amount { get; set; }
+
+        // The items this line pays (each at its full price): invoice lines of the visit, or procedures of the session.
+        // Left out for a session without procedures (paid as a whole)
+        [MaxLength(200)]
+        public List<long>? ItemIds { get; set; }
     }
 
     // ---------- Raw data, same shape as the FE mock (utils/data/mockCashier.jsx) ----------
@@ -248,6 +253,8 @@ namespace OZE.Common.Models
         public long? PeriodId { get; set; }
         public long? VisitId { get; set; }
         public decimal Amount { get; set; }
+        // The items this line pays (ids of invoice lines or procedures); empty for a line paid by amount only
+        public List<long> ItemIds { get; set; } = new();
         // What the patient paid for with this line, one row per item with its own amount (ReceiptBreakdown): the invoice
         // lines of the visit, or the procedures of the session
         public List<CashierReceiptItemData> Items { get; set; } = new();

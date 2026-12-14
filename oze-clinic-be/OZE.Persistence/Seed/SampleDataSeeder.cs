@@ -386,7 +386,9 @@ namespace OZE.Persistence.Seed
             ("Queue.AutoExpireMinutes", "60", "Int", "Chờ quá thì tự huỷ khỏi hàng chờ (phút)"),
             (ConfigKeyConstants.QueueMaxSkips, "3", "Int", "Bệnh nhân được gọi mà vắng mặt quá số lần này thì lượt khám thành không đến"),
             ("Clinic.WorkStartTime", "08:00", "String", "Giờ mở cửa"),
-            ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
+            ("Clinic.WorkEndTime", "19:00", "String", "Giờ đóng cửa"),
+            (ConfigKeyConstants.ClinicBreakStartTime, "12:00", "String", "Bắt đầu nghỉ trưa: không nhận lịch hẹn (HH:mm)"),
+            (ConfigKeyConstants.ClinicBreakEndTime, "13:30", "String", "Hết nghỉ trưa (HH:mm)"),
             (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),
             (ConfigKeyConstants.SlotDurationMinutes, "30", "Int", "Độ dài một khung giờ hẹn (phút)"),
         };

@@ -198,6 +198,8 @@ export const computePatient = (patient, { plans, visits, receipts }, today) => {
         ...patient,
         plans: planViews,
         visits: visitViews,
+        // The till works out which items each receipt paid
+        receipts: own,
         owed,
         owedHeld,
         pending,

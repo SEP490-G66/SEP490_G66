@@ -27,19 +27,15 @@ const MoveButton = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-// One treatment session of a planned service ("Buổi 1"): "Nội dung" (what is done), the planned date, the planned length and
-// the clinical note, all shown so they are quick to fill in. The cost is planned for the whole service (PlanServiceItem);
+// One treatment session of a planned service ("Buổi 1"): "Nội dung" (what is done), the planned date and the clinical note, all shown so they are quick to fill in. The cost is planned for the whole service (PlanServiceItem);
 // the session shows its share, which is what the session is billed by once done. The planned date is only part of the
 // plan: the front desk books the appointment later.
-// session: see utils/examination (newPlanSession). errors: { title?, date?, duration? } from validatePlan.
-// duration: minutes the doctor needs; the front desk books the session for that long (rounded up to whole slots).
+// session: see utils/examination (newPlanSession). errors: { title?, date? } from validatePlan.
 // onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
 const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMoveDown, onRemove }) => {
     const ids = {
         title: useId(),
         date: useId(),
-        duration: useId(),
-        durationError: useId(),
         note: useId(),
         titleError: useId(),
         dateError: useId(),
@@ -98,25 +94,6 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                         onChange={(event) => onChange({ date: event.target.value })}
                     />
                     <FieldError id={ids.dateError} message={errors.date} />
-                </div>
-                <div className="field">
-                    <label htmlFor={ids.duration} className="label">
-                        Thời lượng dự kiến (phút)
-                    </label>
-                    <input
-                        id={ids.duration}
-                        className="input num"
-                        inputMode="numeric"
-                        value={session.duration ?? ""}
-                        aria-invalid={errors.duration ? true : undefined}
-                        aria-describedby={errors.duration ? ids.durationError : undefined}
-                        onChange={(event) =>
-                            onChange({
-                                duration: event.target.value.replace(/\D/g, "").slice(0, 3),
-                            })
-                        }
-                    />
-                    <FieldError id={ids.durationError} message={errors.duration} />
                 </div>
             </div>
             <div className="field">

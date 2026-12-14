@@ -55,7 +55,7 @@ const MESSAGES = [
     [/imaging service is not available/i, "Dịch vụ chụp này đã ngừng, chọn dịch vụ khác."],
     [/Money was already taken for this imaging order/i, "Bệnh nhân đã trả tiền chỉ định chụp này. Hoàn tiền tại quầy trước rồi mới huỷ được."],
     [/A session is done today only during an examination/i, "Chỉ làm buổi điều trị hôm nay trong lượt khám đang diễn ra của bệnh nhân này."],
-    [/Only the next session of the plan/i, "Chỉ làm hôm nay được buổi kế tiếp của phương án."],
+    [/Only the next session of this service/i, "Mỗi dịch vụ chỉ làm được buổi kế tiếp của dịch vụ đó."],
     [/Please enter target area/i, "Nhập vùng hoặc răng cần chụp."],
     [/Tooth surfaces must be/i, "Mặt răng chỉ gồm M, O, D, B, L."],
     [/tooth condition/i, "Nhập tình trạng răng (tối đa 100 ký tự)."],
@@ -1106,7 +1106,8 @@ const writePlan = async (item, plan) => {
             serviceVariantId: typeId ? Number(typeId) : null,
             quantity: Number(service.quantity) || 1,
             scheduledDate: session.date || null,
-            durationMinutes: Number(session.duration) > 0 ? Number(session.duration) : null,
+            // No length typed in the plan: the booking uses the service's estimate
+            durationMinutes: null,
             // Left out, the backend gives the session to the doctor making the plan
             assignedDoctorId: session.doctorId ? Number(session.doctorId) : null,
         };
