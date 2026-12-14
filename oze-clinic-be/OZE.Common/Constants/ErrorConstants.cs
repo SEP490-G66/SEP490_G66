@@ -71,6 +71,7 @@ namespace OZE.Common.Constants
             public const string GoogleEmailNotVerified = "Google email is not verified.";
             public const string GoogleNotPatient = "Google sign-in is only available for patient accounts.";
             public const string GoogleNotConfigured = "Google sign-in is not configured.";
+            public const string GoogleEmailNotConfirmedOnAccount = "This email is on an account but has not been confirmed yet.";
         }
 
         // Stable codes for login failures (UC-04). FE matches these instead of English message text.
@@ -83,6 +84,7 @@ namespace OZE.Common.Constants
             public const string GoogleEmailNotVerified = "GOOGLE_EMAIL_NOT_VERIFIED";
             public const string GoogleNotPatient = "GOOGLE_NOT_PATIENT";
             public const string GoogleNotConfigured = "GOOGLE_NOT_CONFIGURED";
+            public const string GoogleEmailNotConfirmedOnAccount = "GOOGLE_EMAIL_NOT_CONFIRMED_ON_ACCOUNT";
         }
 
         public static class CatalogMessage
@@ -124,6 +126,13 @@ namespace OZE.Common.Constants
         {
             public const string NoEmailToConfirm = "There is no email waiting for confirmation";
             public const string ConfirmationEmailSent = "A new confirmation link has been sent to your email";
+            // The new email replaces the current one only once the link sent to it is opened
+            public const string EmailChangeLinkSent = "Profile saved. A confirmation link has been sent to the new email";
+            public const string EmailChangeLinkNotSent = "Profile saved, but the confirmation email could not be sent. Please try again later";
+            public const string EmailChanged = "Your email has been confirmed";
+            public const string ConfirmationEmailSubject = "OZE Dental - Xác nhận email";
+            // {0} the email, {1} the confirmation link
+            public const string ConfirmationEmailBody = "<p>Bạn vừa yêu cầu dùng email <b>{0}</b> cho tài khoản OZE Dental.</p><p><a href=\"{1}\">Bấm vào đây để xác nhận</a>. Nếu không phải bạn yêu cầu, hãy bỏ qua email này.</p>";
             public const string ProfileChangedMeanwhile = "Your profile was changed after this code was sent. Please make the change again";
             // MSG64
             public const string ProfileUpdated = "Update profile success!";
@@ -458,6 +467,7 @@ namespace OZE.Common.Constants
             public const string HasOpenAppointments = "This patient has appointments that are not finished yet; cancel or complete them first";
             public const string PatientNotFound = "Patient not found in system";
             public const string PhoneExist = "Phone number already exists in system";
+            public const string EmailExist = "Email already belongs to another patient record";
             public const string InvalidGender = "Gender must be one of: Male, Female, Other";
             public const string InvalidBloodType = "Blood type must be one of: A+, A-, B+, B-, AB+, AB-, O+, O-";
             public const string InvalidRecordType = "Record type must be one of: History, Condition, Allergy, Medication";
@@ -856,6 +866,7 @@ namespace OZE.Common.Constants
             public const string DateInPast = "Leave can only be requested for a future shift.";
             public const string NoShiftToLeave = "You have no shift in that time to take leave from.";
             public const string ShiftAlreadyStarted = "A shift in that time has already started.";
+            public const string NoticeTooShort = "Leave must be requested at least 24 hours before the shift starts.";
             public const string AlreadyRequested = "You already have a pending or approved leave request for that time.";
             public const string NotOwner = "You can only cancel your own leave request.";
             public const string NotPending = "This leave request has already been decided.";

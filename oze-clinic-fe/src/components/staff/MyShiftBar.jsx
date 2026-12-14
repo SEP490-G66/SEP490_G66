@@ -154,7 +154,7 @@ const MyShiftBar = ({ queueTo, queueLabel = "Mở hàng chờ", onChange }) => {
                             <ul className="mb-4 list-disc space-y-1 pl-5 text-body-sm text-ink">
                                 <li>Khám xong bệnh nhân đang trong phòng trước, nếu không sẽ không kết thúc được.</li>
                                 <li>Bệnh nhân đã hẹn trong ca, quá giờ mà chưa đến sẽ được ghi là không đến.</li>
-                                <li>Người đang chờ và người hẹn giờ sau sẽ được nhắn tin và chuyển cho lễ tân xếp bác sĩ khác hoặc đổi lịch.</li>
+                                <li>Người đang chờ và người hẹn giờ sau sẽ nhận thông báo trong ứng dụng và được chuyển cho lễ tân xếp bác sĩ khác hoặc đổi lịch.</li>
                             </ul>
                         ) : (
                             <p className="mb-4 text-body-sm text-ink">Giờ ra ca được ghi lại để tính công.</p>

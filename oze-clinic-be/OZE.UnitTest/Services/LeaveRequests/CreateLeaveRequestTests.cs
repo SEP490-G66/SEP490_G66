@@ -54,6 +54,24 @@ namespace OZE.UnitTest.Services.LeaveRequests
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.LeaveRequestMessage.DateInPast);
         }
 
+        // UTCID03b (A): a shift starting in less than 24 hours can no longer be asked off
+        [Fact]
+        public async Task Create_ShiftWithin24Hours_Throws()
+        {
+            var tomorrow = DateOnly.FromDateTime(ClinicClock.Today).AddDays(1);
+            var soon = new StaffSchedule
+            {
+                Id = 90, StaffProfileId = _staff.Id, ScheduleDate = tomorrow,
+                ShiftStart = new TimeOnly(ClinicClock.Now.Hour, 0), ShiftEnd = new TimeOnly(ClinicClock.Now.Hour, 59)
+            };
+            _leaveRepo.Setup(r => r.GetShiftsOnDateAsync(It.IsAny<int>(), tomorrow, It.IsAny<CancellationToken>()))
+                      .ReturnsAsync(new List<StaffSchedule> { soon });
+
+            var act = () => _service.CreateAsync(StaffUserId, new CreateLeaveRequestRequest { LeaveDate = tomorrow, Reason = "Ly do" });
+
+            await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.LeaveRequestMessage.NoticeTooShort);
+        }
+
         // UTCID04 (A): a second request over the same time is refused
         [Fact]
         public async Task Create_Overlapping_Throws()

@@ -23,6 +23,17 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.PhoneNumber != null && phoneNumbers.Contains(x.PhoneNumber));
         }
 
+        // A real record (not deleted, not provisional) already holding this email
+        public async Task<bool> IsPatientEmailInUseAsync(string email, int? excludedPatientId = null)
+        {
+            var normalized = email.Trim().ToLowerInvariant();
+            return await _context.Patients.AnyAsync(x => x.DeletedAt == null
+                && !x.IsProvisional
+                && x.Email != null
+                && x.Email == normalized
+                && (!excludedPatientId.HasValue || x.Id != excludedPatientId.Value));
+        }
+
         public async Task<List<Patient>> FindPatientsByPhoneAsync(IReadOnlyCollection<string> phoneNumbers)
         {
             return await _context.Patients

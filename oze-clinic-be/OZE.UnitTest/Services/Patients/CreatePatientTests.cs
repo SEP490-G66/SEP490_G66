@@ -96,6 +96,20 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         [Fact]
+        public async Task CreatePatientAsync_ShouldFail_WhenEmailAlreadyInUse()
+        {
+            var request = new CreatePatientRequest { FullName = "Tran Thi C", Email = "taken@oze.vn" };
+            _patientRepositoryMock
+                .Setup(r => r.ExistsByEmailAsync("taken@oze.vn", null, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(true);
+
+            var result = await _patientService.CreatePatientAsync(request);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.EmailExist);
+        }
+
+        [Fact]
         public async Task CreatePatientAsync_ShouldFail_WhenPhoneAlreadyInUse()
         {
             // Arrange

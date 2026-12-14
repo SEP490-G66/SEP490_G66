@@ -12,6 +12,7 @@ import {
     PROFILE_FEATURES,
     getMyProfile,
     requestPhoneChange,
+    resendEmailConfirmation,
     updateContactInfo,
     updateIdentityInfo,
 } from "@/services/profileService";
@@ -346,8 +347,20 @@ const ContactSection = ({ profile, onChange }) => {
             toast.error(result.message);
             return;
         }
-        toast.success(result.message);
+        if (result.warning) toast.warning(result.message);
+        else toast.success(result.message);
         onChange(result.data);
+        // A new email waits for its link: the form shows the email still in use
+        if (result.data) setValues(toContactValues(result.data));
+    };
+
+    const [sendingLink, setSendingLink] = useState(false);
+    const sendConfirmLink = async () => {
+        setSendingLink(true);
+        const result = await resendEmailConfirmation();
+        setSendingLink(false);
+        if (result.success) toast.success(result.message);
+        else toast.error(result.message);
     };
 
     const handleSubmit = (event) => {
@@ -443,6 +456,20 @@ const ContactSection = ({ profile, onChange }) => {
                         value={values.email}
                         onChange={(event) => update({ email: event.target.value }, ["email"])}
                     />
+                    {profile.email && (
+                        <p className="flex flex-wrap items-center gap-2 text-caption text-muted">
+                            {profile.emailConfirmed ? (
+                                <span className="badge badge-success">Đã xác nhận</span>
+                            ) : (
+                                <>
+                                    <span className="badge badge-warning">Chưa xác nhận</span>
+                                    <button type="button" className="btn btn-link h-auto p-0" disabled={sendingLink} onClick={sendConfirmLink}>
+                                        Gửi link xác nhận
+                                    </button>
+                                </>
+                            )}
+                        </p>
+                    )}
                 </FormField>
 
                 <FormField id="contact-address" label="Địa chỉ liên hệ" error={errors.address}>

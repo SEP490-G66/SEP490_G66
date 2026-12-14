@@ -483,6 +483,13 @@ namespace OZE.Application.Services
             if (user == null)
             {
                 user = await _userManager.FindByEmailAsync(email);
+                // An email typed into an account but never confirmed does not prove the account is this Google user's:
+                // they sign in with the phone number and confirm the email first
+                if (user != null && !user.EmailConfirmed && !await IsPendingRegistrationAsync(user))
+                {
+                    return ApiResponse<AuthResult>.FailureWithCode(
+                        ErrorConstants.AuthMessage.GoogleEmailNotConfirmedOnAccount, ErrorConstants.AuthCode.GoogleEmailNotConfirmedOnAccount);
+                }
             }
 
             if (user != null)

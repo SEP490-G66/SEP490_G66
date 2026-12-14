@@ -8,6 +8,7 @@ export const ROUTES = {
     ABOUT_US: "/about-us",
     FORGOT_PASSWORD: "/forgot-password",
     VERIFY_OTP: "/verify-otp",
+    CONFIRM_EMAIL: "/confirm-email",
     RESET_PASSWORD: "/reset-password",
     SERVICES: "/services",
     SERVICE_DETAIL: "/services/:serviceSlug",

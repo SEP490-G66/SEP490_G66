@@ -196,18 +196,34 @@ namespace OZE.UnitTest.Services.Me
             _pendingProfileUpdateStoreMock.Verify(s => s.Save(It.IsAny<PendingProfileUpdate>(), It.IsAny<TimeSpan>()), Times.Never);
         }
 
-        // UTCID12 (N): a new email is saved as unconfirmed; confirmation email is no longer sent
+        // UTCID12 (N): a new email waits for the link sent to it; the account and the record keep the current one
         [Fact]
-        public async Task UpdateProfileAsync_NewEmail_SavesAsUnconfirmedWithoutConfirmationEmail()
+        public async Task UpdateProfileAsync_NewEmail_KeepsCurrentEmailAndSendsLinkToTheNewOne()
         {
-            var (user, _) = ArrangeUserAndPatient();
+            var (user, patient) = ArrangeUserAndPatient();
 
             var result = await _userService.UpdateProfileAsync(UserId, ValidUpdateRequest(email: "new@oze.vn"), BaseUrl);
 
             result.Success.Should().BeTrue();
-            user.Email.Should().Be("new@oze.vn");
-            user.EmailConfirmed.Should().BeFalse();
-            _emailSenderMock.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+            result.Message.Should().Be(ErrorConstants.ProfileMessage.EmailChangeLinkSent);
+            result.Data!.PendingEmail.Should().Be("new@oze.vn");
+            user.Email.Should().Be(Email);
+            patient.Email.Should().Be(Email);
+            _emailSenderMock.Verify(e => e.TrySendEmailAsync("new@oze.vn", It.IsAny<string>(),
+                It.Is<string>(body => body.Contains(BaseUrl + "/confirm-email?userId=") && body.Contains("email=new%40oze.vn"))), Times.Once);
+        }
+
+        // The new email already belongs to another patient record
+        [Fact]
+        public async Task UpdateProfileAsync_EmailOfAnotherPatientRecord_ReturnsEmailExist()
+        {
+            ArrangeUserAndPatient();
+            _patientRepositoryMock.Setup(r => r.ExistsByEmailAsync("new@oze.vn", PatientId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            var result = await _userService.UpdateProfileAsync(UserId, ValidUpdateRequest(email: "new@oze.vn"), BaseUrl);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.EmailExist);
         }
 
         // UTCID13 (A): Identity refuses to save the account
