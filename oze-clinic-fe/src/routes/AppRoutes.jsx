@@ -7,6 +7,7 @@ import Register from "../pages/common/Register";
 import ResetPasswordPage from "../pages/common/ResetPasswordPage";
 import SignInPage from "../pages/common/SignInPage";
 import VerifyOtpPage from "../pages/common/VerifyOtpPage";
+import ConfirmEmailPage from "../pages/common/ConfirmEmailPage";
 import AboutUs from "../pages/common/homepage/AboutUs";
 import ContactPage from "../pages/common/ContactPage";
 import PrivacyPolicyPage from "../pages/common/PrivacyPolicyPage";
@@ -138,6 +139,10 @@ const routes = [
     {
         path: ROUTES.VERIFY_OTP,
         element: <VerifyOtpPage />
+    },
+    {
+        path: ROUTES.CONFIRM_EMAIL,
+        element: <ConfirmEmailPage />
     },
     {
         path: ROUTES.RESET_PASSWORD,

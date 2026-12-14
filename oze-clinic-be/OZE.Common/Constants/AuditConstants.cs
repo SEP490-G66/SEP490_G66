@@ -22,6 +22,7 @@ namespace OZE.Common.Constants
         public const string AppointmentPatientResolved = "APPOINTMENT_PATIENT_RESOLVED";
         public const string AppointmentReferredMinorSurgery = "APPOINTMENT_REFERRED_MINOR_SURGERY";
         public const string ShiftStarted = "STAFF_SHIFT_STARTED";
+        public const string ShiftAutoAbsent = "STAFF_SHIFT_AUTO_ABSENT";
         public const string ShiftEnded = "STAFF_SHIFT_ENDED";
         public const string ShiftReopened = "STAFF_SHIFT_REOPENED";
         public const string ShiftBulkCreated = "STAFF_SHIFT_BULK_CREATED";

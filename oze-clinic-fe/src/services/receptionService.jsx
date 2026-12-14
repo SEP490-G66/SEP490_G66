@@ -95,6 +95,12 @@ export const findPatientsByPhone = (subscriber, config = {}) =>
 // ----- queue (M4) -----
 export const getWaitingList = (config = {}) => call(() => api.get("/api/appointments/waiting-list", config));
 
+// A patient still waiting in a doctor's queue; reason is required above normal (staff only, never shown to the patient)
+export const setAppointmentPriority = async (id, priority, reason) => {
+    const result = await call(() => api.post(`/api/appointments/${id}/priority`, { priority, reason: priority > PRIORITY.NORMAL ? reason : null }));
+    return result.success ? result : { ...result, message: appointmentErrorText(result) };
+};
+
 // reason is required: it goes into the notification the patient receives
 export const reassignDoctor = (id, doctorId, reason) => call(() => api.post(`/api/appointments/${id}/reassign-doctor`, { doctorId, reason }));
 

@@ -50,6 +50,17 @@ namespace OZE.Application.Services
         // In-app notifications are optional so unit tests can build the service without them
         private Task NotifyAsync(Func<INotificationService, Task> send) => _notifications == null ? Task.CompletedTask : send(_notifications);
 
+        // Sample staff names already carry the title ("BS. ..."): add it only when it is missing
+        private static string DoctorTitle(string? fullName)
+        {
+            var name = fullName?.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                return "Bác sĩ";
+            }
+            return name.StartsWith("BS.", StringComparison.OrdinalIgnoreCase) ? name : $"BS. {name}";
+        }
+
         // A doctor works only on the plans of patients they examine, like the medical record itself
         private async Task<StaffProfile> EnsureAccessAsync(string userId, TreatmentPlan plan)
         {
@@ -257,6 +268,14 @@ namespace OZE.Application.Services
                 await _cashier.OnPlanChangedAsync(newPlan.Id, cancellationToken);
             }
 
+            // The patient agreed to the change in the visit; the notification keeps a copy of it for them
+            var sessions = newPlan.Stages.Count(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
+            await NotifyAsync(n => n.NotifyPatientAsync(newPlan.PatientId,
+                new NotificationContent(NotificationConstants.Text.TreatmentPlanUpdatedForPatientTitle,
+                    string.Format(NotificationConstants.Text.TreatmentPlanUpdatedForPatientMessage,
+                        DoctorTitle(doctor.FullName), newPlan.PlanName ?? string.Empty, newPlan.PlanVersion, sessions),
+                    NotificationConstants.Reference.TreatmentPlan, newPlan.Id.ToString()), cancellationToken));
+
             var created = await _treatmentPlanRepository.GetByIdWithStagesAsync(newPlan.Id, cancellationToken);
             return await WithInvoicedAsync(ToProgressResponse(created!), cancellationToken);
         }
@@ -457,13 +476,10 @@ namespace OZE.Application.Services
                     NotificationConstants.Reference.TreatmentPlan, plan.Id.ToString()), cancellationToken));
             // The patient finds the saved plan in "Kế hoạch điều trị" (drafts saved while planning are not shown to them)
             var sessions = plan.Stages.Count(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
-            // Sample staff names already carry the title ("BS. ..."): add it only when it is missing
-            var doctorName = plan.CreatedByDoctor?.FullName?.Trim();
             await NotifyAsync(n => n.NotifyPatientAsync(plan.PatientId,
                 new NotificationContent(NotificationConstants.Text.TreatmentPlanCreatedForPatientTitle,
                     string.Format(NotificationConstants.Text.TreatmentPlanCreatedForPatientMessage,
-                        string.IsNullOrEmpty(doctorName) ? "Bác sĩ"
-                            : doctorName.StartsWith("BS.", StringComparison.OrdinalIgnoreCase) ? doctorName : $"BS. {doctorName}", plan.PlanName ?? string.Empty, sessions),
+                        DoctorTitle(plan.CreatedByDoctor?.FullName), plan.PlanName ?? string.Empty, sessions),
                     NotificationConstants.Reference.TreatmentPlan, plan.Id.ToString()), cancellationToken));
             return ToProgressResponse(plan);
         }

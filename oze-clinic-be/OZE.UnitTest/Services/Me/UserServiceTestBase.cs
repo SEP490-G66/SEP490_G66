@@ -53,7 +53,14 @@ namespace OZE.UnitTest.Services.Me
                 _pendingProfileUpdateStoreMock.Object,
                 _smsSenderMock.Object,
                 Options.Create(new RegisterOtpSettings()),
-                Mock.Of<ILogger<UserService>>());
+                Mock.Of<ILogger<UserService>>(),
+                emailSender: _emailSenderMock.Object);
+            _userManagerMock
+                .Setup(m => m.GenerateChangeEmailTokenAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()))
+                .ReturnsAsync("change-token");
+            _emailSenderMock
+                .Setup(e => e.TrySendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
+                .ReturnsAsync(new OZE.Common.Models.EmailSendResult { Configured = true, Sent = true });
         }
         protected const string BaseUrl = "https://oze.test";
         protected const string CurrentPhone = "+84912345678";

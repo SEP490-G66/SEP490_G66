@@ -1,5 +1,7 @@
+using System.Reflection;
 using System.Security.Claims;
 using FluentAssertions;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -202,6 +204,16 @@ namespace OZE.UnitTest.Controllers
             // Assert
             var badRequestResult = actionResult.Result as BadRequestObjectResult;
             badRequestResult.Should().NotBeNull();
+        }
+
+        // BR-043: only the clinic manager deletes a patient record
+        [Fact]
+        public void DeletePatientAsync_ShouldOnlyAllowTheClinicManager()
+        {
+            var roles = typeof(PatientsController).GetMethod(nameof(PatientsController.DeletePatientAsync))!
+                .GetCustomAttribute<AuthorizeAttribute>()!.Roles!.Split(',', StringSplitOptions.TrimEntries);
+
+            roles.Should().Equal(RoleConstants.ClinicManagerRole);
         }
 
         [Fact]

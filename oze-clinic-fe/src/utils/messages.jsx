@@ -63,7 +63,10 @@ export const PROFILE_MESSAGES = {
     MISSING_IDENTITY: "Hồ sơ của bạn còn thiếu ngày sinh hoặc giới tính. Vui lòng liên hệ quầy lễ tân để bổ sung.",
     OTP_EXPIRED: "Mã xác minh đã hết hạn. Vui lòng đổi số điện thoại lại.",
     CHANGED_MEANWHILE: "Hồ sơ vừa được thay đổi ở nơi khác. Vui lòng đổi số điện thoại lại.",
-    EMAIL_LINK_SENT: "Đã cập nhật. Link xác nhận đã được gửi tới email mới.",
+    EMAIL_LINK_SENT: "Đã lưu. Link xác nhận đã được gửi tới email mới; email chỉ được đổi sau khi bạn bấm link đó.",
+    EMAIL_LINK_NOT_SENT: "Đã lưu thông tin khác, nhưng chưa gửi được link xác nhận tới email mới. Vui lòng thử lại sau.",
+    CONFIRM_LINK_SENT: "Link xác nhận đã được gửi tới email của bạn.",
+    CONFIRM_LINK_FAILED: "Chưa gửi được link xác nhận. Vui lòng thử lại sau.",
 };
 
 export const CHANGE_PASSWORD_TEXT = {
@@ -134,6 +137,7 @@ export const BACKEND_LOGIN_CODES = {
     GOOGLE_EMAIL_NOT_VERIFIED: "GOOGLE_EMAIL_NOT_VERIFIED",
     GOOGLE_NOT_PATIENT: "GOOGLE_NOT_PATIENT",
     GOOGLE_NOT_CONFIGURED: "GOOGLE_NOT_CONFIGURED",
+    GOOGLE_EMAIL_NOT_CONFIRMED_ON_ACCOUNT: "GOOGLE_EMAIL_NOT_CONFIRMED_ON_ACCOUNT",
 };
 
 export const GOOGLE_LOGIN_MESSAGES = {
@@ -141,6 +145,8 @@ export const GOOGLE_LOGIN_MESSAGES = {
     EMAIL_NOT_VERIFIED: "Email Google chưa được xác minh. Vui lòng xác minh email rồi thử lại.",
     NOT_PATIENT: "Đăng nhập Google chỉ dành cho tài khoản bệnh nhân.",
     NOT_CONFIGURED: "Đăng nhập Google chưa được cấu hình.",
+    EMAIL_NOT_CONFIRMED_ON_ACCOUNT:
+        "Email này thuộc một tài khoản nhưng chưa được xác nhận. Hãy đăng nhập bằng số điện thoại, vào Hồ sơ bấm Gửi link xác nhận, rồi đăng nhập Google lại.",
     ADD_PHONE_HINT: "Vui lòng bổ sung số điện thoại trong hồ sơ để đặt lịch và nhận thông báo.",
 };
 
@@ -1184,6 +1190,7 @@ export const PATIENT_RECORD_ERRORS = {
     "Patient not found in system": "Không tìm thấy hồ sơ bệnh nhân này.",
     "Patient not found": "Không tìm thấy hồ sơ bệnh nhân này.",
     "Phone number already exists in system": "Số điện thoại này đã thuộc hồ sơ khác.",
+    "Email already belongs to another patient record": "Email này đã thuộc hồ sơ khác.",
     "Gender must be one of: Male, Female, Other": "Giới tính không hợp lệ. Vui lòng chọn lại.",
     "Date of birth cannot be in the future": "Ngày sinh không được sau hôm nay.",
     "This patient has an account; only the patient can change the phone number or email in the app": "Bệnh nhân có tài khoản: số điện thoại và email do bệnh nhân tự đổi trong ứng dụng.",
@@ -1322,6 +1329,9 @@ export const FOLLOW_UP_TEXT = {
 };
 
 export const APPOINTMENT_ERROR_TEXT = [
+    ["email already belongs to another patient record", "Email này đã thuộc hồ sơ khác. Liên kết lịch với hồ sơ đó, hoặc bỏ email trước khi tạo hồ sơ mới."],
+    ["priority can only be changed while", "Chỉ đổi được mức ưu tiên khi bệnh nhân đang chờ khám."],
+    ["reason is required when the priority", "Vui lòng nhập lý do ưu tiên."],
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
     ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
@@ -1726,6 +1736,12 @@ export const QUEUE_TEXT = {
     ROOM_COLUMNS: ["Thứ tự", "Số", "Bệnh nhân", "Trạng thái", "Ưu tiên", "Check-in", "Thao tác"],
     MOVE: "Chuyển phòng",
     MOVE_FOR: (name) => `Chuyển phòng cho ${name}`,
+    PRIORITY_FOR: (name) => `Đổi mức ưu tiên cho ${name}`,
+    PRIORITY_TITLE: "Đổi mức ưu tiên",
+    PRIORITY_NOTE: "Thứ tự chờ trong phòng được xếp lại theo mức ưu tiên mới.",
+    PRIORITY_SUBMIT: "Lưu",
+    PRIORITY_SAME: "Mức ưu tiên và lý do chưa thay đổi.",
+    PRIORITY_DONE: (name) => `Đã đổi mức ưu tiên cho ${name}.`,
     WAITING_IN: (room, n) => `${room}: ${n} bệnh nhân đang chờ`,
     SESSION: { day: "Cả ngày", am: "Ca sáng", pm: "Ca chiều" },
     SESSION_LABEL: "Ca",
@@ -2428,4 +2444,16 @@ export const SERVICE_DEACTIVATION_TEXT = {
     UPCOMING_FOLLOW_UP:
         "Các lịch hẹn này vẫn giữ nguyên, không bị huỷ. Lễ tân và bệnh nhân sẽ nhận thông báo để phòng khám liên hệ sắp xếp lại.",
     CONFIRM_WITH_UPCOMING: "Vẫn ngưng hoạt động",
+};
+
+// Page opened from the email confirmation link (/confirm-email)
+export const CONFIRM_EMAIL_TEXT = {
+    TITLE: "Xác nhận email",
+    WORKING: "Đang xác nhận email...",
+    DONE: "Email của bạn đã được xác nhận.",
+    INVALID: "Link xác nhận không hợp lệ hoặc đã hết hạn. Vui lòng gửi lại link từ trang Hồ sơ.",
+    TAKEN: "Email này vừa được dùng cho tài khoản hoặc hồ sơ khác, nên chưa đổi được.",
+    FAILED: "Chưa xác nhận được email. Vui lòng thử lại.",
+    TO_PROFILE: "Về trang Hồ sơ",
+    TO_LOGIN: "Đăng nhập",
 };

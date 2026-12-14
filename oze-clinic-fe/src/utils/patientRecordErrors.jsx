@@ -3,6 +3,7 @@ import { PATIENT_RECORD_ERRORS, PATIENT_RECORD_ERROR_PREFIXES, PATIENT_RECORD_GE
 export const BE_MESSAGES = {
     PATIENT_NOT_FOUND: ["Patient not found in system", "Patient not found"],
     PHONE_EXISTS: "Phone number already exists in system",
+    EMAIL_EXISTS: "Email already belongs to another patient record",
     GENDER: "Gender must be one of: Male, Female, Other",
     BLOOD_TYPE: "Blood type must be one of:",
     DOB_FUTURE: "Date of birth cannot be in the future",
@@ -47,6 +48,7 @@ export const errorText = (result, where) => {
 
 const FIELD_BY_MESSAGE = [
     [BE_MESSAGES.PHONE_EXISTS, "phoneNumber"],
+    [BE_MESSAGES.EMAIL_EXISTS, "email"],
     [BE_MESSAGES.GENDER, "gender"],
     [BE_MESSAGES.BLOOD_TYPE, "bloodType"],
     [BE_MESSAGES.DOB_FUTURE, "dateOfBirth"],

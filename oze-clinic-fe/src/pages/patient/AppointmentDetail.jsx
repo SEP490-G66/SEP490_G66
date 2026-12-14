@@ -44,6 +44,8 @@ const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
 const TEXT = {
     CHANGE_TITLE: "Đổi hoặc hủy lịch",
     CHANGE_HINT: "Bạn có thể tự đổi hoặc hủy lịch trước khi báo có mặt tại quầy. Cần hỗ trợ, vui lòng gọi lễ tân.",
+    ARRANGED_HINT: "Lịch này do phòng khám sắp xếp. Muốn đổi hoặc hủy, hãy gửi yêu cầu ở trang Lịch hẹn sắp tới hoặc gọi lễ tân.",
+    ARRANGED_LINK: "Gửi yêu cầu đổi hoặc hủy",
     CANCEL: "Hủy lịch",
     RESCHEDULE: "Đổi lịch",
     CALL_RECEPTION: `Gọi lễ tân ${CLINIC_HOTLINE.DISPLAY}`,
@@ -212,7 +214,8 @@ const getHeaderActions = (appointment, onOpen) => {
             </Link>
         );
     }
-    if (CHANGEABLE_STATUSES.includes(appointment.status)) {
+    // Only a visit the patient booked is changed online; one the clinic arranged goes through a change request (BE refuses it too)
+    if (CHANGEABLE_STATUSES.includes(appointment.status) && appointment.bookedByPatient) {
         return (
             <>
                 <button
@@ -238,9 +241,14 @@ const HotlineButton = ({ label = TEXT.CALL }) => (
     </a>
 );
 
-const ChangePanel = () => (
+const ChangePanel = ({ own }) => (
     <DashboardSection id="appointment-change" title={TEXT.CHANGE_TITLE}>
-        <p className="text-body-sm">{TEXT.CHANGE_HINT}</p>
+        <p className="text-body-sm">{own ? TEXT.CHANGE_HINT : TEXT.ARRANGED_HINT}</p>
+        {!own && (
+            <Link to={ROUTES.APPOINTMENTS} className="btn btn-primary w-full">
+                {TEXT.ARRANGED_LINK}
+            </Link>
+        )}
         <HotlineButton label={TEXT.CALL_RECEPTION} />
     </DashboardSection>
 );
@@ -259,7 +267,7 @@ const SidePanel = ({ appointment }) => {
     switch (appointment.status) {
         case APPOINTMENT_STATUS.PENDING:
         case APPOINTMENT_STATUS.CONFIRMED:
-            return <ChangePanel />;
+            return <ChangePanel own={appointment.bookedByPatient} />;
         case APPOINTMENT_STATUS.COMPLETED:
             return (
                 <DashboardSection id="appointment-after" title={TEXT.AFTER_TITLE}>

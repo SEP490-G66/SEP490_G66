@@ -169,7 +169,7 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
                 </table>
             </div>
             <p className="mt-3 text-caption font-normal text-muted">
-                Tắt một loại thì bệnh nhân không chọn được loại đó khi đặt lịch. Lịch đã đặt giữ nguyên.
+                Tắt một loại thì bệnh nhân không chọn được loại đó khi đặt lịch. Loại còn trong lịch hẹn chưa xong thì chưa tắt được.
             </p>
 
             <div className="modal-actions -mx-6 border-t border-border px-6 pt-4">

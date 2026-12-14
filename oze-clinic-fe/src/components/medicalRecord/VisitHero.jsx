@@ -24,7 +24,7 @@ const VisitHero = ({ back, visit }) => {
             </div>
             <section className="rounded-2xl bg-linear-to-r from-primary-active to-primary p-6 text-white max-md:p-5">
                 {visit.code && <p className="num text-caption text-white/80">{visit.code}</p>}
-                <h1 className="mt-1 text-2xl font-bold">{title}</h1>
+                <h1 className="mt-1 text-2xl font-bold text-white">{title}</h1>
                 {visit.wd && <p className="text-white/80">{visit.wd}</p>}
                 {meta.length > 0 && (
                     <dl className="mt-5 flex flex-wrap gap-x-10 gap-y-3 border-t border-white/25 pt-4">

@@ -69,6 +69,11 @@ namespace OZE.Common.Models
         public decimal FinalAmount { get; set; }
         public decimal PaidAmount { get; set; }
         public decimal RemainingAmount { get; set; }
+        // Owed now: what the done sessions (or the visit) still lack, worked out session by session as at the cashier.
+        // Never below 0: money paid ahead stays on its own session
+        public decimal DueAmount { get; set; }
+        // Planned cost of the plan's sessions not done yet (not owed)
+        public decimal NotIncurredAmount { get; set; }
         public long? AppointmentId { get; set; }
         public DateOnly? VisitDate { get; set; }
         public string? DoctorName { get; set; }

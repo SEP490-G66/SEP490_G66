@@ -52,6 +52,9 @@ namespace OZE.Application.Services
             var shifts = InSlot(await _leaveRequestRepository.GetShiftsOnDateAsync(staff!.Id, date, cancellationToken), slot);
             ConditionGuard.Ensure(shifts.Count > 0, ErrorConstants.LeaveRequestMessage.NoShiftToLeave);
             ConditionGuard.ThrowIf(shifts.Any(HasStarted), ErrorConstants.LeaveRequestMessage.ShiftAlreadyStarted);
+            var noticeEnds = ClinicClock.Now.AddHours(LeaveRequestConstants.NoticeHours);
+            ConditionGuard.ThrowIf(shifts.Any(s => s.ScheduleDate.ToDateTime(s.ShiftStart) < noticeEnds),
+                ErrorConstants.LeaveRequestMessage.NoticeTooShort);
 
             var duplicated = await _leaveRequestRepository.HasActiveOverlapAsync(staff.Id, date, slot, null, cancellationToken);
             ConditionGuard.ThrowIf(duplicated, ErrorConstants.LeaveRequestMessage.AlreadyRequested);

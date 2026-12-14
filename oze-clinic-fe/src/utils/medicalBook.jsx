@@ -245,24 +245,30 @@ const planLinkOf = (visit, plans) => {
 // Money and links of each session, read from the invoices: an invoice line carries the session it is for.
 // stage.invoice: { id, code, amount, paid, left } | null; stage.visitId: the visit it was done at; stage.booking: its upcoming appointment.
 // plan.finance: { estimated, incurred, paid, left, notIncurred, leftInvoice } (estimated = the plan total; notIncurred = sessions with no invoice yet)
+// Owed now on an invoice: for a plan, only the sessions already done (dueAmount); older responses carry remainingAmount only
+const dueOf = (invoice) => toNumber(invoice.dueAmount ?? invoice.remainingAmount);
+
 const addPlanFinance = (plan, { invoices, visits, upcoming }) => {
     const own = invoices.filter((invoice) => invoice.treatmentPlanId === plan.id);
     for (const stage of plan.stages) {
         const invoice = own.find((item) => list(item.items).some((line) => line.treatmentPlanStageId === stage.id));
         stage.invoice = invoice
-            ? { id: invoice.id, code: invoice.invoiceNumber ?? "", amount: toNumber(invoice.finalAmount), paid: toNumber(invoice.paidAmount), left: toNumber(invoice.remainingAmount) }
+            ? { id: invoice.id, code: invoice.invoiceNumber ?? "", amount: toNumber(invoice.finalAmount), paid: toNumber(invoice.paidAmount), left: dueOf(invoice) }
             : null;
         stage.visitId = stage.actualDate ? (visits.find((visit) => visit.isoDate === stage.actualDate && visit.plans.includes(plan.id))?.id ?? null) : null;
         stage.booking = upcoming.find((item) => item.stageId === stage.id) ?? null;
     }
     const sum = (key) => own.reduce((total, invoice) => total + toNumber(invoice[key]), 0);
-    const owing = own.find((invoice) => toNumber(invoice.remainingAmount) > 0);
+    const owing = own.find((invoice) => dueOf(invoice) > 0);
+    // The plan invoice lists every session; the backend tells which part is for sessions not done yet
+    const notInvoiced = plan.stages.filter((stage) => !stage.cancelled && !stage.invoice).reduce((total, stage) => total + stage.cost, 0);
+    const notDone = sum("notIncurredAmount");
     plan.finance = {
         estimated: plan.total,
-        incurred: sum("finalAmount"),
+        incurred: sum("finalAmount") - notDone,
         paid: sum("paidAmount"),
-        left: sum("remainingAmount"),
-        notIncurred: plan.stages.filter((stage) => !stage.cancelled && !stage.invoice).reduce((total, stage) => total + stage.cost, 0),
+        left: own.reduce((total, invoice) => total + dueOf(invoice), 0),
+        notIncurred: notInvoiced + notDone,
         leftInvoice: owing ? (owing.invoiceNumber ?? "") : "",
     };
 };

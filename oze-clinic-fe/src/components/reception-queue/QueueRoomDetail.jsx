@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Pencil } from "lucide-react";
 import DutyBadge from "./DutyBadge";
 import { OverrunBadge } from "@/components/examination/VisitTime";
 import { minutesLeft, useClinicMinute } from "@/utils/visitTime";
@@ -8,11 +9,12 @@ import { QUEUE_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 import { cx } from "@/utils/cx";
 
-const COLS = "@2xl:grid-cols-[52px_48px_minmax(140px,1.6fr)_repeat(3,minmax(72px,1fr))_auto]";
+// The priority column also holds the pencil that changes it, so it is wider than the check-in time
+const COLS = "@2xl:grid-cols-[52px_48px_minmax(140px,1.6fr)_minmax(68px,1fr)_minmax(108px,1.3fr)_minmax(48px,0.7fr)_auto]";
 
 // room: from queueBoard; rows: the room's ordered rows (the one in the room included); hit(row): matches the search;
-// canMove(row): the row can be moved; bookedLater: the ended doctor still has appointments today
-const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, onMoveAll, bookedLater, footer }) => {
+// canMove(row): the row can be moved; canSetPriority(row): its priority can be changed (onPriority opens the dialog); bookedLater: the ended doctor still has appointments today
+const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, canSetPriority, onPriority, onMoveAll, bookedLater, footer }) => {
     const serving = rows.find((r) => r.state === "serving");
     const waiting = rows.filter((r) => r.state !== "serving");
     const movable = waiting.filter(canMove);
@@ -119,14 +121,25 @@ const QueueRoomDetail = ({ room, rows, hit, highlightId, canMove, onMove, onMove
                                     {decide ? <span className="badge badge-danger">{TEXT.ABSENT_MANY(r.skips)}</span> : r.absent && <span className="badge badge-danger">{TEXT.ABSENT}</span>}
                                 </span>
                                 <span className="@max-2xl:col-start-2">
-                                    {r.priority > 0 ? (
-                                        <>
+                                    <span className="flex items-center gap-1">
+                                        {r.priority > 0 ? (
                                             <span className={cx("badge", PRIORITY_BADGE[r.priority])}>{PRIORITY_LABEL[r.priority]}</span>
-                                            {r.priorityReason && <small className="mt-1 block text-caption text-body">{r.priorityReason}</small>}
-                                        </>
-                                    ) : (
-                                        <span className="badge badge-neutral">{TEXT.PRIORITY_NONE}</span>
-                                    )}
+                                        ) : (
+                                            <span className="badge badge-neutral">{TEXT.PRIORITY_NONE}</span>
+                                        )}
+                                        {canSetPriority?.(r) && (
+                                            <button
+                                                type="button"
+                                                className="btn btn-icon size-8 shrink-0 text-muted hover:bg-surface-tint hover:text-primary"
+                                                aria-label={TEXT.PRIORITY_FOR(r.patientName)}
+                                                title={TEXT.PRIORITY_TITLE}
+                                                onClick={() => onPriority(r)}
+                                            >
+                                                <Pencil className="size-4" aria-hidden="true" />
+                                            </button>
+                                        )}
+                                    </span>
+                                    {r.priority > 0 && r.priorityReason && <small className="mt-1 block text-caption text-body">{r.priorityReason}</small>}
                                 </span>
                                 <span className="num text-ink @max-2xl:col-start-2">{clockOf(r.checkInAt)}</span>
                                 <span className="flex @2xl:justify-center @max-2xl:col-start-2">

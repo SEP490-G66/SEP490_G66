@@ -5,10 +5,11 @@ import QueueKindFilter from "@/components/reception-queue/QueueKindFilter";
 import QueueRoomDetail from "@/components/reception-queue/QueueRoomDetail";
 import QueueRoomList from "@/components/reception-queue/QueueRoomList";
 import QueueMoveDialog from "@/components/reception/QueueMoveDialog";
+import QueuePriorityDialog from "@/components/reception/QueuePriorityDialog";
 import { clockOf, report, useDoctorsOnDuty } from "@/components/reception/receptionUtils";
 import useAppointmentLink from "@/hooks/useAppointmentLink";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
-import { getQueueEntries, getTodayAppointments, getWaitingList, reassignDoctor } from "@/services/receptionService";
+import { getQueueEntries, getTodayAppointments, getWaitingList, reassignDoctor, setAppointmentPriority } from "@/services/receptionService";
 import { EMPTY_QUEUE_FILTERS, QUEUE_TABS, entryRows, examRooms, examRows, matchesQueue, orderRows, otherRooms, waitingCount } from "@/utils/queueBoard";
 import { QUEUE_TEXT as TEXT } from "@/utils/messages";
 import { fitsRoomTypes } from "@/utils/constants/room";
@@ -50,6 +51,10 @@ const mergeLoad = (prev, next) => {
 // (back from the X-ray) stays with the doctor who examined them (the backend refuses it)
 const canMove = (row) => row.kind === "exam" && row.state === "waiting" && !row.examined;
 
+// The priority orders a doctor's waiting list, so only a patient still waiting there (checked in, not examined yet) has one
+// to change; the backend refuses anyone else
+const canSetPriority = (row) => row.kind === "exam" && row.state === "waiting" && !row.examined;
+
 const ReceptionQueue = () => {
     const { state: navState } = useLocation();
     const [kind, setKind] = useState("all");
@@ -60,6 +65,7 @@ const ReceptionQueue = () => {
     const [data, setData] = useState(null);
     const [version, setVersion] = useState(0);
     const [dialog, setDialog] = useState(null);
+    const [priorityRow, setPriorityRow] = useState(null);
     const [tick, setTick] = useState(0);
     const { doctors } = useDoctorsOnDuty(version * 1000 + tick);
     const requestId = useRef(0);
@@ -182,6 +188,29 @@ const ReceptionQueue = () => {
         }
     };
 
+    // Same as a move: a patient called, gone in or gone meanwhile is no longer offered
+    const livePriority = priorityRow && allRows.find((r) => r.key === priorityRow.key);
+    const priorityStale = Boolean(priorityRow && !priorityRow.busy && (!livePriority || !canSetPriority(livePriority)));
+    const priorityStaleName = priorityStale ? priorityRow.patientName : null;
+    useEffect(() => {
+        if (priorityStaleName) toast.info(TEXT.STALE(priorityStaleName));
+    }, [priorityStaleName]);
+
+    const savePriority = async (row, { priority, reason }) => {
+        if (acting.current) return;
+        acting.current = true;
+        setPriorityRow((r) => r && { ...r, busy: true });
+        try {
+            const result = await setAppointmentPriority(row.appointmentId, priority, reason);
+            report(result, TEXT.PRIORITY_DONE(row.patientName));
+            if (result.success) setPriorityRow(null);
+            else setPriorityRow((r) => r && { ...r, busy: false });
+            reload();
+        } finally {
+            acting.current = false;
+        }
+    };
+
     const bookedLater = (r) => r.ended && (data?.today ?? []).some((a) => a.doctorId === r.doctorId && ["PENDING", "CONFIRMED"].includes(a.status));
 
     const body = () => {
@@ -197,6 +226,8 @@ const ReceptionQueue = () => {
                     highlightId={highlightId}
                     canMove={canMove}
                     onMove={(row) => setDialog({ rows: [row], from: room.key })}
+                    canSetPriority={canSetPriority}
+                    onPriority={setPriorityRow}
                     onMoveAll={(rows, reason = TEXT.MOVE_REASON_ENDED(room.staff)) => setDialog({ rows, from: room.key, reason })}
                     bookedLater={bookedLater(room)}
                     footer={data.at && <p className="border-t border-border px-5.5 py-2.5 text-caption text-muted">{TEXT.UPDATED_AT(clockOf(data.at), REFRESH_MS / 1000)}</p>}
@@ -253,6 +284,8 @@ const ReceptionQueue = () => {
                     onSubmit={(choice) => moveRows(dialog.rows, dialog.from, choice)}
                 />
             )}
+
+            {priorityRow && !priorityStale && <QueuePriorityDialog row={priorityRow} onClose={() => setPriorityRow(null)} onSubmit={(choice) => savePriority(priorityRow, choice)} />}
         </div>
     );
 };

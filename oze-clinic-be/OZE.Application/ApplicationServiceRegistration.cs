@@ -69,6 +69,7 @@ namespace OZE.Application
             services.AddScoped<IPatientService, PatientService>();
             services.AddScoped<IDependentService, DependentService>();
             services.AddScoped<IDoctorScheduleService, DoctorScheduleService>();
+            services.AddScoped<IShiftAbsenceService, ShiftAbsenceService>();
             services.AddScoped<IMedicalRecordService, MedicalRecordService>();
             services.AddScoped<IImagingRequestService, ImagingRequestService>();
             services.AddScoped<IDocumentRequestService, DocumentRequestService>();
@@ -134,6 +135,7 @@ namespace OZE.Application
             services.AddHostedService<OZE.Application.BackgroundServices.AppointmentReminderBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.PendingExpiryBackgroundService>();
             services.AddHostedService<OZE.Application.BackgroundServices.EndOfDayBackgroundService>();
+            services.AddHostedService<OZE.Application.BackgroundServices.ShiftAbsenceBackgroundService>();
             return services;
         }
     }
