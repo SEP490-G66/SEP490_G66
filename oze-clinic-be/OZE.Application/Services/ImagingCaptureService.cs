@@ -27,6 +27,7 @@ namespace OZE.Application.Services
         private readonly ISimulatorClient _simulator;
         private readonly IImagingFileStore _fileStore;
         private readonly ILogger<ImagingCaptureService> _logger;
+        private readonly IQueueService? _queueService;
 
         public ImagingCaptureService(
             IImagingCaptureRepository captureRepository,
@@ -35,7 +36,8 @@ namespace OZE.Application.Services
             IImagingRequestService imagingRequestService,
             ISimulatorClient simulator,
             IImagingFileStore fileStore,
-            ILogger<ImagingCaptureService> logger)
+            ILogger<ImagingCaptureService> logger,
+            IQueueService? queueService = null)
         {
             _captureRepository = captureRepository;
             _imagingRequestRepository = imagingRequestRepository;
@@ -44,6 +46,20 @@ namespace OZE.Application.Services
             _simulator = simulator;
             _fileStore = fileStore;
             _logger = logger;
+            _queueService = queueService;
+        }
+
+        // Taking pictures starts the request: like "Bắt đầu", only a patient called and marked present ("Có mặt") may be taken in
+        private async Task EnsurePatientPresentAsync(ImagingRequest imagingRequest, CancellationToken cancellationToken)
+        {
+            var appointmentId = imagingRequest.Examination?.AppointmentId;
+            if (_queueService == null || imagingRequest.RequestStatus != ImagingRequestConstants.Pending || appointmentId == null)
+            {
+                return;
+            }
+            ConditionGuard.Ensure(
+                await _queueService.IsInRoomAsync(appointmentId.Value, QueueConstants.ImagingType, cancellationToken),
+                ErrorConstants.QueueMessage.AttendBeforeStart);
         }
 
         private static SimulatorPatient? ToSimulatorPatient(Patient? patient) =>
@@ -87,6 +103,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 modality != null,
                 string.Format(ErrorConstants.ImagingCaptureMessage.ImagingTypeNotSupported, imagingRequest.ImagingType));
+            await EnsurePatientPresentAsync(imagingRequest, cancellationToken);
             ConditionGuard.Ensure(
                 !await _captureRepository.HasRunningCaptureAsync(imagingRequestId, cancellationToken),
                 ErrorConstants.ImagingCaptureMessage.CaptureAlreadyRunning);
@@ -166,6 +183,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 ImagingRequestConstants.QueueStatuses.Contains(imagingRequest!.RequestStatus),
                 string.Format(ErrorConstants.ImagingCaptureMessage.RequestNotOpen, imagingRequest.RequestStatus));
+            await EnsurePatientPresentAsync(imagingRequest, cancellationToken);
 
             var now = ClinicClock.UtcNow;
             var results = new List<ImagingResult>();
