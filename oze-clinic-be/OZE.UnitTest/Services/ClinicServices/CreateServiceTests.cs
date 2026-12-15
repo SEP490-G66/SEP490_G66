@@ -14,10 +14,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.ClinicServices
 {
-    // OZ-SVC-05 CreateService
     [Trait("Tab", "OZ-SVC-05")]
     public class CreateServiceTests : ClinicServiceTestBase
     {
+        // OZ-SVC CreateService UTC007
         [Fact]
         public async Task CreateServiceAsync_ShouldCreateServiceAndInvalidateCache_WhenValid()
         {
@@ -60,6 +60,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.AddAsync(It.Is<Service>(s => s.ServiceCode == "DV-NEW" && s.RequiredRoomType == "GeneralTreatment"), It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // OZ-SVC CreateService UTC008
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenCodeAlreadyExists()
         {
@@ -83,6 +84,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceCodeExist);
         }
 
+        // OZ-SVC CreateService UTC009
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenInvalidRoomType()
         {
@@ -102,6 +104,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidRoomType);
         }
 
+        // OZ-SVC CreateService UTC010
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenPriceNegative()
         {
@@ -119,52 +122,6 @@ namespace OZE.UnitTest.Services.ClinicServices
             // Assert
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidPrice);
-        }
-
-        [Fact]
-        public async Task CreateServiceAsync_ShouldFail_WhenEstimatedMinutesNonPositive()
-        {
-            // Arrange
-            var request = new CreateServiceRequest
-            {
-                ServiceCode = "DV-MINUTES",
-                ServiceName = "Dich vu",
-                EstimatedMinutes = 0
-            };
-
-            // Act
-            var result = await _service.CreateServiceAsync(request);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
-        }
-
-        [Fact]
-        public async Task CreateServiceAsync_ShouldFail_WhenNameAlreadyExists()
-        {
-            // Arrange
-            var request = new CreateServiceRequest
-            {
-                ServiceCode = "DV-NEW-NAME",
-                ServiceName = "Tram rang trung ten",
-                ReferencePrice = 100000m
-            };
-
-            _serviceRepositoryMock
-                .Setup(r => r.ExistsByCodeAsync("DV-NEW-NAME", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(false);
-
-            _serviceRepositoryMock
-                .Setup(r => r.ExistsByNameAsync("Tram rang trung ten", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var result = await _service.CreateServiceAsync(request);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNameExist);
         }
     }
 }

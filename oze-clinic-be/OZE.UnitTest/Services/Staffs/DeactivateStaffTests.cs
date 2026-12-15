@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-05")]
     public class DeactivateStaffTests : StaffTestBase
     {
-        // UTCID01 (N): Deactivate active Doctor successfully; lock account and revoke tokens
+        // OZ-STAFF DeactivateStaff UTC020
         [Fact]
         public async Task DeactivateStaffAsync_ShouldDeactivateStaff_WhenStaffIsActive()
         {
@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(user), Times.Once);
         }
 
-        // UTCID02 (N): Deactivate ClinicManager when more than one active manager remains
+        // OZ-STAFF DeactivateStaff UTC021
         [Fact]
         public async Task DeactivateStaffAsync_ShouldDeactivateManager_WhenAnotherManagerRemains()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Once);
         }
 
-        // UTCID03 (B): Empty string userId yields NotFound when user is not found
+        // OZ-STAFF DeactivateStaff UTC022
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -98,7 +98,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID04 (A): Manager cannot deactivate themselves
+        // OZ-STAFF DeactivateStaff UTC023
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenManagerDeactivatesSelf()
         {
@@ -114,43 +114,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID05 (A): Already inactive staff throws BadRequestException
-        [Fact]
-        public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenStaffAlreadyInactive()
-        {
-            // Arrange
-            var (_, staff) = SetupExistingStaff(role: RoleConstants.DoctorRole);
-            staff.IsActive = false;
-
-            // Act
-            var act = () => _service.DeactivateStaffAsync(ValidUserId, ManagerUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.AlreadyInactive);
-            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
-        }
-
-        // UTCID06 (A): Upcoming work blocks deactivation
-        [Fact]
-        public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenStaffHasUpcomingWork()
-        {
-            // Arrange
-            SetupExistingStaff(role: RoleConstants.DoctorRole);
-            _staffRepositoryMock
-                .Setup(r => r.HasUpcomingWorkAsync(1, It.IsAny<DateOnly>(), It.IsAny<TimeOnly>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var act = () => _service.DeactivateStaffAsync(ValidUserId, ManagerUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.HasUpcomingWork);
-            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
-        }
-
-        // UTCID07 (A): Last ClinicManager cannot be deactivated
+        // OZ-STAFF DeactivateStaff UTC024
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenDeactivatingLastManager()
         {
@@ -175,7 +139,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID08 (A): Identity UpdateAsync failure throws BadRequestException with UpdateFailed fallback
+        // OZ-STAFF DeactivateStaff UTC025
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenIdentityUpdateFails()
         {

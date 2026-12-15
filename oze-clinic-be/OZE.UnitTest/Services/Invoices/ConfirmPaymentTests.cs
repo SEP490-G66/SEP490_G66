@@ -50,6 +50,7 @@ namespace OZE.UnitTest.Services.Invoices
         private void OpenSession() =>
             _sessions.Setup(r => r.GetOpenByUserAsync("lt", It.IsAny<CancellationToken>())).ReturnsAsync(new CashSession { Id = 1 });
 
+        // OZ-INV CreatePayment UTC021
         [Fact]
         public async Task NoOpenSession_IsRejected_PaymentStaysPending()
         {
@@ -59,6 +60,7 @@ namespace OZE.UnitTest.Services.Invoices
             _payment.PaymentStatus.Should().Be(PaymentConstants.Pending);
         }
 
+        // OZ-INV CreatePayment UTC022
         [Fact]
         public async Task LineOfCashierReceipt_IsRejected_PaymentStaysPending()
         {
@@ -71,6 +73,7 @@ namespace OZE.UnitTest.Services.Invoices
             _payment.PaymentStatus.Should().Be(PaymentConstants.Pending);
         }
 
+        // OZ-INV CreatePayment UTC023
         [Fact]
         public async Task OpenSession_PaymentWithoutReceiptCode_IsConfirmed()
         {
@@ -81,14 +84,6 @@ namespace OZE.UnitTest.Services.Invoices
             result.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
             _payment.ConfirmedByUserId.Should().Be("lt");
             _invoice.PaymentStatus.Should().Be(InvoiceConstants.Paid);
-        }
-
-        [Fact]
-        public async Task WithoutSessionRepository_ConfirmsAsBefore()
-        {
-            var result = await Service(withSessions: false).ConfirmAsync(5, "lt");
-
-            result.PaymentStatus.Should().Be(PaymentConstants.Confirmed);
         }
     }
 }

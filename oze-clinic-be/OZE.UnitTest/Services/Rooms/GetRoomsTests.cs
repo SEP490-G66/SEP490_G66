@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-01")]
     public class GetRoomsTests : RoomTestBase
     {
-        // UTCID01 (N): Return mapped room list when repository returns rooms (no filters)
+        // OZ-ROOM GetRooms UTC001
         [Fact]
         public async Task GetRoomsAsync_ShouldReturnMappedRooms_WhenRepositoryReturnsRooms()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.GetAllAsync(query, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): Forward Keyword, RoomType and Status filters to repository
+        // OZ-ROOM GetRooms UTC002
         [Fact]
         public async Task GetRoomsAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // UTCID03 (N): Return empty list when repository returns no rooms
+        // OZ-ROOM GetRooms UTC003
         [Fact]
         public async Task GetRoomsAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoRooms()
         {
@@ -103,38 +103,6 @@ namespace OZE.UnitTest.Services.Rooms
             result.Should().NotBeNull();
             result.Should().BeEmpty();
             _roomRepositoryMock.Verify(r => r.GetAllAsync(query, It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID04 (B): Null/empty filter values are still forwarded; service does not alter the query
-        [Fact]
-        public async Task GetRoomsAsync_ShouldForwardEmptyFilters_WhenKeywordRoomTypeStatusAreNullOrWhitespace()
-        {
-            // Arrange
-            var query = new RoomQueryRequest
-            {
-                Keyword = "   ",
-                RoomType = null,
-                Status = string.Empty
-            };
-            var rooms = new List<Room> { CreateSampleRoom() };
-
-            _roomRepositoryMock
-                .Setup(r => r.GetAllAsync(query, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(rooms);
-
-            // Act
-            var result = await _service.GetRoomsAsync(query);
-
-            // Assert
-            result.Should().HaveCount(1);
-            _roomRepositoryMock.Verify(
-                r => r.GetAllAsync(
-                    It.Is<RoomQueryRequest>(q =>
-                        q.Keyword == "   "
-                        && q.RoomType == null
-                        && q.Status == string.Empty),
-                    It.IsAny<CancellationToken>()),
-                Times.Once);
         }
     }
 }

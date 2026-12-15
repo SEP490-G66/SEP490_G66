@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-02")]
     public class GetRoomByIdTests : RoomTestBase
     {
-        // UTCID01 (N): Return mapped room when room exists
+        // OZ-ROOM GetRoomById UTC004
         [Fact]
         public async Task GetRoomByIdAsync_ShouldReturnMappedRoom_WhenRoomExists()
         {
@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.GetByIdAsync(ValidRoomId, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): Map null Floor and Description when optional fields are null
+        // OZ-ROOM GetRoomById UTC005
         [Fact]
         public async Task GetRoomByIdAsync_ShouldMapNullOptionalFields_WhenFloorAndDescriptionAreNull()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Rooms
             result.UpdatedAt.Should().Be(room.UpdatedAt);
         }
 
-        // UTCID03 (B): Minimum positive id (id = 1) returns room when it exists
+        // OZ-ROOM GetRoomById UTC006
         [Fact]
         public async Task GetRoomByIdAsync_ShouldReturnRoom_WhenIdIsMinimumPositiveBoundary()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.GetByIdAsync(1, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID04 (A): Throw NotFoundException when room does not exist
+        // OZ-ROOM GetRoomById UTC007
         [Fact]
         public async Task GetRoomByIdAsync_ShouldThrowNotFoundException_WhenRoomDoesNotExist()
         {

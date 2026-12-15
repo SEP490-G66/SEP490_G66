@@ -33,7 +33,8 @@ namespace OZE.UnitTest.Services.Notifications
             _repo.Setup(r => r.GetPageAsync(UserId, It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((items.ToList(), total));
 
-        // UTCID01 (N): the first page of the user's notifications with the unread count
+        // the first page of the user's notifications with the unread count
+        // OZ-NOTIF GetNotifications UTC001
         [Fact]
         public async Task GetMineAsync_ShouldReturnPage()
         {
@@ -47,7 +48,8 @@ namespace OZE.UnitTest.Services.Notifications
             result.UnreadCount.Should().Be(3);
         }
 
-        // UTCID02 (N): only unread notifications are asked for
+        // only unread notifications are asked for
+        // OZ-NOTIF GetNotifications UTC002
         [Fact]
         public async Task GetMineAsync_ShouldPassUnreadOnly()
         {
@@ -58,7 +60,8 @@ namespace OZE.UnitTest.Services.Notifications
             _repo.Verify(r => r.GetPageAsync(UserId, true, 1, 20, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID03 (B): a page below 1 and a page size above the limit are corrected
+        // a page below 1 and a page size above the limit are corrected
+        // OZ-NOTIF GetNotifications UTC003
         [Fact]
         public async Task GetMineAsync_ShouldClampPaging()
         {
@@ -71,7 +74,8 @@ namespace OZE.UnitTest.Services.Notifications
             result.TotalPages.Should().Be(1);
         }
 
-        // UTCID04 (B): a page size of 0 takes the default
+        // a page size of 0 takes the default
+        // OZ-NOTIF GetNotifications UTC004
         [Fact]
         public async Task GetMineAsync_ShouldUseDefaultPageSize_WhenZero()
         {
@@ -88,7 +92,8 @@ namespace OZE.UnitTest.Services.Notifications
     [Trait("Tab", "OZ-NOTIF-02")]
     public class MarkNotifReadTests : NotificationTestBase
     {
-        // UTCID01 (N): an unread notification becomes read
+        // an unread notification becomes read
+        // OZ-NOTIF MarkNotificationRead UTC005
         [Fact]
         public async Task MarkReadAsync_ShouldMarkRead()
         {
@@ -103,7 +108,8 @@ namespace OZE.UnitTest.Services.Notifications
             _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): a notification already read is left as is
+        // a notification already read is left as is
+        // OZ-NOTIF MarkNotificationRead UTC006
         [Fact]
         public async Task MarkReadAsync_ShouldDoNothing_WhenAlreadyRead()
         {
@@ -114,7 +120,8 @@ namespace OZE.UnitTest.Services.Notifications
             _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03 (A): a missing notification, or one of another user
+        // a missing notification, or one of another user
+        // OZ-NOTIF MarkNotificationRead UTC007
         [Fact]
         public async Task MarkReadAsync_ShouldThrow_WhenNotOwn()
         {
@@ -123,7 +130,8 @@ namespace OZE.UnitTest.Services.Notifications
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.NotificationMessage.NotFound);
         }
 
-        // UTCID04 (N): mark all as read
+        // mark all as read
+        // OZ-NOTIF MarkNotificationRead UTC008
         [Fact]
         public async Task MarkAllReadAsync_ShouldMarkAll()
         {

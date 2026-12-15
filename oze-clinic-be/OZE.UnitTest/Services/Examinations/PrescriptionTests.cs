@@ -30,11 +30,12 @@ namespace OZE.UnitTest.Services.Examinations
         };
     }
 
-    // OZ-EXAM-09 GetPrescription
+    // GetPrescription
     [Trait("Tab", "OZ-EXAM-09")]
     public class GetPrescriptionTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the prescription with its medications
+        // the prescription with its medications
+        // OZ-EXAM GetPrescription UTC021
         [Fact]
         public async Task GetPrescriptionAsync_ShouldReturnPrescriptionWithItems()
         {
@@ -46,7 +47,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Items.Should().ContainSingle(x => x.MedicationName == "Amoxicillin 500mg");
         }
 
-        // UTCID02 (B): no prescription yet gives an empty draft
+        // no prescription yet gives an empty draft
+        // OZ-EXAM GetPrescription UTC022
         [Fact]
         public async Task GetPrescriptionAsync_ShouldReturnEmptyDraft_WhenNone()
         {
@@ -58,11 +60,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-10 SavePrescriptionNotes
+    // SavePrescriptionNotes
     [Trait("Tab", "OZ-EXAM-10")]
     public class SavePrescriptionNotesTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the first note creates the draft prescription
+        // the first note creates the draft prescription
+        // OZ-EXAM SavePrescriptionNotes UTC023
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldCreateDraftWithNote()
         {
@@ -72,7 +75,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.Prescriptions.Should().ContainSingle(x => x.Status == PrescriptionConstants.Draft && x.PrescribedByDoctorId == DoctorId);
         }
 
-        // UTCID02 (B): a note one character over the limit
+        // a note one character over the limit
+        // OZ-EXAM SavePrescriptionNotes UTC024
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldThrow_WhenNoteTooLong()
         {
@@ -82,7 +86,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.PrescriptionNotesTooLong);
         }
 
-        // UTCID03 (A): a finalized prescription must be reopened first
+        // a finalized prescription must be reopened first
+        // OZ-EXAM SavePrescriptionNotes UTC025
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldThrow_WhenFinalized()
         {
@@ -94,11 +99,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-11 AddPrescriptionItem
+    // AddPrescriptionItem
     [Trait("Tab", "OZ-EXAM-11")]
     public class AddPrescriptionItemTests : PrescriptionTestBase
     {
-        // UTCID01 (N): a medication is added after the existing one
+        // a medication is added after the existing one
+        // OZ-EXAM AddPrescriptionItem UTC026
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldAddMedicationAtTheEnd()
         {
@@ -110,7 +116,8 @@ namespace OZE.UnitTest.Services.Examinations
             prescription.Items.Single(x => x.MedicationName == "Paracetamol 500mg").SortOrder.Should().Be(2);
         }
 
-        // UTCID02 (A): no medication name
+        // no medication name
+        // OZ-EXAM AddPrescriptionItem UTC027
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenNameMissing()
         {
@@ -119,7 +126,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.MedicationNameRequired);
         }
 
-        // UTCID03 (B): quantity 0 is below the minimum
+        // quantity 0 is below the minimum
+        // OZ-EXAM AddPrescriptionItem UTC028
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenQuantityZero()
         {
@@ -128,7 +136,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.QuantityInvalid);
         }
 
-        // UTCID04 (B): quantity one over the maximum
+        // quantity one over the maximum
+        // OZ-EXAM AddPrescriptionItem UTC029
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenQuantityAboveMaximum()
         {
@@ -137,7 +146,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.QuantityInvalid);
         }
 
-        // UTCID05 (A): a finalized prescription
+        // a finalized prescription
+        // OZ-EXAM AddPrescriptionItem UTC030
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenFinalized()
         {
@@ -149,11 +159,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-12 UpdatePrescriptionItem
+    // UpdatePrescriptionItem
     [Trait("Tab", "OZ-EXAM-12")]
     public class UpdatePrescriptionItemTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the medication line is changed
+        // the medication line is changed
+        // OZ-EXAM UpdatePrescriptionItem UTC031
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldChangeMedication()
         {
@@ -166,7 +177,8 @@ namespace OZE.UnitTest.Services.Examinations
             item.Quantity.Should().Be(20);
         }
 
-        // UTCID02 (A): the line is not in this prescription
+        // the line is not in this prescription
+        // OZ-EXAM UpdatePrescriptionItem UTC032
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldThrow_WhenItemNotFound()
         {
@@ -177,7 +189,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.PrescriptionItemNotFound);
         }
 
-        // UTCID03 (B): a name one character over the limit
+        // a name one character over the limit
+        // OZ-EXAM UpdatePrescriptionItem UTC033
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldThrow_WhenNameTooLong()
         {
@@ -190,11 +203,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-13 DeletePrescriptionItem
+    // DeletePrescriptionItem
     [Trait("Tab", "OZ-EXAM-13")]
     public class DeletePrescriptionItemTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the medication line is removed
+        // the medication line is removed
+        // OZ-EXAM DeletePrescriptionItem UTC034
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldRemoveLine()
         {
@@ -207,7 +221,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.RemovePrescriptionItem(It.Is<PrescriptionItem>(x => x.Id == 11)), Times.Once);
         }
 
-        // UTCID02 (A): the line is not in this prescription
+        // the line is not in this prescription
+        // OZ-EXAM DeletePrescriptionItem UTC035
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldThrow_WhenItemNotFound()
         {
@@ -218,7 +233,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.PrescriptionItemNotFound);
         }
 
-        // UTCID03 (A): a finalized prescription
+        // a finalized prescription
+        // OZ-EXAM DeletePrescriptionItem UTC036
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldThrow_WhenFinalized()
         {

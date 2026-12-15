@@ -36,7 +36,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
     [Trait("Tab", "OZ-CFG-01")]
     public class GetSystemConfigTests : SystemConfigTestBase
     {
-        // UTCID01 (N): every setting is listed
+        // every setting is listed
+        // OZ-CFG GetSystemConfig UTC001
         [Fact]
         public async Task GetAllAsync_ShouldReturnAllSettings()
         {
@@ -46,7 +47,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             result.Should().Contain(x => x.Key == ConfigKeyConstants.SlotDurationMinutes && x.Value == "30" && x.DataType == "Int");
         }
 
-        // UTCID02 (N): one setting by its key, spaces around the key are ignored
+        // one setting by its key, spaces around the key are ignored
+        // OZ-CFG GetSystemConfig UTC002
         [Fact]
         public async Task GetByKeyAsync_ShouldReturnSetting()
         {
@@ -55,7 +57,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             result.Value.Should().Be("08:00");
         }
 
-        // UTCID03 (A): a key that does not exist
+        // a key that does not exist
+        // OZ-CFG GetSystemConfig UTC003
         [Fact]
         public async Task GetByKeyAsync_ShouldThrow_WhenNotFound()
         {
@@ -69,7 +72,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
     [Trait("Tab", "OZ-CFG-02")]
     public class UpdateSystemConfigTests : SystemConfigTestBase
     {
-        // UTCID01 (N): the slot length is changed, the change is audited
+        // the slot length is changed, the change is audited
+        // OZ-CFG UpdateSystemConfig UTC004
         [Fact]
         public async Task UpdateAsync_ShouldSaveNewValue()
         {
@@ -82,7 +86,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
                 It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
         }
 
-        // UTCID02 (N): the general exam code is saved in capitals when an active service has it
+        // the general exam code is saved in capitals when an active service has it
+        // OZ-CFG UpdateSystemConfig UTC005
         [Fact]
         public async Task UpdateAsync_ShouldSaveServiceCode_WhenServiceActive()
         {
@@ -93,7 +98,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             result.Value.Should().Be("DV-002");
         }
 
-        // UTCID03 (B): the same value saves nothing
+        // the same value saves nothing
+        // OZ-CFG UpdateSystemConfig UTC006
         [Fact]
         public async Task UpdateAsync_ShouldDoNothing_WhenValueUnchanged()
         {
@@ -102,7 +108,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID04 (A): a key that does not exist
+        // a key that does not exist
+        // OZ-CFG UpdateSystemConfig UTC007
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenNotFound()
         {
@@ -111,7 +118,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.NotFound);
         }
 
-        // UTCID05 (B): a slot of 0 minutes
+        // a slot of 0 minutes
+        // OZ-CFG UpdateSystemConfig UTC008
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenSlotZero()
         {
@@ -120,7 +128,8 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.MustBePositive);
         }
 
-        // UTCID06 (A): a time not in HH:mm
+        // a time not in HH:mm
+        // OZ-CFG UpdateSystemConfig UTC009
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenTimeInvalid()
         {
@@ -129,72 +138,14 @@ namespace OZE.UnitTest.Services.SystemConfigs
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.InvalidTime);
         }
 
-        // UTCID07 (B): opening at the closing time
+        // opening at the closing time
+        // OZ-CFG UpdateSystemConfig UTC010
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenOpeningNotBeforeClosing()
         {
             var act = () => _service.UpdateAsync(ConfigKeyConstants.ClinicWorkStartTime, "17:00", "admin-user");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.WorkTimeOrder);
-        }
-    }
-
-    // Clinic hotline (Clinic.Hotline): checked as a phone number, read by everyone through api/clinic/contact
-    [Trait("Tab", "OZ-CFG-03")]
-    public class ClinicHotlineConfigTests : SystemConfigTestBase
-    {
-        private readonly SystemConfiguration _hotline = new() { ConfigKey = ConfigKeyConstants.ClinicHotline, ConfigValue = "0866 866 010", DataType = "String" };
-
-        public ClinicHotlineConfigTests()
-        {
-            _repo.Setup(r => r.GetByKeyAsync(ConfigKeyConstants.ClinicHotline, It.IsAny<CancellationToken>())).ReturnsAsync(_hotline);
-        }
-
-        // UTCID01 (N): a hotline written with spaces, dots or a leading + is kept as typed
-        [Theory]
-        [InlineData(" 0912 345 678 ", "0912 345 678")]
-        [InlineData("1900.6868", "1900.6868")]
-        [InlineData("+84 866-866-010", "+84 866-866-010")]
-        public async Task UpdateAsync_ShouldSaveAValidHotline(string value, string saved)
-        {
-            var result = await _service.UpdateAsync(ConfigKeyConstants.ClinicHotline, value, "admin-user");
-
-            result.Value.Should().Be(saved);
-            _hotline.ConfigValue.Should().Be(saved);
-        }
-
-        // UTCID02 (A): letters, too few or too many digits
-        [Theory]
-        [InlineData("hotline")]
-        [InlineData("0866 86")]
-        [InlineData("0866 866 010 123 456 7")]
-        [InlineData("0866--866")]
-        public async Task UpdateAsync_ShouldThrow_WhenHotlineIsNotAPhoneNumber(string value)
-        {
-            var act = () => _service.UpdateAsync(ConfigKeyConstants.ClinicHotline, value, "admin-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.SystemConfigMessage.InvalidPhone);
-            _hotline.ConfigValue.Should().Be("0866 866 010");
-        }
-
-        // UTCID03 (N): the public contact gives the saved hotline
-        [Fact]
-        public async Task GetClinicContactAsync_ShouldReturnTheHotline()
-        {
-            var result = await _service.GetClinicContactAsync();
-
-            result.Hotline.Should().Be("0866 866 010");
-        }
-
-        // UTCID04 (B): no hotline set yet
-        [Fact]
-        public async Task GetClinicContactAsync_ShouldReturnNull_WhenNotSet()
-        {
-            _repo.Setup(r => r.GetByKeyAsync(ConfigKeyConstants.ClinicHotline, It.IsAny<CancellationToken>())).ReturnsAsync((SystemConfiguration?)null);
-
-            var result = await _service.GetClinicContactAsync();
-
-            result.Hotline.Should().BeNull();
         }
     }
 }

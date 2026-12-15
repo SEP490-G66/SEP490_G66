@@ -9,7 +9,6 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.TreatmentPlans
 {
-    // OZ-TP-09 PerformTpSession: the doctor does one session of the plan in one step (start and finish)
     [Trait("Tab", "OZ-TP-09")]
     public class PerformTpSessionTests : TreatmentPlanTestBase
     {
@@ -29,7 +28,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
         private void VerifyNotSaved() => _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
 
-        // UTCID01 (N): the first session is done at the planned cost and the plan is in progress
+        // the first session is done at the planned cost and the plan is in progress
+        // OZ-TP PerformTpSession UTC039
         [Fact]
         public async Task PerformSessionAsync_ShouldCompleteFirstSession()
         {
@@ -45,7 +45,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): doing the last session completes the plan
+        // doing the last session completes the plan
+        // OZ-TP PerformTpSession UTC040
         [Fact]
         public async Task PerformSessionAsync_ShouldCompletePlan_WhenLastSession()
         {
@@ -58,7 +59,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _plan.Status.Should().Be(TreatmentPlanConstants.Completed);
         }
 
-        // UTCID03 (B): a free session (cost 0) with a note
+        // a free session (cost 0) with a note
+        // OZ-TP PerformTpSession UTC041
         [Fact]
         public async Task PerformSessionAsync_ShouldAcceptZeroCost()
         {
@@ -68,20 +70,23 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Completed);
         }
 
-        // UTCID04 (A): a different cost without a note
-        [Theory]
-        [InlineData(null)]
-        [InlineData("   ")]
-        public async Task PerformSessionAsync_ShouldThrow_WhenCostDiffersWithoutNote(string? notes)
+        // a different cost without a note
+        // OZ-TP PerformTpSession UTC042
+        [Fact]
+        public async Task PerformSessionAsync_ShouldThrow_WhenCostDiffersWithoutNote()
         {
-            var act = () => _service.PerformSessionAsync(301, Request(1200000, notes), DoctorUserId);
+            foreach (var notes in new[] { null, "   " })
+            {
+                var act = () => _service.PerformSessionAsync(301, Request(1200000, notes), DoctorUserId);
 
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
-            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
+                (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
+                _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Scheduled);
+            }
             VerifyNotSaved();
         }
 
-        // UTCID05 (N): a session is done before it is paid; the cashier is told so the plan invoice follows its cost
+        // a session is done before it is paid; the cashier is told so the plan invoice follows its cost
+        // OZ-TP PerformTpSession UTC043
         [Fact]
         public async Task PerformSessionAsync_ShouldCompleteAndTellCashier_WhenNotPaidYet()
         {

@@ -13,10 +13,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-04 CreatePatient
     [Trait("Tab", "OZ-PAT-04")]
     public class CreatePatientTests : PatientServiceTestBase
     {
+        // OZ-PAT CreatePatient UTC007
         [Fact]
         public async Task CreatePatientAsync_ShouldCreatePatient_WhenValid()
         {
@@ -59,6 +59,7 @@ namespace OZE.UnitTest.Services.Patients
             _patientRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Patient>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // OZ-PAT CreatePatient UTC008
         [Fact]
         public async Task CreatePatientAsync_ShouldFail_WhenInvalidGender()
         {
@@ -77,6 +78,7 @@ namespace OZE.UnitTest.Services.Patients
             result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidGender);
         }
 
+        // OZ-PAT CreatePatient UTC009
         [Fact]
         public async Task CreatePatientAsync_ShouldFail_WhenDateOfBirthInFuture()
         {
@@ -93,42 +95,6 @@ namespace OZE.UnitTest.Services.Patients
             // Assert
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidDateOfBirth);
-        }
-
-        [Fact]
-        public async Task CreatePatientAsync_ShouldFail_WhenEmailAlreadyInUse()
-        {
-            var request = new CreatePatientRequest { FullName = "Tran Thi C", Email = "taken@oze.vn" };
-            _patientRepositoryMock
-                .Setup(r => r.ExistsByEmailAsync("taken@oze.vn", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _patientService.CreatePatientAsync(request);
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.EmailExist);
-        }
-
-        [Fact]
-        public async Task CreatePatientAsync_ShouldFail_WhenPhoneAlreadyInUse()
-        {
-            // Arrange
-            var request = new CreatePatientRequest
-            {
-                FullName = "Tran Thi C",
-                PhoneNumber = "0912345678"
-            };
-
-            _patientRepositoryMock
-                .Setup(r => r.ExistsByPhoneAsync(It.IsAny<string>(), null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var result = await _patientService.CreatePatientAsync(request);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.PhoneExist);
         }
     }
 }

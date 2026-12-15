@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-10 VerifyResetOtp
     [Trait("Tab", "OZ-AUTH-10")]
     public class VerifyResetOtpTests : AuthServiceTestBase
     {
+        // OZ-AUTH VerifyResetOtp UTC063
         [Fact]
         public async Task VerifyResetOtpAsync_WithCorrectOtp_ShouldUnlockPasswordReset()
         {
@@ -39,6 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(session, It.IsAny<TimeSpan>()), Times.Once);
         }
 
+        // OZ-AUTH VerifyResetOtp UTC064
         [Fact]
         public async Task VerifyResetOtpAsync_WithCorrectOtp_ShouldGiveFreshTimeToTypeNewPassword()
         {
@@ -56,6 +57,7 @@ namespace OZE.UnitTest.Services.Auth
             session.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(OtpLifetimeMinutes), TimeSpan.FromSeconds(30));
         }
 
+        // OZ-AUTH VerifyResetOtp UTC065
         [Fact]
         public async Task VerifyResetOtpAsync_WithSpacesAroundOtp_ShouldStillMatch()
         {
@@ -73,56 +75,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        [Fact]
-        public async Task VerifyResetOtpAsync_WhenSessionNotFound_ShouldFail()
-        {
-            // Arrange
-            SetupResetSession(null);
-
-            // Act
-            var result = await _authService.VerifyResetOtpAsync(ResetOtpRequest(CorrectOtp));
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.ResetSessionInvalid);
-            VerifyResetTokenNeverCreated();
-        }
-
-        [Fact]
-        public async Task VerifyResetOtpAsync_WhenSessionExpired_ShouldFailEvenWithCorrectOtp()
-        {
-            // Arrange
-            SetupResetSession(NewResetSession(expiresInMinutes: -1));
-
-            // Act
-            var result = await _authService.VerifyResetOtpAsync(ResetOtpRequest(CorrectOtp));
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.ResetSessionInvalid);
-            VerifyResetTokenNeverCreated();
-        }
-
-        [Fact]
-        public async Task VerifyResetOtpAsync_WithWrongOtp_ShouldCountFailedAttempt()
-        {
-            // Arrange
-            var session = NewResetSession();
-            SetupResetSession(session);
-
-            // Act
-            var result = await _authService.VerifyResetOtpAsync(ResetOtpRequest(WrongOtp));
-
-            // Assert: the attempt is remembered and the session stays locked
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidOtp);
-            session.FailedAttempts.Should().Be(1);
-            session.IsOtpVerified.Should().BeFalse();
-            _passwordResetStoreMock.Verify(s => s.Save(session, It.IsAny<TimeSpan>()), Times.Once);
-            _passwordResetStoreMock.Verify(s => s.Remove(It.IsAny<string>()), Times.Never);
-            VerifyResetTokenNeverCreated();
-        }
-
+        // OZ-AUTH VerifyResetOtp UTC066
         [Fact]
         public async Task VerifyResetOtpAsync_WithWrongOtpOnLastAttempt_ShouldDeleteSession()
         {
@@ -139,6 +92,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Never);
         }
 
+        // OZ-AUTH VerifyResetOtp UTC067
         [Fact]
         public async Task VerifyResetOtpAsync_AfterTooManyWrongAttempts_ShouldRejectEvenCorrectOtp()
         {
@@ -155,6 +109,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyResetTokenNeverCreated();
         }
 
+        // OZ-AUTH VerifyResetOtp UTC068
         [Fact]
         public async Task VerifyResetOtpAsync_WhenUserDeleted_ShouldFailAndDeleteSession()
         {

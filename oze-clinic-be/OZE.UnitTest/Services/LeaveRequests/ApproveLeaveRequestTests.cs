@@ -15,7 +15,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
     [Trait("Tab", "OZ-LEAVE-02")]
     public class ApproveLeaveRequestTests : LeaveRequestTestBase
     {
-        // UTCID01 (N): approving without a substitute marks the shifts absent when nothing is booked
+        // approving without a substitute marks the shifts absent when nothing is booked
+        // OZ-LEAVE ApproveLeaveRequest UTC007
         [Fact]
         public async Task Approve_NoAppointments_MarksShiftsAbsent()
         {
@@ -31,7 +32,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
             morning.AbsenceReason.Should().Contain(leave.Reason);
         }
 
-        // UTCID02 (A): booked patients in the shift need a substitute first
+        // booked patients in the shift need a substitute first
+        // OZ-LEAVE ApproveLeaveRequest UTC008
         [Fact]
         public async Task Approve_AppointmentsWithoutSubstitute_Throws()
         {
@@ -45,7 +47,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
             leave.Status.Should().Be(LeaveRequestConstants.Pending);
         }
 
-        // UTCID03 (N): with a substitute the shift and its booked patients move to the substitute
+        // with a substitute the shift and its booked patients move to the substitute
+        // OZ-LEAVE ApproveLeaveRequest UTC009
         [Fact]
         public async Task Approve_WithSubstitute_MovesShiftAndAppointments()
         {
@@ -62,7 +65,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
             leave.SubstituteStaffProfileId.Should().Be(_substitute.Id);
         }
 
-        // UTCID04 (A): a substitute who already works at that time is refused
+        // a substitute who already works at that time is refused
+        // OZ-LEAVE ApproveLeaveRequest UTC010
         [Fact]
         public async Task Approve_BusySubstitute_Throws()
         {
@@ -75,7 +79,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.LeaveRequestMessage.SubstituteBusy);
         }
 
-        // UTCID05 (A): rejecting needs a reason
+        // rejecting needs a reason
+        // OZ-LEAVE ApproveLeaveRequest UTC011
         [Fact]
         public async Task Reject_NoReason_Throws()
         {
@@ -86,7 +91,8 @@ namespace OZE.UnitTest.Services.LeaveRequests
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.LeaveRequestMessage.RejectReasonRequired);
         }
 
-        // UTCID06 (A): a decided request cannot be decided again
+        // a decided request cannot be decided again
+        // OZ-LEAVE ApproveLeaveRequest UTC012
         [Fact]
         public async Task Approve_AlreadyRejected_Throws()
         {

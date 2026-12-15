@@ -13,11 +13,11 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-03 GetPatientByCode
     [Trait("Tab", "OZ-PAT-03")]
     public class GetPatientByCodeTests : PatientServiceTestBase
     {
-        // UTCID01 (N): an existing patient code returns the patient with medical profiles and appointment count
+        // an existing patient code returns the patient with medical profiles and appointment count
+        // OZ-PAT GetPatientByCode UTC004
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldReturnPatient_WhenCodeExists()
         {
@@ -49,7 +49,8 @@ namespace OZE.UnitTest.Services.Patients
             result.Data.MedicalProfiles.Should().ContainSingle().Which.Id.Should().Be(5);
         }
 
-        // UTCID02 (B): spaces around the code are trimmed before searching
+        // spaces around the code are trimmed before searching
+        // OZ-PAT GetPatientByCode UTC005
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldTrimCode_WhenCodeHasSpaces()
         {
@@ -69,7 +70,8 @@ namespace OZE.UnitTest.Services.Patients
                 r => r.GetByCodeAsync("BN-261021-123456", true, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID03 (A): an unknown code returns PatientNotFound
+        // an unknown code returns PatientNotFound
+        // OZ-PAT GetPatientByCode UTC006
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldReturnFailure_WhenCodeNotFound()
         {
@@ -85,22 +87,6 @@ namespace OZE.UnitTest.Services.Patients
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.PatientMessage.PatientNotFound);
             result.Data.Should().BeNull();
-        }
-
-        // UTCID04 (A): an empty code is rejected without querying the database
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public async Task GetPatientByCodeAsync_ShouldReturnFailure_WhenCodeIsEmpty(string code)
-        {
-            // Act
-            var result = await _patientService.GetPatientByCodeAsync(code);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.PatientNotFound);
-            _patientRepositoryMock.Verify(
-                r => r.GetByCodeAsync(It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

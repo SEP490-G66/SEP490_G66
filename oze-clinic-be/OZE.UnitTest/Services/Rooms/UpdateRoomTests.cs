@@ -26,7 +26,7 @@ namespace OZE.UnitTest.Services.Rooms
             Description = description
         };
 
-        // UTCID01 (N): Update room successfully when name changes and room stays Active with same type
+        // OZ-ROOM UpdateRoom UTC012
         [Fact]
         public async Task UpdateRoomAsync_ShouldUpdateRoom_WhenRequestIsValid()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): Case-only rename does not trigger duplicate-name check
+        // OZ-ROOM UpdateRoom UTC013
         [Fact]
         public async Task UpdateRoomAsync_ShouldSkipNameUniquenessCheck_WhenOnlyCasingChanges()
         {
@@ -85,7 +85,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Never);
         }
 
-        // UTCID03 (N): Active to Inactive succeeds when room has no upcoming shifts
+        // OZ-ROOM UpdateRoom UTC014
         [Fact]
         public async Task UpdateRoomAsync_ShouldDeactivateRoom_WhenNoUpcomingShifts()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // UTCID04 (B): Trim RoomName, Floor and Description before save
+        // OZ-ROOM UpdateRoom UTC015
         [Fact]
         public async Task UpdateRoomAsync_ShouldTrimFields_WhenValuesHaveSurroundingWhitespace()
         {
@@ -150,7 +150,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // UTCID05 (A): Throw NotFoundException when room does not exist
+        // OZ-ROOM UpdateRoom UTC016
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {
@@ -169,7 +169,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID06 (A): Invalid room type throws BadRequestException
+        // OZ-ROOM UpdateRoom UTC017
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenRoomTypeIsInvalid()
         {
@@ -190,7 +190,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID07 (A): Invalid status throws BadRequestException
+        // OZ-ROOM UpdateRoom UTC018
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenStatusIsInvalid()
         {
@@ -211,7 +211,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID08 (A): Duplicate room name throws BadRequestException when name actually changes
+        // OZ-ROOM UpdateRoom UTC019
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenNewNameAlreadyExists()
         {
@@ -235,7 +235,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID09 (A): Cannot leave Active status when room still has upcoming shifts
+        // OZ-ROOM UpdateRoom UTC020
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenLeavingActiveWithUpcomingShifts()
         {
@@ -263,7 +263,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID10 (A): Cannot change room type when room still has upcoming shifts
+        // OZ-ROOM UpdateRoom UTC021
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenChangingTypeWithUpcomingShifts()
         {

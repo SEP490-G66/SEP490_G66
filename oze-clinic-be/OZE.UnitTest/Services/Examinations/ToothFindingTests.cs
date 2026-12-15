@@ -32,11 +32,12 @@ namespace OZE.UnitTest.Services.Examinations
             new() { ToothNumber = tooth, Condition = condition, Surfaces = surfaces, Notes = notes, IsReplaced = isReplaced };
     }
 
-    // OZ-EXAM-26 GetToothFindings
+    // GetToothFindings
     [Trait("Tab", "OZ-EXAM-26")]
     public class GetToothFindingsTests : ToothFindingTestBase
     {
-        // UTCID01 (N): the findings come back ordered by tooth number
+        // the findings come back ordered by tooth number
+        // OZ-EXAM GetToothFindings UTC074
         [Fact]
         public async Task GetToothFindingsAsync_ShouldReturnFindingsOrderedByTooth()
         {
@@ -51,7 +52,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Single(x => x.Condition == "Tram").Surfaces.Should().Equal("M", "O");
         }
 
-        // UTCID02 (B): no finding recorded yet
+        // no finding recorded yet
+        // OZ-EXAM GetToothFindings UTC075
         [Fact]
         public async Task GetToothFindingsAsync_ShouldReturnEmpty_WhenNoFinding()
         {
@@ -60,7 +62,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Should().BeEmpty();
         }
 
-        // UTCID03 (A): the examination does not exist
+        // the examination does not exist
+        // OZ-EXAM GetToothFindings UTC076
         [Fact]
         public async Task GetToothFindingsAsync_ShouldThrow_WhenExaminationNotFound()
         {
@@ -69,7 +72,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
         }
 
-        // UTCID04 (A): another doctor's examination
+        // another doctor's examination
+        // OZ-EXAM GetToothFindings UTC077
         [Fact]
         public async Task GetToothFindingsAsync_ShouldThrow_WhenNotExaminingDoctor()
         {
@@ -81,11 +85,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-27 AddToothFinding
+    // AddToothFinding
     [Trait("Tab", "OZ-EXAM-27")]
     public class AddToothFindingTests : ToothFindingTestBase
     {
-        // UTCID01 (N): values are trimmed, surfaces upper-cased, de-duplicated and kept in M, O, D, B, L order
+        // values are trimmed, surfaces upper-cased, de-duplicated and kept in M, O, D, B, L order
+        // OZ-EXAM AddToothFinding UTC078
         [Fact]
         public async Task AddToothFindingAsync_ShouldSaveCleanedFinding()
         {
@@ -104,7 +109,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (A): a number outside the FDI chart
+        // a number outside the FDI chart
+        // OZ-EXAM AddToothFinding UTC079
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenToothNumberInvalid()
         {
@@ -114,7 +120,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.ToothFindings.Should().BeEmpty();
         }
 
-        // UTCID03 (A): the condition is blank
+        // the condition is blank
+        // OZ-EXAM AddToothFinding UTC080
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenConditionMissing()
         {
@@ -123,7 +130,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.ToothFindingConditionRequired);
         }
 
-        // UTCID04 (B): condition of 100 characters is accepted, 101 is refused
+        // condition of 100 characters is accepted, 101 is refused
+        // OZ-EXAM AddToothFinding UTC081
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenConditionTooLong()
         {
@@ -135,7 +143,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.ToothFindings.Should().ContainSingle();
         }
 
-        // UTCID05 (B): notes of 500 characters are accepted, 501 are refused
+        // notes of 500 characters are accepted, 501 are refused
+        // OZ-EXAM AddToothFinding UTC082
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenNotesTooLong()
         {
@@ -147,7 +156,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.ToothFindings.Should().ContainSingle();
         }
 
-        // UTCID06 (A): a surface outside M, O, D, B, L
+        // a surface outside M, O, D, B, L
+        // OZ-EXAM AddToothFinding UTC083
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenSurfaceInvalid()
         {
@@ -156,7 +166,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.ToothFindingSurfaceInvalid);
         }
 
-        // UTCID07 (A): the examination is locked
+        // the examination is locked
+        // OZ-EXAM AddToothFinding UTC084
         [Fact]
         public async Task AddToothFindingAsync_ShouldThrow_WhenExaminationLocked()
         {
@@ -169,11 +180,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-28 UpdateToothFinding
+    // UpdateToothFinding
     [Trait("Tab", "OZ-EXAM-28")]
     public class UpdateToothFindingTests : ToothFindingTestBase
     {
-        // UTCID01 (N): every field of the finding is replaced with the cleaned values
+        // every field of the finding is replaced with the cleaned values
+        // OZ-EXAM UpdateToothFinding UTC085
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldReplaceFields()
         {
@@ -192,7 +204,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): empty surfaces and no notes clear the old values
+        // empty surfaces and no notes clear the old values
+        // OZ-EXAM UpdateToothFinding UTC086
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldClearSurfacesAndNotes()
         {
@@ -204,7 +217,8 @@ namespace OZE.UnitTest.Services.Examinations
             finding.Notes.Should().BeNull();
         }
 
-        // UTCID03 (A): the finding is not on this examination
+        // the finding is not on this examination
+        // OZ-EXAM UpdateToothFinding UTC087
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldThrow_WhenFindingNotFound()
         {
@@ -215,7 +229,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.ToothFindingNotFound);
         }
 
-        // UTCID04 (A): the new tooth number is not on the FDI chart
+        // the new tooth number is not on the FDI chart
+        // OZ-EXAM UpdateToothFinding UTC088
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldThrow_WhenToothNumberInvalid()
         {
@@ -227,7 +242,8 @@ namespace OZE.UnitTest.Services.Examinations
             finding.ToothNumber.Should().Be("36");
         }
 
-        // UTCID05 (A): the condition is blank
+        // the condition is blank
+        // OZ-EXAM UpdateToothFinding UTC089
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldThrow_WhenConditionMissing()
         {
@@ -239,7 +255,8 @@ namespace OZE.UnitTest.Services.Examinations
             finding.Condition.Should().Be("Sau rang");
         }
 
-        // UTCID06 (A): the examination is locked
+        // the examination is locked
+        // OZ-EXAM UpdateToothFinding UTC090
         [Fact]
         public async Task UpdateToothFindingAsync_ShouldThrow_WhenExaminationLocked()
         {
@@ -252,11 +269,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-29 DeleteToothFinding
+    // DeleteToothFinding
     [Trait("Tab", "OZ-EXAM-29")]
     public class DeleteToothFindingTests : ToothFindingTestBase
     {
-        // UTCID01 (N): the finding is removed, the others stay
+        // the finding is removed, the others stay
+        // OZ-EXAM DeleteToothFinding UTC091
         [Fact]
         public async Task DeleteToothFindingAsync_ShouldRemoveFinding_AndKeepOthers()
         {
@@ -270,7 +288,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): removing the only finding leaves an empty list
+        // removing the only finding leaves an empty list
+        // OZ-EXAM DeleteToothFinding UTC092
         [Fact]
         public async Task DeleteToothFindingAsync_ShouldReturnEmpty_WhenOnlyFindingRemoved()
         {
@@ -281,7 +300,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Should().BeEmpty();
         }
 
-        // UTCID03 (A): the finding is not on this examination
+        // the finding is not on this examination
+        // OZ-EXAM DeleteToothFinding UTC093
         [Fact]
         public async Task DeleteToothFindingAsync_ShouldThrow_WhenFindingNotFound()
         {
@@ -293,7 +313,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.RemoveToothFinding(It.IsAny<ExaminationToothFinding>()), Times.Never);
         }
 
-        // UTCID04 (A): the examination is locked
+        // the examination is locked
+        // OZ-EXAM DeleteToothFinding UTC094
         [Fact]
         public async Task DeleteToothFindingAsync_ShouldThrow_WhenExaminationLocked()
         {
