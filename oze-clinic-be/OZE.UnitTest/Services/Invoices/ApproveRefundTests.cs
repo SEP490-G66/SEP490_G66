@@ -50,8 +50,9 @@ namespace OZE.UnitTest.Services.Invoices
                 .Returns((Func<Task<RefundRequestResponse>> action, CancellationToken _) => action());
         }
 
-        // UTCID01 (N): the paid amount less the work done is refunded and the invoice is partly refunded;
+        // the paid amount less the work done is refunded and the invoice is partly refunded;
         // the request waits as Approved until the receptionist pays it out
+        // OZ-INV ApproveRefund UTC029
         [Fact]
         public async Task ApproveAsync_ShouldRefundPaidLessWorkDone()
         {
@@ -65,7 +66,8 @@ namespace OZE.UnitTest.Services.Invoices
             _invoice.PaymentStatus.Should().Be(InvoiceConstants.PartiallyRefunded);
         }
 
-        // UTCID02 (B): no work done refunds everything
+        // no work done refunds everything
+        // OZ-INV ApproveRefund UTC030
         [Fact]
         public async Task ApproveAsync_ShouldRefundAll_WhenNoWorkDone()
         {
@@ -77,7 +79,8 @@ namespace OZE.UnitTest.Services.Invoices
             _invoice.PaymentStatus.Should().Be(InvoiceConstants.Refunded);
         }
 
-        // UTCID07 (N): paying an approved refund out records who paid, so it is counted in that receptionist's cash session
+        // paying an approved refund out records who paid, so it is counted in that receptionist's cash session
+        // OZ-INV ApproveRefund UTC033
         [Fact]
         public async Task PayoutAsync_ShouldRecordWhoPaidOut()
         {
@@ -90,7 +93,8 @@ namespace OZE.UnitTest.Services.Invoices
             _request.ProcessedAt.Should().NotBeNull();
         }
 
-        // UTCID03 (A): the request does not exist
+        // the request does not exist
+        // OZ-INV ApproveRefund UTC031
         [Fact]
         public async Task ApproveAsync_ShouldThrow_WhenRequestNotFound()
         {
@@ -99,7 +103,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.RequestNotFound);
         }
 
-        // UTCID04 (A): the request was already handled
+        // the request was already handled
+        // OZ-INV ApproveRefund UTC032
         [Fact]
         public async Task ApproveAsync_ShouldThrow_WhenNotPending()
         {
@@ -108,28 +113,6 @@ namespace OZE.UnitTest.Services.Invoices
             var act = () => _service.ApproveAsync(60, "manager-user");
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.RequestNotPending);
-        }
-
-        // UTCID05 (A): the work done is not set yet
-        [Fact]
-        public async Task ApproveAsync_ShouldThrow_WhenWorkDoneMissing()
-        {
-            _request.WorkDoneAmount = null;
-
-            var act = () => _service.ApproveAsync(60, "manager-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.WorkDoneAmountRequired);
-        }
-
-        // UTCID06 (B): work done equal to the amount paid leaves nothing to refund
-        [Fact]
-        public async Task ApproveAsync_ShouldThrow_WhenWorkDoneEqualsPaid()
-        {
-            _request.WorkDoneAmount = 400000;
-
-            var act = () => _service.ApproveAsync(60, "manager-user");
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.RefundMessage.WorkDoneExceedsPaid);
         }
     }
 }

@@ -25,11 +25,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-04 UpdateExamService
+    // UpdateExamService
     [Trait("Tab", "OZ-EXAM-04")]
     public class UpdateExamServiceTests : ExamServiceLinesTestBase
     {
-        // UTCID01 (N): the scaling line becomes a filling, with the price and time of the filling
+        // the scaling line becomes a filling, with the price and time of the filling
+        // OZ-EXAM UpdateExamService UTC014
         [Fact]
         public async Task UpdateServiceAsync_ShouldChangeLineAndCopyPrice()
         {
@@ -42,7 +43,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): choosing what the line already is changes nothing
+        // choosing what the line already is changes nothing
+        // OZ-EXAM UpdateExamService UTC015
         [Fact]
         public async Task UpdateServiceAsync_ShouldDoNothing_WhenSameService()
         {
@@ -51,7 +53,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03 (A): the line is not in this appointment
+        // the line is not in this appointment
+        // OZ-EXAM UpdateExamService UTC016
         [Fact]
         public async Task UpdateServiceAsync_ShouldThrow_WhenLineNotFound()
         {
@@ -60,7 +63,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.ServiceItemNotFound);
         }
 
-        // UTCID04 (A): changing to a service that another line already has
+        // changing to a service that another line already has
+        // OZ-EXAM UpdateExamService UTC017
         [Fact]
         public async Task UpdateServiceAsync_ShouldThrow_WhenServiceAlreadyOnAnotherLine()
         {
@@ -70,11 +74,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-05 RemoveExamService
+    // RemoveExamService
     [Trait("Tab", "OZ-EXAM-05")]
     public class RemoveExamServiceTests : ExamServiceLinesTestBase
     {
-        // UTCID01 (N): one of two lines is removed
+        // one of two lines is removed
+        // OZ-EXAM RemoveExamService UTC018
         [Fact]
         public async Task RemoveServiceAsync_ShouldRemoveLine()
         {
@@ -84,7 +89,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.RemoveServiceItem(It.Is<AppointmentServiceItem>(x => x.Id == 2)), Times.Once);
         }
 
-        // UTCID02 (A): the line is not in this appointment
+        // the line is not in this appointment
+        // OZ-EXAM RemoveExamService UTC019
         [Fact]
         public async Task RemoveServiceAsync_ShouldThrow_WhenLineNotFound()
         {
@@ -93,7 +99,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.ServiceItemNotFound);
         }
 
-        // UTCID03 (B): the last line cannot be removed
+        // the last line cannot be removed
+        // OZ-EXAM RemoveExamService UTC020
         [Fact]
         public async Task RemoveServiceAsync_ShouldThrow_WhenLastLine()
         {

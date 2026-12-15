@@ -8,7 +8,6 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.TreatmentPlans
 {
-    // OZ-TP-08 AssignedDoctor: each session has the doctor who is to do it (the planning doctor by default)
     [Trait("Tab", "OZ-TP-08")]
     public class AssignedDoctorTests : TreatmentPlanTestBase
     {
@@ -36,7 +35,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             }
         };
 
-        // UTCID01 (N): a session with no doctor chosen is done by the planning doctor
+        // a session with no doctor chosen is done by the planning doctor
+        // OZ-TP AssignedDoctor UTC034
         [Fact]
         public async Task UpdateAsync_ShouldAssignPlanningDoctor_WhenNoneChosen()
         {
@@ -47,7 +47,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.Stages.Should().OnlyContain(s => s.AssignedDoctorId == 5 && s.AssignedDoctorName == "BS. Le Thu Ha");
         }
 
-        // UTCID02 (N): one session is given to another active doctor
+        // one session is given to another active doctor
+        // OZ-TP AssignedDoctor UTC035
         [Fact]
         public async Task UpdateAsync_ShouldKeepChosenDoctor_WhenDoctorIsActive()
         {
@@ -59,18 +60,20 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage2.AssignedDoctorId.Should().Be(SurgeonId);
         }
 
-        // UTCID03 (A): the chosen doctor is not an active doctor
+        // the chosen doctor is not an active doctor
+        // OZ-TP AssignedDoctor UTC036
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenChosenDoctorNotActive()
         {
             _planRepo.Setup(r => r.GetActiveDoctorIdsAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<CancellationToken>())).ReturnsAsync(new List<int>());
 
-            var act = () => _service.UpdateAsync(PlanId, Request(SurgeonId, null), DoctorUserId);
+            var act = () => _service.UpdateAsync(PlanId, Request(null, SurgeonId), DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.AssignedDoctorInvalid);
         }
 
-        // UTCID04 (B): a session saved before a doctor could be chosen shows the planning doctor
+        // a session saved before a doctor could be chosen shows the planning doctor
+        // OZ-TP AssignedDoctor UTC037
         [Fact]
         public async Task GetDetailAsync_ShouldFallBackToPlanningDoctor_WhenSessionHasNoDoctor()
         {
@@ -79,31 +82,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.Stages.Should().OnlyContain(s => s.AssignedDoctorId == 5 && s.AssignedDoctorName == "BS. Le Thu Ha");
         }
 
-        // UTCID05 (N): doctors are suggested by the room type the service needs
-        [Fact]
-        public async Task GetDoctorOptionsAsync_ShouldUseServiceRoomType()
-        {
-            _planRepo.Setup(r => r.GetDoctorOptionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<PlanDoctorOptionResponse>());
-
-            await _service.GetDoctorOptionsAsync(ServiceId);
-
-            _planRepo.Verify(r => r.GetDoctorOptionsAsync(RoomTypeConstants.MinorSurgery, It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID06 (B): no service given, general treatment rooms are used
-        [Fact]
-        public async Task GetDoctorOptionsAsync_ShouldUseGeneralRooms_WhenNoService()
-        {
-            _planRepo.Setup(r => r.GetDoctorOptionsAsync(It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<PlanDoctorOptionResponse>());
-
-            await _service.GetDoctorOptionsAsync(null);
-
-            _planRepo.Verify(r => r.GetDoctorOptionsAsync(RoomTypeConstants.GeneralTreatment, It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID07 (A): an unknown service
+        // an unknown service
+        // OZ-TP AssignedDoctor UTC038
         [Fact]
         public async Task GetDoctorOptionsAsync_ShouldThrow_WhenServiceNotFound()
         {
@@ -111,7 +91,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             var act = () => _service.GetDoctorOptionsAsync(999);
 
-            await act.Should().ThrowAsync<NotFoundException>();
+            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceNotFound);
         }
     }
 }

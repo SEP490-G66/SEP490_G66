@@ -14,10 +14,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.ClinicServices
 {
-    // OZ-SVC-02 GetActiveServices
     [Trait("Tab", "OZ-SVC-02")]
     public class GetActiveServicesTests : ClinicServiceTestBase
     {
+        // OZ-SVC GetActiveServices UTC002
         [Fact]
         public async Task GetActiveServicesAsync_ShouldCacheResults()
         {

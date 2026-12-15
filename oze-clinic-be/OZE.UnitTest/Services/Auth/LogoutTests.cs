@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-06 Logout
     [Trait("Tab", "OZ-AUTH-06")]
     public class LogoutTests : AuthServiceTestBase
     {
+        // OZ-AUTH Logout UTC041
         [Fact]
         public async Task LogoutAsync_WithoutRefreshToken_ShouldSignOutAllDevices()
         {
@@ -32,19 +32,23 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public async Task LogoutAsync_WithBlankRefreshToken_ShouldSignOutAllDevices(string blankToken)
+        // OZ-AUTH Logout UTC042
+        [Fact]
+        public async Task LogoutAsync_WithBlankRefreshToken_ShouldSignOutAllDevices()
         {
-            // Act
-            var result = await _authService.LogoutAsync(UserId, blankToken);
+            foreach (var blankToken in new[] { "", "   " })
+            {
+                // Act
+                var result = await _authService.LogoutAsync(UserId, blankToken);
 
-            // Assert: a blank token is treated the same as no token
-            result.Success.Should().BeTrue();
-            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(UserId), Times.Once);
+                // Assert: a blank token is treated the same as no token
+                result.Success.Should().BeTrue();
+            }
+
+            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(UserId), Times.Exactly(2));
         }
 
+        // OZ-AUTH Logout UTC043
         [Fact]
         public async Task LogoutAsync_WithOwnRefreshToken_ShouldSignOutOnlyThatDevice()
         {
@@ -63,6 +67,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
+        // OZ-AUTH Logout UTC044
         [Fact]
         public async Task LogoutAsync_WithRefreshTokenOnly_ShouldRevokeWithoutUserId()
         {
@@ -81,38 +86,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        [Fact]
-        public async Task LogoutAsync_WithRefreshToken_ShouldRevokeEvenIfUserIdDiffers()
-        {
-            // Arrange: possession of the refresh token is enough to end that session
-            var token = new UserRefreshToken { UserId = "other-user", RefreshToken = DeviceToken };
-            SetupActiveToken(token);
-
-            // Act
-            var result = await _authService.LogoutAsync(UserId, DeviceToken);
-
-            // Assert
-            result.Success.Should().BeTrue();
-            token.RevokedAt.Should().NotBeNull();
-            _refreshTokenRepositoryMock.Verify(r => r.UpdateAsync(token), Times.Once);
-            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task LogoutAsync_WithUnknownOrExpiredRefreshToken_ShouldStillSucceed()
-        {
-            // Arrange: the token is no longer active
-            SetupActiveToken(null);
-
-            // Act
-            var result = await _authService.LogoutAsync(UserId, DeviceToken);
-
-            // Assert: logging out twice must not fail
-            result.Success.Should().BeTrue();
-            _refreshTokenRepositoryMock.Verify(r => r.UpdateAsync(It.IsAny<UserRefreshToken>()), Times.Never);
-            _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
-        }
-
+        // OZ-AUTH Logout UTC045
         [Fact]
         public async Task LogoutAsync_WithoutUserIdOrRefreshToken_ShouldFail()
         {

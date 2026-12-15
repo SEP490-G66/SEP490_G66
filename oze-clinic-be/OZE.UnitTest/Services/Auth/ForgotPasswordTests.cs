@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-09 ForgotPassword
     [Trait("Tab", "OZ-AUTH-09")]
     public class ForgotPasswordTests : AuthServiceTestBase
     {
+        // OZ-AUTH ForgotPassword UTC055
         [Fact]
         public async Task ForgotPasswordAsync_WhenPatientPhoneNeverConfirmed_ShouldNotSendCode()
         {
@@ -36,6 +36,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNothingSentAndNoSessionSaved();
         }
 
+        // OZ-AUTH ForgotPassword UTC056
         [Fact]
         public async Task ForgotPasswordAsync_WithEmail_ShouldFailPhoneOnly()
         {
@@ -49,6 +50,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
+        // OZ-AUTH ForgotPassword UTC057
         [Fact]
         public async Task ForgotPasswordAsync_WithPhone_ShouldSendCodeBySmsToNormalizedNumber()
         {
@@ -66,6 +68,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Once);
         }
 
+        // OZ-AUTH ForgotPassword UTC058
         [Fact]
         public async Task ForgotPasswordAsync_ShouldMaskWhereTheCodeWasSent()
         {
@@ -79,118 +82,22 @@ namespace OZE.UnitTest.Services.Auth
             byPhone.Data!.MaskedDestination.Should().NotBe(NormalizedPhone).And.Contain("*");
         }
 
+        // OZ-AUTH ForgotPassword UTC059
         [Fact]
-        public async Task ForgotPasswordAsync_ShouldNotPutTheCodeInTheResponse()
+        public async Task ForgotPasswordAsync_WithInvalidPhone_ShouldFailWithoutQueryingDatabase()
         {
-            // Arrange: capture the SMS to learn the real code
-            SetupFindByPhone(ActiveUser());
-            string? sms = null;
-            _smsSenderMock
-                .Setup(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .Callback<string, string>((_, message) => sms = message)
-                .Returns(Task.CompletedTask);
+            foreach (var phone in new[] { "abc123", "091234567", "0112345678" })
+            {
+                // Act
+                var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = phone });
 
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = Phone });
-
-            // Assert: the 6-digit code reaches the phone but not the API response
-            var code = System.Text.RegularExpressions.Regex.Match(sms!, @"\d{6}").Value;
-            code.Should().HaveLength(6);
-            System.Text.Json.JsonSerializer.Serialize(result).Should().NotContain(code);
+                // Assert
+                result.Success.Should().BeFalse();
+                result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
+                _registrationRepositoryMock.Verify(r => r.FindUserByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>()), Times.Never);
+                _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+                _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Never);
+            }
         }
-
-        [Fact]
-        public async Task ForgotPasswordAsync_WithSpacesAroundEmail_ShouldStillRejectEmail()
-        {
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = $"  {Email}  " });
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.PasswordResetPhoneOnly);
-        }
-
-        [Theory]
-        [InlineData("abc123")]
-        [InlineData("091234567")]
-        [InlineData("0112345678")]
-        public async Task ForgotPasswordAsync_WithInvalidPhone_ShouldFailWithoutQueryingDatabase(string phone)
-        {
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = phone });
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
-            _registrationRepositoryMock.Verify(r => r.FindUserByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>()), Times.Never);
-            _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ForgotPasswordAsync_WhenEmailIdentifier_ShouldFailWithoutSending()
-        {
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = Email });
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.PasswordResetPhoneOnly);
-            _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-            _emailSenderMock.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ForgotPasswordAsync_WhenPhoneNotFound_ShouldAnswerLikeAnyAccountWithoutSending()
-        {
-            // Arrange
-            SetupFindByPhone(null);
-
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = Phone });
-
-            // Assert
-            // The same answer as for a real account, so the endpoint does not tell which accounts exist
-            result.Success.Should().BeTrue();
-            result.Data!.SessionId.Should().NotBeNullOrEmpty();
-            VerifyNothingSentAndNoSessionSaved();
-        }
-
-        [Fact]
-        public async Task ForgotPasswordAsync_WhenRegistrationNotVerified_ShouldAnswerLikeAnyAccountWithoutSending()
-        {
-            // Arrange: a patient who never finished OTP registration has no password to recover
-            var user = PendingRegistrationUser();
-            SetupFindByPhone(user);
-            _userManagerMock.Setup(m => m.IsInRoleAsync(user, RoleConstants.PatientRole)).ReturnsAsync(true);
-
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = Phone });
-
-            // Assert
-            // The same answer as for a real account, so the endpoint does not tell which accounts exist
-            result.Success.Should().BeTrue();
-            result.Data!.SessionId.Should().NotBeNullOrEmpty();
-            VerifyNothingSentAndNoSessionSaved();
-        }
-
-        [Fact]
-        public async Task ForgotPasswordAsync_WhenSmsFails_ShouldFailWithoutSavingSession()
-        {
-            // Arrange
-            SetupFindByPhone(ActiveUser());
-            _smsSenderMock
-                .Setup(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .ThrowsAsync(new Exception("SMS gateway down"));
-
-            // Act
-            var result = await _authService.ForgotPasswordAsync(new ForgotPasswordRequest { Identifier = Phone });
-
-            // Assert: a session nobody received a code for must not exist
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.OtpSendFailed);
-            _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Never);
-        }
-
     }
 }

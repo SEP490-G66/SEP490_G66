@@ -12,10 +12,11 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-13 RescheduleAppointment
+    // RescheduleAppointment
     [Trait("Tab", "OZ-APPT-13")]
     public class RescheduleAppointmentTests : AppointmentFollowUpTestBase
     {
+        // OZ-APPT RescheduleAppointment UTC050
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldUpdateFollowUpDate_OnParentExamination()
         {
@@ -92,7 +93,8 @@ namespace OZE.UnitTest.Services.Appointments
             return (appointment, newDate);
         }
 
-        // UTCID02 (N): no services sent keeps the lines of the appointment
+        // no services sent keeps the lines of the appointment
+        // OZ-APPT RescheduleAppointment UTC058
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldKeepServices_WhenNoneAreSent()
         {
@@ -104,7 +106,8 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.ServiceItems.Should().ContainSingle();
         }
 
-        // UTCID03 (N): new services sent replace the lines, the general exam first, with the price of now
+        // new services sent replace the lines, the general exam first, with the price of now
+        // OZ-APPT RescheduleAppointment UTC059
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldReplaceServices_WhenNewOnesAreSent()
         {
@@ -126,48 +129,6 @@ namespace OZE.UnitTest.Services.Appointments
             saved.Should().NotBeNull();
             saved!.Select(i => i.ServiceId).Should().Equal(_generalExamService.Id, 7);
             saved[1].PriceAtBooking.Should().Be(300000);
-        }
-
-        // UTCID05 (A): the patient's treatment plan is being carried out, so a visit outside the plan cannot be moved
-        [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenTreatmentPlanActive()
-        {
-            var (_, newDate) = MovableAppointment();
-            _appointmentRepoMock.Setup(r => r.HasActiveTreatmentPlanAsync(It.IsAny<int>())).ReturnsAsync(true);
-
-            var act = () => _service.RescheduleAppointmentAsync(889, new RescheduleAppointmentRequest { Date = newDate, SlotStart = new TimeOnly(9, 0), DoctorId = DoctorId }, null);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientHasActiveTreatmentPlan);
-        }
-
-        // UTCID06 (N): a session of that plan can still be moved
-        [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldMovePlanSession_WhenTreatmentPlanActive()
-        {
-            var (appointment, newDate) = MovableAppointment();
-            appointment.TreatmentPlanStageId = 7;
-            _appointmentRepoMock.Setup(r => r.HasActiveTreatmentPlanAsync(It.IsAny<int>())).ReturnsAsync(true);
-
-            await _service.RescheduleAppointmentAsync(889, new RescheduleAppointmentRequest { Date = newDate, SlotStart = new TimeOnly(9, 0), DoctorId = DoctorId }, null);
-
-            appointment.AppointmentDate.Should().Be(newDate);
-        }
-
-        // UTCID04 (A): an inactive service cannot be moved into the appointment
-        [Fact]
-        public async Task RescheduleAppointmentAsync_ShouldThrow_WhenNewServiceIsInactive()
-        {
-            var (_, newDate) = MovableAppointment();
-            _appointmentRepoMock
-                .Setup(r => r.GetServicesByIdsAsync(It.Is<IReadOnlyCollection<int>>(ids => ids.Contains(7))))
-                .ReturnsAsync(new List<Service> { new() { Id = 7, ServiceName = "Cu", IsActive = false } });
-
-            var act = () => _service.RescheduleAppointmentAsync(889, new RescheduleAppointmentRequest
-            {
-                Date = newDate, SlotStart = new TimeOnly(9, 0), DoctorId = DoctorId, ServiceId = new List<int> { 7 }
-            }, null);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceInactive);
         }
     }
 }

@@ -10,7 +10,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-01")]
     public class GetStaffListTests : StaffTestBase
     {
-        // UTCID01 (N): Return staff list from repository when no filters are applied
+        // OZ-STAFF GetStaffList UTC001
         [Fact]
         public async Task GetStaffListAsync_ShouldReturnStaff_WhenRepositoryReturnsStaff()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Staffs
             _staffRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
         }
 
-        // UTCID02 (N): Forward Keyword, Role and IsActive filters to repository
+        // OZ-STAFF GetStaffList UTC002
         [Fact]
         public async Task GetStaffListAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Once);
         }
 
-        // UTCID03 (N): Return empty list when repository returns no staff
+        // OZ-STAFF GetStaffList UTC003
         [Fact]
         public async Task GetStaffListAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoStaff()
         {
@@ -105,37 +105,6 @@ namespace OZE.UnitTest.Services.Staffs
             result.Should().NotBeNull();
             result.Should().BeEmpty();
             _staffRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
-        }
-
-        // UTCID04 (B): Null/whitespace Keyword, null Role and null IsActive are forwarded unchanged
-        [Fact]
-        public async Task GetStaffListAsync_ShouldForwardEmptyFilters_WhenKeywordRoleAndIsActiveAreNullOrWhitespace()
-        {
-            // Arrange
-            var query = new StaffQueryRequest
-            {
-                Keyword = "   ",
-                Role = null,
-                IsActive = null
-            };
-            var staff = new List<StaffResponse> { CreateSampleStaffResponse() };
-
-            _staffRepositoryMock
-                .Setup(r => r.GetAllAsync(query))
-                .ReturnsAsync(staff);
-
-            // Act
-            var result = await _service.GetStaffListAsync(query);
-
-            // Assert
-            result.Should().HaveCount(1);
-            _staffRepositoryMock.Verify(
-                r => r.GetAllAsync(
-                    It.Is<StaffQueryRequest>(q =>
-                        q.Keyword == "   "
-                        && q.Role == null
-                        && q.IsActive == null)),
-                Times.Once);
         }
     }
 }

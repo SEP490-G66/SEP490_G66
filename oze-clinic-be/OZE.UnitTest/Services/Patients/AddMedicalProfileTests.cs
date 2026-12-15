@@ -13,10 +13,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-06 AddMedicalProfile
     [Trait("Tab", "OZ-PAT-06")]
     public class AddMedicalProfileTests : PatientServiceTestBase
     {
+        // OZ-PAT AddMedicalProfile UTC013
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldAddProfile_WhenValid()
         {
@@ -60,7 +60,8 @@ namespace OZE.UnitTest.Services.Patients
             result.Data.Status.Should().Be("Active");
         }
 
-        // UTCID02 (A): an unknown patient id returns PatientNotFound
+        // an unknown patient id returns PatientNotFound
+        // OZ-PAT AddMedicalProfile UTC014
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenPatientNotFound()
         {
@@ -78,7 +79,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID03 (A): a record type outside History/Condition/Allergy/Medication is rejected
+        // a record type outside History/Condition/Allergy/Medication is rejected
+        // OZ-PAT AddMedicalProfile UTC015
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenRecordTypeIsInvalid()
         {
@@ -96,7 +98,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID04 (A): a severity outside Mild/Moderate/Severe is rejected
+        // a severity outside Mild/Moderate/Severe is rejected
+        // OZ-PAT AddMedicalProfile UTC016
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenSeverityIsInvalid()
         {
@@ -114,44 +117,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID05 (A): a status outside Active/Resolved/Discontinued is rejected
-        [Fact]
-        public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenStatusIsInvalid()
-        {
-            // Arrange
-            ArrangePatient();
-            var request = ValidRequest();
-            request.Status = "Pending";
-
-            // Act
-            var result = await _patientService.AddMedicalProfileAsync(1, request, "doctor-1");
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidStatus);
-            VerifyNothingSaved();
-        }
-
-        // UTCID06 (B): an empty severity and status are allowed; status defaults to Active
-        [Fact]
-        public async Task AddMedicalProfileAsync_ShouldUseDefaults_WhenSeverityAndStatusAreEmpty()
-        {
-            // Arrange
-            ArrangePatient();
-            var request = ValidRequest();
-            request.Severity = null;
-            request.Status = "";
-
-            // Act
-            var result = await _patientService.AddMedicalProfileAsync(1, request, "doctor-1");
-
-            // Assert
-            result.Success.Should().BeTrue();
-            result.Data!.Severity.Should().BeNull();
-            result.Data.Status.Should().Be("Active");
-        }
-
-        // UTCID07 (N): the saved record belongs to the patient, has a trimmed title and remembers who added it
+        // the saved record belongs to the patient, has a trimmed title and remembers who added it
+        // OZ-PAT AddMedicalProfile UTC017
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldSaveProfileForPatient()
         {

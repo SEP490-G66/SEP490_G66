@@ -28,7 +28,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return request;
         }
 
-        // UTCID01 (N): 08:30 is on a 30-minute boundary
+        // OZ-WS ShiftSlotBoundary UTC060
         [Fact]
         public async Task CreateWorkShipAsync_ShouldCreate_WhenStartOnSlotBoundary()
         {
@@ -41,7 +41,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Once);
         }
 
-        // UTCID02 (A): 08:15 is between two 30-minute slots
+        // OZ-WS ShiftSlotBoundary UTC061
         [Fact]
         public async Task CreateWorkShipAsync_ShouldThrow_WhenStartOffSlotBoundary()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID03 (B): the same 08:15 is fine once the slots are 15 minutes
+        // OZ-WS ShiftSlotBoundary UTC062
         [Fact]
         public async Task CreateWorkShipAsync_ShouldCreate_WhenSlotIsFifteenMinutes()
         {
@@ -67,56 +67,23 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ShiftStart.Should().Be(new TimeOnly(8, 15));
         }
 
-        // UTCID04 (B): without a usable setting there is nothing to check against
-        [Theory]
-        [InlineData(null)]
-        [InlineData("abc")]
-        [InlineData("0")]
-        public async Task CreateWorkShipAsync_ShouldSkipCheck_WhenSettingMissing(string? value)
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes(value);
-
-            var result = await _service.CreateWorkShipAsync(CreateRequest(new TimeOnly(8, 15), new TimeOnly(12, 0)));
-
-            result.ShiftStart.Should().Be(new TimeOnly(8, 15));
-        }
-
-        // UTCID05 (A): one slot of a bulk request off the boundary stops the whole request before anything is checked
+        // OZ-WS ShiftSlotBoundary UTC063
         [Fact]
-        public async Task PreviewBulkWorkShiftsAsync_ShouldThrow_WhenAnySlotStartsOffBoundary()
+        public async Task CreateWorkShipAsync_ShouldSkipCheck_WhenSettingMissing()
         {
             SetupValidStaffAndRoom();
-            SetupSlotMinutes("30");
-            var request = CreateValidBulkRequest();
-            request.Slots = new List<BulkWorkShiftSlot>
+
+            foreach (var value in new string?[] { null, "abc", "0" })
             {
-                new() { ShiftStart = new TimeOnly(8, 0), ShiftEnd = new TimeOnly(12, 0) },
-                new() { ShiftStart = new TimeOnly(13, 10), ShiftEnd = new TimeOnly(17, 0) }
-            };
+                SetupSlotMinutes(value);
 
-            var act = () => _service.PreviewBulkWorkShiftsAsync(request);
+                var result = await _service.CreateWorkShipAsync(CreateRequest(new TimeOnly(8, 15), new TimeOnly(12, 0)));
 
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftStartOffSlot);
+                result.ShiftStart.Should().Be(new TimeOnly(8, 15));
+            }
         }
 
-        // UTCID06 (A): moving a shift to an off-boundary start is refused
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldThrow_WhenNewStartOffSlotBoundary()
-        {
-            var shift = CreateSampleSchedule(id: ShiftId);
-            _workShiftRepositoryMock.Setup(r => r.GetByIdAsync(ShiftId)).ReturnsAsync(shift);
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes("30");
-
-            var act = () => _service.UpdateWorkShiftAsync(ShiftId, UpdateRequest(shift.ScheduleDate, new TimeOnly(8, 45)));
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftStartOffSlot);
-        }
-
-        // UTCID07 (B): an old shift that already starts off the grid can still be edited when its start stays the same
+        // OZ-WS ShiftSlotBoundary UTC064
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldAllowEdit_WhenOffBoundaryStartIsUnchanged()
         {

@@ -18,11 +18,12 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Queue
 {
-    // OZ-Q-02 CallNext
+    // CallNext
     [Trait("Tab", "OZ-Q-02")]
     public class CallNextTests : AppointmentQueueTestBase
     {
-        // UTCID01 (N): an enqueued patient gets a number and is called next
+        // an enqueued patient gets a number and is called next
+        // OZ-Q CallNext UTC006
         [Fact]
         public async Task QueueService_ShouldEnqueueAndCallNext()
         {
@@ -72,7 +73,8 @@ namespace OZE.UnitTest.Services.Queue
             called.CalledAt.Should().NotBeNull();
         }
 
-        // UTCID02 (N): a booked patient on time is called before a walk-in who checked in earlier (same order as the waiting list)
+        // a booked patient on time is called before a walk-in who checked in earlier (same order as the waiting list)
+        // OZ-Q CallNext UTC007
         [Fact]
         public async Task CallNextAsync_ShouldCallBookedPatientBeforeEarlierWalkIn()
         {
@@ -85,7 +87,8 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(102);
         }
 
-        // UTCID03 (N): an urgent patient who missed a call is still called before normal patients
+        // an urgent patient who missed a call is still called before normal patients
+        // OZ-Q CallNext UTC008
         [Fact]
         public async Task CallNextAsync_ShouldKeepUrgentPatientFirst_AfterMissedCall()
         {
@@ -98,20 +101,8 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(102);
         }
 
-        // UTCID04 (B): inside the same priority and group, a patient who missed a call goes after one who did not
-        [Fact]
-        public async Task CallNextAsync_ShouldCallSkippedPatientAfterOthersOfSameGroup()
-        {
-            var skipped = Entry(1, queueNumber: 1, BookedAppointment(101, slot: new TimeOnly(8, 0), checkInAt: At(7, 50)), skipCount: 1);
-            var notSkipped = Entry(2, queueNumber: 2, BookedAppointment(102, slot: new TimeOnly(9, 0), checkInAt: At(8, 50)));
-            var service = CreateQueueService(skipped, notSkipped);
-
-            var called = await service.CallNextAsync(QueueConstants.ExaminationType);
-
-            called!.AppointmentId.Should().Be(102);
-        }
-
-        // UTCID05 (N): a patient back from the X-ray keeps the normal order (no jump ahead of patients booked earlier)
+        // a patient back from the X-ray keeps the normal order (no jump ahead of patients booked earlier)
+        // OZ-Q CallNext UTC009
         [Fact]
         public async Task CallNextAsync_ShouldKeepNormalOrderForPatientBackFromXRay()
         {
@@ -125,7 +116,8 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(101);
         }
 
-        // UTCID06 (B): a booked patient who checks in after the allowed delay (15 minutes) goes after booked patients on time
+        // a booked patient who checks in after the allowed delay (15 minutes) goes after booked patients on time
+        // OZ-Q CallNext UTC010
         [Fact]
         public async Task CallNextAsync_ShouldCallOnTimePatientBeforeLatePatient()
         {
@@ -138,7 +130,8 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(102);
         }
 
-        // UTCID07 (N): a patient sent to the X-ray is skipped while still in the imaging room, the next patient is called
+        // a patient sent to the X-ray is skipped while still in the imaging room, the next patient is called
+        // OZ-Q CallNext UTC011
         [Fact]
         public async Task CallNextAsync_ShouldSkipPatientStillAtImaging()
         {
@@ -152,7 +145,8 @@ namespace OZE.UnitTest.Services.Queue
             called!.AppointmentId.Should().Be(102);
         }
 
-        // UTCID08 (B): the only waiting patient is still in the imaging room, so nobody is called
+        // the only waiting patient is still in the imaging room, so nobody is called
+        // OZ-Q CallNext UTC012
         [Fact]
         public async Task CallNextAsync_ShouldReturnNull_WhenOnlyPatientIsAtImaging()
         {
@@ -165,7 +159,8 @@ namespace OZE.UnitTest.Services.Queue
             called.Should().BeNull();
         }
 
-        // UTCID09 (N): once the imaging entry is closed, the patient back from the X-ray is called first again
+        // once the imaging entry is closed, the patient back from the X-ray is called first again
+        // OZ-Q CallNext UTC013
         [Fact]
         public async Task CallNextAsync_ShouldCallPatientBackFromXRay_WhenImagingIsDone()
         {

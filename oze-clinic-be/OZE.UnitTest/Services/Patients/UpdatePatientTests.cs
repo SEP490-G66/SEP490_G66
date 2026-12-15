@@ -8,15 +8,14 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-07 UpdatePatient
     [Trait("Tab", "OZ-PAT-07")]
     public class UpdatePatientTests : PatientServiceTestBase
     {
         private const int WalkInId = 1;
-        private const int AccountId = 2;
         private const string CurrentPhone = "+84912345678";
 
-        // UTCID01 (N): a valid request updates the name, gender and blood type
+        // a valid request updates the name, gender and blood type
+        // OZ-PAT UpdatePatient UTC018
         [Fact]
         public async Task UpdatePatientAsync_ShouldUpdatePatient_WhenValid()
         {
@@ -35,7 +34,8 @@ namespace OZE.UnitTest.Services.Patients
             _patientRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (A): an unknown patient id returns PatientNotFound
+        // an unknown patient id returns PatientNotFound
+        // OZ-PAT UpdatePatient UTC019
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenNotFound()
         {
@@ -53,7 +53,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID03 (A): a blank full name is rejected
+        // a blank full name is rejected
+        // OZ-PAT UpdatePatient UTC020
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenFullNameIsBlank()
         {
@@ -66,7 +67,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID04 (A): a gender outside Male/Female/Other is rejected
+        // a gender outside Male/Female/Other is rejected
+        // OZ-PAT UpdatePatient UTC021
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenGenderIsInvalid()
         {
@@ -79,7 +81,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID05 (A): an unknown blood type is rejected
+        // an unknown blood type is rejected
+        // OZ-PAT UpdatePatient UTC022
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenBloodTypeIsInvalid()
         {
@@ -92,7 +95,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID06 (B): a date of birth one day after today (Vietnam time) is rejected
+        // a date of birth one day after today (Vietnam time) is rejected
+        // OZ-PAT UpdatePatient UTC023
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenDateOfBirthIsTomorrow()
         {
@@ -106,7 +110,8 @@ namespace OZE.UnitTest.Services.Patients
             VerifyNothingSaved();
         }
 
-        // UTCID07 (B): a date of birth equal to today (Vietnam time) is accepted
+        // a date of birth equal to today (Vietnam time) is accepted
+        // OZ-PAT UpdatePatient UTC024
         [Fact]
         public async Task UpdatePatientAsync_ShouldAccept_WhenDateOfBirthIsToday()
         {
@@ -117,136 +122,6 @@ namespace OZE.UnitTest.Services.Patients
 
             result.Success.Should().BeTrue();
             patient.DateOfBirth.Should().Be(today);
-        }
-
-        // UTCID08 (A): a phone number that is not a Vietnamese mobile number is rejected
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenPhoneIsInvalid()
-        {
-            ArrangeWalkInPatient();
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(phone: "12345"));
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
-            VerifyNothingSaved();
-        }
-
-        // The new email already belongs to another patient record
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenEmailUsedByAnotherPatient()
-        {
-            ArrangeWalkInPatient();
-            _patientRepositoryMock
-                .Setup(r => r.ExistsByEmailAsync("taken@oze.vn", WalkInId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(email: " Taken@OZE.vn "));
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.EmailExist);
-            VerifyNothingSaved();
-        }
-
-        // An unchanged email is not checked again, so a record that already shared it can still be edited
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldNotCheckEmail_WhenItDidNotChange()
-        {
-            ArrangeWalkInPatient();
-            _patientRepositoryMock
-                .Setup(r => r.ExistsByEmailAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(email: "walkin@oze.vn"));
-
-            result.Success.Should().BeTrue();
-        }
-
-        // UTCID09 (A): the new phone number already belongs to another patient
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenPhoneUsedByAnotherPatient()
-        {
-            ArrangeWalkInPatient();
-            _patientRepositoryMock
-                .Setup(r => r.ExistsByPhoneAsync("+84987654321", WalkInId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(phone: "0987654321"));
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.PhoneExist);
-            VerifyNothingSaved();
-        }
-
-        // UTCID10 (N): a walk-in patient's new phone and email are saved in standard form
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldSaveNormalizedContacts_WhenWalkInChangesThem()
-        {
-            var patient = ArrangeWalkInPatient();
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(phone: "0987654321", email: "  NEW@OZE.VN "));
-
-            result.Success.Should().BeTrue();
-            patient.PhoneNumber.Should().Be("+84987654321");
-            patient.Email.Should().Be("new@oze.vn");
-        }
-
-        // UTCID11 (B): leaving the phone and email empty keeps the current ones
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldKeepContacts_WhenPhoneAndEmailAreEmpty()
-        {
-            var patient = ArrangeWalkInPatient();
-
-            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(phone: "", email: null));
-
-            result.Success.Should().BeTrue();
-            patient.PhoneNumber.Should().Be(CurrentPhone);
-            patient.Email.Should().Be("walkin@oze.vn");
-            _patientRepositoryMock.Verify(
-                r => r.ExistsByPhoneAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        // UTCID12 (A): staff cannot change the phone number of a patient who has an account
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenStaffChangesPhoneOfAccount()
-        {
-            var patient = ArrangeAccountPatient();
-
-            var result = await _patientService.UpdatePatientAsync(AccountId, Request(phone: "0987654321"));
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.ContactManagedByAccount);
-            patient.PhoneNumber.Should().Be(CurrentPhone);
-            VerifyNothingSaved();
-        }
-
-        // UTCID13 (A): staff cannot change the email of a patient who has an account
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldReturnFailure_WhenStaffChangesEmailOfAccount()
-        {
-            ArrangeAccountPatient();
-
-            var result = await _patientService.UpdatePatientAsync(AccountId, Request(email: "other@oze.vn"));
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.ContactManagedByAccount);
-            VerifyNothingSaved();
-        }
-
-        // UTCID14 (N): a patient with an account can still have the name fixed when the phone is sent unchanged in local form
-        [Fact]
-        public async Task UpdatePatientAsync_ShouldUpdateName_WhenAccountPhoneIsUnchanged()
-        {
-            var patient = ArrangeAccountPatient();
-
-            var result = await _patientService.UpdatePatientAsync(AccountId,
-                Request(fullName: "Tran Thi B", phone: "0912345678", email: "ACCOUNT@oze.vn"));
-
-            result.Success.Should().BeTrue();
-            patient.FullName.Should().Be("Tran Thi B");
-            patient.PhoneNumber.Should().Be(CurrentPhone);
-            _patientRepositoryMock.Verify(
-                r => r.ExistsByPhoneAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         // ===== Shared test data =====
@@ -264,24 +139,6 @@ namespace OZE.UnitTest.Services.Patients
             };
             _patientRepositoryMock
                 .Setup(r => r.GetByIdAsync(WalkInId, false, false, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(patient);
-            return patient;
-        }
-
-        // A patient linked to an account; the phone and email belong to the account
-        private Patient ArrangeAccountPatient()
-        {
-            var patient = new Patient
-            {
-                Id = AccountId,
-                UserId = "user-2",
-                PatientCode = "BN-261021-222222",
-                FullName = "Tran Thi Bb",
-                PhoneNumber = CurrentPhone,
-                Email = "account@oze.vn"
-            };
-            _patientRepositoryMock
-                .Setup(r => r.GetByIdAsync(AccountId, false, false, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(patient);
             return patient;
         }

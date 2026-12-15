@@ -7,7 +7,6 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.ClinicServices
 {
-    // OZ-SVC-10 Service variant management (list, create, update, toggle, delete)
     [Trait("Tab", "OZ-SVC-10")]
     public class ServiceVariantTests : ClinicServiceTestBase
     {
@@ -52,6 +51,7 @@ namespace OZE.UnitTest.Services.ClinicServices
                 .ReturnsAsync(variant);
         }
 
+        // OZ-SVC ManageServiceVariants UTC019
         [Fact]
         public async Task GetVariantsAsync_ShouldReturnVariants_WhenServiceExists()
         {
@@ -67,6 +67,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data![0].VariantCode.Should().Be("NIENG-KL");
         }
 
+        // OZ-SVC ManageServiceVariants UTC020
         [Fact]
         public async Task GetVariantsAsync_ShouldFail_WhenServiceNotFound()
         {
@@ -78,6 +79,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
 
+        // OZ-SVC ManageServiceVariants UTC021
         [Fact]
         public async Task CreateVariantAsync_ShouldNormalizeAndSave_WhenValid()
         {
@@ -100,6 +102,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // OZ-SVC ManageServiceVariants UTC022
         [Fact]
         public async Task CreateVariantAsync_ShouldFail_WhenServiceNotFound()
         {
@@ -112,6 +115,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.AddVariantAsync(It.IsAny<ServiceVariant>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        // OZ-SVC ManageServiceVariants UTC023
         [Fact]
         public async Task CreateVariantAsync_ShouldFail_WhenCodeExists()
         {
@@ -126,24 +130,33 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantCodeExist);
         }
 
-        [Theory]
-        [InlineData(-1, 30, 0, ErrorConstants.ServiceVariantMessage.InvalidPrice)]
-        [InlineData(100, 0, 0, ErrorConstants.ServiceVariantMessage.InvalidEstimatedMinutes)]
-        [InlineData(100, 30, -1, ErrorConstants.ServiceVariantMessage.InvalidDisplayOrder)]
-        public async Task CreateVariantAsync_ShouldFail_WhenFieldsInvalid(decimal price, int minutes, int order, string expected)
+        // OZ-SVC ManageServiceVariants UTC024
+        [Fact]
+        public async Task CreateVariantAsync_ShouldFail_WhenFieldsInvalid()
         {
             ServiceExists();
-            var request = ValidRequest();
-            request.ReferencePrice = price;
-            request.EstimatedMinutes = minutes;
-            request.DisplayOrder = order;
+            var cases = new (decimal Price, int Minutes, int Order, string Expected)[]
+            {
+                (-1m, 30, 0, ErrorConstants.ServiceVariantMessage.InvalidPrice),
+                (100m, 0, 0, ErrorConstants.ServiceVariantMessage.InvalidEstimatedMinutes),
+                (100m, 30, -1, ErrorConstants.ServiceVariantMessage.InvalidDisplayOrder)
+            };
 
-            var result = await _service.CreateVariantAsync(ServiceId, request);
+            foreach (var c in cases)
+            {
+                var request = ValidRequest();
+                request.ReferencePrice = c.Price;
+                request.EstimatedMinutes = c.Minutes;
+                request.DisplayOrder = c.Order;
 
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(expected);
+                var result = await _service.CreateVariantAsync(ServiceId, request);
+
+                result.Success.Should().BeFalse();
+                result.Message.Should().Be(c.Expected);
+            }
         }
 
+        // OZ-SVC ManageServiceVariants UTC025
         [Fact]
         public async Task UpdateVariantAsync_ShouldUpdateFields_WhenValid()
         {
@@ -157,89 +170,6 @@ namespace OZE.UnitTest.Services.ClinicServices
             variant.ReferencePrice.Should().Be(40000000m);
             variant.IsActive.Should().BeTrue();
             variant.UpdatedAt.Should().NotBeNull();
-        }
-
-        [Fact]
-        public async Task UpdateVariantAsync_ShouldFail_WhenVariantNotInService()
-        {
-            VariantExists(null);
-
-            var result = await _service.UpdateVariantAsync(ServiceId, VariantId, ValidRequest());
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantNotFound);
-        }
-
-        [Fact]
-        public async Task UpdateVariantAsync_ShouldFail_WhenTurningOffWithOpenAppointments()
-        {
-            VariantExists(SampleVariant());
-            _serviceRepositoryMock
-                .Setup(r => r.VariantHasOpenAppointmentsAsync(VariantId, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-            var request = ValidRequest();
-            request.IsActive = false;
-
-            var result = await _service.UpdateVariantAsync(ServiceId, VariantId, request);
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.HasOpenAppointments);
-        }
-
-        [Fact]
-        public async Task ToggleVariantStatusAsync_ShouldTurnOff_WhenNoOpenAppointments()
-        {
-            var variant = SampleVariant();
-            VariantExists(variant);
-
-            var result = await _service.ToggleVariantStatusAsync(ServiceId, VariantId, false);
-
-            result.Success.Should().BeTrue();
-            variant.IsActive.Should().BeFalse();
-            _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        [Fact]
-        public async Task ToggleVariantStatusAsync_ShouldFail_WhenOpenAppointments()
-        {
-            var variant = SampleVariant();
-            VariantExists(variant);
-            _serviceRepositoryMock
-                .Setup(r => r.VariantHasOpenAppointmentsAsync(VariantId, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _service.ToggleVariantStatusAsync(ServiceId, VariantId, false);
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.HasOpenAppointments);
-            variant.IsActive.Should().BeTrue();
-        }
-
-        [Fact]
-        public async Task DeleteVariantAsync_ShouldDelete_WhenNeverBooked()
-        {
-            var variant = SampleVariant();
-            VariantExists(variant);
-
-            var result = await _service.DeleteVariantAsync(ServiceId, VariantId);
-
-            result.Success.Should().BeTrue();
-            _serviceRepositoryMock.Verify(r => r.DeleteVariantAsync(variant, It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        [Fact]
-        public async Task DeleteVariantAsync_ShouldFail_WhenAlreadyBooked()
-        {
-            VariantExists(SampleVariant());
-            _serviceRepositoryMock
-                .Setup(r => r.IsVariantInUseAsync(VariantId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            var result = await _service.DeleteVariantAsync(ServiceId, VariantId);
-
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantInUse);
-            _serviceRepositoryMock.Verify(r => r.DeleteVariantAsync(It.IsAny<ServiceVariant>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

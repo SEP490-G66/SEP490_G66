@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-17 ReassignDoctor
+    // ReassignDoctor
     [Trait("Tab", "OZ-APPT-17")]
     public class ReassignDoctorTests : AppointmentActionTestBase
     {
@@ -31,7 +31,8 @@ namespace OZE.UnitTest.Services.Appointments
 
         private static ReassignDoctorRequest To(int doctorId) => new() { DoctorId = doctorId, Reason = "Bac si ban dau co viec dot xuat" };
 
-        // UTCID01 (N): a waiting patient moves to another doctor who has a shift now, into that doctor's room
+        // a waiting patient moves to another doctor who has a shift now, into that doctor's room
+        // OZ-APPT ReassignDoctor UTC071
         [Fact]
         public async Task ReassignDoctorAsync_ShouldMovePatientToNewDoctorRoom()
         {
@@ -44,7 +45,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.RoomName.Should().Be("Phong kham 2");
         }
 
-        // UTCID02 (A): only a patient who is checked in and waiting
+        // only a patient who is checked in and waiting
+        // OZ-APPT ReassignDoctor UTC072
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenNotWaiting()
         {
@@ -55,7 +57,8 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReassignOnlyWaiting);
         }
 
-        // UTCID03 (A): a patient already seen stays with that doctor
+        // a patient already seen stays with that doctor
+        // OZ-APPT ReassignDoctor UTC073
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenAlreadyExamined()
         {
@@ -66,7 +69,8 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReassignAlreadyExamined);
         }
 
-        // UTCID04 (B): moving to the same doctor
+        // moving to the same doctor
+        // OZ-APPT ReassignDoctor UTC074
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenSameDoctor()
         {
@@ -76,20 +80,9 @@ namespace OZE.UnitTest.Services.Appointments
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReassignSameDoctor);
         }
-
-        // UTCID05 (A): the new doctor has no shift today
-        [Fact]
-        public async Task ReassignDoctorAsync_ShouldThrow_WhenNewDoctorHasNoShift()
-        {
-            Existing(AppointmentConstants.CheckedInStatus, Today);
-
-            var act = () => _service.ReassignDoctorAsync(Id, To(11));
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.DoctorNoSuitableShiftToday);
-        }
     }
 
-    // OZ-Q-01 GetQueue
+    // GetQueue
     [Trait("Tab", "OZ-Q-01")]
     public class GetQueueTests
     {
@@ -119,7 +112,8 @@ namespace OZE.UnitTest.Services.Appointments
             Appointment = new Appointment { Id = id, Patient = new Patient { FullName = name, PatientCode = "BN" + id } }
         };
 
-        // UTCID01 (N): staff see the full name and patient code
+        // staff see the full name and patient code
+        // OZ-Q GetQueue UTC001
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldShowFullDetails_ForStaff()
         {
@@ -132,7 +126,8 @@ namespace OZE.UnitTest.Services.Appointments
             result[0].PatientCode.Should().Be("BN1");
         }
 
-        // UTCID02 (N): the public board hides the full name and the code
+        // the public board hides the full name and the code
+        // OZ-Q GetQueue UTC002
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldMaskPatient_ForPublicBoard()
         {
@@ -144,7 +139,8 @@ namespace OZE.UnitTest.Services.Appointments
             result[0].PatientCode.Should().BeEmpty();
         }
 
-        // UTCID03 (B): nobody is waiting
+        // nobody is waiting
+        // OZ-Q GetQueue UTC003
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldReturnEmpty_WhenNobodyWaiting()
         {

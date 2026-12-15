@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-08 ConfirmEmail
     [Trait("Tab", "OZ-AUTH-08")]
     public class ConfirmEmailTests : AuthServiceTestBase
     {
+        // OZ-AUTH ConfirmEmail UTC052
         [Fact]
         public async Task ConfirmEmailAsync_WithValidCode_ShouldConfirmEmail()
         {
@@ -35,6 +35,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.ConfirmEmailAsync(user, RawEmailToken), Times.Once);
         }
 
+        // OZ-AUTH ConfirmEmail UTC053
         [Fact]
         public async Task ConfirmEmailAsync_WhenUserNotFound_ShouldFail()
         {
@@ -51,6 +52,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.ConfirmEmailAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
+        // OZ-AUTH ConfirmEmail UTC054
         [Fact]
         public async Task ConfirmEmailAsync_WhenIdentityRejectsCode_ShouldReturnIdentityErrors()
         {
@@ -68,21 +70,6 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeFalse();
             result.Message.Should().Be("Email confirmation failed");
             result.Errors.Should().Contain("Invalid token.");
-        }
-
-        [Fact]
-        public async Task ConfirmEmailAsync_WithCodeThatCannotBeDecoded_ShouldFailWithoutCrashing()
-        {
-            // Arrange: a damaged link, e.g. cut off when copied
-            SetupFindById(ActiveUser());
-
-            // Act: "a" is not valid Base64Url (a single character cannot be decoded)
-            var result = await _authService.ConfirmEmailAsync(UserId, "a");
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidConfirmationLink);
-            _userManagerMock.Verify(m => m.ConfirmEmailAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
     }
 }

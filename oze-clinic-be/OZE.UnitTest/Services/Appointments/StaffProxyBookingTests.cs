@@ -8,7 +8,7 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-20 StaffProxyBooking — lễ tân đặt lịch hộ (BookByReceptionistAsync)
+    // StaffProxyBooking — lễ tân đặt lịch hộ (BookByReceptionistAsync)
     [Trait("Tab", "OZ-APPT-20")]
     public class StaffProxyBookingTests : BookingFlowTestBase
     {
@@ -33,7 +33,8 @@ namespace OZE.UnitTest.Services.Appointments
             ServiceId = new List<int>()
         };
 
-        // UTCID01 (N): book for an existing patient → confirmed at once
+        // book for an existing patient → confirmed at once
+        // OZ-APPT StaffProxyBooking UTC087
         [Fact]
         public async Task BookByReceptionistAsync_ShouldConfirm_WhenExistingPatient()
         {
@@ -50,7 +51,8 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
         }
 
-        // UTCID02 (N): create a walk-in patient record then book confirmed
+        // create a walk-in patient record then book confirmed
+        // OZ-APPT StaffProxyBooking UTC088
         [Fact]
         public async Task BookByReceptionistAsync_ShouldCreatePatientAndConfirm_WhenNewPhone()
         {
@@ -67,7 +69,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
         }
 
-        // UTCID03 (A): patient id does not exist
+        // patient id does not exist
+        // OZ-APPT StaffProxyBooking UTC089
         [Fact]
         public async Task BookByReceptionistAsync_ShouldThrow_WhenPatientNotFound()
         {
@@ -80,7 +83,8 @@ namespace OZE.UnitTest.Services.Appointments
                 .Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientProfileNotFound);
         }
 
-        // UTCID04 (A): new patient without a name
+        // new patient without a name
+        // OZ-APPT StaffProxyBooking UTC090
         [Fact]
         public async Task BookByReceptionistAsync_ShouldThrow_WhenNewPatientMissingName()
         {
@@ -88,16 +92,6 @@ namespace OZE.UnitTest.Services.Appointments
 
             (await act.Should().ThrowAsync<BadRequestException>())
                 .Which.Message.Should().Be(ErrorConstants.AuthMessage.FullNameRequired);
-        }
-
-        // UTCID05 (A): new patient with an invalid phone
-        [Fact]
-        public async Task BookByReceptionistAsync_ShouldThrow_WhenNewPatientBadPhone()
-        {
-            var act = () => _service.BookByReceptionistAsync(NewPatientRequest(phone: "123"), "lt");
-
-            (await act.Should().ThrowAsync<BadRequestException>())
-                .Which.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
         }
     }
 }

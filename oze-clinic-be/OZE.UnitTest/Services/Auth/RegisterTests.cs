@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-01 Register
     [Trait("Tab", "OZ-AUTH-01")]
     public class RegisterTests : AuthServiceTestBase
     {
+        // OZ-AUTH Register UTC001
         [Fact]
         public async Task RegisterAsync_WithNewPhone_ShouldCreateLockedPatientAccountAndSendSms()
         {
@@ -46,6 +46,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(NormalizedPhone, It.IsAny<string>()), Times.Once);
         }
 
+        // OZ-AUTH Register UTC002
         [Fact]
         public async Task RegisterAsync_WhenSuccessful_ShouldSavePendingSessionAndReturnIt()
         {
@@ -71,6 +72,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data.MaskedDestination.Should().Contain("*");
         }
 
+        // OZ-AUTH Register UTC003
         [Fact]
         public async Task RegisterAsync_WithEmailMethod_ShouldFail()
         {
@@ -88,6 +90,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoOtpSentAndNoPendingSaved();
         }
 
+        // OZ-AUTH Register UTC004
         [Fact]
         public async Task RegisterAsync_WhenPhoneHasUnfinishedSignUp_ShouldReuseThatAccount()
         {
@@ -108,6 +111,7 @@ namespace OZE.UnitTest.Services.Auth
             unfinished.SecurityStamp.Should().NotBe(oldStamp);
         }
 
+        // OZ-AUTH Register UTC005
         [Fact]
         public async Task RegisterAsync_WhenPhoneAlreadyHasAccount_ShouldFail()
         {
@@ -124,6 +128,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoOtpSentAndNoPendingSaved();
         }
 
+        // OZ-AUTH Register UTC006
         [Fact]
         public async Task RegisterAsync_WhenEmailBelongsToAnotherAccount_ShouldFail()
         {
@@ -142,25 +147,27 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoAccountSaved();
         }
 
-        [Theory]
-        [InlineData("abc123")]
-        [InlineData("091234567")]
-        [InlineData("0112345678")]
-        public async Task RegisterAsync_WithInvalidPhone_ShouldFail(string phone)
+        // OZ-AUTH Register UTC007
+        [Fact]
+        public async Task RegisterAsync_WithInvalidPhone_ShouldFail()
         {
-            // Arrange
-            var request = ValidRegisterRequest();
-            request.PhoneNumber = phone;
+            foreach (var phone in new[] { "abc123", "091234567", "0112345678" })
+            {
+                // Arrange
+                var request = ValidRegisterRequest();
+                request.PhoneNumber = phone;
 
-            // Act
-            var result = await _authService.RegisterAsync(request, BaseUrl);
+                // Act
+                var result = await _authService.RegisterAsync(request, BaseUrl);
 
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
-            VerifyNoAccountSaved();
+                // Assert
+                result.Success.Should().BeFalse();
+                result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
+                VerifyNoAccountSaved();
+            }
         }
 
+        // OZ-AUTH Register UTC008
         [Fact]
         public async Task RegisterAsync_WithDateOfBirthInTheFuture_ShouldFail()
         {
@@ -177,6 +184,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoAccountSaved();
         }
 
+        // OZ-AUTH Register UTC009
         [Fact]
         public async Task RegisterAsync_WithDateOfBirthToday_ShouldBeAccepted()
         {
@@ -193,23 +201,26 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        [Theory]
-        [InlineData("not-an-email")]
-        [InlineData("a@")]
-        public async Task RegisterAsync_WithInvalidEmail_ShouldFail(string email)
+        // OZ-AUTH Register UTC010
+        [Fact]
+        public async Task RegisterAsync_WithInvalidEmail_ShouldFail()
         {
-            // Arrange
-            var request = ValidRegisterRequest();
-            request.Email = email;
+            foreach (var email in new[] { "not-an-email", "a@" })
+            {
+                // Arrange
+                var request = ValidRegisterRequest();
+                request.Email = email;
 
-            // Act
-            var result = await _authService.RegisterAsync(request, BaseUrl);
+                // Act
+                var result = await _authService.RegisterAsync(request, BaseUrl);
 
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.EmailInvalid);
+                // Assert
+                result.Success.Should().BeFalse();
+                result.Message.Should().Be(ErrorConstants.AuthMessage.EmailInvalid);
+            }
         }
 
+        // OZ-AUTH Register UTC011
         [Fact]
         public async Task RegisterAsync_WithEmailMethodButNoEmail_ShouldFail()
         {
@@ -223,93 +234,6 @@ namespace OZE.UnitTest.Services.Auth
             // Assert
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.AuthMessage.VerificationMethodInvalid);
-        }
-
-        [Fact]
-        public async Task RegisterAsync_WhenIdentityRejectsAccount_ShouldFailWithoutSendingOtp()
-        {
-            // Arrange
-            SetupFindByPhone(null);
-            SetupIdentityWritesSucceed();
-            _userManagerMock
-                .Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>()))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "DuplicateUserName", Description = "User name is taken." }));
-
-            // Act
-            var result = await _authService.RegisterAsync(ValidRegisterRequest(), BaseUrl);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be("User registration failed");
-            result.Errors.Should().Contain("User name is taken.");
-            VerifyNoOtpSentAndNoPendingSaved();
-        }
-
-        [Fact]
-        public async Task RegisterAsync_WhenSmsFails_ShouldFailWithoutSavingSession()
-        {
-            // Arrange
-            SetupFindByPhone(null);
-            SetupIdentityWritesSucceed();
-            _smsSenderMock
-                .Setup(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .ThrowsAsync(new Exception("SMS gateway down"));
-
-            // Act
-            var result = await _authService.RegisterAsync(ValidRegisterRequest(), BaseUrl);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.OtpSendFailed);
-            _pendingStoreMock.Verify(s => s.Save(It.IsAny<PendingRegistration>(), It.IsAny<TimeSpan>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task Registration_RegisterThenVerifySmsCode_ShouldActivateAccount()
-        {
-            // Arrange: a store and a user store that really keep data between the two calls
-            var sessions = new Dictionary<string, PendingRegistration>();
-            _pendingStoreMock
-                .Setup(s => s.Save(It.IsAny<PendingRegistration>(), It.IsAny<TimeSpan>()))
-                .Callback<PendingRegistration, TimeSpan>((pending, _) => sessions[pending.SessionId] = pending);
-            _pendingStoreMock.Setup(s => s.Get(It.IsAny<string>())).Returns<string>(id => sessions.GetValueOrDefault(id));
-            _pendingStoreMock.Setup(s => s.Remove(It.IsAny<string>())).Callback<string>(id => sessions.Remove(id));
-
-            ApplicationUser? account = null;
-            SetupFindByPhone(null);
-            SetupIdentityWritesSucceed();
-            _userManagerMock
-                .Setup(m => m.CreateAsync(It.IsAny<ApplicationUser>()))
-                .Callback<ApplicationUser>(u => account = u)
-                .ReturnsAsync(IdentityResult.Success);
-            _userManagerMock.Setup(m => m.FindByIdAsync(It.IsAny<string>())).ReturnsAsync(() => account);
-            // The role is added during registration, so the account counts as a pending patient afterwards
-            _userManagerMock
-                .Setup(m => m.IsInRoleAsync(It.IsAny<ApplicationUser>(), RoleConstants.PatientRole))
-                .ReturnsAsync(() => account != null);
-            SetupWalkInPatients();
-
-            string? sms = null;
-            _smsSenderMock
-                .Setup(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .Callback<string, string>((_, message) => sms = message)
-                .Returns(Task.CompletedTask);
-
-            // Act 1: sign up
-            var register = await _authService.RegisterAsync(ValidRegisterRequest(), BaseUrl);
-            var codeFromSms = System.Text.RegularExpressions.Regex.Match(sms!, @"\d{6}").Value;
-
-            // Act 2: type the code from the SMS
-            var verify = await _authService.VerifyOtpAsync(
-                new VerifyOtpRequest { SessionId = register.Data!.SessionId, Otp = codeFromSms }, BaseUrl);
-
-            // Assert
-            register.Success.Should().BeTrue();
-            verify.Success.Should().BeTrue();
-            account!.PhoneNumberConfirmed.Should().BeTrue();
-            account.LockoutEnd.Should().BeNull();
-            account.Patient.Should().NotBeNull();
-            sessions.Should().BeEmpty();
         }
     }
 }

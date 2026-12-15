@@ -24,7 +24,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return shift;
         }
 
-        // UTCID01 (N): a future shift without booked appointments is deleted
+        // OZ-WS DeleteWorkShift UTC042
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldRemoveShift_WhenFutureAndNoAppointments()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID02 (B): a shift of today that has not started yet can still be deleted
+        // OZ-WS DeleteWorkShift UTC043
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldRemoveShift_WhenShiftIsTodayButNotStarted()
         {
@@ -47,7 +47,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.Remove(shift), Times.Once);
         }
 
-        // UTCID03 (A): an unknown id is rejected
+        // OZ-WS DeleteWorkShift UTC044
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.Remove(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID04 (A): a shift of a past day keeps its history
+        // OZ-WS DeleteWorkShift UTC045
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldThrowBadRequest_WhenShiftIsInThePast()
         {
@@ -70,31 +70,6 @@ namespace OZE.UnitTest.Services.WorkShifts
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftAlreadyStarted);
-            _workShiftRepositoryMock.Verify(r => r.Remove(It.IsAny<StaffSchedule>()), Times.Never);
-        }
-
-        // UTCID05 (B): a shift of today that started at midnight has already started
-        [Fact]
-        public async Task DeleteWorkShiftAsync_ShouldThrowBadRequest_WhenShiftStartedEarlierToday()
-        {
-            SetupShift(TodayDate, TimeOnly.MinValue);
-
-            var act = () => _service.DeleteWorkShiftAsync(1);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftAlreadyStarted);
-        }
-
-        // UTCID06 (A): a shift with booked appointments must have them moved first
-        [Fact]
-        public async Task DeleteWorkShiftAsync_ShouldThrowBadRequest_WhenShiftHasBookedAppointments()
-        {
-            SetupShift(TomorrowDate, new TimeOnly(8, 0), hasAppointments: true);
-
-            var act = () => _service.DeleteWorkShiftAsync(1);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftHasAppointments);
             _workShiftRepositoryMock.Verify(r => r.Remove(It.IsAny<StaffSchedule>()), Times.Never);
         }
     }

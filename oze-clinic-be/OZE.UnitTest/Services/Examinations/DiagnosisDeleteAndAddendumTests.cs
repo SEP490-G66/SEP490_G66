@@ -8,11 +8,12 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Examinations
 {
-    // OZ-EXAM-19 DeleteDiagnosis
+    // DeleteDiagnosis
     [Trait("Tab", "OZ-EXAM-19")]
     public class DeleteDiagnosisTests : DiagnosisTestBase
     {
-        // UTCID01 (N): a secondary diagnosis is removed, the primary stays
+        // a secondary diagnosis is removed, the primary stays
+        // OZ-EXAM DeleteDiagnosis UTC061
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldRemoveSecondary()
         {
@@ -26,7 +27,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.RemoveDiagnosis(It.Is<ClinicalDiagnosis>(x => x.Id == 22)), Times.Once);
         }
 
-        // UTCID02 (N): removing the primary makes the oldest remaining one primary
+        // removing the primary makes the oldest remaining one primary
+        // OZ-EXAM DeleteDiagnosis UTC062
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldMovePrimary_WhenPrimaryRemoved()
         {
@@ -39,7 +41,8 @@ namespace OZE.UnitTest.Services.Examinations
             gum.IsPrimary.Should().BeTrue();
         }
 
-        // UTCID03 (B): removing the only diagnosis leaves none
+        // removing the only diagnosis leaves none
+        // OZ-EXAM DeleteDiagnosis UTC063
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldReturnEmpty_WhenLastRemoved()
         {
@@ -50,7 +53,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Should().BeEmpty();
         }
 
-        // UTCID04 (A): the diagnosis is not in this examination
+        // the diagnosis is not in this examination
+        // OZ-EXAM DeleteDiagnosis UTC064
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldThrow_WhenNotFound()
         {
@@ -61,7 +65,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNotFound);
         }
 
-        // UTCID05 (A): a locked examination
+        // a locked examination
+        // OZ-EXAM DeleteDiagnosis UTC065
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldThrow_WhenLocked()
         {
@@ -74,7 +79,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-20 AddClinicalAddendum
+    // AddClinicalAddendum
     [Trait("Tab", "OZ-EXAM-20")]
     public class AddClinicalAddendumTests : ExaminationWorkTestBase
     {
@@ -92,7 +97,8 @@ namespace OZE.UnitTest.Services.Examinations
             OriginalContent = original
         };
 
-        // UTCID01 (N): an addition is saved on the locked examination and audited
+        // an addition is saved on the locked examination and audited
+        // OZ-EXAM AddClinicalAddendum UTC066
         [Fact]
         public async Task AddAddendumAsync_ShouldSaveAddition()
         {
@@ -108,7 +114,8 @@ namespace OZE.UnitTest.Services.Examinations
                 It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
         }
 
-        // UTCID02 (N): a correction keeps the original text
+        // a correction keeps the original text
+        // OZ-EXAM AddClinicalAddendum UTC067
         [Fact]
         public async Task AddAddendumAsync_ShouldSaveCorrectionWithOriginal()
         {
@@ -122,7 +129,8 @@ namespace OZE.UnitTest.Services.Examinations
             saved.OriginalContent.Should().Be("Rang 46");
         }
 
-        // UTCID03 (A): an examination not locked yet is edited directly
+        // an examination not locked yet is edited directly
+        // OZ-EXAM AddClinicalAddendum UTC068
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenNotLocked()
         {
@@ -133,7 +141,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AddendumOnlyLocked);
         }
 
-        // UTCID04 (A): a type outside the list
+        // a type outside the list
+        // OZ-EXAM AddClinicalAddendum UTC069
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenTypeInvalid()
         {
@@ -142,7 +151,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AddendumTypeInvalid);
         }
 
-        // UTCID05 (A): no content
+        // no content
+        // OZ-EXAM AddClinicalAddendum UTC070
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenContentMissing()
         {
@@ -151,7 +161,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AddendumContentRequired);
         }
 
-        // UTCID06 (B): content one character over the limit
+        // content one character over the limit
+        // OZ-EXAM AddClinicalAddendum UTC071
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenContentTooLong()
         {
@@ -161,7 +172,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AddendumContentTooLong);
         }
 
-        // UTCID07 (A): a correction without the original text
+        // a correction without the original text
+        // OZ-EXAM AddClinicalAddendum UTC072
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenCorrectionWithoutOriginal()
         {
@@ -170,7 +182,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AddendumOriginalRequired);
         }
 
-        // UTCID08 (B): original text one character over the limit
+        // original text one character over the limit
+        // OZ-EXAM AddClinicalAddendum UTC073
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenOriginalTooLong()
         {
