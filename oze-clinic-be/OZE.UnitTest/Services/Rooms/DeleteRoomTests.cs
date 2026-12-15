@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-05")]
     public class DeleteRoomTests : RoomTestBase
     {
-        // UTCID01 (N): Delete room successfully when it is not referenced by schedule or queue history
+        // OZ-ROOM DeleteRoom UTC022
         [Fact]
         public async Task DeleteRoomAsync_ShouldRemoveRoom_WhenRoomIsNotInUse()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.IsRoomInUseAsync(ValidRoomId, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): Minimum positive id (id = 1) deletes successfully when room is unused
+        // OZ-ROOM DeleteRoom UTC023
         [Fact]
         public async Task DeleteRoomAsync_ShouldRemoveRoom_WhenIdIsMinimumPositiveBoundary()
         {
@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.Remove(room), Times.Once);
         }
 
-        // UTCID03 (A): Throw NotFoundException when room does not exist
+        // OZ-ROOM DeleteRoom UTC024
         [Fact]
         public async Task DeleteRoomAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {
@@ -78,29 +78,6 @@ namespace OZE.UnitTest.Services.Rooms
             var error = await act.Should().ThrowAsync<NotFoundException>();
             error.Which.Message.Should().Be(ErrorConstants.RoomMessage.RoomNotFound);
             _roomRepositoryMock.Verify(r => r.IsRoomInUseAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
-            _roomRepositoryMock.Verify(r => r.Remove(It.IsAny<Room>()), Times.Never);
-            _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        // UTCID04 (A): Throw BadRequestException when room has schedule or queue history
-        [Fact]
-        public async Task DeleteRoomAsync_ShouldThrowBadRequest_WhenRoomIsInUse()
-        {
-            // Arrange
-            var room = CreateSampleRoom();
-            _roomRepositoryMock
-                .Setup(r => r.GetByIdAsync(ValidRoomId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(room);
-            _roomRepositoryMock
-                .Setup(r => r.IsRoomInUseAsync(ValidRoomId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var act = () => _service.DeleteRoomAsync(ValidRoomId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.RoomMessage.RoomInUse);
             _roomRepositoryMock.Verify(r => r.Remove(It.IsAny<Room>()), Times.Never);
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }

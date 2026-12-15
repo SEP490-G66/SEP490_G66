@@ -7,11 +7,12 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-01 GetBookableServices
+    // GetBookableServices
     [Trait("Tab", "OZ-APPT-01")]
     public class GetBookableServicesTests : AppointmentFollowUpTestBase
     {
-        // UTCID01 (N): open services with their variants; the general exam is marked mandatory
+        // open services with their variants; the general exam is marked mandatory
+        // OZ-APPT GetBookableServices UTC001
         [Fact]
         public async Task GetBookableServicesAsync_ShouldReturnServicesAndMarkGeneralExam()
         {
@@ -28,7 +29,8 @@ namespace OZE.UnitTest.Services.Appointments
             nieng.Variants.Should().ContainSingle(v => v.VariantId == 71 && v.ReferencePrice == 2000);
         }
 
-        // UTCID02 (B): no open service
+        // no open service
+        // OZ-APPT GetBookableServices UTC002
         [Fact]
         public async Task GetBookableServicesAsync_ShouldReturnEmpty_WhenNoService()
         {
@@ -39,7 +41,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.Should().BeEmpty();
         }
 
-        // UTCID03 (A): the general exam code is not configured
+        // the general exam code is not configured
+        // OZ-APPT GetBookableServices UTC003
         [Fact]
         public async Task GetBookableServicesAsync_ShouldThrow_WhenGeneralExamConfigMissing()
         {

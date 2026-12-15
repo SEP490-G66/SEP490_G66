@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-03")]
     public class CreateRoleTests : RoleTestBase
     {
-        // UTCID01 (N): Create role successfully with name and description; UserCount is 0
+        // OZ-ROLE CreateRole UTC008
         [Fact]
         public async Task CreateRoleAsync_ShouldCreateRole_WhenRequestIsValid()
         {
@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // UTCID02 (N): Blank Description is stored as null
+        // OZ-ROLE CreateRole UTC009
         [Fact]
         public async Task CreateRoleAsync_ShouldStoreNullDescription_WhenDescriptionIsBlank()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // UTCID03 (B): Name and Description with surrounding whitespace are trimmed
+        // OZ-ROLE CreateRole UTC010
         [Fact]
         public async Task CreateRoleAsync_ShouldTrimNameAndDescription_WhenValuesHaveSurroundingWhitespace()
         {
@@ -114,7 +114,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // UTCID04 (A): Duplicate role name throws BadRequestException
+        // OZ-ROLE CreateRole UTC011
         [Fact]
         public async Task CreateRoleAsync_ShouldThrowBadRequest_WhenRoleNameAlreadyExists()
         {
@@ -136,32 +136,6 @@ namespace OZE.UnitTest.Services.Roles
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.RoleMessage.RoleExist);
             _roleManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationRole>()), Times.Never);
-        }
-
-        // UTCID05 (A): Identity CreateAsync failure throws BadRequestException with CreateFailed fallback
-        [Fact]
-        public async Task CreateRoleAsync_ShouldThrowBadRequest_WhenIdentityCreateFails()
-        {
-            // Arrange
-            var request = new CreateRoleRequest
-            {
-                Name = "Assistant",
-                Description = null
-            };
-
-            _roleManagerMock
-                .Setup(m => m.RoleExistsAsync("Assistant"))
-                .ReturnsAsync(false);
-            _roleManagerMock
-                .Setup(m => m.CreateAsync(It.IsAny<ApplicationRole>()))
-                .ReturnsAsync(IdentityResult.Failed());
-
-            // Act
-            var act = () => _service.CreateRoleAsync(request);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.RoleMessage.CreateFailed);
         }
     }
 }

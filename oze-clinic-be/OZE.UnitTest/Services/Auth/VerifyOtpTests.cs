@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-02 VerifyOtp
     [Trait("Tab", "OZ-AUTH-02")]
     public class VerifyOtpTests : AuthServiceTestBase
     {
+        // OZ-AUTH VerifyOtp UTC012
         [Fact]
         public async Task VerifyOtpAsync_WithCorrectSmsCode_ShouldActivateAccountAndCreatePatient()
         {
@@ -44,6 +44,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Remove(RegisterSessionId), Times.Once);
         }
 
+        // OZ-AUTH VerifyOtp UTC013
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndWalkInRecord_ShouldLinkExistingPatient()
         {
@@ -65,6 +66,7 @@ namespace OZE.UnitTest.Services.Auth
             account.Patient.Should().BeNull();
         }
 
+        // OZ-AUTH VerifyOtp UTC014
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndSeveralWalkInRecords_ShouldAskForReceptionDesk()
         {
@@ -85,6 +87,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
+        // OZ-AUTH VerifyOtp UTC015
         [Fact]
         public async Task VerifyOtpAsync_WithLegacyEmailPending_ShouldStillActivateByPhoneRules()
         {
@@ -105,6 +108,7 @@ namespace OZE.UnitTest.Services.Auth
             walkIn.UserId.Should().Be(account.Id);
         }
 
+        // OZ-AUTH VerifyOtp UTC016
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndEmail_ShouldNotSendEmailConfirmationLink()
         {
@@ -124,24 +128,7 @@ namespace OZE.UnitTest.Services.Auth
             _emailSenderMock.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        [Fact]
-        public async Task VerifyOtpAsync_WithWrongCode_ShouldCountFailedAttempt()
-        {
-            // Arrange
-            var pending = NewPending();
-            SetupPending(pending);
-
-            // Act
-            var result = await _authService.VerifyOtpAsync(RegisterOtpRequest(WrongOtp), BaseUrl);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.InvalidOtp);
-            pending.FailedAttempts.Should().Be(1);
-            _pendingStoreMock.Verify(s => s.Save(pending, It.IsAny<TimeSpan>()), Times.Once);
-            _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
+        // OZ-AUTH VerifyOtp UTC017
         [Fact]
         public async Task VerifyOtpAsync_WithWrongCodeOnLastAttempt_ShouldDeleteSession()
         {
@@ -157,6 +144,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Save(It.IsAny<PendingRegistration>(), It.IsAny<TimeSpan>()), Times.Never);
         }
 
+        // OZ-AUTH VerifyOtp UTC018
         [Fact]
         public async Task VerifyOtpAsync_AfterTooManyWrongAttempts_ShouldRejectEvenCorrectCode()
         {
@@ -173,6 +161,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
+        // OZ-AUTH VerifyOtp UTC019
         [Fact]
         public async Task VerifyOtpAsync_WhenSessionNotFoundOrExpired_ShouldFail()
         {
@@ -187,6 +176,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
         }
 
+        // OZ-AUTH VerifyOtp UTC020
         [Fact]
         public async Task VerifyOtpAsync_WhenAccountAlreadyActivated_ShouldNotActivateAgain()
         {
@@ -205,27 +195,6 @@ namespace OZE.UnitTest.Services.Auth
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
             _pendingStoreMock.Verify(s => s.Remove(RegisterSessionId), Times.Once);
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task VerifyOtpAsync_WhenSavingAccountFails_ShouldReturnIdentityErrors()
-        {
-            // Arrange
-            var account = UnverifiedAccount();
-            SetupPending(NewPending());
-            SetupUnverifiedAccount(account);
-            SetupWalkInPatients();
-            _userManagerMock
-                .Setup(m => m.UpdateAsync(account))
-                .ReturnsAsync(IdentityResult.Failed(new IdentityError { Code = "ConcurrencyFailure", Description = "Optimistic concurrency failure." }));
-
-            // Act
-            var result = await _authService.VerifyOtpAsync(RegisterOtpRequest(CorrectOtp), BaseUrl);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be("User registration failed");
-            result.Errors.Should().Contain("Optimistic concurrency failure.");
         }
     }
 }

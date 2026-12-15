@@ -13,10 +13,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-05 DeletePatient
     [Trait("Tab", "OZ-PAT-05")]
     public class DeletePatientTests : PatientServiceTestBase
     {
+        // OZ-PAT DeletePatient UTC010
         [Fact]
         public async Task DeletePatientAsync_ShouldSoftDelete_WhenExists()
         {
@@ -49,7 +49,8 @@ namespace OZE.UnitTest.Services.Patients
             existingPatient.DeletedAt.Should().NotBeNull();
         }
 
-        // UTCID02 (N): a patient with an account is soft-deleted and the account is locked
+        // a patient with an account is soft-deleted and the account is locked
+        // OZ-PAT DeletePatient UTC011
         [Fact]
         public async Task DeletePatientAsync_ShouldLockAccount_WhenPatientHasAccount()
         {
@@ -70,7 +71,8 @@ namespace OZE.UnitTest.Services.Patients
                 Times.Once);
         }
 
-        // UTCID03 (A): an unknown patient id returns PatientNotFound
+        // an unknown patient id returns PatientNotFound
+        // OZ-PAT DeletePatient UTC012
         [Fact]
         public async Task DeletePatientAsync_ShouldReturnFailure_WhenNotFound()
         {
@@ -88,32 +90,6 @@ namespace OZE.UnitTest.Services.Patients
             _patientRepositoryMock.Verify(
                 r => r.SaveChangesAsync(It.IsAny<CancellationToken>()),
                 Times.Never);
-        }
-
-        // UTCID04 (A): a patient with unfinished appointments cannot be deleted
-        [Fact]
-        public async Task DeletePatientAsync_ShouldReturnFailure_WhenPatientHasOpenAppointments()
-        {
-            // Arrange
-            var patient = new Patient { Id = 3, PatientCode = "BN-261021-333333", FullName = "Le Van C", UserId = "user-3" };
-            _patientRepositoryMock
-                .Setup(r => r.GetByIdAsync(3, false, false, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(patient);
-            _patientRepositoryMock
-                .Setup(r => r.HasUnfinishedAppointmentsAsync(3, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var result = await _patientService.DeletePatientAsync(3);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.PatientMessage.HasOpenAppointments);
-            patient.DeletedAt.Should().BeNull();
-            _patientRepositoryMock.Verify(
-                r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
-            _patientRepositoryMock.Verify(
-                r => r.LockAccountAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

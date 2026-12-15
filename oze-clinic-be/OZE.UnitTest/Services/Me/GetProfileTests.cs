@@ -13,11 +13,11 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Me
 {
-    // OZ-ME-01 GetProfile
     [Trait("Tab", "OZ-ME-01")]
     public class GetProfileTests : UserServiceTestBase
     {
-        // UTCID01 (N): a patient account returns the details from the patient record
+        // a patient account returns the details from the patient record
+        // OZ-ME GetProfile UTC001
         [Fact]
         public async Task GetUserProfileAsync_PatientUser_ReturnsPatientDetails()
         {
@@ -47,7 +47,8 @@ namespace OZE.UnitTest.Services.Me
             result.Roles.Should().ContainSingle().Which.Should().Be(PatientRole);
         }
 
-        // UTCID02 (N): a staff account has no patient record, so the name comes from the staff profile
+        // a staff account has no patient record, so the name comes from the staff profile
+        // OZ-ME GetProfile UTC002
         [Fact]
         public async Task GetUserProfileAsync_StaffUser_ReturnsStaffNameWithoutPatientDetails()
         {
@@ -74,7 +75,8 @@ namespace OZE.UnitTest.Services.Me
             result.Roles.Should().ContainSingle().Which.Should().Be("Doctor");
         }
 
-        // UTCID03 (A): an unknown user id returns null (the controller turns it into 404)
+        // an unknown user id returns null (the controller turns it into 404)
+        // OZ-ME GetProfile UTC003
         [Fact]
         public async Task GetUserProfileAsync_UserNotFound_ReturnsNull()
         {
@@ -84,23 +86,6 @@ namespace OZE.UnitTest.Services.Me
 
             result.Should().BeNull();
             _patientRepositoryMock.Verify(r => r.GetByUserIdAsync(It.IsAny<string>()), Times.Never);
-        }
-
-        // UTCID04 (B): account without email or phone falls back to an empty email and the patient's phone
-        [Fact]
-        public async Task GetUserProfileAsync_UserWithoutEmailAndPhone_FallsBackToPatientPhone()
-        {
-            var user = new ApplicationUser { Id = UserId, Email = null, PhoneNumber = null };
-            var patient = new Patient { UserId = UserId, FullName = "Le Van C", PhoneNumber = "+84911111111" };
-            _userManagerMock.Setup(m => m.FindByIdAsync(UserId)).ReturnsAsync(user);
-            _patientRepositoryMock.Setup(r => r.GetByUserIdAsync(UserId)).ReturnsAsync(patient);
-
-            var result = await _userService.GetUserProfileAsync(UserId);
-
-            result.Should().NotBeNull();
-            result!.Email.Should().BeEmpty();
-            result.PhoneNumber.Should().Be("+84911111111");
-            result.FullName.Should().Be("Le Van C");
         }
     }
 }

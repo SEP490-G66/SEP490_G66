@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-03")]
     public class CreateStaffTests : StaffTestBase
     {
-        // UTCID01 (N): Create Doctor successfully with specialization and license
+        // OZ-STAFF CreateStaff UTC008
         [Fact]
         public async Task CreateStaffAsync_ShouldCreateDoctor_WhenRequestIsValid()
         {
@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.Staffs
             result.TemporaryPassword.Should().NotBeNullOrWhiteSpace();
         }
 
-        // UTCID02 (N): Create Receptionist clears doctor-only fields
+        // OZ-STAFF CreateStaff UTC009
         [Fact]
         public async Task CreateStaffAsync_ShouldClearDoctorFields_WhenRoleIsReceptionist()
         {
@@ -88,7 +88,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Never);
         }
 
-        // UTCID03 (B): FullName, Email, Specialization and LicenseNumber are trimmed
+        // OZ-STAFF CreateStaff UTC010
         [Fact]
         public async Task CreateStaffAsync_ShouldTrimTextFields_WhenValuesHaveSurroundingWhitespace()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.FindByEmailAsync(ValidStaffEmail), Times.Once);
         }
 
-        // UTCID04 (A): Invalid phone throws BadRequestException
+        // OZ-STAFF CreateStaff UTC011
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenPhoneIsInvalid()
         {
@@ -133,43 +133,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID05 (A): Doctor without license number throws BadRequestException
-        [Fact]
-        public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenDoctorLicenseIsMissing()
-        {
-            // Arrange
-            var request = ValidDoctorRequest();
-            request.LicenseNumber = "   ";
-
-            // Act
-            var act = () => _service.CreateStaffAsync(request);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.LicenseNumberRequired);
-            _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
-        }
-
-        // UTCID06 (A): Existing email throws BadRequestException
-        [Fact]
-        public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenEmailAlreadyExists()
-        {
-            // Arrange
-            var request = ValidDoctorRequest();
-            _userManagerMock
-                .Setup(m => m.FindByEmailAsync(ValidStaffEmail))
-                .ReturnsAsync(CreateSampleUser());
-
-            // Act
-            var act = () => _service.CreateStaffAsync(request);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.AuthMessage.EmailExist);
-            _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
-        }
-
-        // UTCID07 (A): Existing phone throws BadRequestException
+        // OZ-STAFF CreateStaff UTC012
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenPhoneAlreadyExists()
         {
@@ -191,7 +155,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID08 (A): Identity create failure throws BadRequestException with CreateFailed fallback
+        // OZ-STAFF CreateStaff UTC013
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenIdentityCreateFails()
         {

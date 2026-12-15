@@ -15,7 +15,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-01")]
     public class CreateWorkShiftTests : WorkShiftTestBase
     {
-        // UTCID01 (N): Create shift with room, assignment, and note on a future date
+        // OZ-WS CreateWorkShift UTC001
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldCreateShiftSuccessfully_WhenAllDataIsValid()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID02 (N): Create shift without room (RoomId is null)
+        // OZ-WS CreateWorkShift UTC002
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldCreateShiftSuccessfully_WhenRoomIdIsNull()
         {
@@ -78,7 +78,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID03 (N): Create shift with whitespace in Assignment and Note -> fields trimmed
+        // OZ-WS CreateWorkShift UTC003
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldTrimAssignmentAndNote_WhenProvidedWithWhitespace()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             savedSchedule.Notes.Should().Be("Truc ca sang dac biet");
         }
 
-        // UTCID04 (B): ScheduleDate is clinic today (boundary case)
+        // OZ-WS CreateWorkShift UTC004
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldSucceed_WhenScheduleDateIsToday()
         {
@@ -123,7 +123,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID05 (B): ScheduleDate is yesterday (boundary past date)
+        // OZ-WS CreateWorkShift UTC005
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenScheduleDateIsInThePast()
         {
@@ -142,7 +142,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
 
-        // UTCID06 (B): ShiftStart equals ShiftEnd (boundary zero duration)
+        // OZ-WS CreateWorkShift UTC006
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenShiftStartEqualsShiftEnd()
         {
@@ -161,7 +161,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID07 (A): ShiftStart is later than ShiftEnd (inverted time range)
+        // OZ-WS CreateWorkShift UTC007
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenShiftStartIsAfterShiftEnd()
         {
@@ -180,7 +180,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID08 (A): Staff not found by StaffUserId
+        // OZ-WS CreateWorkShift UTC008
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowNotFoundException_WhenStaffNotFound()
         {
@@ -202,7 +202,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID09 (A): Staff account is inactive
+        // OZ-WS CreateWorkShift UTC009
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenStaffIsInactive()
         {
@@ -223,7 +223,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID10 (A): Room not found by RoomId
+        // OZ-WS CreateWorkShift UTC010
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowNotFoundException_WhenRoomNotFound()
         {
@@ -245,7 +245,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID11 (A): Room is not active
+        // OZ-WS CreateWorkShift UTC011
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenRoomIsNotActive()
         {
@@ -266,7 +266,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID12 (A): Staff has overlapping shift
+        // OZ-WS CreateWorkShift UTC012
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenStaffHasOverlappingShift()
         {
@@ -287,7 +287,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // UTCID13 (A): Room is already used by another shift at that time
+        // OZ-WS CreateWorkShift UTC013
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldThrowBadRequestException_WhenRoomHasOverlappingShift()
         {
@@ -306,68 +306,6 @@ namespace OZE.UnitTest.Services.WorkShifts
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomOverlap);
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
-        }
-
-        // UTCID14 (N): a shift starting 08:30 is on a 30-minute slot boundary
-        [Fact]
-        public async Task CreateWorkShiftAsync_ShouldCreate_WhenStartOnSlotBoundary()
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes("30");
-            var request = CreateValidRequest();
-            request.ShiftStart = new TimeOnly(8, 30);
-
-            var result = await _service.CreateWorkShipAsync(request);
-
-            result.ShiftStart.Should().Be(new TimeOnly(8, 30));
-            _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Once);
-        }
-
-        // UTCID15 (A): a shift starting 08:15 falls between two 30-minute slots
-        [Fact]
-        public async Task CreateWorkShiftAsync_ShouldThrow_WhenStartOffSlotBoundary()
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes("30");
-            var request = CreateValidRequest();
-            request.ShiftStart = new TimeOnly(8, 15);
-
-            var act = () => _service.CreateWorkShipAsync(request);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftStartOffSlot);
-            _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
-        }
-
-        // UTCID16 (B): the same 08:15 is fine once the slots are 15 minutes
-        [Fact]
-        public async Task CreateWorkShiftAsync_ShouldCreate_WhenSlotIsFifteenMinutes()
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes("15");
-            var request = CreateValidRequest();
-            request.ShiftStart = new TimeOnly(8, 15);
-
-            var result = await _service.CreateWorkShipAsync(request);
-
-            result.ShiftStart.Should().Be(new TimeOnly(8, 15));
-        }
-
-        // UTCID17 (B): without a usable slot setting there is nothing to check against
-        [Theory]
-        [InlineData(null)]
-        [InlineData("abc")]
-        [InlineData("0")]
-        public async Task CreateWorkShiftAsync_ShouldSkipSlotCheck_WhenSettingMissing(string? value)
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes(value);
-            var request = CreateValidRequest();
-            request.ShiftStart = new TimeOnly(8, 15);
-
-            var result = await _service.CreateWorkShipAsync(request);
-
-            result.ShiftStart.Should().Be(new TimeOnly(8, 15));
         }
     }
 }

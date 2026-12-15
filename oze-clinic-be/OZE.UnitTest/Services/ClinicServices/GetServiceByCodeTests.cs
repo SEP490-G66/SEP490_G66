@@ -14,10 +14,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.ClinicServices
 {
-    // OZ-SVC-04 GetServiceByCode
     [Trait("Tab", "OZ-SVC-04")]
     public class GetServiceByCodeTests : ClinicServiceTestBase
     {
+        // OZ-SVC GetServiceByCode UTC005
         [Fact]
         public async Task GetServiceByCodeAsync_ShouldReturnService_WhenExists()
         {
@@ -36,18 +36,19 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data!.ServiceCode.Should().Be("DV-01");
         }
 
-        [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        [InlineData(null)]
-        public async Task GetServiceByCodeAsync_ShouldReturnFailure_WhenCodeIsInvalid(string? code)
+        // OZ-SVC GetServiceByCode UTC006
+        [Fact]
+        public async Task GetServiceByCodeAsync_ShouldReturnFailure_WhenCodeIsInvalid()
         {
-            // Act
-            var result = await _service.GetServiceByCodeAsync(code!);
+            foreach (var code in new[] { "", "   ", null })
+            {
+                // Act
+                var result = await _service.GetServiceByCodeAsync(code!);
 
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
+                // Assert
+                result.Success.Should().BeFalse();
+                result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
+            }
         }
     }
 }

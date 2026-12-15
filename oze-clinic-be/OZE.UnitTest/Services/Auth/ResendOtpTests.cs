@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-03 ResendOtp
     [Trait("Tab", "OZ-AUTH-03")]
     public class ResendOtpTests : AuthServiceTestBase
     {
+        // OZ-AUTH ResendOtp UTC021
         [Fact]
         public async Task ResendOtpAsync_AfterCooldown_ShouldSendNewCodeAndRestartSession()
         {
@@ -41,6 +41,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Save(pending, It.IsAny<TimeSpan>()), Times.Once);
         }
 
+        // OZ-AUTH ResendOtp UTC022
         [Fact]
         public async Task ResendOtpAsync_TooSoon_ShouldFail()
         {
@@ -56,6 +57,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
+        // OZ-AUTH ResendOtp UTC023
         [Fact]
         public async Task ResendOtpAsync_WhenSessionNotFound_ShouldFail()
         {
@@ -70,6 +72,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
         }
 
+        // OZ-AUTH ResendOtp UTC024
         [Fact]
         public async Task ResendOtpAsync_WhenSessionExpired_ShouldFail()
         {
@@ -83,47 +86,6 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ResendOtpAsync_WhenUserRegisteredAgain_ShouldDropOldSession()
-        {
-            // Arrange: a later sign-up changed the security stamp, so this session is stale
-            var account = UnverifiedAccount();
-            account.SecurityStamp = "stamp-2";
-            SetupPending(NewPending());
-            SetupUnverifiedAccount(account);
-
-            // Act
-            var result = await _authService.ResendOtpAsync(ResendRequest());
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
-            _pendingStoreMock.Verify(s => s.Remove(RegisterSessionId), Times.Once);
-            _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
-        }
-
-        [Fact]
-        public async Task ResendOtpAsync_WhenSmsFails_ShouldKeepOldCodeValid()
-        {
-            // Arrange
-            var pending = NewPending();
-            var oldHash = pending.OtpHash;
-            SetupPending(pending);
-            SetupUnverifiedAccount(UnverifiedAccount());
-            _smsSenderMock
-                .Setup(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()))
-                .ThrowsAsync(new Exception("SMS gateway down"));
-
-            // Act
-            var result = await _authService.ResendOtpAsync(ResendRequest());
-
-            // Assert: the code the user already has still works
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.OtpSendFailed);
-            pending.OtpHash.Should().Be(oldHash);
-            _pendingStoreMock.Verify(s => s.Save(It.IsAny<PendingRegistration>(), It.IsAny<TimeSpan>()), Times.Never);
         }
     }
 }

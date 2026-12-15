@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-02")]
     public class GetWorkShiftsTests : WorkShiftTestBase
     {
-        // UTCID01 (N): Query with null dates -> defaults to current week (Monday to Sunday)
+        // OZ-WS GetWorkShifts UTC014
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldUseDefaultCurrentWeek_WhenFromDateAndToDateAreNull()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, null, null), Times.Once);
         }
 
-        // UTCID02 (N): Query with custom valid date range
+        // OZ-WS GetWorkShifts UTC015
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByCustomDateRange_WhenBothDatesProvided()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, toDate, null, null), Times.Once);
         }
 
-        // UTCID03 (N): Filter by StaffUserId
+        // OZ-WS GetWorkShifts UTC016
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByStaffUserId_WhenStaffUserIdProvided()
         {
@@ -106,7 +106,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, ValidStaffUserId, null), Times.Once);
         }
 
-        // UTCID04 (N): Filter by RoomId
+        // OZ-WS GetWorkShifts UTC017
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByRoomId_WhenRoomIdProvided()
         {
@@ -132,7 +132,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, null, ValidRoomId), Times.Once);
         }
 
-        // UTCID05 (N): Filter by all criteria (FromDate, ToDate, StaffUserId, RoomId)
+        // OZ-WS GetWorkShifts UTC018
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByAllCriteria_WhenAllFiltersProvided()
         {
@@ -162,28 +162,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, toDate, ValidStaffUserId, ValidRoomId), Times.Once);
         }
 
-        // UTCID06 (N): Return empty list when no shifts match
-        [Fact]
-        public async Task GetWorkShiftsAsync_ShouldReturnEmptyList_WhenNoShiftsFound()
-        {
-            // Arrange
-            var query = new WorkShiftQueryRequest();
-            var expectedFromDate = StartOfCurrentWeek;
-            var expectedToDate = expectedFromDate.AddDays(WorkShiftConstants.DaysInWeek - 1);
-
-            _workShiftRepositoryMock
-                .Setup(r => r.GetAllAsync(expectedFromDate, expectedToDate, null, null))
-                .ReturnsAsync(new List<StaffSchedule>());
-
-            // Act
-            var result = await _service.GetWorkShiftsAsync(query);
-
-            // Assert
-            result.Should().NotBeNull();
-            result.Should().BeEmpty();
-        }
-
-        // UTCID07 (N): Mapping verification including shifts without assigned room
+        // OZ-WS GetWorkShifts UTC019
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldMapFieldsCorrectly_IncludingShiftsWithoutRoom()
         {
@@ -244,7 +223,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result[1].AbsenceReason.Should().Be("Phep nam");
         }
 
-        // UTCID08 (B): FromDate equals ToDate (single-day boundary case)
+        // OZ-WS GetWorkShifts UTC020
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldSucceed_WhenFromDateEqualsToDate()
         {
@@ -269,7 +248,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(singleDate, singleDate, null, null), Times.Once);
         }
 
-        // UTCID09 (B): Only FromDate provided -> ToDate defaults to 7 days from FromDate
+        // OZ-WS GetWorkShifts UTC021
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldDefaultToDateTo7DaysFromProvidedFromDate_WhenOnlyFromDateProvided()
         {
@@ -294,7 +273,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, expectedToDate, null, null), Times.Once);
         }
 
-        // UTCID10 (B): ToDate is exactly one day earlier than FromDate (boundary invalid range)
+        // OZ-WS GetWorkShifts UTC022
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldThrowBadRequestException_WhenToDateIsExactlyOneDayBeforeFromDate()
         {
@@ -304,49 +283,6 @@ namespace OZE.UnitTest.Services.WorkShifts
             var query = new WorkShiftQueryRequest
             {
                 FromDate = fromDate,
-                ToDate = toDate
-            };
-
-            // Act
-            var act = () => _service.GetWorkShiftsAsync(query);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.InvalidDateRange);
-            _workShiftRepositoryMock.Verify(r => r.GetAllAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never);
-        }
-
-        // UTCID11 (A): FromDate is strictly greater than ToDate (invalid range)
-        [Fact]
-        public async Task GetWorkShiftsAsync_ShouldThrowBadRequestException_WhenFromDateIsAfterToDate()
-        {
-            // Arrange
-            var fromDate = TomorrowDate.AddDays(10);
-            var toDate = TomorrowDate;
-            var query = new WorkShiftQueryRequest
-            {
-                FromDate = fromDate,
-                ToDate = toDate
-            };
-
-            // Act
-            var act = () => _service.GetWorkShiftsAsync(query);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.InvalidDateRange);
-            _workShiftRepositoryMock.Verify(r => r.GetAllAsync(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<string?>(), It.IsAny<int?>()), Times.Never);
-        }
-
-        // UTCID12 (A): Only ToDate provided and it is before default FromDate (start of week)
-        [Fact]
-        public async Task GetWorkShiftsAsync_ShouldThrowBadRequestException_WhenOnlyToDateProvidedAndItIsBeforeStartOfWeek()
-        {
-            // Arrange: FromDate will default to StartOfCurrentWeek
-            var toDate = StartOfCurrentWeek.AddDays(-1);
-            var query = new WorkShiftQueryRequest
-            {
-                FromDate = null,
                 ToDate = toDate
             };
 

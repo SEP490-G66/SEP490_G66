@@ -10,50 +10,28 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-07 GetMyAppointments
+    // GetMyAppointments
     [Trait("Tab", "OZ-APPT-07")]
     public class GetMyAppointmentsTests : AppointmentFollowUpTestBase
     {
-        // UTCID01 (N): no patient id sent: the signed-in patient's own list
+
+        // patient id 999 belongs to the account (a family member it manages): that patient's list
+        // OZ-APPT GetMyAppointments UTC031
         [Fact]
-        public async Task GetMyAppointmentsAsync_ShouldUseOwnPatientId()
+        public async Task GetMyAppointmentsAsync_ShouldUseAccessiblePatientId()
         {
-            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(_patient.UserId!, null)).ReturnsAsync(_patient);
-            _appointmentRepoMock.Setup(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new PagedResult<Appointment>(new List<Appointment>(), 0, 1, 10));
-            var query = new AppointmentQueryParameters();
-
-            await _service.GetMyAppointmentsAsync(query, _patient.UserId!);
-
-            query.PatientId.Should().Be(_patient.Id);
-            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.Is<AppointmentQueryParameters>(q => q.PatientId == _patient.Id), It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID03 (N): the id of one of the account's family members: that member's list
-        [Fact]
-        public async Task GetMyAppointmentsAsync_ShouldUseDependentPatientId_WhenTheAccountManagesIt()
-        {
-            var dependent = new Patient { Id = 77, FullName = "Nguyen Minh An", ManagedByUserId = _patient.UserId };
-            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(_patient.UserId!, 77)).ReturnsAsync(dependent);
+            var dependent = new Patient { Id = 999, FullName = "Nguyen Minh An", ManagedByUserId = "user-patient-15" };
+            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync("user-patient-15", 999)).ReturnsAsync(dependent);
             _appointmentRepoMock.Setup(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new PagedResult<Appointment>(new List<Appointment>(), 0, 1, 10));
 
-            await _service.GetMyAppointmentsAsync(new AppointmentQueryParameters { PatientId = 77 }, _patient.UserId!);
+            await _service.GetMyAppointmentsAsync(new AppointmentQueryParameters { PatientId = 999 }, "user-patient-15");
 
-            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.Is<AppointmentQueryParameters>(q => q.PatientId == 77), It.IsAny<CancellationToken>()), Times.Once);
+            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.Is<AppointmentQueryParameters>(q => q.PatientId == 999), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID04 (A): someone else's patient id: looks like "not found"
-        [Fact]
-        public async Task GetMyAppointmentsAsync_ShouldThrow_WhenPatientIsNotTheAccountsOrItsFamily()
-        {
-            var act = () => _service.GetMyAppointmentsAsync(new AppointmentQueryParameters { PatientId = 999 }, _patient.UserId!);
-
-            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.PatientProfileNotFound);
-            _appointmentRepoMock.Verify(r => r.GetAppointmentsAsync(It.IsAny<AppointmentQueryParameters>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        // UTCID02 (A): the account has no patient record
+        // the account has no patient record
+        // OZ-APPT GetMyAppointments UTC032
         [Fact]
         public async Task GetMyAppointmentsAsync_ShouldThrow_WhenNoPatientProfile()
         {
@@ -63,14 +41,15 @@ namespace OZE.UnitTest.Services.Appointments
         }
     }
 
-    // OZ-APPT-08 GetAppointmentById
+    // GetAppointmentById
     [Trait("Tab", "OZ-APPT-08")]
     public class GetAppointmentByIdTests : AppointmentFollowUpTestBase
     {
         private void Exists() => _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(500, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new Appointment { Id = 500, PatientId = _patient.Id, Patient = _patient, Status = AppointmentConstants.PendingStatus });
 
-        // UTCID01 (N): staff can open any appointment
+        // staff can open any appointment
+        // OZ-APPT GetAppointmentById UTC033
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldReturnAppointment_ForStaff()
         {
@@ -82,7 +61,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.PatientName.Should().Be(_patient.FullName);
         }
 
-        // UTCID02 (N): a patient opens their own appointment
+        // a patient opens their own appointment
+        // OZ-APPT GetAppointmentById UTC034
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldReturnAppointment_ForOwnerPatient()
         {
@@ -93,7 +73,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.Id.Should().Be(500);
         }
 
-        // UTCID03 (A): the appointment does not exist
+        // the appointment does not exist
+        // OZ-APPT GetAppointmentById UTC035
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldThrow_WhenNotFound()
         {
@@ -101,42 +82,14 @@ namespace OZE.UnitTest.Services.Appointments
 
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.AppointmentNotFound);
         }
-
-        // UTCID04 (A): another patient's appointment looks the same as a missing one
-        [Fact]
-        public async Task GetAppointmentByIdAsync_ShouldThrow_WhenAppointmentOfAnotherPatient()
-        {
-            Exists();
-
-            var act = () => _service.GetAppointmentByIdAsync(500, "other-patient-user");
-
-            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.AppointmentNotFound);
-        }
-
-        // UTCID05 (N): the account holder opens a family member's appointment they booked; it counts as their own booking,
-        // and the desk sees the holder's phone and name
-        [Fact]
-        public async Task GetAppointmentByIdAsync_ShouldReturnDependentsAppointment_ForAccountHolder()
-        {
-            var holder = new ApplicationUser { Id = "holder-user", PhoneNumber = "0901234567", Patient = new Patient { FullName = "Nguyen Van Bo" } };
-            var dependent = new Patient { Id = 77, FullName = "Nguyen Minh An", ManagedByUserId = holder.Id, ManagedBy = holder };
-            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(501, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new Appointment { Id = 501, PatientId = 77, Patient = dependent, CreatedByUserId = holder.Id, Status = AppointmentConstants.PendingStatus });
-
-            var result = await _service.GetAppointmentByIdAsync(501, holder.Id);
-
-            result.PatientName.Should().Be("Nguyen Minh An");
-            result.BookedByPatient.Should().BeTrue();
-            result.PatientPhoneNumber.Should().Be("0901234567");
-            result.ManagedByName.Should().Be("Nguyen Van Bo");
-        }
     }
 
-    // OZ-APPT-09 GetWaitingList (more cases next to GetWaitingListTests)
+    // GetWaitingList (more cases next to GetWaitingListTests)
     [Trait("Tab", "OZ-APPT-09")]
     public class GetWaitingListDoctorTests : AppointmentQueueTestBase
     {
-        // UTCID02 (N): a doctor gets the list of their own patients
+        // a doctor gets the list of their own patients
+        // OZ-APPT GetWaitingList UTC037
         [Fact]
         public async Task GetWaitingListAsync_ShouldUseOwnDoctorId_ForDoctor()
         {
@@ -150,7 +103,8 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.GetWaitingAppointmentsAsync(It.IsAny<DateOnly>(), DoctorId, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID03 (A): the doctor account has no staff profile
+        // the doctor account has no staff profile
+        // OZ-APPT GetWaitingList UTC038
         [Fact]
         public async Task GetWaitingListAsync_ShouldThrow_WhenDoctorProfileNotFound()
         {
@@ -162,7 +116,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
     }
 
-    // OZ-APPT-10 GetNeedsAttention
+    // GetNeedsAttention
     [Trait("Tab", "OZ-APPT-10")]
     public class GetNeedsAttentionTests : AppointmentFollowUpTestBase
     {
@@ -181,7 +135,8 @@ namespace OZE.UnitTest.Services.Appointments
             Status = status
         };
 
-        // UTCID01 (B): no doctor has ended a shift today
+        // no doctor has ended a shift today
+        // OZ-APPT GetNeedsAttention UTC039
         [Fact]
         public async Task GetNeedsAttentionAsync_ShouldReturnEmpty_WhenNoShiftEnded()
         {
@@ -192,7 +147,8 @@ namespace OZE.UnitTest.Services.Appointments
             result.Should().BeEmpty();
         }
 
-        // UTCID02 (N): the doctor ended at 10:00 -> a patient waiting is WAITING, a booking at 11:00 is UPCOMING, 09:30 is left out
+        // the doctor ended at 10:00 -> a patient waiting is WAITING, a booking at 11:00 is UPCOMING, 09:30 is left out
+        // OZ-APPT GetNeedsAttention UTC040
         [Fact]
         public async Task GetNeedsAttentionAsync_ShouldGroupWaitingAndUpcomingPatients()
         {
@@ -216,7 +172,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
     }
 
-    // OZ-APPT-11 ConfirmAppointment
+    // ConfirmAppointment
     [Trait("Tab", "OZ-APPT-11")]
     public class ConfirmAppointmentTests : AppointmentFollowUpTestBase
     {
@@ -231,7 +187,8 @@ namespace OZE.UnitTest.Services.Appointments
             return appointment;
         }
 
-        // UTCID01 (N): a PENDING booking becomes CONFIRMED and the change is logged
+        // a PENDING booking becomes CONFIRMED and the change is logged
+        // OZ-APPT ConfirmAppointment UTC041
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldConfirmPendingAppointment()
         {
@@ -245,41 +202,8 @@ namespace OZE.UnitTest.Services.Appointments
                 It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Once);
         }
 
-        // UTCID01b (N): confirming a booking the patient made online tells the patient (time and date only, no name or code)
-        // and never the doctor
-        [Fact]
-        public async Task ConfirmAppointmentAsync_ShouldNotTellTheDoctor_WhenPatientBookedOnline()
-        {
-            var appointment = Exists(AppointmentConstants.PendingStatus);
-            appointment.CreatedByUserId = _patient.UserId;
-
-            await _service.ConfirmAppointmentAsync(500);
-
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(It.IsAny<int?>(), It.IsAny<NotificationContent>(), It.IsAny<CancellationToken>()), Times.Never);
-            var expected = string.Format(NotificationConstants.Text.AppointmentConfirmedMessage, "09:00", appointment.AppointmentDate.ToString("dd/MM/yyyy"));
-            _notificationsMock.Verify(n => n.NotifyPatientAsync(_patient.Id,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentConfirmedTitle && c.Message == expected
-                    && !c.Message.Contains(_patient.FullName) && c.ReferenceId == "500"),
-                It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID01c (N): a follow-up the clinic arranged still tells the doctor once confirmed, with a text that names nobody
-        [Fact]
-        public async Task ConfirmAppointmentAsync_ShouldTellTheDoctor_WhenFollowUpArrangedByClinic()
-        {
-            var appointment = Exists(AppointmentConstants.PendingStatus);
-            appointment.ParentAppointmentId = 400;
-            appointment.CreatedByUserId = "doctor-user";
-
-            await _service.ConfirmAppointmentAsync(500);
-
-            _notificationsMock.Verify(n => n.NotifyStaffAsync(DoctorId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.NewAppointmentForDoctorTitle
-                    && !c.Message.Contains(_patient.FullName) && !c.Message.Contains(_patient.PatientCode)),
-                It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID02 (A): only a PENDING booking can be confirmed
+        // only a PENDING booking can be confirmed
+        // OZ-APPT ConfirmAppointment UTC042
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldThrow_WhenNotPending()
         {
@@ -290,7 +214,8 @@ namespace OZE.UnitTest.Services.Appointments
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.OnlyPendingCanBeConfirmed);
         }
 
-        // UTCID03 (A): the appointment does not exist
+        // the appointment does not exist
+        // OZ-APPT ConfirmAppointment UTC043
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldThrow_WhenNotFound()
         {

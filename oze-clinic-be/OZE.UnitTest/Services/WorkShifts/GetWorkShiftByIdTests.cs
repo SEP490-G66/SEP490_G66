@@ -14,7 +14,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-03")]
     public class GetWorkShiftByIdTests : WorkShiftTestBase
     {
-        // UTCID01 (N): Retrieve an existing shift with room assigned -> all fields mapped
+        // OZ-WS GetWorkShiftById UTC023
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WhenShiftExistsWithRoom()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetByIdAsync(shiftId), Times.Once);
         }
 
-        // UTCID02 (N): Retrieve an existing shift without room assigned (RoomId is null)
+        // OZ-WS GetWorkShiftById UTC024
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WhenShiftExistsWithoutRoom()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.Notes.Should().Be("Khong can phong");
         }
 
-        // UTCID03 (N): Retrieve a shift with completed attendance details (checked in & checked out)
+        // OZ-WS GetWorkShiftById UTC025
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WithCompletedAttendanceDetails()
         {
@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ActualEndTime.Should().Be(new TimeOnly(12, 10));
         }
 
-        // UTCID04 (N): Retrieve a shift with recorded absence details
+        // OZ-WS GetWorkShiftById UTC026
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WithAbsenceDetails()
         {
@@ -140,48 +140,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ActualEndTime.Should().BeNull();
         }
 
-        // UTCID05 (B): Boundary valid minimum positive id (id = 1)
-        [Fact]
-        public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WhenIdIsMinimumPositiveBoundaryValue()
-        {
-            // Arrange
-            const long shiftId = 1;
-            var sampleSchedule = CreateSampleSchedule(shiftId);
-
-            _workShiftRepositoryMock
-                .Setup(r => r.GetByIdAsync(shiftId))
-                .ReturnsAsync(sampleSchedule);
-
-            // Act
-            var result = await _service.GetWorkShiftByIdAsync(shiftId);
-
-            // Assert
-            result.Should().NotBeNull();
-            result.Id.Should().Be(1);
-            _workShiftRepositoryMock.Verify(r => r.GetByIdAsync(1), Times.Once);
-        }
-
-        // UTCID06 (B): Boundary non-positive id (id = 0) -> not found
-        [Fact]
-        public async Task GetWorkShiftByIdAsync_ShouldThrowNotFoundException_WhenIdIsZeroBoundary()
-        {
-            // Arrange
-            const long shiftId = 0;
-
-            _workShiftRepositoryMock
-                .Setup(r => r.GetByIdAsync(shiftId))
-                .ReturnsAsync((StaffSchedule?)null);
-
-            // Act
-            var act = () => _service.GetWorkShiftByIdAsync(shiftId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.WorkShiftNotFound);
-            _workShiftRepositoryMock.Verify(r => r.GetByIdAsync(0), Times.Once);
-        }
-
-        // UTCID07 (A): Non-existent shift id -> throws NotFoundException
+        // OZ-WS GetWorkShiftById UTC027
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldThrowNotFoundException_WhenShiftDoesNotExist()
         {

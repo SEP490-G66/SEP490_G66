@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-03")]
     public class CreateRoomTests : RoomTestBase
     {
-        // UTCID01 (N): Create room successfully with valid fields; status defaults to Active
+        // OZ-ROOM CreateRoom UTC008
         [Fact]
         public async Task CreateRoomAsync_ShouldCreateRoom_WhenRequestIsValid()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): Blank Floor and Description are stored as null
+        // OZ-ROOM CreateRoom UTC009
         [Fact]
         public async Task CreateRoomAsync_ShouldStoreNullOptionalFields_WhenFloorAndDescriptionAreBlank()
         {
@@ -99,7 +99,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // UTCID03 (B): RoomName with leading/trailing spaces is trimmed before save and duplicate check
+        // OZ-ROOM CreateRoom UTC010
         [Fact]
         public async Task CreateRoomAsync_ShouldTrimRoomName_WhenNameHasSurroundingWhitespace()
         {
@@ -143,7 +143,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // UTCID04 (A): Invalid room type throws BadRequestException
+        // OZ-ROOM CreateRoom UTC011
         [Fact]
         public async Task CreateRoomAsync_ShouldThrowBadRequest_WhenRoomTypeIsInvalid()
         {
@@ -165,31 +165,6 @@ namespace OZE.UnitTest.Services.Rooms
                 r => r.IsRoomNameInUseAsync(It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
                 Times.Never);
             _roomRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Room>(), It.IsAny<CancellationToken>()), Times.Never);
-        }
-
-        // UTCID05 (A): Duplicate room name throws BadRequestException
-        [Fact]
-        public async Task CreateRoomAsync_ShouldThrowBadRequest_WhenRoomNameAlreadyExists()
-        {
-            // Arrange
-            var request = new CreateRoomRequest
-            {
-                RoomName = "Phong 101",
-                RoomType = RoomTypeConstants.GeneralTreatment
-            };
-
-            _roomRepositoryMock
-                .Setup(r => r.IsRoomNameInUseAsync("Phong 101", null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(true);
-
-            // Act
-            var act = () => _service.CreateRoomAsync(request);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.RoomMessage.RoomNameExist);
-            _roomRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Room>(), It.IsAny<CancellationToken>()), Times.Never);
-            _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

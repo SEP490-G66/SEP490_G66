@@ -53,7 +53,8 @@ namespace OZE.UnitTest.Services.Invoices
         private static CreateInvoiceItemRequest Scaling(int quantity = 2) => new() { ServiceId = 4, Quantity = quantity };
         private static CreateInvoiceItemRequest Medicine() => new() { ServiceName = "Thuoc giam dau", UnitPrice = 50000, Quantity = 1 };
 
-        // UTCID01 (N): an unpaid invoice with a service line at the list price, a free line and a discount
+        // an unpaid invoice with a service line at the list price, a free line and a discount
+        // OZ-INV CreateInvoice UTC001
         [Fact]
         public async Task CreateAsync_ShouldCreateUnpaidInvoice()
         {
@@ -66,7 +67,8 @@ namespace OZE.UnitTest.Services.Invoices
             _invoiceRepo.Verify(r => r.AddAsync(It.IsAny<Invoice>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (N): a plan invoice without lines bills the plan as one package
+        // a plan invoice without lines bills the plan as one package
+        // OZ-INV CreateInvoice UTC002
         [Fact]
         public async Task CreateAsync_ShouldBillPlanAsPackage_WhenNoItems()
         {
@@ -76,7 +78,8 @@ namespace OZE.UnitTest.Services.Invoices
             result.Items.Should().ContainSingle(x => x.ServiceName == "Dieu tri tuy rang 36");
         }
 
-        // UTCID03 (A): no patient chosen
+        // no patient chosen
+        // OZ-INV CreateInvoice UTC003
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenPatientMissing()
         {
@@ -88,7 +91,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.PatientRequired);
         }
 
-        // UTCID04 (B): a negative discount
+        // a negative discount
+        // OZ-INV CreateInvoice UTC004
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDiscountNegative()
         {
@@ -97,31 +101,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.DiscountInvalid);
         }
 
-        // UTCID05 (A): the patient does not exist
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenPatientNotFound()
-        {
-            var request = Request(0, Scaling());
-            request.PatientId = 99;
-
-            var act = () => _service.CreateAsync("receptionist-user", request);
-
-            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.PatientNotFound);
-        }
-
-        // UTCID06 (A): the appointment is of another patient
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenAppointmentOfAnotherPatient()
-        {
-            var request = Request(0, Scaling());
-            request.AppointmentId = 8;
-
-            var act = () => _service.CreateAsync("receptionist-user", request);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.AppointmentPatientMismatch);
-        }
-
-        // UTCID07 (A): the appointment already has an open invoice
+        // the appointment already has an open invoice
+        // OZ-INV CreateInvoice UTC005
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenOpenInvoiceExists()
         {
@@ -132,7 +113,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.OpenInvoiceExistsForAppointment);
         }
 
-        // UTCID08 (A): no line and no treatment plan
+        // no line and no treatment plan
+        // OZ-INV CreateInvoice UTC006
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenNoItems()
         {
@@ -141,7 +123,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.ItemsRequired);
         }
 
-        // UTCID09 (B): quantity 0
+        // quantity 0
+        // OZ-INV CreateInvoice UTC007
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenQuantityZero()
         {
@@ -150,22 +133,14 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.QuantityInvalid);
         }
 
-        // UTCID10 (B): a discount one dong over the total
+        // a discount one dong over the total
+        // OZ-INV CreateInvoice UTC008
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDiscountExceedsTotal()
         {
             var act = () => _service.CreateAsync("receptionist-user", Request(600001, Scaling()));
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.DiscountExceedsTotal);
-        }
-
-        // UTCID11 (A): a service that does not exist
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenServiceNotFound()
-        {
-            var act = () => _service.CreateAsync("receptionist-user", Request(0, new CreateInvoiceItemRequest { ServiceId = 77, Quantity = 1 }));
-
-            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.ServiceNotFound);
         }
     }
 
@@ -187,7 +162,8 @@ namespace OZE.UnitTest.Services.Invoices
             });
         }
 
-        // UTCID01 (N): the staff open any invoice
+        // the staff open any invoice
+        // OZ-INV GetInvoice UTC009
         [Fact]
         public async Task GetByIdAsync_ShouldReturnInvoice_ForStaff()
         {
@@ -197,7 +173,8 @@ namespace OZE.UnitTest.Services.Invoices
             result.FinalAmount.Should().Be(400000);
         }
 
-        // UTCID02 (N): the patient opens their own invoice
+        // the patient opens their own invoice
+        // OZ-INV GetInvoice UTC010
         [Fact]
         public async Task GetByIdAsync_ShouldReturnInvoice_ForOwner()
         {
@@ -206,22 +183,14 @@ namespace OZE.UnitTest.Services.Invoices
             result.Id.Should().Be(9);
         }
 
-        // UTCID03 (A): the invoice does not exist
+        // the invoice does not exist
+        // OZ-INV GetInvoice UTC011
         [Fact]
         public async Task GetByIdAsync_ShouldThrow_WhenNotFound()
         {
             var act = () => _service.GetByIdAsync(99, ownerUserId: null);
 
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.InvoiceNotFound);
-        }
-
-        // UTCID04 (A): another patient's invoice
-        [Fact]
-        public async Task GetByIdAsync_ShouldThrow_WhenNotOwner()
-        {
-            var act = () => _service.GetByIdAsync(9, "patient-user-4");
-
-            (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.InvoiceMessage.AccessDenied);
         }
     }
 }

@@ -16,10 +16,11 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-09 GetWaitingList
+    // GetWaitingList
     [Trait("Tab", "OZ-APPT-09")]
     public class GetWaitingListTests : AppointmentQueueTestBase
     {
+        // OZ-APPT GetWaitingList UTC036
         [Fact]
         public async Task GetWaitingListAsync_ShouldKeepNormalOrderForPatientBackFromXRay()
         {

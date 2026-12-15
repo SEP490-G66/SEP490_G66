@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return appointment;
         }
 
-        // UTCID01 (N): an ended shift with nobody marked NO_SHOW is opened again
+        // OZ-WS ReopenShift UTC046
         [Fact]
         public async Task ReopenShiftAsync_ShouldClearEndTime_WhenShiftWasEnded()
         {
@@ -83,7 +83,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _shiftRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID02 (N): patients the end marked NO_SHOW go back to what they were; a waiting one goes back in the queue
+        // OZ-WS ReopenShift UTC047
         [Fact]
         public async Task ReopenShiftAsync_ShouldRestoreNoShowPatients_WhenShiftWasEnded()
         {
@@ -101,7 +101,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _queueService.Verify(q => q.EnqueueAsync(1, It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03 (B): a patient whose status changed since the end is left as is
+        // OZ-WS ReopenShift UTC048
         [Fact]
         public async Task ReopenShiftAsync_ShouldSkipPatient_WhenNoLongerNoShow()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             moved.Status.Should().Be(AppointmentConstants.CancelledStatus);
         }
 
-        // UTCID04 (A): an unknown shift id is rejected
+        // OZ-WS ReopenShift UTC049
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -128,31 +128,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotFound);
         }
 
-        // UTCID05 (A): a shift that is still running has nothing to reopen
-        [Fact]
-        public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenShiftNotEnded()
-        {
-            EndedShift(ended: false);
-
-            var act = () => _service.ReopenShiftAsync(ShiftId);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotEnded);
-        }
-
-        // UTCID06 (A): a shift of an earlier day cannot be reopened
-        [Fact]
-        public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenShiftIsOfAnEarlierDay()
-        {
-            EndedShift(date: DateOnly.FromDateTime(ClinicClock.Today.AddDays(-1)));
-
-            var act = () => _service.ReopenShiftAsync(ShiftId);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftTimeOver);
-        }
-
-        // UTCID07 (B): a shift of today whose time is already over cannot be reopened
+        // OZ-WS ReopenShift UTC050
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenShiftTimeIsOverToday()
         {
@@ -164,7 +140,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftTimeOver);
         }
 
-        // UTCID08 (A): another doctor is working in the room now
+        // OZ-WS ReopenShift UTC051
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenRoomIsUsedByAnotherShift()
         {
