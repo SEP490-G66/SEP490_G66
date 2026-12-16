@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Appointments
             createdAppointment!.ParentAppointmentId.Should().Be(OriginalAppointmentId);
             createdAppointment.AppointmentDate.Should().Be(followUpDate);
             createdAppointment.TimeSlotStart.Should().Be(slotStart);
-            createdAppointment.Status.Should().Be(AppointmentConstants.PendingStatus);
+            createdAppointment.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
 
             original.Examination!.FollowUpAppointmentId.Should().Be(500);
             original.Examination.FollowUpDate.Should().Be(followUpDate);
