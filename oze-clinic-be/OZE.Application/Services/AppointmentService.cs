@@ -2518,7 +2518,7 @@ namespace OZE.Application.Services
                 ErrorConstants.AppointmentMessage.PhoneNotVerified);
         }
 
-        // Booked by the receptionist: confirmed at once
+        // Booked by the receptionist after agreeing the time with the patient: confirmed at once
         public Task<AppointmentResponse> ScheduleFollowUpAsync(
             long appointmentId, ScheduleFollowUpRequest request, string userId, CancellationToken cancellationToken = default)
             => ScheduleFollowUpCoreAsync(appointmentId, request, userId, false, cancellationToken);
@@ -2562,8 +2562,9 @@ namespace OZE.Application.Services
                 excludeAppointmentId: originalAppointment.Id,
                 parentAppointmentId: originalAppointment.Id);
 
-            // A follow-up waits for the receptionist to confirm it with the patient, whoever booked it
-            appointment.Status = AppointmentConstants.PendingStatus;
+            // Set by the doctor: waits for the receptionist to agree the time with the patient.
+            // Booked by the receptionist: they already agreed it with the patient, so it is confirmed at once
+            appointment.Status = byDoctor ? AppointmentConstants.PendingStatus : AppointmentConstants.ConfirmedStatus;
             appointment.UpdatedAt = ClinicClock.UtcNow;
 
             originalAppointment.Examination.FollowUpAppointmentId = appointment.Id;
@@ -2574,12 +2575,21 @@ namespace OZE.Application.Services
             }
             originalAppointment.Examination.UpdatedAt = ClinicClock.UtcNow;
 
-            // The confirmation email goes out when the receptionist confirms it
             await _appointmentRepository.SaveChangesAsync();
             await NotifyAsync(n => n.NotifyPatientAsync(originalAppointment.PatientId,
                 byDoctor
                     ? Content(NotificationConstants.Text.FollowUpProposedTitle, NotificationConstants.Text.FollowUpProposedMessage, appointment)
-                    : Content(NotificationConstants.Text.FollowUpPendingTitle, NotificationConstants.Text.FollowUpPendingMessage, appointment), cancellationToken));
+                    : Content(NotificationConstants.Text.AppointmentConfirmedTitle, NotificationConstants.Text.AppointmentConfirmedMessage, appointment), cancellationToken));
+            if (!byDoctor)
+            {
+                // Confirmed at once: email the patient and tell the doctor, as when a booking is confirmed
+                var confirmed = await _appointmentRepository.GetByIdWithDetailsAsync(appointment.Id, cancellationToken);
+                if (confirmed != null)
+                {
+                    await SendConfirmationEmailAsync(confirmed);
+                    await NotifyDoctorOfNewAppointmentAsync(confirmed);
+                }
+            }
 
             await _auditLogService.LogAsync(
                 AuditConstants.AppointmentFollowUpScheduled,
