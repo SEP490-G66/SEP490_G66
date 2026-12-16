@@ -52,7 +52,7 @@ namespace OZE.UnitTest.Services.Invoices
 
         // the paid amount less the work done is refunded and the invoice is partly refunded;
         // the request waits as Approved until the receptionist pays it out
-        // OZ-INV ApproveRefund UTC029
+        // OZ-INV-05 ApproveRefund UTC029
         [Fact]
         public async Task ApproveAsync_ShouldRefundPaidLessWorkDone()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // no work done refunds everything
-        // OZ-INV ApproveRefund UTC030
+        // OZ-INV-05 ApproveRefund UTC030
         [Fact]
         public async Task ApproveAsync_ShouldRefundAll_WhenNoWorkDone()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // paying an approved refund out records who paid, so it is counted in that receptionist's cash session
-        // OZ-INV ApproveRefund UTC033
+        // OZ-INV-05 ApproveRefund UTC033
         [Fact]
         public async Task PayoutAsync_ShouldRecordWhoPaidOut()
         {
@@ -94,7 +94,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the request does not exist
-        // OZ-INV ApproveRefund UTC031
+        // OZ-INV-05 ApproveRefund UTC031
         [Fact]
         public async Task ApproveAsync_ShouldThrow_WhenRequestNotFound()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the request was already handled
-        // OZ-INV ApproveRefund UTC032
+        // OZ-INV-05 ApproveRefund UTC032
         [Fact]
         public async Task ApproveAsync_ShouldThrow_WhenNotPending()
         {

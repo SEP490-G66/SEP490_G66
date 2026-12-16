@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         private static UpdateTreatmentPlanStageRequest Stage(long? id, decimal cost) => new() { Id = id, ServiceId = ServiceId };
 
         // the done session stays in the old version, the next one moves and changes, a new one is added
-        // OZ-TP VersionTreatmentPlan UTC030
+        // OZ-TP-07 VersionTreatmentPlan UTC030
         [Fact]
         public async Task CreateNewVersionAsync_ShouldKeepDoneSessionsAndMoveTheRest()
         {
@@ -84,10 +84,11 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a draft or proposed plan is edited directly, not versioned
+        // OZ-TP-07 VersionTreatmentPlan UTC031, UTC033
         [Theory]
-        // OZ-TP VersionTreatmentPlan UTC031
+        // UTC031
         [InlineData(TreatmentPlanConstants.Draft)]
-        // OZ-TP VersionTreatmentPlan UTC033
+        // UTC033
         [InlineData(TreatmentPlanConstants.Completed)]
         public async Task CreateNewVersionAsync_ShouldThrow_WhenNotAgreed(string status)
         {
@@ -100,7 +101,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // plan not found
-        // OZ-TP VersionTreatmentPlan UTC032
+        // OZ-TP-07 VersionTreatmentPlan UTC032
         [Fact]
         public async Task CreateNewVersionAsync_ShouldThrow_WhenPlanNotFound()
         {

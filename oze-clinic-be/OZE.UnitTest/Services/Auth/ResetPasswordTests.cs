@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-11")]
     public class ResetPasswordTests : AuthServiceTestBase
     {
-        // OZ-AUTH ResetPassword UTC069
+        // OZ-AUTH-11 ResetPassword UTC069
         [Fact]
         public async Task ResetPasswordAsync_WithVerifiedSession_ShouldSetNewPasswordAndSignOutAllDevices()
         {
@@ -39,7 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH ResetPassword UTC070
+        // OZ-AUTH-11 ResetPassword UTC070
         [Fact]
         public async Task ResetPasswordAsync_WhenSessionNotFound_ShouldFail()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
-        // OZ-AUTH ResetPassword UTC071
+        // OZ-AUTH-11 ResetPassword UTC071
         [Fact]
         public async Task ResetPasswordAsync_WhenOtpNotVerifiedYet_ShouldFail()
         {
@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
-        // OZ-AUTH ResetPassword UTC073
+        // OZ-AUTH-11 ResetPassword UTC073
         [Fact]
         public async Task ResetPasswordAsync_WhenResetTokenMissing_ShouldFail()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
-        // OZ-AUTH ResetPassword UTC074
+        // OZ-AUTH-11 ResetPassword UTC074
         [Fact]
         public async Task ResetPasswordAsync_WhenSessionExpired_ShouldFail()
         {
@@ -107,7 +107,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
-        // OZ-AUTH ResetPassword UTC075
+        // OZ-AUTH-11 ResetPassword UTC075
         [Fact]
         public async Task ResetPasswordAsync_WhenUserDeleted_ShouldFailAndDeleteSession()
         {
@@ -125,19 +125,27 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
-        // OZ-AUTH ResetPassword UTC072
+        // OZ-AUTH-11 ResetPassword UTC072
         [Fact]
         public async Task ResetPasswordAsync_WhenPasswordBreaksPolicy_ShouldKeepSessionForRetry()
         {
-            // Arrange: Identity rejects a weak password
+            // Arrange: Identity rejects a password shorter than 8 characters
+            const string shortPassword = "Abc@12";
             var user = ActiveUser();
             SetupResetSession(VerifiedResetSession());
             SetupFindById(user);
-            SetupIdentityResetPassword(user, IdentityResult.Failed(
-                new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." }));
+            _userManagerMock
+                .Setup(m => m.ResetPasswordAsync(user, IdentityResetToken, shortPassword))
+                .ReturnsAsync(IdentityResult.Failed(
+                    new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." }));
 
             // Act
-            var result = await _authService.ResetPasswordAsync(NewPasswordRequest());
+            var result = await _authService.ResetPasswordAsync(new ResetPasswordRequest
+            {
+                SessionId = ResetSessionId,
+                NewPassword = shortPassword,
+                ConfirmPassword = shortPassword
+            });
 
             // Assert: the user can try again without a new code
             result.Success.Should().BeFalse();
@@ -147,7 +155,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH ResetPassword UTC076
+        // OZ-AUTH-11 ResetPassword UTC076
         [Fact]
         public async Task PasswordRecovery_ForgotThenVerifyThenReset_ShouldSucceed()
         {
@@ -200,7 +208,7 @@ namespace OZE.UnitTest.Services.Auth
             sessions.Should().NotContainKey(sessionId);
         }
 
-        // OZ-AUTH ResetPassword UTC077
+        // OZ-AUTH-11 ResetPassword UTC077
         [Fact]
         public async Task PasswordRecovery_SkippingOtpStep_ShouldNotResetPassword()
         {

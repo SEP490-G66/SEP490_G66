@@ -23,7 +23,7 @@ namespace OZE.UnitTest.Services.Queue
     public class CallNextTests : AppointmentQueueTestBase
     {
         // an enqueued patient gets a number and is called next
-        // OZ-Q CallNext UTC006
+        // OZ-Q-02 CallNext UTC006
         [Fact]
         public async Task QueueService_ShouldEnqueueAndCallNext()
         {
@@ -53,7 +53,7 @@ namespace OZE.UnitTest.Services.Queue
                 .ReturnsAsync("15");
 
             // Act: Enqueue
-            var entry = await queueService.EnqueueAsync(100, "Examination", roomId: 1, assignedStaffId: DoctorId, priority: 1);
+            var entry = await queueService.EnqueueAsync(100, "Examination", roomId: 1, assignedStaffId: DoctorId);
 
             // Assert
             entry.QueueNumber.Should().Be(5);
@@ -74,7 +74,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // a booked patient on time is called before a walk-in who checked in earlier (same order as the waiting list)
-        // OZ-Q CallNext UTC007
+        // OZ-Q-02 CallNext UTC007
         [Fact]
         public async Task CallNextAsync_ShouldCallBookedPatientBeforeEarlierWalkIn()
         {
@@ -88,12 +88,12 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // an urgent patient who missed a call is still called before normal patients
-        // OZ-Q CallNext UTC008
+        // OZ-Q-02 CallNext UTC008
         [Fact]
         public async Task CallNextAsync_ShouldKeepUrgentPatientFirst_AfterMissedCall()
         {
             var normal = Entry(1, queueNumber: 1, BookedAppointment(101, slot: new TimeOnly(8, 0), checkInAt: At(7, 55)));
-            var urgent = Entry(2, queueNumber: 2, BookedAppointment(102, slot: new TimeOnly(8, 0), checkInAt: At(7, 58), priority: 1), skipCount: 1);
+            var urgent = Entry(2, queueNumber: 2, BookedAppointment(102, slot: new TimeOnly(8, 0), checkInAt: At(7, 58), priority: PriorityConstants.Urgent), skipCount: 1);
             var service = CreateQueueService(normal, urgent);
 
             var called = await service.CallNextAsync(QueueConstants.ExaminationType);
@@ -102,7 +102,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // a patient back from the X-ray keeps the normal order (no jump ahead of patients booked earlier)
-        // OZ-Q CallNext UTC009
+        // OZ-Q-02 CallNext UTC009
         [Fact]
         public async Task CallNextAsync_ShouldKeepNormalOrderForPatientBackFromXRay()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // a booked patient who checks in after the allowed delay (15 minutes) goes after booked patients on time
-        // OZ-Q CallNext UTC010
+        // OZ-Q-02 CallNext UTC010
         [Fact]
         public async Task CallNextAsync_ShouldCallOnTimePatientBeforeLatePatient()
         {
@@ -131,7 +131,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // a patient sent to the X-ray is skipped while still in the imaging room, the next patient is called
-        // OZ-Q CallNext UTC011
+        // OZ-Q-02 CallNext UTC011
         [Fact]
         public async Task CallNextAsync_ShouldSkipPatientStillAtImaging()
         {
@@ -146,7 +146,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // the only waiting patient is still in the imaging room, so nobody is called
-        // OZ-Q CallNext UTC012
+        // OZ-Q-02 CallNext UTC012
         [Fact]
         public async Task CallNextAsync_ShouldReturnNull_WhenOnlyPatientIsAtImaging()
         {
@@ -160,11 +160,11 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // once the imaging entry is closed, the patient back from the X-ray is called first again
-        // OZ-Q CallNext UTC013
+        // OZ-Q-02 CallNext UTC013
         [Fact]
         public async Task CallNextAsync_ShouldCallPatientBackFromXRay_WhenImagingIsDone()
         {
-            var backFromXRay = BookedAppointment(101, slot: new TimeOnly(8, 0), checkInAt: At(7, 55), priority: 1);
+            var backFromXRay = BookedAppointment(101, slot: new TimeOnly(8, 0), checkInAt: At(7, 55));
             backFromXRay.Examination = new Examination { Id = 900 };
             var booked = Entry(2, queueNumber: 2, BookedAppointment(102, slot: new TimeOnly(8, 30), checkInAt: At(8, 25)));
             var service = CreateQueueService(new[] { Entry(1, queueNumber: 1, backFromXRay), booked }, atImaging: Array.Empty<long>());

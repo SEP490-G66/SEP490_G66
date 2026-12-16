@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
     public class GetSystemConfigTests : SystemConfigTestBase
     {
         // every setting is listed
-        // OZ-CFG GetSystemConfig UTC001
+        // OZ-CFG-01 GetSystemConfig UTC001
         [Fact]
         public async Task GetAllAsync_ShouldReturnAllSettings()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // one setting by its key, spaces around the key are ignored
-        // OZ-CFG GetSystemConfig UTC002
+        // OZ-CFG-01 GetSystemConfig UTC002
         [Fact]
         public async Task GetByKeyAsync_ShouldReturnSetting()
         {
@@ -58,7 +58,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // a key that does not exist
-        // OZ-CFG GetSystemConfig UTC003
+        // OZ-CFG-01 GetSystemConfig UTC003
         [Fact]
         public async Task GetByKeyAsync_ShouldThrow_WhenNotFound()
         {
@@ -73,7 +73,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
     public class UpdateSystemConfigTests : SystemConfigTestBase
     {
         // the slot length is changed, the change is audited
-        // OZ-CFG UpdateSystemConfig UTC004
+        // OZ-CFG-02 UpdateSystemConfig UTC004
         [Fact]
         public async Task UpdateAsync_ShouldSaveNewValue()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // the general exam code is saved in capitals when an active service has it
-        // OZ-CFG UpdateSystemConfig UTC005
+        // OZ-CFG-02 UpdateSystemConfig UTC005
         [Fact]
         public async Task UpdateAsync_ShouldSaveServiceCode_WhenServiceActive()
         {
@@ -99,7 +99,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // the same value saves nothing
-        // OZ-CFG UpdateSystemConfig UTC006
+        // OZ-CFG-02 UpdateSystemConfig UTC006
         [Fact]
         public async Task UpdateAsync_ShouldDoNothing_WhenValueUnchanged()
         {
@@ -109,7 +109,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // a key that does not exist
-        // OZ-CFG UpdateSystemConfig UTC007
+        // OZ-CFG-02 UpdateSystemConfig UTC007
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenNotFound()
         {
@@ -119,7 +119,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // a slot of 0 minutes
-        // OZ-CFG UpdateSystemConfig UTC008
+        // OZ-CFG-02 UpdateSystemConfig UTC008
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenSlotZero()
         {
@@ -129,7 +129,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // a time not in HH:mm
-        // OZ-CFG UpdateSystemConfig UTC009
+        // OZ-CFG-02 UpdateSystemConfig UTC009
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenTimeInvalid()
         {
@@ -139,7 +139,7 @@ namespace OZE.UnitTest.Services.SystemConfigs
         }
 
         // opening at the closing time
-        // OZ-CFG UpdateSystemConfig UTC010
+        // OZ-CFG-02 UpdateSystemConfig UTC010
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenOpeningNotBeforeClosing()
         {

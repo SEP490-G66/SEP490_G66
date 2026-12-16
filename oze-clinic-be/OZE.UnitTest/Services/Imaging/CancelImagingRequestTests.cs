@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-05")]
     public class CancelImagingRequestTests : ImagingRequestTestBase
     {
-        // OZ-IMG CancelImagingRequest UTC019
+        // OZ-IMG-05 CancelImagingRequest UTC019
         [Fact]
         public async Task CancelAsync_ShouldCancelPendingRequest_AndKeepClinicalNotes()
         {
@@ -42,10 +42,11 @@ namespace OZE.UnitTest.Services.Imaging
             result.PatientId.Should().Be(3);
         }
 
+        // OZ-IMG-05 CancelImagingRequest UTC020, UTC021
         [Theory]
-        // OZ-IMG CancelImagingRequest UTC020
+        // UTC020
         [InlineData(null)]
-        // OZ-IMG CancelImagingRequest UTC021
+        // UTC021
         [InlineData("")]
         public async Task CancelAsync_ShouldRejectMissingReason(string? reason)
         {
@@ -58,8 +59,9 @@ namespace OZE.UnitTest.Services.Imaging
             _imagingRequestRepository.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
+        // OZ-IMG-05 CancelImagingRequest UTC022
         [Theory]
-        // OZ-IMG CancelImagingRequest UTC022
+        // UTC022
         [InlineData("InProgress")]
         public async Task CancelAsync_ShouldRejectRequestThatIsNotPending(string status)
         {
@@ -74,7 +76,7 @@ namespace OZE.UnitTest.Services.Imaging
             imagingRequest.CancelReason.Should().BeNull();
         }
 
-        // OZ-IMG CancelImagingRequest UTC023
+        // OZ-IMG-05 CancelImagingRequest UTC023
         [Fact]
         public async Task CancelAsync_ShouldRejectDoctorWhoDidNotCreateTheRequest()
         {
@@ -88,7 +90,7 @@ namespace OZE.UnitTest.Services.Imaging
             error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.CannotCancelRequest);
         }
 
-        // OZ-IMG CancelImagingRequest UTC024
+        // OZ-IMG-05 CancelImagingRequest UTC024
         [Fact]
         public async Task CancelAsync_ShouldReturnNotFound_WhenRequestDoesNotExist()
         {

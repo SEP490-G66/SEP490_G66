@@ -9,7 +9,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-01")]
     public class GetRolesTests : RoleTestBase
     {
-        // OZ-ROLE GetRoles UTC001
+        // OZ-ROLE-01 GetRoles UTC001
         [Fact]
         public async Task GetRolesAsync_ShouldReturnRoles_WhenRepositoryReturnsRoles()
         {
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Roles
             _roleRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
         }
 
-        // OZ-ROLE GetRoles UTC002
+        // OZ-ROLE-01 GetRoles UTC002
         [Fact]
         public async Task GetRolesAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE GetRoles UTC003
+        // OZ-ROLE-01 GetRoles UTC003
         [Fact]
         public async Task GetRolesAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoRoles()
         {

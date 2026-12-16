@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-06")]
     public class UpdateServiceTests : ClinicServiceTestBase
     {
-        // OZ-SVC UpdateService UTC011
+        // OZ-SVC-06 UpdateService UTC011
         [Fact]
         public async Task UpdateServiceAsync_ShouldUpdateServiceAndInvalidateCache_WhenValid()
         {
@@ -69,7 +69,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data.ReferencePrice.Should().Be(200000m);
         }
 
-        // OZ-SVC UpdateService UTC012
+        // OZ-SVC-06 UpdateService UTC012
         [Fact]
         public async Task UpdateServiceAsync_ShouldFail_WhenNotFound()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
 
-        // OZ-SVC UpdateService UTC013
+        // OZ-SVC-06 UpdateService UTC013
         [Fact]
         public async Task UpdateServiceAsync_ShouldFail_WhenNameAlreadyExists()
         {

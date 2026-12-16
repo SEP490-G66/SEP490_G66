@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class GetBookableServicesTests : AppointmentFollowUpTestBase
     {
         // open services with their variants; the general exam is marked mandatory
-        // OZ-APPT GetBookableServices UTC001
+        // OZ-APPT-01 GetBookableServices UTC001
         [Fact]
         public async Task GetBookableServicesAsync_ShouldReturnServicesAndMarkGeneralExam()
         {
@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // no open service
-        // OZ-APPT GetBookableServices UTC002
+        // OZ-APPT-01 GetBookableServices UTC002
         [Fact]
         public async Task GetBookableServicesAsync_ShouldReturnEmpty_WhenNoService()
         {
@@ -42,7 +42,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the general exam code is not configured
-        // OZ-APPT GetBookableServices UTC003
+        // OZ-APPT-01 GetBookableServices UTC003
         [Fact]
         public async Task GetBookableServicesAsync_ShouldThrow_WhenGeneralExamConfigMissing()
         {

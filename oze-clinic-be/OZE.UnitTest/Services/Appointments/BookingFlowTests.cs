@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static AvailableSlotRequest Query(DateOnly date) => new() { Date = date, DoctorId = DoctorId };
 
         // a free 08:00-10:00 shift gives four 30-minute slots
-        // OZ-APPT GetAvailableSlots UTC004
+        // OZ-APPT-02 GetAvailableSlots UTC004
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldSplitShiftIntoSlots()
         {
@@ -59,7 +59,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a booked time is left out
-        // OZ-APPT GetAvailableSlots UTC005
+        // OZ-APPT-02 GetAvailableSlots UTC005
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldSkipBookedSlot()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the last day that can be booked (today + 30 days)
-        // OZ-APPT GetAvailableSlots UTC006
+        // OZ-APPT-02 GetAvailableSlots UTC006
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldAllowLastBookableDay()
         {
@@ -85,7 +85,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a day in the past
-        // OZ-APPT GetAvailableSlots UTC007
+        // OZ-APPT-02 GetAvailableSlots UTC007
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldThrow_WhenDateInPast()
         {
@@ -95,7 +95,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // BR-SCH-02 / TC02 - an exam visit holds one 30-minute slot, whatever its services' estimate (45 minutes here)
-        // OZ-APPT GetAvailableSlots UTC008
+        // OZ-APPT-02 GetAvailableSlots UTC008
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldHoldOneSlot_WhenExamServicesAreLonger()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.Appointments
             Booking(new GuestBookingRequest { FullName = " Nguyen Van A ", PhoneNumber = phone, Email = email }, slot: slot);
 
         // a new phone gets a new patient record and a PENDING booking
-        // OZ-APPT BookAsGuest UTC009
+        // OZ-APPT-03 BookAsGuest UTC009
         [Fact]
         public async Task BookAsGuestAsync_ShouldCreatePatientAndPendingAppointment()
         {
@@ -133,7 +133,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the phone number is not valid
-        // OZ-APPT BookAsGuest UTC010
+        // OZ-APPT-03 BookAsGuest UTC010
         [Fact]
         public async Task BookAsGuestAsync_ShouldThrow_WhenPhoneInvalid()
         {
@@ -143,7 +143,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the email is not valid
-        // OZ-APPT BookAsGuest UTC011
+        // OZ-APPT-03 BookAsGuest UTC011
         [Fact]
         public async Task BookAsGuestAsync_ShouldThrow_WhenEmailInvalid()
         {
@@ -153,7 +153,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the saved booking ends on the slot boundary, while the service line keeps its own 20 minutes
-        // OZ-APPT BookAsGuest UTC012
+        // OZ-APPT-03 BookAsGuest UTC012
         [Fact]
         public async Task BookAsGuestAsync_ShouldSaveRoundedEnd_AndKeepServiceMinutes()
         {
@@ -182,7 +182,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the signed-in patient books a free slot; it waits for the receptionist's call
-        // OZ-APPT BookAsPatient UTC013
+        // OZ-APPT-04 BookAsPatient UTC013
         [Fact]
         public async Task BookAsPatientAsync_ShouldCreatePendingAppointmentForPatient()
         {
@@ -199,7 +199,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the account has no patient record
-        // OZ-APPT BookAsPatient UTC014
+        // OZ-APPT-04 BookAsPatient UTC014
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenNoPatientProfile()
         {
@@ -209,7 +209,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the patient already has an appointment that is not finished
-        // OZ-APPT BookAsPatient UTC015
+        // OZ-APPT-04 BookAsPatient UTC015
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenPatientHasUnfinishedAppointment()
         {
@@ -221,7 +221,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a day in the past
-        // OZ-APPT BookAsPatient UTC016
+        // OZ-APPT-04 BookAsPatient UTC016
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenDateInPast()
         {
@@ -231,7 +231,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a service that is turned off cannot be booked
-        // OZ-APPT BookAsPatient UTC017
+        // OZ-APPT-04 BookAsPatient UTC017
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenServiceInactive()
         {
@@ -244,7 +244,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // signed-in account has no confirmed phone number
-        // OZ-APPT BookAsPatient UTC018
+        // OZ-APPT-04 BookAsPatient UTC018
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenPhoneNotVerified()
         {
@@ -264,7 +264,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the patient's treatment plan is being carried out (even with no session date set), so no new visit
-        // OZ-APPT BookAsPatient UTC019
+        // OZ-APPT-04 BookAsPatient UTC019
         [Fact]
         public async Task BookAsPatientAsync_ShouldThrow_WhenTreatmentPlanActive()
         {
@@ -278,10 +278,18 @@ namespace OZE.UnitTest.Services.Appointments
 
         // a patient who has been seen before is not confirmed at once any more: the receptionist calls every
         // online booking (the service no longer looks at past visits)
-        // OZ-APPT BookAsPatient UTC020
+        // OZ-APPT-04 BookAsPatient UTC020
         [Fact]
         public async Task BookAsPatientAsync_ShouldStayPending_EvenWhenPatientWasSeenBefore()
         {
+            // Pre-condition: the patient has 1 completed visit
+            _patient.Appointments.Add(new Appointment
+            {
+                Id = 400,
+                PatientId = _patient.Id,
+                AppointmentDate = Today.AddDays(-30),
+                Status = AppointmentConstants.CompletedStatus
+            });
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
 
@@ -292,10 +300,18 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the patient gets the "request received" email, not the confirmation one
-        // OZ-APPT BookAsPatient UTC022
+        // OZ-APPT-04 BookAsPatient UTC022
         [Fact]
         public async Task BookAsPatientAsync_ShouldSendRequestEmail()
         {
+            // Pre-condition: the patient has 1 completed visit
+            _patient.Appointments.Add(new Appointment
+            {
+                Id = 400,
+                PatientId = _patient.Id,
+                AppointmentDate = Today.AddDays(-30),
+                Status = AppointmentConstants.CompletedStatus
+            });
             _patient.Email = "benhnhan@oze.vn";
 
             await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId);
@@ -306,10 +322,12 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a new patient waits for the receptionist's call: request email, the desk is told, the doctor is not told
-        // OZ-APPT BookAsPatient UTC021
+        // OZ-APPT-04 BookAsPatient UTC021
         [Fact]
         public async Task BookAsPatientAsync_ShouldStayPending_WhenPatientNeverSeen()
         {
+            // Pre-condition: the patient has no completed visit
+            _patient.Appointments.Clear();
             _patient.Email = "benhnhan@oze.vn";
             Appointment? saved = null;
             _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 502; saved = a; }).Returns(Task.CompletedTask);
@@ -347,7 +365,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static IDisposable FixedMorning() => ClinicClock.Use(Today.ToDateTime(new TimeOnly(10, 0)));
 
         // a new person is registered and checked in at once
-        // OZ-APPT CreateWalkIn UTC023
+        // OZ-APPT-05 CreateWalkIn UTC023
         [Fact]
         public async Task CreateWalkInAsync_ShouldCreatePatientAndCheckIn()
         {
@@ -368,7 +386,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a phone that already has a record uses that record
-        // OZ-APPT CreateWalkIn UTC024
+        // OZ-APPT-05 CreateWalkIn UTC024
         [Fact]
         public async Task CreateWalkInAsync_ShouldReuseExistingPatient()
         {
@@ -382,7 +400,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the existing patient is already in the clinic today (a booking on another day does not block a walk-in)
-        // OZ-APPT CreateWalkIn UTC025
+        // OZ-APPT-05 CreateWalkIn UTC025
         [Fact]
         public async Task CreateWalkInAsync_ShouldThrow_WhenPatientAlreadyInClinicToday()
         {
@@ -396,13 +414,12 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a pending booking on another day is left as it is when the patient walks in
-        // OZ-APPT CreateWalkIn UTC026
+        // OZ-APPT-05 CreateWalkIn UTC026
         [Fact]
         public async Task CreateWalkInAsync_ShouldSucceed_WhenPatientHasPendingOnAnotherDay()
         {
             _registrationRepoMock.Setup(r => r.FindPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { _patient });
-            _appointmentRepoMock.Setup(r => r.GetPatientAppointmentsOnDateAsync(_patient.Id, Today))
-                .ReturnsAsync(new List<Appointment>());
+            // Pre-condition: patient 15 has pending appointment 77 on another day, kept in the repository
             var otherDayPending = new Appointment
             {
                 Id = 77,
@@ -410,18 +427,23 @@ namespace OZE.UnitTest.Services.Appointments
                 AppointmentDate = Tomorrow,
                 Status = AppointmentConstants.PendingStatus
             };
+            var patientAppointments = new List<Appointment> { otherDayPending };
+            _appointmentRepoMock.Setup(r => r.GetPatientAppointmentsOnDateAsync(_patient.Id, It.IsAny<DateOnly>()))
+                .ReturnsAsync((int _, DateOnly date) => patientAppointments.Where(a => a.AppointmentDate == date).ToList());
+            _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(_patient.Id, It.IsAny<long?>())).ReturnsAsync(true);
 
             var result = await _service.CreateWalkInAsync(WalkIn(), "receptionist-1");
 
             result.PatientId.Should().Be(_patient.Id);
             result.Status.Should().Be(AppointmentConstants.CheckedInStatus);
             otherDayPending.Status.Should().Be(AppointmentConstants.PendingStatus);
+            otherDayPending.CancelledAt.Should().BeNull();
             _auditLogMock.Verify(a => a.LogAsync(AuditConstants.AppointmentCancelled, AuditConstants.AppointmentEntity,
                 It.IsAny<string>(), It.IsAny<object?>(), It.IsAny<object?>(), It.IsAny<string?>()), Times.Never);
         }
 
         // a pending booking today is cancelled with reason and audit when walk-in is received
-        // OZ-APPT CreateWalkIn UTC027
+        // OZ-APPT-05 CreateWalkIn UTC027
         [Fact]
         public async Task CreateWalkInAsync_ShouldCancelPendingToday_WhenPatientWalksIn()
         {
@@ -447,7 +469,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a confirmed booking today must be checked in instead of a new walk-in
-        // OZ-APPT CreateWalkIn UTC028
+        // OZ-APPT-05 CreateWalkIn UTC028
         [Fact]
         public async Task CreateWalkInAsync_ShouldThrow_WhenPatientHasConfirmedToday()
         {
@@ -480,7 +502,7 @@ namespace OZE.UnitTest.Services.Appointments
         };
 
         // one page of appointments with the paging numbers
-        // OZ-APPT GetAppointments UTC029
+        // OZ-APPT-06 GetAppointments UTC029
         [Fact]
         public async Task GetAppointmentsAsync_ShouldMapPage()
         {
@@ -497,7 +519,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // no appointment matches
-        // OZ-APPT GetAppointments UTC030
+        // OZ-APPT-06 GetAppointments UTC030
         [Fact]
         public async Task GetAppointmentsAsync_ShouldReturnEmptyPage_WhenNothingMatches()
         {

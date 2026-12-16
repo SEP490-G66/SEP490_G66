@@ -50,7 +50,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
     public class GetTpProgressTests : TreatmentPlanTestBase
     {
         // one of two stages done gives 50% with the next stage shown
-        // OZ-TP GetTpProgress UTC001
+        // OZ-TP-01 GetTpProgress UTC001
         [Fact]
         public async Task GetProgressAsync_ShouldReturnProgress()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // cancelled stages are not counted
-        // OZ-TP GetTpProgress UTC002
+        // OZ-TP-01 GetTpProgress UTC002
         [Fact]
         public async Task GetProgressAsync_ShouldIgnoreCancelledStages()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the plan does not exist
-        // OZ-TP GetTpProgress UTC003
+        // OZ-TP-01 GetTpProgress UTC003
         [Fact]
         public async Task GetProgressAsync_ShouldThrow_WhenPlanNotFound()
         {
@@ -90,7 +90,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the user has no doctor profile
-        // OZ-TP GetTpProgress UTC004
+        // OZ-TP-01 GetTpProgress UTC004
         [Fact]
         public async Task GetProgressAsync_ShouldThrow_WhenDoctorNotFound()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
     public class StartTpStageTests : TreatmentPlanTestBase
     {
         // the first stage of an approved plan starts and the plan is in progress
-        // OZ-TP StartTpStage UTC005
+        // OZ-TP-02 StartTpStage UTC005
         [Fact]
         public async Task StartStageAsync_ShouldStartFirstStage()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a stage after a cancelled one can start
-        // OZ-TP StartTpStage UTC006
+        // OZ-TP-02 StartTpStage UTC006
         [Fact]
         public async Task StartStageAsync_ShouldStart_WhenEarlierStageCancelled()
         {
@@ -128,7 +128,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the plan is not approved yet
-        // OZ-TP StartTpStage UTC007
+        // OZ-TP-02 StartTpStage UTC007
         [Fact]
         public async Task StartStageAsync_ShouldThrow_WhenPlanNotApproved()
         {
@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the stage is already done
-        // OZ-TP StartTpStage UTC008
+        // OZ-TP-02 StartTpStage UTC008
         [Fact]
         public async Task StartStageAsync_ShouldThrow_WhenStageNotScheduled()
         {
@@ -158,7 +158,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         public UpdateTpStageTests() => InProgress(_stage1);
 
         // a different actual cost is saved with its note
-        // OZ-TP UpdateTpStage UTC009
+        // OZ-TP-03 UpdateTpStage UTC009
         [Fact]
         public async Task UpdateStageAsync_ShouldSaveCostAndNote()
         {
@@ -169,7 +169,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the date of the next stage is booked
-        // OZ-TP UpdateTpStage UTC010
+        // OZ-TP-03 UpdateTpStage UTC010
         [Fact]
         public async Task UpdateStageAsync_ShouldScheduleNextStage()
         {
@@ -179,7 +179,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the stage has not started
-        // OZ-TP UpdateTpStage UTC011
+        // OZ-TP-03 UpdateTpStage UTC011
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenStageNotInProgress()
         {
@@ -189,7 +189,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a negative actual cost
-        // OZ-TP UpdateTpStage UTC012
+        // OZ-TP-03 UpdateTpStage UTC012
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenCostNegative()
         {
@@ -199,7 +199,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // there is no later stage to book
-        // OZ-TP UpdateTpStage UTC013
+        // OZ-TP-03 UpdateTpStage UTC013
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenNoNextStage()
         {
@@ -215,7 +215,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
     public class CompleteTpStageTests : TreatmentPlanTestBase
     {
         // the stage is done by this doctor, the plan goes on
-        // OZ-TP CompleteTpStage UTC014
+        // OZ-TP-04 CompleteTpStage UTC014
         [Fact]
         public async Task CompleteStageAsync_ShouldCompleteStage()
         {
@@ -231,7 +231,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // finishing the last stage completes the plan
-        // OZ-TP CompleteTpStage UTC015
+        // OZ-TP-04 CompleteTpStage UTC015
         [Fact]
         public async Task CompleteStageAsync_ShouldCompletePlan_WhenLastStage()
         {
@@ -245,7 +245,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the plan is not in progress
-        // OZ-TP CompleteTpStage UTC016
+        // OZ-TP-04 CompleteTpStage UTC016
         [Fact]
         public async Task CompleteStageAsync_ShouldThrow_WhenPlanNotInProgress()
         {
@@ -255,7 +255,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the stage has not started
-        // OZ-TP CompleteTpStage UTC017
+        // OZ-TP-04 CompleteTpStage UTC017
         [Fact]
         public async Task CompleteStageAsync_ShouldThrow_WhenStageNotInProgress()
         {
@@ -301,7 +301,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         };
 
         // a draft plan with two stages; the cost comes from the price list, a content left out stays empty
-        // OZ-TP CreateTreatmentPlan UTC018
+        // OZ-TP-05 CreateTreatmentPlan UTC018
         [Fact]
         public async Task CreateAsync_ShouldCreateDraftPlan()
         {
@@ -316,7 +316,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the examination does not exist
-        // OZ-TP CreateTreatmentPlan UTC019
+        // OZ-TP-05 CreateTreatmentPlan UTC019
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenExaminationNotFound()
         {
@@ -326,7 +326,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // another doctor's examination
-        // OZ-TP CreateTreatmentPlan UTC020
+        // OZ-TP-05 CreateTreatmentPlan UTC020
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenNotExaminingDoctor()
         {
@@ -338,7 +338,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a service that does not exist
-        // OZ-TP CreateTreatmentPlan UTC021
+        // OZ-TP-05 CreateTreatmentPlan UTC021
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenServiceNotFound()
         {
@@ -348,7 +348,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a service no longer offered
-        // OZ-TP CreateTreatmentPlan UTC022
+        // OZ-TP-05 CreateTreatmentPlan UTC022
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenServiceInactive()
         {
@@ -357,7 +357,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceInactive);
         }
 
-        // OZ-TP CreateTreatmentPlan UTC023
+        // OZ-TP-05 CreateTreatmentPlan UTC023
         [Fact]
         public async Task CreateAsync_ShouldTakeCostFromPriceList_WhenClientSendsNoValidCost()
         {
@@ -368,7 +368,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a later stage dated before the earlier one
-        // OZ-TP CreateTreatmentPlan UTC024
+        // OZ-TP-05 CreateTreatmentPlan UTC024
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDatesGoBack()
         {
@@ -385,7 +385,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         private static readonly CancelTreatmentPlanRequest Request = new() { Reason = "Benh nhan doi y" };
 
         // the scheduled sessions and the visits booked for them are cancelled
-        // OZ-TP CancelTreatmentPlan UTC049
+        // OZ-TP-CANCEL CancelTreatmentPlan UTC049
         [Fact]
         public async Task CancelAsync_ShouldCancelSessionAppointments()
         {
@@ -406,7 +406,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a session being treated cannot be stopped, and no visit is touched
-        // OZ-TP CancelTreatmentPlan UTC050
+        // OZ-TP-CANCEL CancelTreatmentPlan UTC050
         [Fact]
         public async Task CancelAsync_ShouldThrow_WhenStageInProgress()
         {

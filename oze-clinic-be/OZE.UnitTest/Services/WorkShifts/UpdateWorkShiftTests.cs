@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             Note = "Doi phan cong"
         };
 
-        // OZ-WS UpdateWorkShift UTC028
+        // OZ-WS-04 UpdateWorkShift UTC028
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldUpdateAssignmentAndNote_WhenTimeIsUnchanged()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-WS UpdateWorkShift UTC029
+        // OZ-WS-04 UpdateWorkShift UTC029
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldChangeTime_WhenNoBookedAppointments()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             shift.ShiftStart.Should().Be(new TimeOnly(13, 0));
         }
 
-        // OZ-WS UpdateWorkShift UTC030
+        // OZ-WS-04 UpdateWorkShift UTC030
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldMoveShiftToAnotherStaff_WhenNoBookedAppointments()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.StaffName.Should().Be("Bs. Tran Thi B");
         }
 
-        // OZ-WS UpdateWorkShift UTC031
+        // OZ-WS-04 UpdateWorkShift UTC031
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldSucceed_WhenNewDateIsToday()
         {
@@ -93,7 +93,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ScheduleDate.Should().Be(TodayDate);
         }
 
-        // OZ-WS UpdateWorkShift UTC032
+        // OZ-WS-04 UpdateWorkShift UTC032
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -105,7 +105,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.WorkShiftNotFound);
         }
 
-        // OZ-WS UpdateWorkShift UTC033
+        // OZ-WS-04 UpdateWorkShift UTC033
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenShiftAlreadyStarted()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.CannotUpdateStartedShift);
         }
 
-        // OZ-WS UpdateWorkShift UTC034
+        // OZ-WS-04 UpdateWorkShift UTC034
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStartEqualsEnd()
         {
@@ -129,7 +129,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.InvalidTimeRange);
         }
 
-        // OZ-WS UpdateWorkShift UTC035
+        // OZ-WS-04 UpdateWorkShift UTC035
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenNewDateIsInThePast()
         {
@@ -141,7 +141,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.PastDate);
         }
 
-        // OZ-WS UpdateWorkShift UTC036
+        // OZ-WS-04 UpdateWorkShift UTC036
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenStaffDoesNotExist()
         {
@@ -154,7 +154,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.StaffNotFound);
         }
 
-        // OZ-WS UpdateWorkShift UTC037
+        // OZ-WS-04 UpdateWorkShift UTC037
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStaffIsInactive()
         {
@@ -167,7 +167,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.StaffInactive);
         }
 
-        // OZ-WS UpdateWorkShift UTC038
+        // OZ-WS-04 UpdateWorkShift UTC038
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {
@@ -180,7 +180,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomNotFound);
         }
 
-        // OZ-WS UpdateWorkShift UTC039
+        // OZ-WS-04 UpdateWorkShift UTC039
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenRoomIsInactive()
         {
@@ -193,7 +193,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomNotActive);
         }
 
-        // OZ-WS UpdateWorkShift UTC040
+        // OZ-WS-04 UpdateWorkShift UTC040
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenTimeChangesWithBookedAppointments()
         {
@@ -209,7 +209,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
 
-        // OZ-WS UpdateWorkShift UTC041
+        // OZ-WS-04 UpdateWorkShift UTC041
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStaffShiftOverlaps()
         {

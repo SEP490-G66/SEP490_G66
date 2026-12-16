@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-05")]
     public class DeleteRoomTests : RoomTestBase
     {
-        // OZ-ROOM DeleteRoom UTC022
+        // OZ-ROOM-05 DeleteRoom UTC022
         [Fact]
         public async Task DeleteRoomAsync_ShouldRemoveRoom_WhenRoomIsNotInUse()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.IsRoomInUseAsync(ValidRoomId, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-ROOM DeleteRoom UTC023
+        // OZ-ROOM-05 DeleteRoom UTC023
         [Fact]
         public async Task DeleteRoomAsync_ShouldRemoveRoom_WhenIdIsMinimumPositiveBoundary()
         {
@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.Remove(room), Times.Once);
         }
 
-        // OZ-ROOM DeleteRoom UTC024
+        // OZ-ROOM-05 DeleteRoom UTC024
         [Fact]
         public async Task DeleteRoomAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {

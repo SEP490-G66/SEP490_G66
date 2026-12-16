@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.Me
     public class VerifyPhoneOtpTests : UserServiceTestBase
     {
         // the OTP session does not exist
-        // OZ-ME VerifyPhoneOtp UTC017
+        // OZ-ME-04 VerifyPhoneOtp UTC017
         [Fact]
         public async Task VerifyPhoneOtpAsync_SessionNotFound_ReturnsOtpExpired()
         {
@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the session belongs to another account, so it is treated as expired
-        // OZ-ME VerifyPhoneOtp UTC018
+        // OZ-ME-04 VerifyPhoneOtp UTC018
         [Fact]
         public async Task VerifyPhoneOtpAsync_SessionOfAnotherUser_ReturnsOtpExpired()
         {
@@ -43,7 +43,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the session expired one second ago
-        // OZ-ME VerifyPhoneOtp UTC019
+        // OZ-ME-04 VerifyPhoneOtp UTC019
         [Fact]
         public async Task VerifyPhoneOtpAsync_SessionExpired_ReturnsOtpExpired()
         {
@@ -56,7 +56,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the password or contact changed after the OTP was sent (security stamp differs)
-        // OZ-ME VerifyPhoneOtp UTC020
+        // OZ-ME-04 VerifyPhoneOtp UTC020
         [Fact]
         public async Task VerifyPhoneOtpAsync_SecurityStampChanged_ReturnsOtpExpired()
         {
@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the profile was saved again while the OTP was pending
-        // OZ-ME VerifyPhoneOtp UTC021
+        // OZ-ME-04 VerifyPhoneOtp UTC021
         [Fact]
         public async Task VerifyPhoneOtpAsync_ProfileChangedMeanwhile_ReturnsProfileChangedMeanwhile()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // another account took the new phone number while the OTP was pending
-        // OZ-ME VerifyPhoneOtp UTC022
+        // OZ-ME-04 VerifyPhoneOtp UTC022
         [Fact]
         public async Task VerifyPhoneOtpAsync_PhoneTakenMeanwhile_ReturnsPhoneExist()
         {
@@ -103,7 +103,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the correct OTP saves the new phone number as confirmed
-        // OZ-ME VerifyPhoneOtp UTC023
+        // OZ-ME-04 VerifyPhoneOtp UTC023
         [Fact]
         public async Task VerifyPhoneOtpAsync_CorrectOtp_SavesNewPhone()
         {

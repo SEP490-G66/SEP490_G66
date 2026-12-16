@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-07")]
     public class ChangePasswordTests : AuthServiceTestBase
     {
-        // OZ-AUTH ChangePassword UTC046
+        // OZ-AUTH-07 ChangePassword UTC046
         [Fact]
         public async Task ChangePasswordAsync_WithValidRequest_ShouldChangePasswordAndSignOutAllDevices()
         {
@@ -39,7 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH ChangePassword UTC047
+        // OZ-AUTH-07 ChangePassword UTC047
         [Fact]
         public async Task ChangePasswordAsync_WithCurrentRefreshToken_ShouldKeepThisDeviceAndSignOutOthers()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH ChangePassword UTC048
+        // OZ-AUTH-07 ChangePassword UTC048
         [Fact]
         public async Task ChangePasswordAsync_WithForeignOrUnknownRefreshToken_ShouldSignOutAllDevices()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.Auth
                 r => r.RevokeUserTokensExceptAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH ChangePassword UTC049
+        // OZ-AUTH-07 ChangePassword UTC049
         [Fact]
         public async Task ChangePasswordAsync_WhenConfirmPasswordDoesNotMatch_ShouldFail()
         {
@@ -110,7 +110,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverChanged();
         }
 
-        // OZ-AUTH ChangePassword UTC050
+        // OZ-AUTH-07 ChangePassword UTC050
         [Fact]
         public async Task ChangePasswordAsync_WhenCurrentPasswordIsWrong_ShouldReturnIdentityErrors()
         {
@@ -130,7 +130,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyDevicesNeverSignedOut();
         }
 
-        // OZ-AUTH ChangePassword UTC051
+        // OZ-AUTH-07 ChangePassword UTC051
         [Fact]
         public async Task ChangePasswordAsync_WhenNewPasswordBreaksPolicy_ShouldReturnIdentityErrors()
         {

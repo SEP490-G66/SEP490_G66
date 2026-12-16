@@ -29,7 +29,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         private void VerifyNotSaved() => _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
 
         // the first session is done at the planned cost and the plan is in progress
-        // OZ-TP PerformTpSession UTC039
+        // OZ-TP-09 PerformTpSession UTC039
         [Fact]
         public async Task PerformSessionAsync_ShouldCompleteFirstSession()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // doing the last session completes the plan
-        // OZ-TP PerformTpSession UTC040
+        // OZ-TP-09 PerformTpSession UTC040
         [Fact]
         public async Task PerformSessionAsync_ShouldCompletePlan_WhenLastSession()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a free session (cost 0) with a note
-        // OZ-TP PerformTpSession UTC041
+        // OZ-TP-09 PerformTpSession UTC041
         [Fact]
         public async Task PerformSessionAsync_ShouldAcceptZeroCost()
         {
@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a different cost without a note
-        // OZ-TP PerformTpSession UTC042
+        // OZ-TP-09 PerformTpSession UTC042
         [Fact]
         public async Task PerformSessionAsync_ShouldThrow_WhenCostDiffersWithoutNote()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a session is done before it is paid; the cashier is told so the plan invoice follows its cost
-        // OZ-TP PerformTpSession UTC043
+        // OZ-TP-09 PerformTpSession UTC043
         [Fact]
         public async Task PerformSessionAsync_ShouldCompleteAndTellCashier_WhenNotPaidYet()
         {

@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static CancelAppointmentRequest Reason(string reason = " Ban viec ") => new() { Reason = reason };
 
         // staff cancel a confirmed appointment; the reason is kept and logged
-        // OZ-APPT CancelAppointment UTC045
+        // OZ-APPT-12 CancelAppointment UTC045
         [Fact]
         public async Task CancelAppointmentAsync_ShouldCancel_WhenStaffCancelsConfirmed()
         {
@@ -65,7 +65,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a patient cancels their own PENDING booking well before the time
-        // OZ-APPT CancelAppointment UTC046
+        // OZ-APPT-12 CancelAppointment UTC046
         [Fact]
         public async Task CancelAppointmentAsync_ShouldCancel_WhenPatientCancelsOwnPendingInTime()
         {
@@ -77,7 +77,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // less than 24 hours before the visit, a patient cannot cancel online
-        // OZ-APPT CancelAppointment UTC047
+        // OZ-APPT-12 CancelAppointment UTC047
         [Fact]
         public async Task CancelAppointmentAsync_ShouldThrow_WhenPatientCancelsInsideCutoff()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // cutoff 0 means no limit — patient can cancel even when the visit is only 1 hour away
-        // OZ-APPT CancelAppointment UTC048
+        // OZ-APPT-12 CancelAppointment UTC048
         [Fact]
         public async Task CancelAppointmentAsync_ShouldCancel_WhenCutoffZeroAndVisitInOneHour()
         {
@@ -103,7 +103,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // after check-in a patient cannot cancel online
-        // OZ-APPT CancelAppointment UTC049
+        // OZ-APPT-12 CancelAppointment UTC049
         [Fact]
         public async Task CancelAppointmentAsync_ShouldThrow_WhenPatientCancelsCheckedIn()
         {
@@ -131,7 +131,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static RescheduleAppointmentRequest To(TimeOnly slot) => new() { Date = NewDate, SlotStart = slot, DoctorId = DoctorId };
 
         // a patient moves their own booking that waits for confirmation; it stays PENDING for the desk to confirm
-        // OZ-APPT RescheduleAppointment UTC051
+        // OZ-APPT-13 RescheduleAppointment UTC051
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMoveAndKeepPending_WhenPatientReschedules()
         {
@@ -145,7 +145,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // staff move a booking; it is CONFIRMED at once
-        // OZ-APPT RescheduleAppointment UTC052
+        // OZ-APPT-13 RescheduleAppointment UTC052
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldConfirm_WhenStaffReschedules()
         {
@@ -157,7 +157,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // once confirmed, a patient cannot move it online; only the front desk can
-        // OZ-APPT RescheduleAppointment UTC053
+        // OZ-APPT-13 RescheduleAppointment UTC053
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientReschedulesConfirmed()
         {
@@ -171,7 +171,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a cancelled appointment cannot be moved
-        // OZ-APPT RescheduleAppointment UTC054
+        // OZ-APPT-13 RescheduleAppointment UTC054
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldThrow_WhenNotOpen()
         {
@@ -183,7 +183,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the new time is not a free slot
-        // OZ-APPT RescheduleAppointment UTC055
+        // OZ-APPT-13 RescheduleAppointment UTC055
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldThrow_WhenNewSlotNotAvailable()
         {
@@ -195,7 +195,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // less than 24 hours before the visit, a patient cannot move it online
-        // OZ-APPT RescheduleAppointment UTC056
+        // OZ-APPT-13 RescheduleAppointment UTC056
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldThrow_WhenPatientReschedulesInsideCutoff()
         {
@@ -207,7 +207,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // cutoff 0 — patient can move a pending visit that already started (not checked in)
-        // OZ-APPT RescheduleAppointment UTC057
+        // OZ-APPT-13 RescheduleAppointment UTC057
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldMove_WhenCutoffZeroAndPendingPastStart()
         {
@@ -237,7 +237,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a confirmed patient of today is checked in and sent to the doctor's room
-        // OZ-APPT CheckInAppointment UTC060
+        // OZ-APPT-14 CheckInAppointment UTC060
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldCheckIn_WhenConfirmedToday()
         {
@@ -252,7 +252,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // an urgent patient with a reason
-        // OZ-APPT CheckInAppointment UTC061
+        // OZ-APPT-14 CheckInAppointment UTC061
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldSetPriority_WhenUrgentWithReason()
         {
@@ -264,7 +264,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a PENDING booking must be confirmed first
-        // OZ-APPT CheckInAppointment UTC062
+        // OZ-APPT-14 CheckInAppointment UTC062
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldThrow_WhenPending()
         {
@@ -276,7 +276,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // only on the day of the appointment
-        // OZ-APPT CheckInAppointment UTC063
+        // OZ-APPT-14 CheckInAppointment UTC063
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldThrow_WhenNotToday()
         {
@@ -293,7 +293,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class SetPriorityTests : AppointmentActionTestBase
     {
         // a waiting patient is moved up with a reason
-        // OZ-APPT SetPriority UTC064
+        // OZ-APPT-15 SetPriority UTC064
         [Fact]
         public async Task SetPriorityAsync_ShouldChangePriority_WhenWaiting()
         {
@@ -305,7 +305,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // only a patient who is waiting
-        // OZ-APPT SetPriority UTC065
+        // OZ-APPT-15 SetPriority UTC065
         [Fact]
         public async Task SetPriorityAsync_ShouldThrow_WhenNotWaiting()
         {
@@ -317,7 +317,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a level that does not exist
-        // OZ-APPT SetPriority UTC066
+        // OZ-APPT-15 SetPriority UTC066
         [Fact]
         public async Task SetPriorityAsync_ShouldThrow_WhenPriorityInvalid()
         {
@@ -334,7 +334,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class MarkNoShowTests : AppointmentActionTestBase
     {
         // a checked-in patient who left is marked NO_SHOW
-        // OZ-APPT MarkNoShow UTC068
+        // OZ-APPT-16 MarkNoShow UTC068
         [Fact]
         public async Task MarkNoShowAsync_ShouldMarkNoShow_WhenWaitingAndNotExamined()
         {
@@ -347,7 +347,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // only a patient who is checked in and waiting
-        // OZ-APPT MarkNoShow UTC069
+        // OZ-APPT-16 MarkNoShow UTC069
         [Fact]
         public async Task MarkNoShowAsync_ShouldThrow_WhenNotWaiting()
         {
@@ -359,7 +359,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the doctor has already started on the patient
-        // OZ-APPT MarkNoShow UTC070
+        // OZ-APPT-16 MarkNoShow UTC070
         [Fact]
         public async Task MarkNoShowAsync_ShouldThrow_WhenAlreadyExamined()
         {

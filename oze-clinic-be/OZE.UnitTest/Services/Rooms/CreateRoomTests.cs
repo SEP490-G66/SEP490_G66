@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-03")]
     public class CreateRoomTests : RoomTestBase
     {
-        // OZ-ROOM CreateRoom UTC008
+        // OZ-ROOM-03 CreateRoom UTC008
         [Fact]
         public async Task CreateRoomAsync_ShouldCreateRoom_WhenRequestIsValid()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-ROOM CreateRoom UTC009
+        // OZ-ROOM-03 CreateRoom UTC009
         [Fact]
         public async Task CreateRoomAsync_ShouldStoreNullOptionalFields_WhenFloorAndDescriptionAreBlank()
         {
@@ -99,7 +99,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // OZ-ROOM CreateRoom UTC010
+        // OZ-ROOM-03 CreateRoom UTC010
         [Fact]
         public async Task CreateRoomAsync_ShouldTrimRoomName_WhenNameHasSurroundingWhitespace()
         {
@@ -143,7 +143,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // OZ-ROOM CreateRoom UTC011
+        // OZ-ROOM-03 CreateRoom UTC011
         [Fact]
         public async Task CreateRoomAsync_ShouldThrowBadRequest_WhenRoomTypeIsInvalid()
         {

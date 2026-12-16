@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.Patients
     public class GetPatientByCodeTests : PatientServiceTestBase
     {
         // an existing patient code returns the patient with medical profiles and appointment count
-        // OZ-PAT GetPatientByCode UTC004
+        // OZ-PAT-03 GetPatientByCode UTC004
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldReturnPatient_WhenCodeExists()
         {
@@ -50,7 +50,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // spaces around the code are trimmed before searching
-        // OZ-PAT GetPatientByCode UTC005
+        // OZ-PAT-03 GetPatientByCode UTC005
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldTrimCode_WhenCodeHasSpaces()
         {
@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // an unknown code returns PatientNotFound
-        // OZ-PAT GetPatientByCode UTC006
+        // OZ-PAT-03 GetPatientByCode UTC006
         [Fact]
         public async Task GetPatientByCodeAsync_ShouldReturnFailure_WhenCodeNotFound()
         {

@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.Me
     public class GetProfileTests : UserServiceTestBase
     {
         // a patient account returns the details from the patient record
-        // OZ-ME GetProfile UTC001
+        // OZ-ME-01 GetProfile UTC001
         [Fact]
         public async Task GetUserProfileAsync_PatientUser_ReturnsPatientDetails()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // a staff account has no patient record, so the name comes from the staff profile
-        // OZ-ME GetProfile UTC002
+        // OZ-ME-01 GetProfile UTC002
         [Fact]
         public async Task GetUserProfileAsync_StaffUser_ReturnsStaffNameWithoutPatientDetails()
         {
@@ -76,7 +76,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // an unknown user id returns null (the controller turns it into 404)
-        // OZ-ME GetProfile UTC003
+        // OZ-ME-01 GetProfile UTC003
         [Fact]
         public async Task GetUserProfileAsync_UserNotFound_ReturnsNull()
         {

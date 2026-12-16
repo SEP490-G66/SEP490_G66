@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-08")]
     public class ConfirmEmailTests : AuthServiceTestBase
     {
-        // OZ-AUTH ConfirmEmail UTC052
+        // OZ-AUTH-08 ConfirmEmail UTC052
         [Fact]
         public async Task ConfirmEmailAsync_WithValidCode_ShouldConfirmEmail()
         {
@@ -35,7 +35,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.ConfirmEmailAsync(user, RawEmailToken), Times.Once);
         }
 
-        // OZ-AUTH ConfirmEmail UTC053
+        // OZ-AUTH-08 ConfirmEmail UTC053
         [Fact]
         public async Task ConfirmEmailAsync_WhenUserNotFound_ShouldFail()
         {
@@ -52,7 +52,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.ConfirmEmailAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH ConfirmEmail UTC054
+        // OZ-AUTH-08 ConfirmEmail UTC054
         [Fact]
         public async Task ConfirmEmailAsync_WhenIdentityRejectsCode_ShouldReturnIdentityErrors()
         {

@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.Me
     public class UpdateProfileTests : UserServiceTestBase
     {
         // the phone number is not a Vietnamese mobile number
-        // OZ-ME UpdateProfile UTC004
+        // OZ-ME-02 UpdateProfile UTC004
         [Fact]
         public async Task UpdateProfileAsync_InvalidPhone_ReturnsInvalidPhone()
         {
@@ -29,7 +29,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // a date of birth one day after today (clinic time) is rejected
-        // OZ-ME UpdateProfile UTC005
+        // OZ-ME-02 UpdateProfile UTC005
         [Fact]
         public async Task UpdateProfileAsync_DateOfBirthTomorrow_ReturnsDateOfBirthInvalid()
         {
@@ -42,7 +42,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // a date of birth equal to today (clinic time) is still accepted
-        // OZ-ME UpdateProfile UTC006
+        // OZ-ME-02 UpdateProfile UTC006
         [Fact]
         public async Task UpdateProfileAsync_DateOfBirthToday_SavesProfile()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the email has an invalid format
-        // OZ-ME UpdateProfile UTC007
+        // OZ-ME-02 UpdateProfile UTC007
         [Fact]
         public async Task UpdateProfileAsync_InvalidEmail_ReturnsEmailInvalid()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the logged-in account no longer exists
-        // OZ-ME UpdateProfile UTC008
+        // OZ-ME-02 UpdateProfile UTC008
         [Fact]
         public async Task UpdateProfileAsync_UserNotFound_ReturnsUserNotFound()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the account has no patient record (for example a staff account)
-        // OZ-ME UpdateProfile UTC009
+        // OZ-ME-02 UpdateProfile UTC009
         [Fact]
         public async Task UpdateProfileAsync_PatientNotLinked_ReturnsPatientNotLinked()
         {

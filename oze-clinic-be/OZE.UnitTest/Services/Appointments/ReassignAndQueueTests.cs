@@ -32,7 +32,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static ReassignDoctorRequest To(int doctorId) => new() { DoctorId = doctorId, Reason = "Bac si ban dau co viec dot xuat" };
 
         // a waiting patient moves to another doctor who has a shift now, into that doctor's room
-        // OZ-APPT ReassignDoctor UTC071
+        // OZ-APPT-17 ReassignDoctor UTC071
         [Fact]
         public async Task ReassignDoctorAsync_ShouldMovePatientToNewDoctorRoom()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // only a patient who is checked in and waiting
-        // OZ-APPT ReassignDoctor UTC072
+        // OZ-APPT-17 ReassignDoctor UTC072
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenNotWaiting()
         {
@@ -58,7 +58,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a patient already seen stays with that doctor
-        // OZ-APPT ReassignDoctor UTC073
+        // OZ-APPT-17 ReassignDoctor UTC073
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenAlreadyExamined()
         {
@@ -70,7 +70,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // moving to the same doctor
-        // OZ-APPT ReassignDoctor UTC074
+        // OZ-APPT-17 ReassignDoctor UTC074
         [Fact]
         public async Task ReassignDoctorAsync_ShouldThrow_WhenSameDoctor()
         {
@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.Appointments
         };
 
         // staff see the full name and patient code
-        // OZ-Q GetQueue UTC001
+        // OZ-Q-01 GetQueue UTC001
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldShowFullDetails_ForStaff()
         {
@@ -127,7 +127,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the public board hides the full name and the code
-        // OZ-Q GetQueue UTC002
+        // OZ-Q-01 GetQueue UTC002
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldMaskPatient_ForPublicBoard()
         {
@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // nobody is waiting
-        // OZ-Q GetQueue UTC003
+        // OZ-Q-01 GetQueue UTC003
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldReturnEmpty_WhenNobodyWaiting()
         {

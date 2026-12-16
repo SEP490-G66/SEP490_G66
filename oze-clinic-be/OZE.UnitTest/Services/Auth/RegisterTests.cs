@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-01")]
     public class RegisterTests : AuthServiceTestBase
     {
-        // OZ-AUTH Register UTC001
+        // OZ-AUTH-01 Register UTC001
         [Fact]
         public async Task RegisterAsync_WithNewPhone_ShouldCreateLockedPatientAccountAndSendSms()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(NormalizedPhone, It.IsAny<string>()), Times.Once);
         }
 
-        // OZ-AUTH Register UTC002
+        // OZ-AUTH-01 Register UTC002
         [Fact]
         public async Task RegisterAsync_WhenSuccessful_ShouldSavePendingSessionAndReturnIt()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data.MaskedDestination.Should().Contain("*");
         }
 
-        // OZ-AUTH Register UTC003
+        // OZ-AUTH-01 Register UTC003
         [Fact]
         public async Task RegisterAsync_WithEmailMethod_ShouldFail()
         {
@@ -90,7 +90,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoOtpSentAndNoPendingSaved();
         }
 
-        // OZ-AUTH Register UTC004
+        // OZ-AUTH-01 Register UTC004
         [Fact]
         public async Task RegisterAsync_WhenPhoneHasUnfinishedSignUp_ShouldReuseThatAccount()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Auth
             unfinished.SecurityStamp.Should().NotBe(oldStamp);
         }
 
-        // OZ-AUTH Register UTC005
+        // OZ-AUTH-01 Register UTC005
         [Fact]
         public async Task RegisterAsync_WhenPhoneAlreadyHasAccount_ShouldFail()
         {
@@ -128,7 +128,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoOtpSentAndNoPendingSaved();
         }
 
-        // OZ-AUTH Register UTC006
+        // OZ-AUTH-01 Register UTC006
         [Fact]
         public async Task RegisterAsync_WhenEmailBelongsToAnotherAccount_ShouldFail()
         {
@@ -147,7 +147,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoAccountSaved();
         }
 
-        // OZ-AUTH Register UTC007
+        // OZ-AUTH-01 Register UTC007
         [Fact]
         public async Task RegisterAsync_WithInvalidPhone_ShouldFail()
         {
@@ -167,7 +167,7 @@ namespace OZE.UnitTest.Services.Auth
             }
         }
 
-        // OZ-AUTH Register UTC008
+        // OZ-AUTH-01 Register UTC008
         [Fact]
         public async Task RegisterAsync_WithDateOfBirthInTheFuture_ShouldFail()
         {
@@ -184,7 +184,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoAccountSaved();
         }
 
-        // OZ-AUTH Register UTC009
+        // OZ-AUTH-01 Register UTC009
         [Fact]
         public async Task RegisterAsync_WithDateOfBirthToday_ShouldBeAccepted()
         {
@@ -201,7 +201,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        // OZ-AUTH Register UTC010
+        // OZ-AUTH-01 Register UTC010
         [Fact]
         public async Task RegisterAsync_WithInvalidEmail_ShouldFail()
         {
@@ -220,7 +220,7 @@ namespace OZE.UnitTest.Services.Auth
             }
         }
 
-        // OZ-AUTH Register UTC011
+        // OZ-AUTH-01 Register UTC011
         [Fact]
         public async Task RegisterAsync_WithEmailMethodButNoEmail_ShouldFail()
         {

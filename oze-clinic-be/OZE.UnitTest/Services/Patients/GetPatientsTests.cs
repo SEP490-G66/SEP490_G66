@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Patients
     [Trait("Tab", "OZ-PAT-01")]
     public class GetPatientsTests : PatientServiceTestBase
     {
-        // OZ-PAT GetPatients UTC001
+        // OZ-PAT-01 GetPatients UTC001
         [Fact]
         public async Task GetPatientsAsync_ShouldReturnPagedPatients()
         {

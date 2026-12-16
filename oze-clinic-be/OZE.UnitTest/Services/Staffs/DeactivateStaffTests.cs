@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-05")]
     public class DeactivateStaffTests : StaffTestBase
     {
-        // OZ-STAFF DeactivateStaff UTC020
+        // OZ-STAFF-05 DeactivateStaff UTC020
         [Fact]
         public async Task DeactivateStaffAsync_ShouldDeactivateStaff_WhenStaffIsActive()
         {
@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(user), Times.Once);
         }
 
-        // OZ-STAFF DeactivateStaff UTC021
+        // OZ-STAFF-05 DeactivateStaff UTC021
         [Fact]
         public async Task DeactivateStaffAsync_ShouldDeactivateManager_WhenAnotherManagerRemains()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Once);
         }
 
-        // OZ-STAFF DeactivateStaff UTC022
+        // OZ-STAFF-05 DeactivateStaff UTC022
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -98,7 +98,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF DeactivateStaff UTC023
+        // OZ-STAFF-05 DeactivateStaff UTC023
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenManagerDeactivatesSelf()
         {
@@ -114,7 +114,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF DeactivateStaff UTC024
+        // OZ-STAFF-05 DeactivateStaff UTC024
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenDeactivatingLastManager()
         {
@@ -139,7 +139,7 @@ namespace OZE.UnitTest.Services.Staffs
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF DeactivateStaff UTC025
+        // OZ-STAFF-05 DeactivateStaff UTC025
         [Fact]
         public async Task DeactivateStaffAsync_ShouldThrowBadRequest_WhenIdentityUpdateFails()
         {

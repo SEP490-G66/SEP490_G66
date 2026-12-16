@@ -24,7 +24,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         private static CancelTreatmentPlanRequest Reason(string? reason) => new() { Reason = reason! };
 
         // a draft or proposed plan becomes Rejected with the reason; it is kept, not deleted
-        // OZ-TP RejectTreatmentPlan UTC044
+        // OZ-TP-10 RejectTreatmentPlan UTC044
         [Fact]
         public async Task RejectAsync_ShouldRejectUndecidedPlan()
         {
@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a plan the patient already agreed to is not rejected (it is cancelled instead)
-        // OZ-TP RejectTreatmentPlan UTC045
+        // OZ-TP-10 RejectTreatmentPlan UTC045
         [Fact]
         public async Task RejectAsync_ShouldThrow_WhenAlreadyDecided()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a reason is required
-        // OZ-TP RejectTreatmentPlan UTC046
+        // OZ-TP-10 RejectTreatmentPlan UTC046
         [Fact]
         public async Task RejectAsync_ShouldThrow_WhenNoReason()
         {
@@ -74,7 +74,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // once the visit has ended the decision can no longer be recorded
-        // OZ-TP RejectTreatmentPlan UTC047
+        // OZ-TP-10 RejectTreatmentPlan UTC047
         [Fact]
         public async Task RejectAsync_ShouldThrow_WhenExaminationLocked()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // doctor without access
-        // OZ-TP RejectTreatmentPlan UTC048
+        // OZ-TP-10 RejectTreatmentPlan UTC048
         [Fact]
         public async Task RejectAsync_ShouldThrow_WhenNoAccess()
         {

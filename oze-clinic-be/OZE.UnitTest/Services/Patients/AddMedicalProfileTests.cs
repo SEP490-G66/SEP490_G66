@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Patients
     [Trait("Tab", "OZ-PAT-06")]
     public class AddMedicalProfileTests : PatientServiceTestBase
     {
-        // OZ-PAT AddMedicalProfile UTC013
+        // OZ-PAT-06 AddMedicalProfile UTC013
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldAddProfile_WhenValid()
         {
@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // an unknown patient id returns PatientNotFound
-        // OZ-PAT AddMedicalProfile UTC014
+        // OZ-PAT-06 AddMedicalProfile UTC014
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenPatientNotFound()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a record type outside History/Condition/Allergy/Medication is rejected
-        // OZ-PAT AddMedicalProfile UTC015
+        // OZ-PAT-06 AddMedicalProfile UTC015
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenRecordTypeIsInvalid()
         {
@@ -99,7 +99,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a severity outside Mild/Moderate/Severe is rejected
-        // OZ-PAT AddMedicalProfile UTC016
+        // OZ-PAT-06 AddMedicalProfile UTC016
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnFailure_WhenSeverityIsInvalid()
         {
@@ -118,7 +118,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // the saved record belongs to the patient, has a trimmed title and remembers who added it
-        // OZ-PAT AddMedicalProfile UTC017
+        // OZ-PAT-06 AddMedicalProfile UTC017
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldSaveProfileForPatient()
         {

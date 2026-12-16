@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-03")]
     public class CreateStaffTests : StaffTestBase
     {
-        // OZ-STAFF CreateStaff UTC008
+        // OZ-STAFF-03 CreateStaff UTC008
         [Fact]
         public async Task CreateStaffAsync_ShouldCreateDoctor_WhenRequestIsValid()
         {
@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.Staffs
             result.TemporaryPassword.Should().NotBeNullOrWhiteSpace();
         }
 
-        // OZ-STAFF CreateStaff UTC009
+        // OZ-STAFF-03 CreateStaff UTC009
         [Fact]
         public async Task CreateStaffAsync_ShouldClearDoctorFields_WhenRoleIsReceptionist()
         {
@@ -88,7 +88,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Never);
         }
 
-        // OZ-STAFF CreateStaff UTC010
+        // OZ-STAFF-03 CreateStaff UTC010
         [Fact]
         public async Task CreateStaffAsync_ShouldTrimTextFields_WhenValuesHaveSurroundingWhitespace()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.FindByEmailAsync(ValidStaffEmail), Times.Once);
         }
 
-        // OZ-STAFF CreateStaff UTC011
+        // OZ-STAFF-03 CreateStaff UTC011
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenPhoneIsInvalid()
         {
@@ -133,7 +133,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF CreateStaff UTC012
+        // OZ-STAFF-03 CreateStaff UTC012
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenPhoneAlreadyExists()
         {
@@ -155,7 +155,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.CreateAsync(It.IsAny<ApplicationUser>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF CreateStaff UTC013
+        // OZ-STAFF-03 CreateStaff UTC013
         [Fact]
         public async Task CreateStaffAsync_ShouldThrowBadRequest_WhenIdentityCreateFails()
         {

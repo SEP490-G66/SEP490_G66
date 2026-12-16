@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-13")]
     public class RescheduleAppointmentTests : AppointmentFollowUpTestBase
     {
-        // OZ-APPT RescheduleAppointment UTC050
+        // OZ-APPT-13 RescheduleAppointment UTC050
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldUpdateFollowUpDate_OnParentExamination()
         {
@@ -94,7 +94,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // no services sent keeps the lines of the appointment
-        // OZ-APPT RescheduleAppointment UTC058
+        // OZ-APPT-13 RescheduleAppointment UTC058
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldKeepServices_WhenNoneAreSent()
         {
@@ -107,7 +107,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // new services sent replace the lines, the general exam first, with the price of now
-        // OZ-APPT RescheduleAppointment UTC059
+        // OZ-APPT-13 RescheduleAppointment UTC059
         [Fact]
         public async Task RescheduleAppointmentAsync_ShouldReplaceServices_WhenNewOnesAreSent()
         {

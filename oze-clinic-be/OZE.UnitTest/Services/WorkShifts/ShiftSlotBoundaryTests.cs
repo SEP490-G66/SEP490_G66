@@ -28,7 +28,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return request;
         }
 
-        // OZ-WS ShiftSlotBoundary UTC060
+        // OZ-WS-08 ShiftSlotBoundary UTC060
         [Fact]
         public async Task CreateWorkShipAsync_ShouldCreate_WhenStartOnSlotBoundary()
         {
@@ -41,7 +41,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Once);
         }
 
-        // OZ-WS ShiftSlotBoundary UTC061
+        // OZ-WS-08 ShiftSlotBoundary UTC061
         [Fact]
         public async Task CreateWorkShipAsync_ShouldThrow_WhenStartOffSlotBoundary()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // OZ-WS ShiftSlotBoundary UTC062
+        // OZ-WS-08 ShiftSlotBoundary UTC062
         [Fact]
         public async Task CreateWorkShipAsync_ShouldCreate_WhenSlotIsFifteenMinutes()
         {
@@ -67,13 +67,13 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ShiftStart.Should().Be(new TimeOnly(8, 15));
         }
 
-        // OZ-WS ShiftSlotBoundary UTC063
+        // OZ-WS-08 ShiftSlotBoundary UTC063
         [Fact]
         public async Task CreateWorkShipAsync_ShouldSkipCheck_WhenSettingMissing()
         {
             SetupValidStaffAndRoom();
 
-            foreach (var value in new string?[] { null, "abc", "0" })
+            foreach (var value in new string?[] { null, "", "abc", "0" })
             {
                 SetupSlotMinutes(value);
 
@@ -83,7 +83,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             }
         }
 
-        // OZ-WS ShiftSlotBoundary UTC064
+        // OZ-WS-08 ShiftSlotBoundary UTC064
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldAllowEdit_WhenOffBoundaryStartIsUnchanged()
         {

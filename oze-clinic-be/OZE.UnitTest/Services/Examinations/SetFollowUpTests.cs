@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Examinations
     [Trait("Tab", "OZ-EXAM-21")]
     public class SetFollowUpTests : ExaminationFollowUpTestBase
     {
-        // OZ-EXAM SetFollowUp UTC095
+        // OZ-EXAM-21 SetFollowUp UTC095
         [Fact]
         public async Task SetFollowUpAsync_ShouldSaveFollowUpDateAndNotes_WhenValid()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // The doctor has no free slot left on the day picked: the date is refused and nothing is saved
-        // OZ-EXAM SetFollowUp UTC097
+        // OZ-EXAM-21 SetFollowUp UTC097
         [Fact]
         public async Task SetFollowUpAsync_ShouldThrowBadRequest_WhenDayIsFull()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-EXAM SetFollowUp UTC096
+        // OZ-EXAM-21 SetFollowUp UTC096
         [Fact]
         public async Task SetFollowUpAsync_ShouldThrowBadRequest_WhenDateIsInPast()
         {

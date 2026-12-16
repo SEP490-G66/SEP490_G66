@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.Imaging
 
         // the film is done (imaging entry COMPLETED), the doctor is told and the PAUSED examination entry is
         // WAITING again, keeping the priority of the appointment (no jump to High)
-        // OZ-IMG CompleteImagingRequest UTC025
+        // OZ-IMG-06 CompleteImagingRequest UTC025
         [Fact]
         public async Task CompleteAsync_ShouldCompleteAndReturnPatientToDoctor()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // another film of the visit is still waiting, the patient stays in the imaging queue
-        // OZ-IMG CompleteImagingRequest UTC026
+        // OZ-IMG-06 CompleteImagingRequest UTC026
         [Fact]
         public async Task CompleteAsync_ShouldKeepImagingQueue_WhenAnotherRequestOpen()
         {
@@ -69,7 +69,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // a patient already taken back by the doctor is left as is
-        // OZ-IMG CompleteImagingRequest UTC027
+        // OZ-IMG-06 CompleteImagingRequest UTC027
         [Fact]
         public async Task CompleteAsync_ShouldNotRequeue_WhenPatientNotWaiting()
         {
@@ -84,7 +84,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // the request does not exist
-        // OZ-IMG CompleteImagingRequest UTC028
+        // OZ-IMG-06 CompleteImagingRequest UTC028
         [Fact]
         public async Task CompleteAsync_ShouldThrow_WhenRequestNotFound()
         {

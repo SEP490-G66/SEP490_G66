@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.Appointments
             new() { PatientId = _patient.Id, TreatmentPlanStageId = StageId, Date = Tomorrow, SlotStart = new TimeOnly(8, 0), DoctorId = doctorId };
 
         // no doctor sent, the session's doctor is used
-        // OZ-APPT PlanSessionDoctor UTC100
+        // OZ-APPT-24 PlanSessionDoctor UTC100
         [Fact]
         public async Task BookByReceptionistAsync_ShouldBookWithSessionDoctor_WhenNoDoctorSent()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a session saved before a doctor could be chosen goes to the planning doctor
-        // OZ-APPT PlanSessionDoctor UTC101
+        // OZ-APPT-24 PlanSessionDoctor UTC101
         [Fact]
         public async Task BookByReceptionistAsync_ShouldUsePlanningDoctor_WhenSessionHasNoDoctor()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the front desk cannot book the session with another doctor
-        // OZ-APPT PlanSessionDoctor UTC102
+        // OZ-APPT-24 PlanSessionDoctor UTC102
         [Fact]
         public async Task BookByReceptionistAsync_ShouldThrow_WhenAnotherDoctorSent()
         {
@@ -81,7 +81,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a session given to another doctor is booked with that doctor, not with the planning doctor
-        // OZ-APPT PlanSessionDoctor UTC103
+        // OZ-APPT-24 PlanSessionDoctor UTC103
         [Fact]
         public async Task BookByReceptionistAsync_ShouldSearchAssignedDoctor_WhenSessionGivenToAnotherDoctor()
         {

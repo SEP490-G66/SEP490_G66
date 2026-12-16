@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-05")]
     public class CreateServiceTests : ClinicServiceTestBase
     {
-        // OZ-SVC CreateService UTC007
+        // OZ-SVC-05 CreateService UTC007
         [Fact]
         public async Task CreateServiceAsync_ShouldCreateServiceAndInvalidateCache_WhenValid()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.AddAsync(It.Is<Service>(s => s.ServiceCode == "DV-NEW" && s.RequiredRoomType == "GeneralTreatment"), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-SVC CreateService UTC008
+        // OZ-SVC-05 CreateService UTC008
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenCodeAlreadyExists()
         {
@@ -84,7 +84,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceCodeExist);
         }
 
-        // OZ-SVC CreateService UTC009
+        // OZ-SVC-05 CreateService UTC009
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenInvalidRoomType()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidRoomType);
         }
 
-        // OZ-SVC CreateService UTC010
+        // OZ-SVC-05 CreateService UTC010
         [Fact]
         public async Task CreateServiceAsync_ShouldFail_WhenPriceNegative()
         {

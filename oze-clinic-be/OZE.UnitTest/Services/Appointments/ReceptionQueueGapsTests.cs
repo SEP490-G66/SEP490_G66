@@ -28,7 +28,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the reason goes into the audit log
-        // OZ-APPT ReassignDoctor UTC075
+        // OZ-APPT-17 ReassignDoctor UTC075
         [Fact]
         public async Task ReassignDoctorAsync_ShouldLogReason()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class PriorityReasonTests : AppointmentActionTestBase
     {
         // raising the priority keeps the reason
-        // OZ-APPT SetPriority UTC067
+        // OZ-APPT-15 SetPriority UTC067
         [Fact]
         public async Task SetPriorityAsync_ShouldSaveReason()
         {
@@ -77,14 +77,14 @@ namespace OZE.UnitTest.Services.Appointments
                 {
                     new()
                     {
-                        Id = 1, AppointmentId = 1, QueueType = QueueConstants.ImagingType, QueueNumber = 1, Status = QueueConstants.Waiting, Priority = 1,
-                        Appointment = new Appointment { Id = 1, Priority = 1, PriorityReason = "Phu nu mang thai", Patient = new Patient { FullName = "Nguyen Thi B" } }
+                        Id = 1, AppointmentId = 1, QueueType = QueueConstants.ImagingType, QueueNumber = 1, Status = QueueConstants.Waiting, Priority = PriorityConstants.Urgent,
+                        Appointment = new Appointment { Id = 1, Priority = PriorityConstants.Urgent, PriorityReason = "Phu nu mang thai", Patient = new Patient { FullName = "Nguyen Thi B" } }
                     }
                 });
         }
 
         // staff see why the patient goes first
-        // OZ-Q GetQueue UTC004
+        // OZ-Q-01 GetQueue UTC004
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldShowReason_ForStaff()
         {
@@ -94,13 +94,13 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the public board shows only that someone is prioritized, never why
-        // OZ-Q GetQueue UTC005
+        // OZ-Q-01 GetQueue UTC005
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldHideReason_ForPublicBoard()
         {
             var result = await _service.GetQueueEntriesAsync(QueueConstants.ImagingType, null, includePatientDetails: false);
 
-            result[0].Priority.Should().Be(1);
+            result[0].Priority.Should().Be(PriorityConstants.Urgent);
             result[0].PriorityReason.Should().BeNull();
         }
     }

@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-09")]
     public class ForgotPasswordTests : AuthServiceTestBase
     {
-        // OZ-AUTH ForgotPassword UTC055
+        // OZ-AUTH-09 ForgotPassword UTC055
         [Fact]
         public async Task ForgotPasswordAsync_WhenPatientPhoneNeverConfirmed_ShouldNotSendCode()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNothingSentAndNoSessionSaved();
         }
 
-        // OZ-AUTH ForgotPassword UTC056
+        // OZ-AUTH-09 ForgotPassword UTC056
         [Fact]
         public async Task ForgotPasswordAsync_WithEmail_ShouldFailPhoneOnly()
         {
@@ -50,7 +50,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH ForgotPassword UTC057
+        // OZ-AUTH-09 ForgotPassword UTC057
         [Fact]
         public async Task ForgotPasswordAsync_WithPhone_ShouldSendCodeBySmsToNormalizedNumber()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Once);
         }
 
-        // OZ-AUTH ForgotPassword UTC058
+        // OZ-AUTH-09 ForgotPassword UTC058
         [Fact]
         public async Task ForgotPasswordAsync_ShouldMaskWhereTheCodeWasSent()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Auth
             byPhone.Data!.MaskedDestination.Should().NotBe(NormalizedPhone).And.Contain("*");
         }
 
-        // OZ-AUTH ForgotPassword UTC059
+        // OZ-AUTH-09 ForgotPassword UTC059
         [Fact]
         public async Task ForgotPasswordAsync_WithInvalidPhone_ShouldFailWithoutQueryingDatabase()
         {

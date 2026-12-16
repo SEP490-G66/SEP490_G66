@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Patients
     [Trait("Tab", "OZ-PAT-02")]
     public class GetPatientByIdTests : PatientServiceTestBase
     {
-        // OZ-PAT GetPatientById UTC002
+        // OZ-PAT-02 GetPatientById UTC002
         [Fact]
         public async Task GetPatientByIdAsync_ShouldReturnPatient_WhenExists()
         {
@@ -42,7 +42,7 @@ namespace OZE.UnitTest.Services.Patients
             result.Data.FullName.Should().Be("Nguyen Van A");
         }
 
-        // OZ-PAT GetPatientById UTC003
+        // OZ-PAT-02 GetPatientById UTC003
         [Fact]
         public async Task GetPatientByIdAsync_ShouldReturnFailure_WhenNotFound()
         {

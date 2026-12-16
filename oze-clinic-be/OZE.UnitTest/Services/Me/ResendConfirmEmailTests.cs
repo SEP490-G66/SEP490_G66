@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Me
     public class ResendConfirmEmailTests : UserServiceTestBase
     {
         // a confirmed email needs no link
-        // OZ-ME ResendConfirmationEmail UTC015
+        // OZ-ME-03 ResendConfirmationEmail UTC015
         [Fact]
         public async Task ResendEmailConfirmationAsync_ConfirmedEmail_ReturnsNoEmailToConfirm()
         {
@@ -26,8 +26,8 @@ namespace OZE.UnitTest.Services.Me
             _emailSenderMock.Verify(e => e.TrySendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // Unconfirmed email, but the confirmation email cannot be sent (sending is off)
-        // OZ-ME ResendConfirmationEmail UTC016
+        // Unconfirmed email, but the confirmation email fails to send
+        // OZ-ME-03 ResendConfirmationEmail UTC016
         [Fact]
         public async Task ResendEmailConfirmationAsync_UnconfirmedEmailSendingOff_ReturnsLinkNotSent()
         {

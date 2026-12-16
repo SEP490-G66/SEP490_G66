@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-02")]
     public class GetActiveServicesTests : ClinicServiceTestBase
     {
-        // OZ-SVC GetActiveServices UTC002
+        // OZ-SVC-02 GetActiveServices UTC002
         [Fact]
         public async Task GetActiveServicesAsync_ShouldCacheResults()
         {

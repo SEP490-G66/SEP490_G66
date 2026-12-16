@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-02")]
     public class GetWorkShiftsTests : WorkShiftTestBase
     {
-        // OZ-WS GetWorkShifts UTC014
+        // OZ-WS-02 GetWorkShifts UTC014
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldUseDefaultCurrentWeek_WhenFromDateAndToDateAreNull()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, null, null), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC015
+        // OZ-WS-02 GetWorkShifts UTC015
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByCustomDateRange_WhenBothDatesProvided()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, toDate, null, null), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC016
+        // OZ-WS-02 GetWorkShifts UTC016
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByStaffUserId_WhenStaffUserIdProvided()
         {
@@ -106,7 +106,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, ValidStaffUserId, null), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC017
+        // OZ-WS-02 GetWorkShifts UTC017
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByRoomId_WhenRoomIdProvided()
         {
@@ -132,7 +132,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(expectedFromDate, expectedToDate, null, ValidRoomId), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC018
+        // OZ-WS-02 GetWorkShifts UTC018
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldFilterByAllCriteria_WhenAllFiltersProvided()
         {
@@ -162,7 +162,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, toDate, ValidStaffUserId, ValidRoomId), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC019
+        // OZ-WS-02 GetWorkShifts UTC019
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldMapFieldsCorrectly_IncludingShiftsWithoutRoom()
         {
@@ -223,7 +223,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result[1].AbsenceReason.Should().Be("Phep nam");
         }
 
-        // OZ-WS GetWorkShifts UTC020
+        // OZ-WS-02 GetWorkShifts UTC020
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldSucceed_WhenFromDateEqualsToDate()
         {
@@ -248,7 +248,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(singleDate, singleDate, null, null), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC021
+        // OZ-WS-02 GetWorkShifts UTC021
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldDefaultToDateTo7DaysFromProvidedFromDate_WhenOnlyFromDateProvided()
         {
@@ -273,7 +273,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetAllAsync(fromDate, expectedToDate, null, null), Times.Once);
         }
 
-        // OZ-WS GetWorkShifts UTC022
+        // OZ-WS-02 GetWorkShifts UTC022
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldThrowBadRequestException_WhenToDateIsExactlyOneDayBeforeFromDate()
         {

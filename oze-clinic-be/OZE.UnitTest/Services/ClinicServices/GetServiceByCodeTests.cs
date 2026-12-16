@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-04")]
     public class GetServiceByCodeTests : ClinicServiceTestBase
     {
-        // OZ-SVC GetServiceByCode UTC005
+        // OZ-SVC-04 GetServiceByCode UTC005
         [Fact]
         public async Task GetServiceByCodeAsync_ShouldReturnService_WhenExists()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data!.ServiceCode.Should().Be("DV-01");
         }
 
-        // OZ-SVC GetServiceByCode UTC006
+        // OZ-SVC-04 GetServiceByCode UTC006
         [Fact]
         public async Task GetServiceByCodeAsync_ShouldReturnFailure_WhenCodeIsInvalid()
         {

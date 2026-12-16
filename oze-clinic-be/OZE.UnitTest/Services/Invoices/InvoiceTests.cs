@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Invoices
         private static CreateInvoiceItemRequest Medicine() => new() { ServiceName = "Thuoc giam dau", UnitPrice = 50000, Quantity = 1 };
 
         // an unpaid invoice with a service line at the list price, a free line and a discount
-        // OZ-INV CreateInvoice UTC001
+        // OZ-INV-01 CreateInvoice UTC001
         [Fact]
         public async Task CreateAsync_ShouldCreateUnpaidInvoice()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a plan invoice without lines bills the plan as one package
-        // OZ-INV CreateInvoice UTC002
+        // OZ-INV-01 CreateInvoice UTC002
         [Fact]
         public async Task CreateAsync_ShouldBillPlanAsPackage_WhenNoItems()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // no patient chosen
-        // OZ-INV CreateInvoice UTC003
+        // OZ-INV-01 CreateInvoice UTC003
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenPatientMissing()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a negative discount
-        // OZ-INV CreateInvoice UTC004
+        // OZ-INV-01 CreateInvoice UTC004
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDiscountNegative()
         {
@@ -102,7 +102,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the appointment already has an open invoice
-        // OZ-INV CreateInvoice UTC005
+        // OZ-INV-01 CreateInvoice UTC005
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenOpenInvoiceExists()
         {
@@ -114,7 +114,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // no line and no treatment plan
-        // OZ-INV CreateInvoice UTC006
+        // OZ-INV-01 CreateInvoice UTC006
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenNoItems()
         {
@@ -124,7 +124,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // quantity 0
-        // OZ-INV CreateInvoice UTC007
+        // OZ-INV-01 CreateInvoice UTC007
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenQuantityZero()
         {
@@ -134,7 +134,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a discount one dong over the total
-        // OZ-INV CreateInvoice UTC008
+        // OZ-INV-01 CreateInvoice UTC008
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDiscountExceedsTotal()
         {
@@ -163,7 +163,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the staff open any invoice
-        // OZ-INV GetInvoice UTC009
+        // OZ-INV-02 GetInvoice UTC009
         [Fact]
         public async Task GetByIdAsync_ShouldReturnInvoice_ForStaff()
         {
@@ -174,7 +174,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the patient opens their own invoice
-        // OZ-INV GetInvoice UTC010
+        // OZ-INV-02 GetInvoice UTC010
         [Fact]
         public async Task GetByIdAsync_ShouldReturnInvoice_ForOwner()
         {
@@ -184,7 +184,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the invoice does not exist
-        // OZ-INV GetInvoice UTC011
+        // OZ-INV-02 GetInvoice UTC011
         [Fact]
         public async Task GetByIdAsync_ShouldThrow_WhenNotFound()
         {

@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
     public class CreateLeaveRequestTests : LeaveRequestTestBase
     {
         // a morning leave on a day with a morning shift is created as Pending
-        // OZ-LEAVE CreateLeaveRequest UTC001
+        // OZ-LEAVE-01 CreateLeaveRequest UTC001
         [Fact]
         public async Task Create_MorningWithShift_CreatesPending()
         {
@@ -34,7 +34,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // no shift in that time means nothing to take leave from
-        // OZ-LEAVE CreateLeaveRequest UTC002
+        // OZ-LEAVE-01 CreateLeaveRequest UTC002
         [Fact]
         public async Task Create_NoShiftInSlot_Throws()
         {
@@ -47,7 +47,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // a past date is refused
-        // OZ-LEAVE CreateLeaveRequest UTC003
+        // OZ-LEAVE-01 CreateLeaveRequest UTC003
         [Fact]
         public async Task Create_PastDate_Throws()
         {
@@ -58,7 +58,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // a second request over the same time is refused
-        // OZ-LEAVE CreateLeaveRequest UTC004
+        // OZ-LEAVE-01 CreateLeaveRequest UTC004
         [Fact]
         public async Task Create_Overlapping_Throws()
         {
@@ -71,7 +71,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // an unknown slot value is refused
-        // OZ-LEAVE CreateLeaveRequest UTC005
+        // OZ-LEAVE-01 CreateLeaveRequest UTC005
         [Fact]
         public async Task Create_InvalidSlot_Throws()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // only the owner can cancel, and only while pending
-        // OZ-LEAVE CreateLeaveRequest UTC006
+        // OZ-LEAVE-01 CreateLeaveRequest UTC006
         [Fact]
         public async Task Cancel_NotOwner_Forbidden()
         {

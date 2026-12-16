@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-07")]
     public class ToggleServiceStatusTests : ClinicServiceTestBase
     {
-        // OZ-SVC ToggleServiceStatus UTC014
+        // OZ-SVC-07 ToggleServiceStatus UTC014
         [Fact]
         public async Task ToggleServiceStatusAsync_ShouldToggleStatusAndInvalidateCache()
         {
@@ -45,7 +45,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.UpdateAsync(service, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-SVC ToggleServiceStatus UTC015
+        // OZ-SVC-07 ToggleServiceStatus UTC015
         [Fact]
         public async Task ToggleServiceStatusAsync_ShouldShortCircuit_WhenStatusUnchanged()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-SVC ToggleServiceStatus UTC016
+        // OZ-SVC-07 ToggleServiceStatus UTC016
         [Fact]
         public async Task DeactivateServiceAsync_ShouldDeactivateService_WhenActive()
         {

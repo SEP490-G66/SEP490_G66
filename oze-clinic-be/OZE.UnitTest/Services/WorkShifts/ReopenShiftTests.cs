@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return appointment;
         }
 
-        // OZ-WS ReopenShift UTC046
+        // OZ-WS-06 ReopenShift UTC046
         [Fact]
         public async Task ReopenShiftAsync_ShouldClearEndTime_WhenShiftWasEnded()
         {
@@ -83,7 +83,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _shiftRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-WS ReopenShift UTC047
+        // OZ-WS-06 ReopenShift UTC047
         [Fact]
         public async Task ReopenShiftAsync_ShouldRestoreNoShowPatients_WhenShiftWasEnded()
         {
@@ -101,7 +101,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _queueService.Verify(q => q.EnqueueAsync(1, It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-WS ReopenShift UTC048
+        // OZ-WS-06 ReopenShift UTC048
         [Fact]
         public async Task ReopenShiftAsync_ShouldSkipPatient_WhenNoLongerNoShow()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             moved.Status.Should().Be(AppointmentConstants.CancelledStatus);
         }
 
-        // OZ-WS ReopenShift UTC049
+        // OZ-WS-06 ReopenShift UTC049
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -128,7 +128,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotFound);
         }
 
-        // OZ-WS ReopenShift UTC050
+        // OZ-WS-06 ReopenShift UTC050
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenShiftTimeIsOverToday()
         {
@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftTimeOver);
         }
 
-        // OZ-WS ReopenShift UTC051
+        // OZ-WS-06 ReopenShift UTC051
         [Fact]
         public async Task ReopenShiftAsync_ShouldThrowBadRequest_WhenRoomIsUsedByAnotherShift()
         {
