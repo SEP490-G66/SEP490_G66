@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-06")]
     public class ActivateStaffTests : StaffTestBase
     {
-        // OZ-STAFF ActivateStaff UTC026
+        // OZ-STAFF-06 ActivateStaff UTC026
         [Fact]
         public async Task ActivateStaffAsync_ShouldActivateStaff_WhenStaffIsInactive()
         {
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(user), Times.Once);
         }
 
-        // OZ-STAFF ActivateStaff UTC027
+        // OZ-STAFF-06 ActivateStaff UTC027
         [Fact]
         public async Task ActivateStaffAsync_ShouldActivateReceptionist_WhenStaffIsInactive()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Staffs
             user.LockoutEnd.Should().BeNull();
         }
 
-        // OZ-STAFF ActivateStaff UTC028
+        // OZ-STAFF-06 ActivateStaff UTC028
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // OZ-STAFF ActivateStaff UTC029
+        // OZ-STAFF-06 ActivateStaff UTC029
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenUserDoesNotExist()
         {
@@ -105,7 +105,7 @@ namespace OZE.UnitTest.Services.Staffs
             error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
         }
 
-        // OZ-STAFF ActivateStaff UTC030
+        // OZ-STAFF-06 ActivateStaff UTC030
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowBadRequest_WhenStaffAlreadyActive()
         {
@@ -121,7 +121,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // OZ-STAFF ActivateStaff UTC031
+        // OZ-STAFF-06 ActivateStaff UTC031
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowBadRequest_WhenIdentityUpdateFails()
         {

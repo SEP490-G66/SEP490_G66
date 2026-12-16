@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-05")]
     public class RefreshTokenTests : AuthServiceTestBase
     {
-        // OZ-AUTH RefreshToken UTC034
+        // OZ-AUTH-05 RefreshToken UTC034
         [Fact]
         public async Task RefreshTokenAsync_WithActiveToken_ShouldReturnNewTokenPair()
         {
@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data.Role.Should().Be(UserRole);
         }
 
-        // OZ-AUTH RefreshToken UTC035
+        // OZ-AUTH-05 RefreshToken UTC035
         [Fact]
         public async Task RefreshTokenAsync_WithActiveToken_ShouldRevokeOldToken()
         {
@@ -53,7 +53,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.TryRevokeAsync(oldToken.Id, It.IsAny<DateTimeOffset>()), Times.Once);
         }
 
-        // OZ-AUTH RefreshToken UTC036
+        // OZ-AUTH-05 RefreshToken UTC036
         [Fact]
         public async Task RefreshTokenAsync_WhenAnotherCallRevokedTheTokenFirst_ShouldFailWithoutNewToken()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.AddAsync(It.IsAny<UserRefreshToken>()), Times.Never);
         }
 
-        // OZ-AUTH RefreshToken UTC037
+        // OZ-AUTH-05 RefreshToken UTC037
         [Fact]
         public async Task RefreshTokenAsync_WithActiveToken_ShouldSaveNewTokenValidForSevenDays()
         {
@@ -95,7 +95,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH RefreshToken UTC038
+        // OZ-AUTH-05 RefreshToken UTC038
         [Fact]
         public async Task RefreshTokenAsync_WithActiveToken_AccessTokenShouldExpireAfterConfiguredMinutes()
         {
@@ -110,7 +110,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data!.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(30), TimeSpan.FromMinutes(1));
         }
 
-        // OZ-AUTH RefreshToken UTC039
+        // OZ-AUTH-05 RefreshToken UTC039
         [Fact]
         public async Task RefreshTokenAsync_WhenExpiryNotConfigured_AccessTokenShouldExpireAfterSixtyMinutes()
         {
@@ -126,7 +126,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data!.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(60), TimeSpan.FromMinutes(1));
         }
 
-        // OZ-AUTH RefreshToken UTC040
+        // OZ-AUTH-05 RefreshToken UTC040
         [Fact]
         public async Task RefreshTokenAsync_WithUnknownExpiredOrRevokedToken_ShouldFail()
         {

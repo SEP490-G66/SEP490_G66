@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-03")]
     public class GetImagingByIdTests : ImagingRequestTestBase
     {
-        // OZ-IMG GetImagingById UTC014
+        // OZ-IMG-03 GetImagingById UTC014
         [Fact]
         public async Task GetByIdAsync_ShouldReturnTheRequestCreatedByTheDoctor()
         {
@@ -47,7 +47,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.CreatedAt.Should().Be(createdAt);
         }
 
-        // OZ-IMG GetImagingById UTC015
+        // OZ-IMG-03 GetImagingById UTC015
         [Fact]
         public async Task GetByIdAsync_ShouldReturnNotFound_WhenRequestDoesNotExist()
         {
@@ -64,7 +64,7 @@ namespace OZE.UnitTest.Services.Imaging
             error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.RequestNotFound);
         }
 
-        // OZ-IMG GetImagingById UTC016
+        // OZ-IMG-03 GetImagingById UTC016
         [Fact]
         public async Task GetByIdAsync_ShouldRejectDoctorWhoDidNotCreateTheRequest()
         {

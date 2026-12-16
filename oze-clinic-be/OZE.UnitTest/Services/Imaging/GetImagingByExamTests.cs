@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-02")]
     public class GetImagingByExamTests : ImagingRequestTestBase
     {
-        // OZ-IMG GetImagingByExam UTC011
+        // OZ-IMG-02 GetImagingByExam UTC011
         [Fact]
         public async Task GetByExaminationAsync_ShouldReturnRequestsWithStatus()
         {
@@ -57,7 +57,7 @@ namespace OZE.UnitTest.Services.Imaging
             result[1].PatientId.Should().Be(3);
         }
 
-        // OZ-IMG GetImagingByExam UTC012
+        // OZ-IMG-02 GetImagingByExam UTC012
         [Fact]
         public async Task GetByExaminationAsync_ShouldReturnEmptyList_WhenExaminationHasNoRequests()
         {
@@ -73,7 +73,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Should().BeEmpty();
         }
 
-        // OZ-IMG GetImagingByExam UTC013
+        // OZ-IMG-02 GetImagingByExam UTC013
         [Fact]
         public async Task GetByExaminationAsync_ShouldRejectDoctorWhoIsNotExaminingThisVisit()
         {

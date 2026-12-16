@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class GetExaminationTests : ExaminationWorkTestBase
     {
         // the examining doctor opens the examination
-        // OZ-EXAM GetExamination UTC001
+        // OZ-EXAM-01 GetExamination UTC001
         [Fact]
         public async Task GetAsync_ShouldReturnExamination_ForExaminingDoctor()
         {
@@ -78,7 +78,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the examination does not exist
-        // OZ-EXAM GetExamination UTC002
+        // OZ-EXAM-01 GetExamination UTC002
         [Fact]
         public async Task GetAsync_ShouldThrow_WhenExaminationNotFound()
         {
@@ -88,7 +88,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // another doctor's examination
-        // OZ-EXAM GetExamination UTC003
+        // OZ-EXAM-01 GetExamination UTC003
         [Fact]
         public async Task GetAsync_ShouldThrow_WhenNotExaminingDoctor()
         {
@@ -105,7 +105,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class UpdateExamContentTests : ExaminationWorkTestBase
     {
         // the reason for the visit and the notes are saved, trimmed
-        // OZ-EXAM UpdateExamContent UTC004
+        // OZ-EXAM-02 UpdateExamContent UTC004
         [Fact]
         public async Task UpdateContentAsync_ShouldSaveTrimmedText()
         {
@@ -118,7 +118,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // blank text clears the field
-        // OZ-EXAM UpdateExamContent UTC005
+        // OZ-EXAM-02 UpdateExamContent UTC005
         [Fact]
         public async Task UpdateContentAsync_ShouldClearField_WhenBlank()
         {
@@ -130,7 +130,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // one character over the limit of the reason for the visit
-        // OZ-EXAM UpdateExamContent UTC006
+        // OZ-EXAM-02 UpdateExamContent UTC006
         [Fact]
         public async Task UpdateContentAsync_ShouldThrow_WhenChiefComplaintTooLong()
         {
@@ -141,7 +141,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // clinical notes over the limit
-        // OZ-EXAM UpdateExamContent UTC007
+        // OZ-EXAM-02 UpdateExamContent UTC007
         [Fact]
         public async Task UpdateContentAsync_ShouldThrow_WhenClinicalNotesTooLong()
         {
@@ -152,7 +152,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination is changed only by an addendum
-        // OZ-EXAM UpdateExamContent UTC008
+        // OZ-EXAM-02 UpdateExamContent UTC008
         [Fact]
         public async Task UpdateContentAsync_ShouldThrow_WhenLocked()
         {
@@ -174,7 +174,7 @@ namespace OZE.UnitTest.Services.Examinations
         };
 
         // a service is added with its price and time copied from the catalog
-        // OZ-EXAM AddExamService UTC009
+        // OZ-EXAM-03 AddExamService UTC009
         [Fact]
         public async Task AddServiceAsync_ShouldAddServiceWithPriceSnapshot()
         {
@@ -188,7 +188,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the same service twice
-        // OZ-EXAM AddExamService UTC010
+        // OZ-EXAM-03 AddExamService UTC010
         [Fact]
         public async Task AddServiceAsync_ShouldThrow_WhenServiceAlreadyAdded()
         {
@@ -202,7 +202,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a service that needs a different kind of room
-        // OZ-EXAM AddExamService UTC011
+        // OZ-EXAM-03 AddExamService UTC011
         [Fact]
         public async Task AddServiceAsync_ShouldThrow_WhenServiceNeedsDifferentRoom()
         {
@@ -215,7 +215,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a service that is turned off
-        // OZ-EXAM AddExamService UTC012
+        // OZ-EXAM-03 AddExamService UTC012
         [Fact]
         public async Task AddServiceAsync_ShouldThrow_WhenServiceInactive()
         {
@@ -229,7 +229,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination
-        // OZ-EXAM AddExamService UTC013
+        // OZ-EXAM-03 AddExamService UTC013
         [Fact]
         public async Task AddServiceAsync_ShouldThrow_WhenLocked()
         {

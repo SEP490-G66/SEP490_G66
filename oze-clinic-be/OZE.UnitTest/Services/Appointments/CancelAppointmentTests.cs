@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-12")]
     public class CancelAppointmentTests : AppointmentFollowUpTestBase
     {
-        // OZ-APPT CancelAppointment UTC044
+        // OZ-APPT-12 CancelAppointment UTC044
         [Fact]
         public async Task CancelAppointmentAsync_ShouldClearFollowUpAppointmentId_OnParentExamination()
         {

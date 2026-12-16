@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         };
 
         // a session with no doctor chosen is done by the planning doctor
-        // OZ-TP AssignedDoctor UTC034
+        // OZ-TP-08 AssignedDoctor UTC034
         [Fact]
         public async Task UpdateAsync_ShouldAssignPlanningDoctor_WhenNoneChosen()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // one session is given to another active doctor
-        // OZ-TP AssignedDoctor UTC035
+        // OZ-TP-08 AssignedDoctor UTC035
         [Fact]
         public async Task UpdateAsync_ShouldKeepChosenDoctor_WhenDoctorIsActive()
         {
@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the chosen doctor is not an active doctor
-        // OZ-TP AssignedDoctor UTC036
+        // OZ-TP-08 AssignedDoctor UTC036
         [Fact]
         public async Task UpdateAsync_ShouldThrow_WhenChosenDoctorNotActive()
         {
@@ -73,7 +73,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a session saved before a doctor could be chosen shows the planning doctor
-        // OZ-TP AssignedDoctor UTC037
+        // OZ-TP-08 AssignedDoctor UTC037
         [Fact]
         public async Task GetDetailAsync_ShouldFallBackToPlanningDoctor_WhenSessionHasNoDoctor()
         {
@@ -83,7 +83,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // an unknown service
-        // OZ-TP AssignedDoctor UTC038
+        // OZ-TP-08 AssignedDoctor UTC038
         [Fact]
         public async Task GetDoctorOptionsAsync_ShouldThrow_WhenServiceNotFound()
         {

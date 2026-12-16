@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Patients
     [Trait("Tab", "OZ-PAT-04")]
     public class CreatePatientTests : PatientServiceTestBase
     {
-        // OZ-PAT CreatePatient UTC007
+        // OZ-PAT-04 CreatePatient UTC007
         [Fact]
         public async Task CreatePatientAsync_ShouldCreatePatient_WhenValid()
         {
@@ -59,7 +59,7 @@ namespace OZE.UnitTest.Services.Patients
             _patientRepositoryMock.Verify(r => r.AddAsync(It.IsAny<Patient>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-PAT CreatePatient UTC008
+        // OZ-PAT-04 CreatePatient UTC008
         [Fact]
         public async Task CreatePatientAsync_ShouldFail_WhenInvalidGender()
         {
@@ -78,7 +78,7 @@ namespace OZE.UnitTest.Services.Patients
             result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidGender);
         }
 
-        // OZ-PAT CreatePatient UTC009
+        // OZ-PAT-04 CreatePatient UTC009
         [Fact]
         public async Task CreatePatientAsync_ShouldFail_WhenDateOfBirthInFuture()
         {

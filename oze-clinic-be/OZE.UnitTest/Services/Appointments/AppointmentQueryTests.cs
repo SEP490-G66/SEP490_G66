@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Appointments
     {
 
         // patient id 999 belongs to the account (a family member it manages): that patient's list
-        // OZ-APPT GetMyAppointments UTC031
+        // OZ-APPT-07 GetMyAppointments UTC031
         [Fact]
         public async Task GetMyAppointmentsAsync_ShouldUseAccessiblePatientId()
         {
@@ -31,7 +31,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the account has no patient record
-        // OZ-APPT GetMyAppointments UTC032
+        // OZ-APPT-07 GetMyAppointments UTC032
         [Fact]
         public async Task GetMyAppointmentsAsync_ShouldThrow_WhenNoPatientProfile()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Appointments
             .ReturnsAsync(new Appointment { Id = 500, PatientId = _patient.Id, Patient = _patient, Status = AppointmentConstants.PendingStatus });
 
         // staff can open any appointment
-        // OZ-APPT GetAppointmentById UTC033
+        // OZ-APPT-08 GetAppointmentById UTC033
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldReturnAppointment_ForStaff()
         {
@@ -62,7 +62,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a patient opens their own appointment
-        // OZ-APPT GetAppointmentById UTC034
+        // OZ-APPT-08 GetAppointmentById UTC034
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldReturnAppointment_ForOwnerPatient()
         {
@@ -74,7 +74,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the appointment does not exist
-        // OZ-APPT GetAppointmentById UTC035
+        // OZ-APPT-08 GetAppointmentById UTC035
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldThrow_WhenNotFound()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class GetWaitingListDoctorTests : AppointmentQueueTestBase
     {
         // a doctor gets the list of their own patients
-        // OZ-APPT GetWaitingList UTC037
+        // OZ-APPT-09 GetWaitingList UTC037
         [Fact]
         public async Task GetWaitingListAsync_ShouldUseOwnDoctorId_ForDoctor()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the doctor account has no staff profile
-        // OZ-APPT GetWaitingList UTC038
+        // OZ-APPT-09 GetWaitingList UTC038
         [Fact]
         public async Task GetWaitingListAsync_ShouldThrow_WhenDoctorProfileNotFound()
         {
@@ -136,7 +136,7 @@ namespace OZE.UnitTest.Services.Appointments
         };
 
         // no doctor has ended a shift today
-        // OZ-APPT GetNeedsAttention UTC039
+        // OZ-APPT-10 GetNeedsAttention UTC039
         [Fact]
         public async Task GetNeedsAttentionAsync_ShouldReturnEmpty_WhenNoShiftEnded()
         {
@@ -148,7 +148,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the doctor ended at 10:00 -> a patient waiting is WAITING, a booking at 11:00 is UPCOMING, 09:30 is left out
-        // OZ-APPT GetNeedsAttention UTC040
+        // OZ-APPT-10 GetNeedsAttention UTC040
         [Fact]
         public async Task GetNeedsAttentionAsync_ShouldGroupWaitingAndUpcomingPatients()
         {
@@ -188,7 +188,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a PENDING booking becomes CONFIRMED and the change is logged
-        // OZ-APPT ConfirmAppointment UTC041
+        // OZ-APPT-11 ConfirmAppointment UTC041
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldConfirmPendingAppointment()
         {
@@ -203,7 +203,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // only a PENDING booking can be confirmed
-        // OZ-APPT ConfirmAppointment UTC042
+        // OZ-APPT-11 ConfirmAppointment UTC042
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldThrow_WhenNotPending()
         {
@@ -215,7 +215,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the appointment does not exist
-        // OZ-APPT ConfirmAppointment UTC043
+        // OZ-APPT-11 ConfirmAppointment UTC043
         [Fact]
         public async Task ConfirmAppointmentAsync_ShouldThrow_WhenNotFound()
         {

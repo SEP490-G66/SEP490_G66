@@ -14,7 +14,7 @@ namespace OZE.UnitTest.Services.Appointments
         private static AvailableSlotRequest Query() => new() { Date = Tomorrow, DoctorId = DoctorId };
 
         // rounding of the held time (service minutes, slot minutes -> held minutes)
-        // OZ-APPT BookingHeldTime UTC096
+        // OZ-APPT-23 BookingHeldTime UTC096
         [Fact]
         public void HeldMinutes_ShouldRoundUpToWholeSlots()
         {
@@ -27,7 +27,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // slot boundaries of the day (time, slot minutes -> on a slot)
-        // OZ-APPT BookingHeldTime UTC097
+        // OZ-APPT-23 BookingHeldTime UTC097
         [Fact]
         public void IsOnSlot_ShouldMatchSlotBoundaries()
         {
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // a 20-minute service still holds a whole 30-minute slot, so it ends on the grid
-        // OZ-APPT BookingHeldTime UTC098
+        // OZ-APPT-23 BookingHeldTime UTC098
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldHoldWholeSlot_WhenServiceIsShorter()
         {
@@ -53,7 +53,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // BR-SCH-02 / TC02 - an exam visit holds one 30-minute slot, whatever its services' estimate (45 minutes here)
-        // OZ-APPT BookingHeldTime UTC099
+        // OZ-APPT-23 BookingHeldTime UTC099
         [Fact]
         public async Task GetAvailableSlotsAsync_ShouldHoldOneSlot_WhenExamServicesAreLonger()
         {

@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.ClinicServices
                 .ReturnsAsync(variant);
         }
 
-        // OZ-SVC ManageServiceVariants UTC019
+        // OZ-SVC-10 ManageServiceVariants UTC019
         [Fact]
         public async Task GetVariantsAsync_ShouldReturnVariants_WhenServiceExists()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data![0].VariantCode.Should().Be("NIENG-KL");
         }
 
-        // OZ-SVC ManageServiceVariants UTC020
+        // OZ-SVC-10 ManageServiceVariants UTC020
         [Fact]
         public async Task GetVariantsAsync_ShouldFail_WhenServiceNotFound()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
 
-        // OZ-SVC ManageServiceVariants UTC021
+        // OZ-SVC-10 ManageServiceVariants UTC021
         [Fact]
         public async Task CreateVariantAsync_ShouldNormalizeAndSave_WhenValid()
         {
@@ -102,7 +102,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-SVC ManageServiceVariants UTC022
+        // OZ-SVC-10 ManageServiceVariants UTC022
         [Fact]
         public async Task CreateVariantAsync_ShouldFail_WhenServiceNotFound()
         {
@@ -115,7 +115,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.AddVariantAsync(It.IsAny<ServiceVariant>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-SVC ManageServiceVariants UTC023
+        // OZ-SVC-10 ManageServiceVariants UTC023
         [Fact]
         public async Task CreateVariantAsync_ShouldFail_WhenCodeExists()
         {
@@ -130,7 +130,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantCodeExist);
         }
 
-        // OZ-SVC ManageServiceVariants UTC024
+        // OZ-SVC-10 ManageServiceVariants UTC024
         [Fact]
         public async Task CreateVariantAsync_ShouldFail_WhenFieldsInvalid()
         {
@@ -156,7 +156,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             }
         }
 
-        // OZ-SVC ManageServiceVariants UTC025
+        // OZ-SVC-10 ManageServiceVariants UTC025
         [Fact]
         public async Task UpdateVariantAsync_ShouldUpdateFields_WhenValid()
         {

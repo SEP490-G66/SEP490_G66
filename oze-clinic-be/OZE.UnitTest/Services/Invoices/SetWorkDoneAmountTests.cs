@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Invoices
         private void VerifyNotSaved() => _refundRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
 
         // the work done is saved on the pending request
-        // OZ-INV SetWorkDoneAmount UTC039
+        // OZ-INV-07 SetWorkDoneAmount UTC039
         [Fact]
         public async Task SetWorkDoneAsync_ShouldSaveWorkDone()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // no work done (0) is allowed
-        // OZ-INV SetWorkDoneAmount UTC040
+        // OZ-INV-07 SetWorkDoneAmount UTC040
         [Fact]
         public async Task SetWorkDoneAsync_ShouldAcceptZero()
         {
@@ -77,7 +77,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // work done equal to the amount paid leaves nothing to refund
-        // OZ-INV SetWorkDoneAmount UTC041
+        // OZ-INV-07 SetWorkDoneAmount UTC041
         [Fact]
         public async Task SetWorkDoneAsync_ShouldThrow_WhenEqualToPaid()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a negative amount
-        // OZ-INV SetWorkDoneAmount UTC042
+        // OZ-INV-07 SetWorkDoneAmount UTC042
         [Fact]
         public async Task SetWorkDoneAsync_ShouldThrow_WhenNegative()
         {
@@ -100,11 +100,14 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the request was already handled
-        // OZ-INV SetWorkDoneAmount UTC043
-        [Fact]
-        public async Task SetWorkDoneAsync_ShouldThrow_WhenNotPending()
+        // OZ-INV-07 SetWorkDoneAmount UTC043
+        [Theory]
+        [InlineData(PaymentConstants.RefundRequestStatus.Approved)]
+        [InlineData(PaymentConstants.RefundRequestStatus.Rejected)]
+        [InlineData(PaymentConstants.RefundRequestStatus.Processed)]
+        public async Task SetWorkDoneAsync_ShouldThrow_WhenNotPending(string status)
         {
-            _request.Status = PaymentConstants.RefundRequestStatus.Approved;
+            _request.Status = status;
 
             var act = () => Set(100000);
 

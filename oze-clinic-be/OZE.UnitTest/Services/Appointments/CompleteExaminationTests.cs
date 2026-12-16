@@ -20,7 +20,17 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-19")]
     public class CompleteExaminationTests : AppointmentQueueTestBase
     {
-        // OZ-APPT CompleteExamination UTC082
+        // Logged in as "doctor-user-1", linked to doctor 10
+        private new const string DoctorUserId = "doctor-user-1";
+
+        public CompleteExaminationTests()
+        {
+            _appointmentRepoMock
+                .Setup(r => r.GetStaffProfileIdByUserIdAsync(DoctorUserId))
+                .ReturnsAsync(DoctorId);
+        }
+
+        // OZ-APPT-19 CompleteExamination UTC082
         [Fact]
         public async Task CompleteExaminationAsync_ShouldLockExaminationAndCompleteAppointment()
         {
@@ -64,12 +74,12 @@ namespace OZE.UnitTest.Services.Appointments
             _queueServiceMock.Verify(q => q.UpdateStatusAsync(300, "Examination", "COMPLETED", It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-APPT CompleteExamination UTC083
+        // OZ-APPT-19 CompleteExamination UTC083
         [Fact]
         public Task CompleteExaminationAsync_ShouldReject_WhenNothingRecorded() =>
             RejectWhenRecordIsNotReady(0, 0, ErrorConstants.ExaminationMessage.NothingRecorded);
 
-        // OZ-APPT CompleteExamination UTC084
+        // OZ-APPT-19 CompleteExamination UTC084
         [Fact]
         public Task CompleteExaminationAsync_ShouldReject_WhenPrescriptionIsDraft() =>
             RejectWhenRecordIsNotReady(1, 1, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);
@@ -95,7 +105,7 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.UpdateAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
-        // OZ-APPT CompleteExamination UTC085
+        // OZ-APPT-19 CompleteExamination UTC085
         [Fact]
         public async Task CompleteExaminationAsync_ShouldReject_WhenAppointmentIsNotInService()
         {
@@ -119,7 +129,7 @@ namespace OZE.UnitTest.Services.Appointments
                 .WithMessage(ErrorConstants.AppointmentMessage.OnlyInServiceCanBeCompleted);
         }
 
-        // OZ-APPT CompleteExamination UTC086
+        // OZ-APPT-19 CompleteExamination UTC086
         [Fact]
         public async Task CompleteExaminationAsync_ShouldReject_WhenDoctorIsNotAssigned()
         {

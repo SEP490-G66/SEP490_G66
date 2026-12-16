@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-06")]
     public class LogoutTests : AuthServiceTestBase
     {
-        // OZ-AUTH Logout UTC041
+        // OZ-AUTH-06 Logout UTC041
         [Fact]
         public async Task LogoutAsync_WithoutRefreshToken_ShouldSignOutAllDevices()
         {
@@ -32,7 +32,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH Logout UTC042
+        // OZ-AUTH-06 Logout UTC042
         [Fact]
         public async Task LogoutAsync_WithBlankRefreshToken_ShouldSignOutAllDevices()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(UserId), Times.Exactly(2));
         }
 
-        // OZ-AUTH Logout UTC043
+        // OZ-AUTH-06 Logout UTC043
         [Fact]
         public async Task LogoutAsync_WithOwnRefreshToken_ShouldSignOutOnlyThatDevice()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH Logout UTC044
+        // OZ-AUTH-06 Logout UTC044
         [Fact]
         public async Task LogoutAsync_WithRefreshTokenOnly_ShouldRevokeWithoutUserId()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH Logout UTC045
+        // OZ-AUTH-06 Logout UTC045
         [Fact]
         public async Task LogoutAsync_WithoutUserIdOrRefreshToken_ShouldFail()
         {

@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-01")]
     public class GetServicesTests : ClinicServiceTestBase
     {
-        // OZ-SVC GetServices UTC001
+        // OZ-SVC-01 GetServices UTC001
         [Fact]
         public async Task GetServicesAsync_ShouldReturnPagedServices()
         {

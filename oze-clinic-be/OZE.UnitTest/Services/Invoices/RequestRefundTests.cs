@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Invoices
             _service.RequestAsync(invoiceId, "receptionist-user", new CreateRefundRequest { Reason = reason, PaymentId = paymentId });
 
         // a pending request for the full amount paid
-        // OZ-INV RequestRefund UTC024
+        // OZ-INV-04 RequestRefund UTC024
         [Fact]
         public async Task RequestAsync_ShouldCreatePendingRequest()
         {
@@ -52,7 +52,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // no reason
-        // OZ-INV RequestRefund UTC025
+        // OZ-INV-04 RequestRefund UTC025
         [Fact]
         public async Task RequestAsync_ShouldThrow_WhenReasonMissing()
         {
@@ -62,7 +62,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the invoice does not exist
-        // OZ-INV RequestRefund UTC026
+        // OZ-INV-04 RequestRefund UTC026
         [Fact]
         public async Task RequestAsync_ShouldThrow_WhenInvoiceNotFound()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a cancelled invoice
-        // OZ-INV RequestRefund UTC027
+        // OZ-INV-04 RequestRefund UTC027
         [Fact]
         public async Task RequestAsync_ShouldThrow_WhenInvoiceCancelled()
         {
@@ -84,7 +84,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a payment that is not of this invoice
-        // OZ-INV RequestRefund UTC028
+        // OZ-INV-04 RequestRefund UTC028
         [Fact]
         public async Task RequestAsync_ShouldThrow_WhenPaymentInvalid()
         {

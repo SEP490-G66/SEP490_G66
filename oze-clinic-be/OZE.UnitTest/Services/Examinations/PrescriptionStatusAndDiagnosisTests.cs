@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class DeletePrescriptionTests : PrescriptionTestBase
     {
         // the draft prescription is removed
-        // OZ-EXAM DeletePrescription UTC037
+        // OZ-EXAM-14 DeletePrescription UTC037
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldRemoveDraft()
         {
@@ -27,7 +27,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no prescription is not an error
-        // OZ-EXAM DeletePrescription UTC038
+        // OZ-EXAM-14 DeletePrescription UTC038
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldDoNothing_WhenNone()
         {
@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a finalized prescription must be reopened first
-        // OZ-EXAM DeletePrescription UTC039
+        // OZ-EXAM-14 DeletePrescription UTC039
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldThrow_WhenFinalized()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class FinalizePrescriptionTests : PrescriptionTestBase
     {
         // the draft becomes final
-        // OZ-EXAM FinalizePrescription UTC040
+        // OZ-EXAM-15 FinalizePrescription UTC040
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldFinalizeDraft()
         {
@@ -69,7 +69,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no prescription to finalize
-        // OZ-EXAM FinalizePrescription UTC041
+        // OZ-EXAM-15 FinalizePrescription UTC041
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenNoPrescription()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a prescription with no medication
-        // OZ-EXAM FinalizePrescription UTC042
+        // OZ-EXAM-15 FinalizePrescription UTC042
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenNoMedication()
         {
@@ -91,7 +91,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // finalizing twice changes nothing
-        // OZ-EXAM FinalizePrescription UTC043
+        // OZ-EXAM-15 FinalizePrescription UTC043
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldDoNothing_WhenAlreadyFinalized()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination
-        // OZ-EXAM FinalizePrescription UTC044
+        // OZ-EXAM-15 FinalizePrescription UTC044
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenLocked()
         {
@@ -122,7 +122,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class ReopenPrescriptionTests : PrescriptionTestBase
     {
         // a final prescription goes back to draft
-        // OZ-EXAM ReopenPrescription UTC045
+        // OZ-EXAM-16 ReopenPrescription UTC045
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldReturnToDraft()
         {
@@ -136,7 +136,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a draft stays draft with nothing saved
-        // OZ-EXAM ReopenPrescription UTC046
+        // OZ-EXAM-16 ReopenPrescription UTC046
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldDoNothing_WhenAlreadyDraft()
         {
@@ -148,7 +148,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination
-        // OZ-EXAM ReopenPrescription UTC047
+        // OZ-EXAM-16 ReopenPrescription UTC047
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldThrow_WhenLocked()
         {
@@ -193,7 +193,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class AddDiagnosisTests : DiagnosisTestBase
     {
         // the first diagnosis is primary and its code is upper-cased
-        // OZ-EXAM AddDiagnosis UTC048
+        // OZ-EXAM-17 AddDiagnosis UTC048
         [Fact]
         public async Task AddDiagnosisAsync_ShouldMakeFirstDiagnosisPrimary()
         {
@@ -208,7 +208,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a new primary diagnosis takes over from the old one
-        // OZ-EXAM AddDiagnosis UTC049
+        // OZ-EXAM-17 AddDiagnosis UTC049
         [Fact]
         public async Task AddDiagnosisAsync_ShouldMovePrimary_WhenAskedPrimary()
         {
@@ -221,7 +221,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a second diagnosis not marked primary is secondary
-        // OZ-EXAM AddDiagnosis UTC050
+        // OZ-EXAM-17 AddDiagnosis UTC050
         [Fact]
         public async Task AddDiagnosisAsync_ShouldAddSecondary_WhenNotPrimary()
         {
@@ -235,7 +235,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no diagnosis name
-        // OZ-EXAM AddDiagnosis UTC051
+        // OZ-EXAM-17 AddDiagnosis UTC051
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenNameMissing()
         {
@@ -245,7 +245,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a name one character over the limit
-        // OZ-EXAM AddDiagnosis UTC052
+        // OZ-EXAM-17 AddDiagnosis UTC052
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenNameTooLong()
         {
@@ -256,7 +256,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a code one character over the limit
-        // OZ-EXAM AddDiagnosis UTC053
+        // OZ-EXAM-17 AddDiagnosis UTC053
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenCodeTooLong()
         {
@@ -267,7 +267,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a description one character over the limit
-        // OZ-EXAM AddDiagnosis UTC054
+        // OZ-EXAM-17 AddDiagnosis UTC054
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenDescriptionTooLong()
         {
@@ -278,7 +278,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination
-        // OZ-EXAM AddDiagnosis UTC055
+        // OZ-EXAM-17 AddDiagnosis UTC055
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenLocked()
         {
@@ -295,7 +295,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class UpdateDiagnosisTests : DiagnosisTestBase
     {
         // the diagnosis is changed
-        // OZ-EXAM UpdateDiagnosis UTC056
+        // OZ-EXAM-18 UpdateDiagnosis UTC056
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldChangeDiagnosis()
         {
@@ -310,7 +310,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // unmarking the only diagnosis keeps it primary
-        // OZ-EXAM UpdateDiagnosis UTC057
+        // OZ-EXAM-18 UpdateDiagnosis UTC057
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldKeepPrimary_WhenOnlyDiagnosisUnmarked()
         {
@@ -322,7 +322,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // marking another diagnosis primary unmarks the old one
-        // OZ-EXAM UpdateDiagnosis UTC058
+        // OZ-EXAM-18 UpdateDiagnosis UTC058
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldMovePrimary_WhenOtherMarked()
         {
@@ -337,7 +337,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the diagnosis is not in this examination
-        // OZ-EXAM UpdateDiagnosis UTC059
+        // OZ-EXAM-18 UpdateDiagnosis UTC059
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldThrow_WhenNotFound()
         {
@@ -349,7 +349,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no diagnosis name
-        // OZ-EXAM UpdateDiagnosis UTC060
+        // OZ-EXAM-18 UpdateDiagnosis UTC060
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldThrow_WhenNameMissing()
         {

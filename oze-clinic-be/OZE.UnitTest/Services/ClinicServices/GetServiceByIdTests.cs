@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-03")]
     public class GetServiceByIdTests : ClinicServiceTestBase
     {
-        // OZ-SVC GetServiceById UTC003
+        // OZ-SVC-03 GetServiceById UTC003
         [Fact]
         public async Task GetServiceByIdAsync_ShouldReturnService_WhenExists()
         {
@@ -37,7 +37,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Data.ServiceName.Should().Be("Nho rang");
         }
 
-        // OZ-SVC GetServiceById UTC004
+        // OZ-SVC-03 GetServiceById UTC004
         [Fact]
         public async Task GetServiceByIdAsync_ShouldReturnFailure_WhenNotFound()
         {

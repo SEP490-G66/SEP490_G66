@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-21")]
     public class ScheduleFollowUpTests : AppointmentFollowUpTestBase
     {
-        // OZ-APPT ScheduleFollowUp UTC091
+        // OZ-APPT-21 ScheduleFollowUp UTC091
         [Fact]
         public async Task ScheduleFollowUpAsync_ShouldCreateAppointmentAndLinkToExamination()
         {
@@ -73,7 +73,7 @@ namespace OZE.UnitTest.Services.Appointments
                 It.IsAny<string?>()), Times.Once);
         }
 
-        // OZ-APPT ScheduleFollowUp UTC092
+        // OZ-APPT-21 ScheduleFollowUp UTC092
         [Fact]
         public async Task ScheduleFollowUpAsync_ShouldThrowBadRequest_WhenDateIsNotAfterOriginal()
         {
@@ -94,7 +94,7 @@ namespace OZE.UnitTest.Services.Appointments
                 .WithMessage(ErrorConstants.ExaminationMessage.FollowUpDateMustBeFuture);
         }
 
-        // OZ-APPT ScheduleFollowUp UTC093
+        // OZ-APPT-21 ScheduleFollowUp UTC093
         [Fact]
         public async Task ScheduleFollowUpAsync_ShouldThrowBadRequest_WhenAlreadyScheduled()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.Appointments
                 .WithMessage(ErrorConstants.AppointmentMessage.FollowUpAlreadyScheduled);
         }
 
-        // OZ-APPT ScheduleFollowUp UTC094
+        // OZ-APPT-21 ScheduleFollowUp UTC094
         [Fact]
         public async Task ScheduleFollowUpAsync_ShouldAllowScheduling_WhenCurrentAppointmentIsInService()
         {
@@ -162,7 +162,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // the signed-in account is not linked to a doctor profile
-        // OZ-APPT ScheduleFollowUp UTC095
+        // OZ-APPT-21 ScheduleFollowUp UTC095
         [Fact]
         public async Task ScheduleFollowUpByDoctorAsync_ShouldThrow_WhenDoctorProfileNotFound()
         {

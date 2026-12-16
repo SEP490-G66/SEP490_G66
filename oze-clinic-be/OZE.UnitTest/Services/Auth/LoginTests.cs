@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-04")]
     public class LoginTests : AuthServiceTestBase
     {
-        // OZ-AUTH Login UTC025
+        // OZ-AUTH-04 Login UTC025
         [Fact]
         public async Task LoginAsync_WithCorrectEmailAndPassword_ShouldReturnTokens()
         {
@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data.Role.Should().Be(UserRole);
         }
 
-        // OZ-AUTH Login UTC026
+        // OZ-AUTH-04 Login UTC026
         [Fact]
         public async Task LoginAsync_WhenSuccessful_ShouldSaveRefreshTokenValidForSevenDays()
         {
@@ -62,7 +62,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-AUTH Login UTC027
+        // OZ-AUTH-04 Login UTC027
         [Fact]
         public async Task LoginAsync_WhenSuccessful_AccessTokenShouldExpireAfterConfiguredMinutes()
         {
@@ -78,7 +78,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data!.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(30), TimeSpan.FromMinutes(1));
         }
 
-        // OZ-AUTH Login UTC028
+        // OZ-AUTH-04 Login UTC028
         [Fact]
         public async Task LoginAsync_WhenExpiryNotConfigured_AccessTokenShouldExpireAfterSixtyMinutes()
         {
@@ -95,7 +95,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Data!.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(60), TimeSpan.FromMinutes(1));
         }
 
-        // OZ-AUTH Login UTC029
+        // OZ-AUTH-04 Login UTC029
         [Fact]
         public async Task LoginAsync_WithSpacesAroundEmail_ShouldTrimAndSucceed()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        // OZ-AUTH Login UTC030
+        // OZ-AUTH-04 Login UTC030
         [Fact]
         public async Task LoginAsync_ShouldLockAccountAfterTooManyFailures()
         {
@@ -128,7 +128,7 @@ namespace OZE.UnitTest.Services.Auth
             _signInManagerMock.Verify(s => s.CheckPasswordSignInAsync(user, Password, true), Times.Once);
         }
 
-        // OZ-AUTH Login UTC031
+        // OZ-AUTH-04 Login UTC031
         [Fact]
         public async Task LoginAsync_StaffWithUnconfirmedContact_ShouldStillBeAbleToLogIn()
         {
@@ -145,7 +145,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        // OZ-AUTH Login UTC032
+        // OZ-AUTH-04 Login UTC032
         [Fact]
         public async Task LoginAsync_WhenEmailNotFound_ShouldReturnInvalidLogin()
         {
@@ -163,7 +163,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyNoTokenIssued();
         }
 
-        // OZ-AUTH Login UTC033
+        // OZ-AUTH-04 Login UTC033
         [Fact]
         public async Task LoginAsync_WhenPhoneNotFound_ShouldReturnInvalidLogin()
         {   

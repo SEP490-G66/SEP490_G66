@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-04")]
     public class GetImagingQueueTests : ImagingRequestTestBase
     {
-        // OZ-IMG GetImagingQueue UTC017
+        // OZ-IMG-04 GetImagingQueue UTC017
         [Fact]
         public async Task GetQueueAsync_ShouldReturnPendingAndInProgressRequestsInRequestTimeOrder()
         {
@@ -41,7 +41,7 @@ namespace OZE.UnitTest.Services.Imaging
             result[1].PatientId.Should().Be(3);
         }
 
-        // OZ-IMG GetImagingQueue UTC018
+        // OZ-IMG-04 GetImagingQueue UTC018
         [Fact]
         public async Task GetQueueAsync_ShouldReturnEmptyList_WhenNoRequestIsWaiting()
         {

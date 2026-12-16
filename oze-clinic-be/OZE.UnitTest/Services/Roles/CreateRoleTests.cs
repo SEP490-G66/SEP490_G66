@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-03")]
     public class CreateRoleTests : RoleTestBase
     {
-        // OZ-ROLE CreateRole UTC008
+        // OZ-ROLE-03 CreateRole UTC008
         [Fact]
         public async Task CreateRoleAsync_ShouldCreateRole_WhenRequestIsValid()
         {
@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE CreateRole UTC009
+        // OZ-ROLE-03 CreateRole UTC009
         [Fact]
         public async Task CreateRoleAsync_ShouldStoreNullDescription_WhenDescriptionIsBlank()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE CreateRole UTC010
+        // OZ-ROLE-03 CreateRole UTC010
         [Fact]
         public async Task CreateRoleAsync_ShouldTrimNameAndDescription_WhenValuesHaveSurroundingWhitespace()
         {
@@ -114,7 +114,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE CreateRole UTC011
+        // OZ-ROLE-03 CreateRole UTC011
         [Fact]
         public async Task CreateRoleAsync_ShouldThrowBadRequest_WhenRoleNameAlreadyExists()
         {

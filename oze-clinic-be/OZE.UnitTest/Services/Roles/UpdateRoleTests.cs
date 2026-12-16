@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-04")]
     public class UpdateRoleTests : RoleTestBase
     {
-        // OZ-ROLE UpdateRole UTC012
+        // OZ-ROLE-04 UpdateRole UTC012
         [Fact]
         public async Task UpdateRoleAsync_ShouldUpdateDescription_WhenRoleExists()
         {
@@ -51,7 +51,7 @@ namespace OZE.UnitTest.Services.Roles
             _roleRepositoryMock.Verify(r => r.GetByIdAsync(ValidRoleId), Times.Once);
         }
 
-        // OZ-ROLE UpdateRole UTC013
+        // OZ-ROLE-04 UpdateRole UTC013
         [Fact]
         public async Task UpdateRoleAsync_ShouldStoreNullDescription_WhenDescriptionIsBlank()
         {
@@ -81,7 +81,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE UpdateRole UTC014
+        // OZ-ROLE-04 UpdateRole UTC014
         [Fact]
         public async Task UpdateRoleAsync_ShouldTrimDescription_WhenValueHasSurroundingWhitespace()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // OZ-ROLE UpdateRole UTC015
+        // OZ-ROLE-04 UpdateRole UTC015
         [Fact]
         public async Task UpdateRoleAsync_ShouldThrowNotFound_WhenRoleDoesNotExist()
         {

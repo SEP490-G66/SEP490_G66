@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         public ConfirmTreatmentPlanTests() => _plan.Status = TreatmentPlanConstants.Draft;
 
         // the doctor proposes a draft plan to the patient
-        // OZ-TP ConfirmTreatmentPlan UTC025
+        // OZ-TP-06 ConfirmTreatmentPlan UTC025
         [Fact]
         public async Task ProposeAsync_ShouldProposeDraft()
         {
@@ -23,7 +23,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // the patient agrees and the staff approve the proposed plan
-        // OZ-TP ConfirmTreatmentPlan UTC026
+        // OZ-TP-06 ConfirmTreatmentPlan UTC026
         [Fact]
         public async Task ApproveAsync_ShouldApproveProposed()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // only a draft can be proposed
-        // OZ-TP ConfirmTreatmentPlan UTC027
+        // OZ-TP-06 ConfirmTreatmentPlan UTC027
         [Fact]
         public async Task ProposeAsync_ShouldThrow_WhenNotDraft()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a draft with no stage cannot be proposed
-        // OZ-TP ConfirmTreatmentPlan UTC028
+        // OZ-TP-06 ConfirmTreatmentPlan UTC028
         [Fact]
         public async Task ProposeAsync_ShouldThrow_WhenNoStage()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
 
         // a doctor with no access to the patient
-        // OZ-TP ConfirmTreatmentPlan UTC029
+        // OZ-TP-06 ConfirmTreatmentPlan UTC029
         [Fact]
         public async Task ProposeAsync_ShouldThrow_WhenNoAccess()
         {

@@ -22,7 +22,7 @@ namespace OZE.UnitTest.Services.Care
         }
 
         // the list shows what is left on each invoice, oldest first, with the total of every open invoice
-        // OZ-PAY DebtAndReminder UTC001
+        // OZ-PAY-07 DebtAndReminder UTC001
         [Fact]
         public async Task Debts_OldestFirst_WithTotal()
         {

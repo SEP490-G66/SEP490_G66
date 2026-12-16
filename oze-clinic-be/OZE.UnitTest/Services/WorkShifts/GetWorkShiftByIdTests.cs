@@ -14,7 +14,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-03")]
     public class GetWorkShiftByIdTests : WorkShiftTestBase
     {
-        // OZ-WS GetWorkShiftById UTC023
+        // OZ-WS-03 GetWorkShiftById UTC023
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WhenShiftExistsWithRoom()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.GetByIdAsync(shiftId), Times.Once);
         }
 
-        // OZ-WS GetWorkShiftById UTC024
+        // OZ-WS-03 GetWorkShiftById UTC024
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WhenShiftExistsWithoutRoom()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.Notes.Should().Be("Khong can phong");
         }
 
-        // OZ-WS GetWorkShiftById UTC025
+        // OZ-WS-03 GetWorkShiftById UTC025
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WithCompletedAttendanceDetails()
         {
@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ActualEndTime.Should().Be(new TimeOnly(12, 10));
         }
 
-        // OZ-WS GetWorkShiftById UTC026
+        // OZ-WS-03 GetWorkShiftById UTC026
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnShift_WithAbsenceDetails()
         {
@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ActualEndTime.Should().BeNull();
         }
 
-        // OZ-WS GetWorkShiftById UTC027
+        // OZ-WS-03 GetWorkShiftById UTC027
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldThrowNotFoundException_WhenShiftDoesNotExist()
         {

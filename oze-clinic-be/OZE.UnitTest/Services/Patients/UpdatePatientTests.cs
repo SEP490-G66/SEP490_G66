@@ -15,7 +15,7 @@ namespace OZE.UnitTest.Services.Patients
         private const string CurrentPhone = "+84912345678";
 
         // a valid request updates the name, gender and blood type
-        // OZ-PAT UpdatePatient UTC018
+        // OZ-PAT-07 UpdatePatient UTC018
         [Fact]
         public async Task UpdatePatientAsync_ShouldUpdatePatient_WhenValid()
         {
@@ -35,7 +35,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // an unknown patient id returns PatientNotFound
-        // OZ-PAT UpdatePatient UTC019
+        // OZ-PAT-07 UpdatePatient UTC019
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenNotFound()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a blank full name is rejected
-        // OZ-PAT UpdatePatient UTC020
+        // OZ-PAT-07 UpdatePatient UTC020
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenFullNameIsBlank()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a gender outside Male/Female/Other is rejected
-        // OZ-PAT UpdatePatient UTC021
+        // OZ-PAT-07 UpdatePatient UTC021
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenGenderIsInvalid()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // an unknown blood type is rejected
-        // OZ-PAT UpdatePatient UTC022
+        // OZ-PAT-07 UpdatePatient UTC022
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenBloodTypeIsInvalid()
         {
@@ -96,7 +96,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a date of birth one day after today (Vietnam time) is rejected
-        // OZ-PAT UpdatePatient UTC023
+        // OZ-PAT-07 UpdatePatient UTC023
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnFailure_WhenDateOfBirthIsTomorrow()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a date of birth equal to today (Vietnam time) is accepted
-        // OZ-PAT UpdatePatient UTC024
+        // OZ-PAT-07 UpdatePatient UTC024
         [Fact]
         public async Task UpdatePatientAsync_ShouldAccept_WhenDateOfBirthIsToday()
         {

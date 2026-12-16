@@ -10,7 +10,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-01")]
     public class GetStaffListTests : StaffTestBase
     {
-        // OZ-STAFF GetStaffList UTC001
+        // OZ-STAFF-01 GetStaffList UTC001
         [Fact]
         public async Task GetStaffListAsync_ShouldReturnStaff_WhenRepositoryReturnsStaff()
         {
@@ -55,7 +55,7 @@ namespace OZE.UnitTest.Services.Staffs
             _staffRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
         }
 
-        // OZ-STAFF GetStaffList UTC002
+        // OZ-STAFF-01 GetStaffList UTC002
         [Fact]
         public async Task GetStaffListAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Once);
         }
 
-        // OZ-STAFF GetStaffList UTC003
+        // OZ-STAFF-01 GetStaffList UTC003
         [Fact]
         public async Task GetStaffListAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoStaff()
         {

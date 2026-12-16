@@ -64,7 +64,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-08")]
     public class ApproveImagingReviewTests : ImagingReviewTestBase
     {
-        // OZ-IMG ApproveImagingReview UTC033
+        // OZ-IMG-08 ApproveImagingReview UTC033
         [Fact]
         public async Task ApproveAsync_ShouldApproveAllWaitingPictures()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.Imaging
             _requests.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-IMG ApproveImagingReview UTC034
+        // OZ-IMG-08 ApproveImagingReview UTC034
         [Fact]
         public async Task ApproveAsync_ShouldLeaveAlreadyRejectedPictureUnchanged()
         {
@@ -97,7 +97,7 @@ namespace OZE.UnitTest.Services.Imaging
             rejected.DoctorNotes.Should().Be("Anh bi mo");
         }
 
-        // OZ-IMG ApproveImagingReview UTC035
+        // OZ-IMG-08 ApproveImagingReview UTC035
         [Fact]
         public async Task ApproveAsync_ShouldSaveTrimmedNote()
         {
@@ -109,7 +109,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.DoctorNote.Should().Be("Chan doan tuy viem");
         }
 
-        // OZ-IMG ApproveImagingReview UTC036
+        // OZ-IMG-08 ApproveImagingReview UTC036
         [Fact]
         public async Task ApproveAsync_ShouldStoreNoNote_WhenNoteIsEmpty()
         {
@@ -125,7 +125,7 @@ namespace OZE.UnitTest.Services.Imaging
             }
         }
 
-        // OZ-IMG ApproveImagingReview UTC037
+        // OZ-IMG-08 ApproveImagingReview UTC037
         [Fact]
         public async Task ApproveAsync_ShouldAcceptNoteOf1000Characters_AndReject1001()
         {
@@ -140,7 +140,7 @@ namespace OZE.UnitTest.Services.Imaging
             _request.Results.Single().DoctorNotes.Should().HaveLength(1000);
         }
 
-        // OZ-IMG ApproveImagingReview UTC038
+        // OZ-IMG-08 ApproveImagingReview UTC038
         [Fact]
         public async Task ApproveAsync_ShouldReject_WhenNoPicture()
         {
@@ -151,7 +151,7 @@ namespace OZE.UnitTest.Services.Imaging
             VerifyNotSaved();
         }
 
-        // OZ-IMG ApproveImagingReview UTC039
+        // OZ-IMG-08 ApproveImagingReview UTC039
         [Fact]
         public async Task ApproveAsync_ShouldReject_WhenUserHasNoDoctorProfile()
         {
@@ -161,7 +161,7 @@ namespace OZE.UnitTest.Services.Imaging
             error.Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.DoctorNotFound);
         }
 
-        // OZ-IMG ApproveImagingReview UTC040
+        // OZ-IMG-08 ApproveImagingReview UTC040
         [Fact]
         public async Task ApproveAsync_ShouldReject_WhenRequestDoesNotExist()
         {
@@ -173,7 +173,7 @@ namespace OZE.UnitTest.Services.Imaging
             error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.RequestNotFound);
         }
 
-        // OZ-IMG ApproveImagingReview UTC041
+        // OZ-IMG-08 ApproveImagingReview UTC041
         [Fact]
         public async Task ApproveAsync_ShouldReject_WhenRequestBelongsToAnotherDoctor()
         {
@@ -187,7 +187,7 @@ namespace OZE.UnitTest.Services.Imaging
             VerifyNotSaved();
         }
 
-        // OZ-IMG ApproveImagingReview UTC042
+        // OZ-IMG-08 ApproveImagingReview UTC042
         [Fact]
         public async Task ApproveAsync_ShouldReject_WhenRequestIsStillPending()
         {
@@ -205,7 +205,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-09")]
     public class RetakeImagingTests : ImagingReviewTestBase
     {
-        // OZ-IMG RetakeImaging UTC043
+        // OZ-IMG-09 RetakeImaging UTC043
         [Fact]
         public async Task RetakeAsync_ShouldRejectWaitingPictures_AndOrderRetake()
         {
@@ -224,7 +224,7 @@ namespace OZE.UnitTest.Services.Imaging
             _requests.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-IMG RetakeImaging UTC044
+        // OZ-IMG-09 RetakeImaging UTC044
         [Fact]
         public async Task RetakeAsync_ShouldLeaveAlreadyApprovedPictureUnchanged()
         {
@@ -241,7 +241,7 @@ namespace OZE.UnitTest.Services.Imaging
             approved.DoctorNotes.Should().BeNull();
         }
 
-        // OZ-IMG RetakeImaging UTC045
+        // OZ-IMG-09 RetakeImaging UTC045
         [Fact]
         public async Task RetakeAsync_ShouldAcceptReasonOf500Characters()
         {
@@ -253,7 +253,7 @@ namespace OZE.UnitTest.Services.Imaging
             _request.Results.Single().DoctorNotes.Should().Be(reason);
         }
 
-        // OZ-IMG RetakeImaging UTC046
+        // OZ-IMG-09 RetakeImaging UTC046
         [Fact]
         public async Task RetakeAsync_ShouldRejectReasonOf501Characters()
         {
@@ -267,7 +267,7 @@ namespace OZE.UnitTest.Services.Imaging
             VerifyNotSaved();
         }
 
-        // OZ-IMG RetakeImaging UTC047
+        // OZ-IMG-09 RetakeImaging UTC047
         [Fact]
         public async Task RetakeAsync_ShouldRequireReason()
         {
@@ -283,7 +283,7 @@ namespace OZE.UnitTest.Services.Imaging
             VerifyNotSaved();
         }
 
-        // OZ-IMG RetakeImaging UTC048
+        // OZ-IMG-09 RetakeImaging UTC048
         [Fact]
         public async Task RetakeAsync_ShouldReject_WhenNoPicture()
         {
@@ -294,7 +294,7 @@ namespace OZE.UnitTest.Services.Imaging
             _requestService.Verify(s => s.CreateRetakeAsync(It.IsAny<string>(), It.IsAny<long>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-IMG RetakeImaging UTC049
+        // OZ-IMG-09 RetakeImaging UTC049
         [Fact]
         public async Task RetakeAsync_ShouldReject_WhenRequestBelongsToAnotherDoctor()
         {
@@ -308,7 +308,7 @@ namespace OZE.UnitTest.Services.Imaging
             VerifyNotSaved();
         }
 
-        // OZ-IMG RetakeImaging UTC050
+        // OZ-IMG-09 RetakeImaging UTC050
         [Fact]
         public async Task RetakeAsync_ShouldKeepPicturesWaiting_WhenExaminationIsLocked()
         {
@@ -341,7 +341,7 @@ namespace OZE.UnitTest.Services.Imaging
             return request;
         }
 
-        // OZ-IMG GetImagingReviews UTC051
+        // OZ-IMG-10 GetImagingReviews UTC051
         [Fact]
         public async Task GetReviewsAsync_ShouldReturnAllRequests_WhenNoStatus()
         {
@@ -354,7 +354,7 @@ namespace OZE.UnitTest.Services.Imaging
                 (42L, ImagingRequestConstants.ReviewCancelled));
         }
 
-        // OZ-IMG GetImagingReviews UTC052
+        // OZ-IMG-10 GetImagingReviews UTC052
         [Fact]
         public async Task GetReviewsAsync_ShouldFilterByTrimmedStatus_IgnoringCase()
         {
@@ -365,7 +365,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Should().ContainSingle().Which.Id.Should().Be(42);
         }
 
-        // OZ-IMG GetImagingReviews UTC053
+        // OZ-IMG-10 GetImagingReviews UTC053
         [Fact]
         public async Task GetReviewsAsync_ShouldUseLatestDecision()
         {
@@ -382,7 +382,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Single(x => x.Id == 44).Status.Should().Be(ImagingRequestConstants.ReviewApproved);
         }
 
-        // OZ-IMG GetImagingReviews UTC054
+        // OZ-IMG-10 GetImagingReviews UTC054
         [Fact]
         public async Task GetReviewsAsync_ShouldReturnEmpty_WhenDoctorHasNoRequest()
         {
@@ -393,7 +393,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Should().BeEmpty();
         }
 
-        // OZ-IMG GetImagingReviews UTC055
+        // OZ-IMG-10 GetImagingReviews UTC055
         [Fact]
         public async Task GetReviewsAsync_ShouldRejectUnknownStatus()
         {
@@ -404,7 +404,7 @@ namespace OZE.UnitTest.Services.Imaging
             _requests.Verify(r => r.GetForReviewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-IMG GetImagingReviews UTC056
+        // OZ-IMG-10 GetImagingReviews UTC056
         [Fact]
         public async Task GetReviewsAsync_ShouldReject_WhenUserHasNoDoctorProfile()
         {

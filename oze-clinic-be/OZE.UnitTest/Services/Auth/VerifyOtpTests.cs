@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-02")]
     public class VerifyOtpTests : AuthServiceTestBase
     {
-        // OZ-AUTH VerifyOtp UTC012
+        // OZ-AUTH-02 VerifyOtp UTC012
         [Fact]
         public async Task VerifyOtpAsync_WithCorrectSmsCode_ShouldActivateAccountAndCreatePatient()
         {
@@ -44,7 +44,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Remove(RegisterSessionId), Times.Once);
         }
 
-        // OZ-AUTH VerifyOtp UTC013
+        // OZ-AUTH-02 VerifyOtp UTC013
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndWalkInRecord_ShouldLinkExistingPatient()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.Auth
             account.Patient.Should().BeNull();
         }
 
-        // OZ-AUTH VerifyOtp UTC014
+        // OZ-AUTH-02 VerifyOtp UTC014
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndSeveralWalkInRecords_ShouldAskForReceptionDesk()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // OZ-AUTH VerifyOtp UTC015
+        // OZ-AUTH-02 VerifyOtp UTC015
         [Fact]
         public async Task VerifyOtpAsync_WithLegacyEmailPending_ShouldStillActivateByPhoneRules()
         {
@@ -108,7 +108,7 @@ namespace OZE.UnitTest.Services.Auth
             walkIn.UserId.Should().Be(account.Id);
         }
 
-        // OZ-AUTH VerifyOtp UTC016
+        // OZ-AUTH-02 VerifyOtp UTC016
         [Fact]
         public async Task VerifyOtpAsync_WithSmsCodeAndEmail_ShouldNotSendEmailConfirmationLink()
         {
@@ -128,7 +128,7 @@ namespace OZE.UnitTest.Services.Auth
             _emailSenderMock.Verify(e => e.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH VerifyOtp UTC017
+        // OZ-AUTH-02 VerifyOtp UTC017
         [Fact]
         public async Task VerifyOtpAsync_WithWrongCodeOnLastAttempt_ShouldDeleteSession()
         {
@@ -144,7 +144,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Save(It.IsAny<PendingRegistration>(), It.IsAny<TimeSpan>()), Times.Never);
         }
 
-        // OZ-AUTH VerifyOtp UTC018
+        // OZ-AUTH-02 VerifyOtp UTC018
         [Fact]
         public async Task VerifyOtpAsync_AfterTooManyWrongAttempts_ShouldRejectEvenCorrectCode()
         {
@@ -161,7 +161,7 @@ namespace OZE.UnitTest.Services.Auth
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // OZ-AUTH VerifyOtp UTC019
+        // OZ-AUTH-02 VerifyOtp UTC019
         [Fact]
         public async Task VerifyOtpAsync_WhenSessionNotFoundOrExpired_ShouldFail()
         {
@@ -176,7 +176,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
         }
 
-        // OZ-AUTH VerifyOtp UTC020
+        // OZ-AUTH-02 VerifyOtp UTC020
         [Fact]
         public async Task VerifyOtpAsync_WhenAccountAlreadyActivated_ShouldNotActivateAgain()
         {

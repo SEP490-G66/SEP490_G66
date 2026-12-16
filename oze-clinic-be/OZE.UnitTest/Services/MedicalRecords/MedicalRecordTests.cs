@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
         }
 
         // the record shows allergies and past visits with the primary diagnosis and follow-up
-        // OZ-MR GetPatientRecord UTC001
+        // OZ-MR-01 GetPatientRecord UTC001
         [Fact]
         public async Task GetPatientRecordAsync_ShouldReturnRecord()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
         }
 
         // a new patient with no visit
-        // OZ-MR GetPatientRecord UTC002
+        // OZ-MR-01 GetPatientRecord UTC002
         [Fact]
         public async Task GetPatientRecordAsync_ShouldReturnEmptyHistory_WhenNoVisit()
         {
@@ -83,7 +83,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
         }
 
         // the patient does not exist
-        // OZ-MR GetPatientRecord UTC003
+        // OZ-MR-01 GetPatientRecord UTC003
         [Fact]
         public async Task GetPatientRecordAsync_ShouldThrow_WhenPatientNotFound()
         {
@@ -93,7 +93,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
         }
 
         // the user has no doctor profile
-        // OZ-MR GetPatientRecord UTC004
+        // OZ-MR-01 GetPatientRecord UTC004
         [Fact]
         public async Task GetPatientRecordAsync_ShouldThrow_WhenDoctorNotFound()
         {
@@ -103,7 +103,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
         }
 
         // a doctor who never treated the patient
-        // OZ-MR GetPatientRecord UTC005
+        // OZ-MR-01 GetPatientRecord UTC005
         [Fact]
         public async Task GetPatientRecordAsync_ShouldThrow_WhenNoAccess()
         {
@@ -120,7 +120,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
     public class GetExamDetailTests : MedicalRecordTestBase
     {
         // The detail lists the primary diagnosis first, medications in order, and shows only the reviewed images
-        // OZ-MR GetExamDetail UTC006
+        // OZ-MR-02 GetExamDetail UTC006
         [Fact]
         public async Task GetExaminationDetailAsync_ShouldReturnDetail()
         {
@@ -145,7 +145,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
             result.Images.Should().ContainSingle().Which.FileName.Should().Be("ok.jpg");
         }
 
-        // OZ-MR GetExamDetail UTC007
+        // OZ-MR-02 GetExamDetail UTC007
         [Fact]
         public async Task GetExaminationDetailAsync_ShouldReturnEmptyLists_WhenNothingRecorded()
         {
@@ -158,7 +158,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
             result.Images.Should().BeEmpty();
         }
 
-        // OZ-MR GetExamDetail UTC008
+        // OZ-MR-02 GetExamDetail UTC008
         [Fact]
         public async Task GetExaminationDetailAsync_ShouldThrow_WhenNotFound()
         {
@@ -167,7 +167,7 @@ namespace OZE.UnitTest.Services.MedicalRecords
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
         }
 
-        // OZ-MR GetExamDetail UTC009
+        // OZ-MR-02 GetExamDetail UTC009
         [Fact]
         public async Task GetExaminationDetailAsync_ShouldThrow_WhenNoAccess()
         {

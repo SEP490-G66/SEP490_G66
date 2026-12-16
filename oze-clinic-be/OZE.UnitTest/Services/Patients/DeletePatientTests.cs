@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.Patients
     [Trait("Tab", "OZ-PAT-05")]
     public class DeletePatientTests : PatientServiceTestBase
     {
-        // OZ-PAT DeletePatient UTC010
+        // OZ-PAT-05 DeletePatient UTC010
         [Fact]
         public async Task DeletePatientAsync_ShouldSoftDelete_WhenExists()
         {
@@ -50,7 +50,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // a patient with an account is soft-deleted and the account is locked
-        // OZ-PAT DeletePatient UTC011
+        // OZ-PAT-05 DeletePatient UTC011
         [Fact]
         public async Task DeletePatientAsync_ShouldLockAccount_WhenPatientHasAccount()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Patients
         }
 
         // an unknown patient id returns PatientNotFound
-        // OZ-PAT DeletePatient UTC012
+        // OZ-PAT-05 DeletePatient UTC012
         [Fact]
         public async Task DeletePatientAsync_ShouldReturnFailure_WhenNotFound()
         {

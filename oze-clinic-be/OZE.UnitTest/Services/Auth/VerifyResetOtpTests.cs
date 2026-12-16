@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-10")]
     public class VerifyResetOtpTests : AuthServiceTestBase
     {
-        // OZ-AUTH VerifyResetOtp UTC063
+        // OZ-AUTH-10 VerifyResetOtp UTC063
         [Fact]
         public async Task VerifyResetOtpAsync_WithCorrectOtp_ShouldUnlockPasswordReset()
         {
@@ -39,7 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(session, It.IsAny<TimeSpan>()), Times.Once);
         }
 
-        // OZ-AUTH VerifyResetOtp UTC064
+        // OZ-AUTH-10 VerifyResetOtp UTC064
         [Fact]
         public async Task VerifyResetOtpAsync_WithCorrectOtp_ShouldGiveFreshTimeToTypeNewPassword()
         {
@@ -57,7 +57,7 @@ namespace OZE.UnitTest.Services.Auth
             session.ExpiresAt.Should().BeCloseTo(DateTime.UtcNow.AddMinutes(OtpLifetimeMinutes), TimeSpan.FromSeconds(30));
         }
 
-        // OZ-AUTH VerifyResetOtp UTC065
+        // OZ-AUTH-10 VerifyResetOtp UTC065
         [Fact]
         public async Task VerifyResetOtpAsync_WithSpacesAroundOtp_ShouldStillMatch()
         {
@@ -75,7 +75,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Success.Should().BeTrue();
         }
 
-        // OZ-AUTH VerifyResetOtp UTC066
+        // OZ-AUTH-10 VerifyResetOtp UTC066
         [Fact]
         public async Task VerifyResetOtpAsync_WithWrongOtpOnLastAttempt_ShouldDeleteSession()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.Auth
             _passwordResetStoreMock.Verify(s => s.Save(It.IsAny<PasswordResetSession>(), It.IsAny<TimeSpan>()), Times.Never);
         }
 
-        // OZ-AUTH VerifyResetOtp UTC067
+        // OZ-AUTH-10 VerifyResetOtp UTC067
         [Fact]
         public async Task VerifyResetOtpAsync_AfterTooManyWrongAttempts_ShouldRejectEvenCorrectOtp()
         {
@@ -109,7 +109,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyResetTokenNeverCreated();
         }
 
-        // OZ-AUTH VerifyResetOtp UTC068
+        // OZ-AUTH-10 VerifyResetOtp UTC068
         [Fact]
         public async Task VerifyResetOtpAsync_WhenUserDeleted_ShouldFailAndDeleteSession()
         {

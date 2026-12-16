@@ -34,7 +34,7 @@ namespace OZE.UnitTest.Services.Notifications
                 .ReturnsAsync((items.ToList(), total));
 
         // the first page of the user's notifications with the unread count
-        // OZ-NOTIF GetNotifications UTC001
+        // OZ-NOTIF-01 GetNotifications UTC001
         [Fact]
         public async Task GetMineAsync_ShouldReturnPage()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // only unread notifications are asked for
-        // OZ-NOTIF GetNotifications UTC002
+        // OZ-NOTIF-01 GetNotifications UTC002
         [Fact]
         public async Task GetMineAsync_ShouldPassUnreadOnly()
         {
@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // a page below 1 and a page size above the limit are corrected
-        // OZ-NOTIF GetNotifications UTC003
+        // OZ-NOTIF-01 GetNotifications UTC003
         [Fact]
         public async Task GetMineAsync_ShouldClampPaging()
         {
@@ -75,7 +75,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // a page size of 0 takes the default
-        // OZ-NOTIF GetNotifications UTC004
+        // OZ-NOTIF-01 GetNotifications UTC004
         [Fact]
         public async Task GetMineAsync_ShouldUseDefaultPageSize_WhenZero()
         {
@@ -93,7 +93,7 @@ namespace OZE.UnitTest.Services.Notifications
     public class MarkNotifReadTests : NotificationTestBase
     {
         // an unread notification becomes read
-        // OZ-NOTIF MarkNotificationRead UTC005
+        // OZ-NOTIF-02 MarkNotificationRead UTC005
         [Fact]
         public async Task MarkReadAsync_ShouldMarkRead()
         {
@@ -109,7 +109,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // a notification already read is left as is
-        // OZ-NOTIF MarkNotificationRead UTC006
+        // OZ-NOTIF-02 MarkNotificationRead UTC006
         [Fact]
         public async Task MarkReadAsync_ShouldDoNothing_WhenAlreadyRead()
         {
@@ -121,7 +121,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // a missing notification, or one of another user
-        // OZ-NOTIF MarkNotificationRead UTC007
+        // OZ-NOTIF-02 MarkNotificationRead UTC007
         [Fact]
         public async Task MarkReadAsync_ShouldThrow_WhenNotOwn()
         {
@@ -131,7 +131,7 @@ namespace OZE.UnitTest.Services.Notifications
         }
 
         // mark all as read
-        // OZ-NOTIF MarkNotificationRead UTC008
+        // OZ-NOTIF-02 MarkNotificationRead UTC008
         [Fact]
         public async Task MarkAllReadAsync_ShouldMarkAll()
         {

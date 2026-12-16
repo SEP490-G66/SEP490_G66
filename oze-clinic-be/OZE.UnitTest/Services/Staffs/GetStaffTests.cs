@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-02")]
     public class GetStaffTests : StaffTestBase
     {
-        // OZ-STAFF GetStaff UTC004
+        // OZ-STAFF-02 GetStaff UTC004
         [Fact]
         public async Task GetStaffAsync_ShouldReturnStaff_WhenUserAndProfileExist()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.GetRolesAsync(user), Times.Once);
         }
 
-        // OZ-STAFF GetStaff UTC005
+        // OZ-STAFF-02 GetStaff UTC005
         [Fact]
         public async Task GetStaffAsync_ShouldMapOptionalFields_WhenReceptionistInactiveAndUserPhoneNull()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.Staffs
             result.UpdatedAt.Should().Be(staff.UpdatedAt);
         }
 
-        // OZ-STAFF GetStaff UTC006
+        // OZ-STAFF-02 GetStaff UTC006
         [Fact]
         public async Task GetStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Staffs
             _staffRepositoryMock.Verify(r => r.GetByUserIdAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-STAFF GetStaff UTC007
+        // OZ-STAFF-02 GetStaff UTC007
         [Fact]
         public async Task GetStaffAsync_ShouldThrowNotFound_WhenStaffProfileDoesNotExist()
         {

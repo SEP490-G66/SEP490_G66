@@ -26,7 +26,7 @@ namespace OZE.UnitTest.Services.Rooms
             Description = description
         };
 
-        // OZ-ROOM UpdateRoom UTC012
+        // OZ-ROOM-04 UpdateRoom UTC012
         [Fact]
         public async Task UpdateRoomAsync_ShouldUpdateRoom_WhenRequestIsValid()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-ROOM UpdateRoom UTC013
+        // OZ-ROOM-04 UpdateRoom UTC013
         [Fact]
         public async Task UpdateRoomAsync_ShouldSkipNameUniquenessCheck_WhenOnlyCasingChanges()
         {
@@ -85,7 +85,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC014
+        // OZ-ROOM-04 UpdateRoom UTC014
         [Fact]
         public async Task UpdateRoomAsync_ShouldDeactivateRoom_WhenNoUpcomingShifts()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // OZ-ROOM UpdateRoom UTC015
+        // OZ-ROOM-04 UpdateRoom UTC015
         [Fact]
         public async Task UpdateRoomAsync_ShouldTrimFields_WhenValuesHaveSurroundingWhitespace()
         {
@@ -150,7 +150,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // OZ-ROOM UpdateRoom UTC016
+        // OZ-ROOM-04 UpdateRoom UTC016
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {
@@ -169,7 +169,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC017
+        // OZ-ROOM-04 UpdateRoom UTC017
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenRoomTypeIsInvalid()
         {
@@ -190,7 +190,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC018
+        // OZ-ROOM-04 UpdateRoom UTC018
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenStatusIsInvalid()
         {
@@ -211,7 +211,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC019
+        // OZ-ROOM-04 UpdateRoom UTC019
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenNewNameAlreadyExists()
         {
@@ -235,7 +235,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC020
+        // OZ-ROOM-04 UpdateRoom UTC020
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenLeavingActiveWithUpcomingShifts()
         {
@@ -263,7 +263,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // OZ-ROOM UpdateRoom UTC021
+        // OZ-ROOM-04 UpdateRoom UTC021
         [Fact]
         public async Task UpdateRoomAsync_ShouldThrowBadRequest_WhenChangingTypeWithUpcomingShifts()
         {

@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Rooms
     [Trait("Tab", "OZ-ROOM-01")]
     public class GetRoomsTests : RoomTestBase
     {
-        // OZ-ROOM GetRooms UTC001
+        // OZ-ROOM-01 GetRooms UTC001
         [Fact]
         public async Task GetRoomsAsync_ShouldReturnMappedRooms_WhenRepositoryReturnsRooms()
         {
@@ -46,7 +46,7 @@ namespace OZE.UnitTest.Services.Rooms
             _roomRepositoryMock.Verify(r => r.GetAllAsync(query, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-ROOM GetRooms UTC002
+        // OZ-ROOM-01 GetRooms UTC002
         [Fact]
         public async Task GetRoomsAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.Rooms
                 Times.Once);
         }
 
-        // OZ-ROOM GetRooms UTC003
+        // OZ-ROOM-01 GetRooms UTC003
         [Fact]
         public async Task GetRoomsAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoRooms()
         {

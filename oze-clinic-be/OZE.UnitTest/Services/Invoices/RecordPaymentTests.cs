@@ -39,7 +39,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // one cash payment counts once, even when EF already attached it to the invoice
-        // OZ-INV CreatePayment UTC012
+        // OZ-INV-03 CreatePayment UTC012
         [Fact]
         public async Task CashPayment_CountsOnce()
         {
@@ -52,7 +52,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a duplicated entry in the collection is still summed once
-        // OZ-INV CreatePayment UTC013
+        // OZ-INV-03 CreatePayment UTC013
         [Fact]
         public void Recalculate_IgnoresDuplicateEntries()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a bank transfer waits for confirmation and does not count as paid yet
-        // OZ-INV CreatePayment UTC014
+        // OZ-INV-03 CreatePayment UTC014
         [Fact]
         public async Task BankTransfer_StaysPending()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // the invoice does not exist
-        // OZ-INV CreatePayment UTC015
+        // OZ-INV-03 CreatePayment UTC015
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenInvoiceNotFound()
         {
@@ -89,7 +89,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a cancelled invoice
-        // OZ-INV CreatePayment UTC016
+        // OZ-INV-03 CreatePayment UTC016
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenInvoiceCancelled()
         {
@@ -101,7 +101,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // a method outside the list
-        // OZ-INV CreatePayment UTC017
+        // OZ-INV-03 CreatePayment UTC017
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenMethodInvalid()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // amount 0
-        // OZ-INV CreatePayment UTC018
+        // OZ-INV-03 CreatePayment UTC018
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenAmountZero()
         {
@@ -121,7 +121,7 @@ namespace OZE.UnitTest.Services.Invoices
         }
 
         // cash one dong over the balance
-        // OZ-INV CreatePayment UTC019
+        // OZ-INV-03 CreatePayment UTC019
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenAmountExceedsRemaining()
         {

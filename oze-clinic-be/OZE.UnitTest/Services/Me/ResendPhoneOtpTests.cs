@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.Me
     public class ResendPhoneOtpTests : UserServiceTestBase
     {
         // the OTP session does not exist
-        // OZ-ME ResendPhoneOtp UTC024
+        // OZ-ME-05 ResendPhoneOtp UTC024
         [Fact]
         public async Task ResendPhoneOtpAsync_SessionNotFound_ReturnsOtpExpired()
         {
@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // asking again 59 seconds after the last code (cooldown 60 s) is too soon
-        // OZ-ME ResendPhoneOtp UTC025
+        // OZ-ME-05 ResendPhoneOtp UTC025
         [Fact]
         public async Task ResendPhoneOtpAsync_BeforeCooldown_ReturnsOtpResendTooSoon()
         {
@@ -44,7 +44,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the security stamp changed, so the session is ended
-        // OZ-ME ResendPhoneOtp UTC026
+        // OZ-ME-05 ResendPhoneOtp UTC026
         [Fact]
         public async Task ResendPhoneOtpAsync_SecurityStampChanged_RemovesSession()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.Me
         }
 
         // the SMS provider fails; the previous OTP stays valid
-        // OZ-ME ResendPhoneOtp UTC027
+        // OZ-ME-05 ResendPhoneOtp UTC027
         [Fact]
         public async Task ResendPhoneOtpAsync_SmsFails_KeepsPreviousOtp()
         {

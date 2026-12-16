@@ -21,8 +21,18 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-18")]
     public class StartExaminationResumeTests : AppointmentQueueTestBase
     {
+        // Logged in as "doctor-user-1", linked to doctor 10
+        private new const string DoctorUserId = "doctor-user-1";
+
+        public StartExaminationResumeTests()
+        {
+            _appointmentRepoMock
+                .Setup(r => r.GetStaffProfileIdByUserIdAsync(DoctorUserId))
+                .ReturnsAsync(DoctorId);
+        }
+
         // The appointment stays IN_SERVICE while the patient is at imaging (older visits may still be CHECKED_IN)
-        // OZ-APPT StartExamination UTC076
+        // OZ-APPT-18 StartExamination UTC076
         [Fact]
         public async Task StartExaminationAsync_ShouldResumeExistingExamination_WhenReturningFromImaging()
         {
@@ -72,7 +82,7 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-18")]
     public class StartExaminationTests : StartExaminationTestBase
     {
-        // OZ-APPT StartExamination UTC077
+        // OZ-APPT-18 StartExamination UTC077
         [Fact]
         public async Task StartExaminationAsync_ShouldCreateOneExamination_WhenCheckedInForThisDoctor()
         {
@@ -108,7 +118,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // Every status other than CHECKED_IN is refused
-        // OZ-APPT StartExamination UTC078
+        // OZ-APPT-18 StartExamination UTC078
         [Fact]
         public async Task StartExaminationAsync_ShouldReject_WhenNotCheckedIn()
         {
@@ -132,7 +142,7 @@ namespace OZE.UnitTest.Services.Appointments
                 Times.Never);
         }
 
-        // OZ-APPT StartExamination UTC079
+        // OZ-APPT-18 StartExamination UTC079
         [Fact]
         public async Task StartExaminationAsync_ShouldReject_WhenTheDoctorIsNotAssigned()
         {
@@ -147,7 +157,7 @@ namespace OZE.UnitTest.Services.Appointments
                 Times.Never);
         }
 
-        // OZ-APPT StartExamination UTC080
+        // OZ-APPT-18 StartExamination UTC080
         [Fact]
         public async Task StartExaminationAsync_ShouldReturnNotFound_WhenAppointmentDoesNotExist()
         {
@@ -161,7 +171,7 @@ namespace OZE.UnitTest.Services.Appointments
                 .WithMessage(ErrorConstants.AppointmentMessage.AppointmentNotFound);
         }
 
-        // OZ-APPT StartExamination UTC081
+        // OZ-APPT-18 StartExamination UTC081
         [Fact]
         public async Task StartExaminationAsync_ShouldReturnNotFound_WhenTheAccountHasNoDoctorProfile()
         {

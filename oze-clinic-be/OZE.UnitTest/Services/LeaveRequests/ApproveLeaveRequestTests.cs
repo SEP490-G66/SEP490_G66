@@ -16,7 +16,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
     public class ApproveLeaveRequestTests : LeaveRequestTestBase
     {
         // approving without a substitute marks the shifts absent when nothing is booked
-        // OZ-LEAVE ApproveLeaveRequest UTC007
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC007
         [Fact]
         public async Task Approve_NoAppointments_MarksShiftsAbsent()
         {
@@ -33,7 +33,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // booked patients in the shift need a substitute first
-        // OZ-LEAVE ApproveLeaveRequest UTC008
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC008
         [Fact]
         public async Task Approve_AppointmentsWithoutSubstitute_Throws()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // with a substitute the shift and its booked patients move to the substitute
-        // OZ-LEAVE ApproveLeaveRequest UTC009
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC009
         [Fact]
         public async Task Approve_WithSubstitute_MovesShiftAndAppointments()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // a substitute who already works at that time is refused
-        // OZ-LEAVE ApproveLeaveRequest UTC010
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC010
         [Fact]
         public async Task Approve_BusySubstitute_Throws()
         {
@@ -80,7 +80,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // rejecting needs a reason
-        // OZ-LEAVE ApproveLeaveRequest UTC011
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC011
         [Fact]
         public async Task Reject_NoReason_Throws()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.LeaveRequests
         }
 
         // a decided request cannot be decided again
-        // OZ-LEAVE ApproveLeaveRequest UTC012
+        // OZ-LEAVE-02 ApproveLeaveRequest UTC012
         [Fact]
         public async Task Approve_AlreadyRejected_Throws()
         {

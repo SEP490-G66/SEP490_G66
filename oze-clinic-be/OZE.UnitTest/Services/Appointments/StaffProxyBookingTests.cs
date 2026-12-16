@@ -34,7 +34,7 @@ namespace OZE.UnitTest.Services.Appointments
         };
 
         // book for an existing patient → confirmed at once
-        // OZ-APPT StaffProxyBooking UTC087
+        // OZ-APPT-20 StaffProxyBooking UTC087
         [Fact]
         public async Task BookByReceptionistAsync_ShouldConfirm_WhenExistingPatient()
         {
@@ -52,7 +52,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // create a walk-in patient record then book confirmed
-        // OZ-APPT StaffProxyBooking UTC088
+        // OZ-APPT-20 StaffProxyBooking UTC088
         [Fact]
         public async Task BookByReceptionistAsync_ShouldCreatePatientAndConfirm_WhenNewPhone()
         {
@@ -70,7 +70,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // patient id does not exist
-        // OZ-APPT StaffProxyBooking UTC089
+        // OZ-APPT-20 StaffProxyBooking UTC089
         [Fact]
         public async Task BookByReceptionistAsync_ShouldThrow_WhenPatientNotFound()
         {
@@ -84,7 +84,7 @@ namespace OZE.UnitTest.Services.Appointments
         }
 
         // new patient without a name
-        // OZ-APPT StaffProxyBooking UTC090
+        // OZ-APPT-20 StaffProxyBooking UTC090
         [Fact]
         public async Task BookByReceptionistAsync_ShouldThrow_WhenNewPatientMissingName()
         {

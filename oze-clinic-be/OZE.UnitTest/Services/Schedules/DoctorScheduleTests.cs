@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-01")]
     public class GetMyScheduleTests : DoctorScheduleTestBase
     {
-        // OZ-DS GetMySchedule UTC001
+        // OZ-DS-01 GetMySchedule UTC001
         [Fact]
         public async Task GetMyScheduleAsync_ShouldUseCurrentWeek_WhenNoDates()
         {
@@ -26,7 +26,7 @@ namespace OZE.UnitTest.Services.Schedules
             result.Should().ContainSingle(x => x.Id == ShiftId);
         }
 
-        // OZ-DS GetMySchedule UTC002
+        // OZ-DS-01 GetMySchedule UTC002
         [Fact]
         public async Task GetMyScheduleAsync_ShouldSucceed_WhenRangeIsSevenDays()
         {
@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.Schedules
             result.Should().BeEmpty();
         }
 
-        // OZ-DS GetMySchedule UTC003
+        // OZ-DS-01 GetMySchedule UTC003
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenFromDateAfterToDate()
         {
@@ -47,7 +47,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.InvalidDateRange);
         }
 
-        // OZ-DS GetMySchedule UTC004
+        // OZ-DS-01 GetMySchedule UTC004
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenRangeLongerThanOneWeek()
         {
@@ -56,7 +56,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.DateRangeTooLong);
         }
 
-        // OZ-DS GetMySchedule UTC005
+        // OZ-DS-01 GetMySchedule UTC005
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenDoctorNotFound()
         {
@@ -70,7 +70,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-02")]
     public class GetMyShiftDetailTests : DoctorScheduleTestBase
     {
-        // OZ-DS GetMyShiftDetail UTC006
+        // OZ-DS-02 GetMyShiftDetail UTC006
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldReturnShiftWithAppointments()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Schedules
             result.Appointments.Should().ContainSingle(x => x.Id == 1);
         }
 
-        // OZ-DS GetMyShiftDetail UTC007
+        // OZ-DS-02 GetMyShiftDetail UTC007
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldThrow_WhenShiftNotFound()
         {
@@ -97,7 +97,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotFound);
         }
 
-        // OZ-DS GetMyShiftDetail UTC008
+        // OZ-DS-02 GetMyShiftDetail UTC008
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldThrow_WhenShiftBelongsToAnotherDoctor()
         {
@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-03")]
     public class StartShiftTests : DoctorScheduleTestBase
     {
-        // OZ-DS StartShift UTC009
+        // OZ-DS-03 StartShift UTC009
         [Fact]
         public async Task StartShiftAsync_ShouldRecordClockIn()
         {
@@ -126,7 +126,7 @@ namespace OZE.UnitTest.Services.Schedules
             _shiftRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-DS StartShift UTC010
+        // OZ-DS-03 StartShift UTC010
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenShiftNotToday()
         {
@@ -137,7 +137,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotToday);
         }
 
-        // OZ-DS StartShift UTC011
+        // OZ-DS-03 StartShift UTC011
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenAlreadyStarted()
         {
@@ -148,7 +148,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftAlreadyStarted);
         }
 
-        // OZ-DS StartShift UTC012
+        // OZ-DS-03 StartShift UTC012
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenShiftTimeIsOver()
         {
@@ -159,7 +159,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftOverCannotStart);
         }
 
-        // OZ-DS StartShift UTC013
+        // OZ-DS-03 StartShift UTC013
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenRoomInUse()
         {
@@ -178,7 +178,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-04")]
     public class EndShiftTests : DoctorScheduleTestBase
     {
-        // OZ-DS EndShift UTC014
+        // OZ-DS-04 EndShift UTC014
         [Fact]
         public async Task EndShiftAsync_ShouldRecordClockOut()
         {
@@ -190,7 +190,7 @@ namespace OZE.UnitTest.Services.Schedules
             shift.ActualEndTime.Should().NotBeNull();
         }
 
-        // OZ-DS EndShift UTC015
+        // OZ-DS-04 EndShift UTC015
         [Fact]
         public async Task EndShiftAsync_ShouldMarkLatePatientNoShow()
         {
@@ -205,7 +205,7 @@ namespace OZE.UnitTest.Services.Schedules
             late.Status.Should().Be(AppointmentConstants.NoShowStatus);
         }
 
-        // OZ-DS EndShift UTC016
+        // OZ-DS-04 EndShift UTC016
         [Fact]
         public async Task EndShiftAsync_ShouldThrow_WhenShiftNotStarted()
         {
@@ -216,7 +216,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotStarted);
         }
 
-        // OZ-DS EndShift UTC017
+        // OZ-DS-04 EndShift UTC017
         [Fact]
         public async Task EndShiftAsync_ShouldThrow_WhenExaminationStillRunning()
         {

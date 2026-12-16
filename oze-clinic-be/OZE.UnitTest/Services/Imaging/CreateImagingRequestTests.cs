@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Imaging
     [Trait("Tab", "OZ-IMG-01")]
     public class CreateImagingRequestTests : ImagingRequestTestBase
     {
-        // OZ-IMG CreateImagingRequest UTC001
+        // OZ-IMG-01 CreateImagingRequest UTC001
         [Fact]
         public async Task CreateAsync_ShouldSavePendingRequest_AndNotifyActiveTechnicians()
         {
@@ -57,18 +57,19 @@ namespace OZE.UnitTest.Services.Imaging
                 It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // OZ-IMG-01 CreateImagingRequest UTC002, UTC003, UTC004, UTC005, UTC006, UTC007
         [Theory]
-        // OZ-IMG CreateImagingRequest UTC002
+        // UTC002
         [InlineData(null, "Tooth 36", "Pain", "Please enter imaging type.")]
-        // OZ-IMG CreateImagingRequest UTC003
+        // UTC003
         [InlineData("   ", "Tooth 36", "Pain", "Please enter imaging type.")]
-        // OZ-IMG CreateImagingRequest UTC004
+        // UTC004
         [InlineData("Panoramic", null, "Pain", "Please enter target area.")]
-        // OZ-IMG CreateImagingRequest UTC005
+        // UTC005
         [InlineData("Panoramic", " ", "Pain", "Please enter target area.")]
-        // OZ-IMG CreateImagingRequest UTC006
+        // UTC006
         [InlineData("Panoramic", "Tooth 36", null, "Please enter clinical indication.")]
-        // OZ-IMG CreateImagingRequest UTC007
+        // UTC007
         [InlineData("Panoramic", "Tooth 36", "  ", "Please enter clinical indication.")]
         public async Task CreateAsync_ShouldRejectMissingFields(string? imagingType, string? targetArea, string? indication, string expectedMessage)
         {
@@ -88,7 +89,7 @@ namespace OZE.UnitTest.Services.Imaging
                 Times.Never);
         }
 
-        // OZ-IMG CreateImagingRequest UTC008
+        // OZ-IMG-01 CreateImagingRequest UTC008
         [Fact]
         public async Task CreateAsync_ShouldRejectImagingTypeOutsideTheAllowedList()
         {
@@ -100,10 +101,11 @@ namespace OZE.UnitTest.Services.Imaging
             error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.ImagingTypeInvalid);
         }
 
+        // OZ-IMG-01 CreateImagingRequest UTC009, UTC010
         [Theory]
-        // OZ-IMG CreateImagingRequest UTC009
+        // UTC009
         [InlineData("Completed")]
-        // OZ-IMG CreateImagingRequest UTC010
+        // UTC010
         [InlineData("Locked")]
         public async Task CreateAsync_ShouldRejectExaminationThatIsNotInProgress(string status)
         {

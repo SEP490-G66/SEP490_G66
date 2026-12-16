@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Imaging
             new(name, "image/png", data ?? new byte[] { 1, 2, 3, 4 });
 
         // upload one PNG on a pending request → saved and request moves to InProgress
-        // OZ-IMG UploadImagingResult UTC029
+        // OZ-IMG-07 UploadImagingResult UTC029
         [Fact]
         public async Task UploadAsync_ShouldSaveImage_WhenRequestPending()
         {
@@ -127,7 +127,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // no files chosen
-        // OZ-IMG UploadImagingResult UTC030
+        // OZ-IMG-07 UploadImagingResult UTC030
         [Fact]
         public async Task UploadAsync_ShouldThrow_WhenNoFiles()
         {
@@ -138,7 +138,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // unsupported extension
-        // OZ-IMG UploadImagingResult UTC031
+        // OZ-IMG-07 UploadImagingResult UTC031
         [Fact]
         public async Task UploadAsync_ShouldThrow_WhenFileTypeInvalid()
         {
@@ -150,7 +150,7 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         // empty file bytes
-        // OZ-IMG UploadImagingResult UTC032
+        // OZ-IMG-07 UploadImagingResult UTC032
         [Fact]
         public async Task UploadAsync_ShouldThrow_WhenFileEmpty()
         {

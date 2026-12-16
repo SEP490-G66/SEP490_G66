@@ -24,7 +24,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             return shift;
         }
 
-        // OZ-WS DeleteWorkShift UTC042
+        // OZ-WS-05 DeleteWorkShift UTC042
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldRemoveShift_WhenFutureAndNoAppointments()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // OZ-WS DeleteWorkShift UTC043
+        // OZ-WS-05 DeleteWorkShift UTC043
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldRemoveShift_WhenShiftIsTodayButNotStarted()
         {
@@ -47,7 +47,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.Remove(shift), Times.Once);
         }
 
-        // OZ-WS DeleteWorkShift UTC044
+        // OZ-WS-05 DeleteWorkShift UTC044
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -60,7 +60,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.Remove(It.IsAny<StaffSchedule>()), Times.Never);
         }
 
-        // OZ-WS DeleteWorkShift UTC045
+        // OZ-WS-05 DeleteWorkShift UTC045
         [Fact]
         public async Task DeleteWorkShiftAsync_ShouldThrowBadRequest_WhenShiftIsInThePast()
         {

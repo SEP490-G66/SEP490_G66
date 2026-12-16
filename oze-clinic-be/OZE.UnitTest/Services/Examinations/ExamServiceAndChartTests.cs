@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class UpdateExamServiceTests : ExamServiceLinesTestBase
     {
         // the scaling line becomes a filling, with the price and time of the filling
-        // OZ-EXAM UpdateExamService UTC014
+        // OZ-EXAM-04 UpdateExamService UTC014
         [Fact]
         public async Task UpdateServiceAsync_ShouldChangeLineAndCopyPrice()
         {
@@ -44,7 +44,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // choosing what the line already is changes nothing
-        // OZ-EXAM UpdateExamService UTC015
+        // OZ-EXAM-04 UpdateExamService UTC015
         [Fact]
         public async Task UpdateServiceAsync_ShouldDoNothing_WhenSameService()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the line is not in this appointment
-        // OZ-EXAM UpdateExamService UTC016
+        // OZ-EXAM-04 UpdateExamService UTC016
         [Fact]
         public async Task UpdateServiceAsync_ShouldThrow_WhenLineNotFound()
         {
@@ -64,7 +64,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // changing to a service that another line already has
-        // OZ-EXAM UpdateExamService UTC017
+        // OZ-EXAM-04 UpdateExamService UTC017
         [Fact]
         public async Task UpdateServiceAsync_ShouldThrow_WhenServiceAlreadyOnAnotherLine()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class RemoveExamServiceTests : ExamServiceLinesTestBase
     {
         // one of two lines is removed
-        // OZ-EXAM RemoveExamService UTC018
+        // OZ-EXAM-05 RemoveExamService UTC018
         [Fact]
         public async Task RemoveServiceAsync_ShouldRemoveLine()
         {
@@ -90,7 +90,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the line is not in this appointment
-        // OZ-EXAM RemoveExamService UTC019
+        // OZ-EXAM-05 RemoveExamService UTC019
         [Fact]
         public async Task RemoveServiceAsync_ShouldThrow_WhenLineNotFound()
         {
@@ -100,7 +100,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the last line cannot be removed
-        // OZ-EXAM RemoveExamService UTC020
+        // OZ-EXAM-05 RemoveExamService UTC020
         [Fact]
         public async Task RemoveServiceAsync_ShouldThrow_WhenLastLine()
         {

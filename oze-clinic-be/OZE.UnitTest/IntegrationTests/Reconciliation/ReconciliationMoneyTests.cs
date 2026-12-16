@@ -15,7 +15,6 @@ using Xunit;
 namespace OZE.UnitTest.IntegrationTests.Reconciliation
 {
     // Đối soát cuối ngày on a real repository: refunded = money actually paid back that day, undone receipts are not money in
-    [Trait("Tab", "OZ-PAY-08")]
     public class ReconciliationMoneyTests : IDisposable
     {
         private readonly AppIdentityDbContext _dbContext;

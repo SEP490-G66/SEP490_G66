@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-02")]
     public class GetRoleTests : RoleTestBase
     {
-        // OZ-ROLE GetRole UTC004
+        // OZ-ROLE-02 GetRole UTC004
         [Fact]
         public async Task GetRoleAsync_ShouldReturnRole_WhenRoleExists()
         {
@@ -36,7 +36,7 @@ namespace OZE.UnitTest.Services.Roles
             _roleRepositoryMock.Verify(r => r.GetByIdAsync(ValidRoleId), Times.Once);
         }
 
-        // OZ-ROLE GetRole UTC005
+        // OZ-ROLE-02 GetRole UTC005
         [Fact]
         public async Task GetRoleAsync_ShouldMapOptionalFields_WhenDescriptionIsNullAndRoleInactive()
         {
@@ -65,7 +65,7 @@ namespace OZE.UnitTest.Services.Roles
             result.UpdatedAt.Should().Be(role.UpdatedAt);
         }
 
-        // OZ-ROLE GetRole UTC006
+        // OZ-ROLE-02 GetRole UTC006
         [Fact]
         public async Task GetRoleAsync_ShouldThrowNotFound_WhenIdIsEmptyStringBoundary()
         {
@@ -84,7 +84,7 @@ namespace OZE.UnitTest.Services.Roles
             _roleRepositoryMock.Verify(r => r.GetByIdAsync(emptyId), Times.Once);
         }
 
-        // OZ-ROLE GetRole UTC007
+        // OZ-ROLE-02 GetRole UTC007
         [Fact]
         public async Task GetRoleAsync_ShouldThrowNotFound_WhenRoleDoesNotExist()
         {

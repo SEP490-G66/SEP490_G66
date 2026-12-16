@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class DeleteDiagnosisTests : DiagnosisTestBase
     {
         // a secondary diagnosis is removed, the primary stays
-        // OZ-EXAM DeleteDiagnosis UTC061
+        // OZ-EXAM-19 DeleteDiagnosis UTC061
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldRemoveSecondary()
         {
@@ -28,7 +28,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // removing the primary makes the oldest remaining one primary
-        // OZ-EXAM DeleteDiagnosis UTC062
+        // OZ-EXAM-19 DeleteDiagnosis UTC062
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldMovePrimary_WhenPrimaryRemoved()
         {
@@ -42,7 +42,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // removing the only diagnosis leaves none
-        // OZ-EXAM DeleteDiagnosis UTC063
+        // OZ-EXAM-19 DeleteDiagnosis UTC063
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldReturnEmpty_WhenLastRemoved()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the diagnosis is not in this examination
-        // OZ-EXAM DeleteDiagnosis UTC064
+        // OZ-EXAM-19 DeleteDiagnosis UTC064
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldThrow_WhenNotFound()
         {
@@ -66,7 +66,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a locked examination
-        // OZ-EXAM DeleteDiagnosis UTC065
+        // OZ-EXAM-19 DeleteDiagnosis UTC065
         [Fact]
         public async Task DeleteDiagnosisAsync_ShouldThrow_WhenLocked()
         {
@@ -98,7 +98,7 @@ namespace OZE.UnitTest.Services.Examinations
         };
 
         // an addition is saved on the locked examination and audited
-        // OZ-EXAM AddClinicalAddendum UTC066
+        // OZ-EXAM-20 AddClinicalAddendum UTC066
         [Fact]
         public async Task AddAddendumAsync_ShouldSaveAddition()
         {
@@ -115,7 +115,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a correction keeps the original text
-        // OZ-EXAM AddClinicalAddendum UTC067
+        // OZ-EXAM-20 AddClinicalAddendum UTC067
         [Fact]
         public async Task AddAddendumAsync_ShouldSaveCorrectionWithOriginal()
         {
@@ -130,7 +130,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // an examination not locked yet is edited directly
-        // OZ-EXAM AddClinicalAddendum UTC068
+        // OZ-EXAM-20 AddClinicalAddendum UTC068
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenNotLocked()
         {
@@ -142,7 +142,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a type outside the list
-        // OZ-EXAM AddClinicalAddendum UTC069
+        // OZ-EXAM-20 AddClinicalAddendum UTC069
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenTypeInvalid()
         {
@@ -152,7 +152,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no content
-        // OZ-EXAM AddClinicalAddendum UTC070
+        // OZ-EXAM-20 AddClinicalAddendum UTC070
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenContentMissing()
         {
@@ -162,7 +162,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // content one character over the limit
-        // OZ-EXAM AddClinicalAddendum UTC071
+        // OZ-EXAM-20 AddClinicalAddendum UTC071
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenContentTooLong()
         {
@@ -173,7 +173,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a correction without the original text
-        // OZ-EXAM AddClinicalAddendum UTC072
+        // OZ-EXAM-20 AddClinicalAddendum UTC072
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenCorrectionWithoutOriginal()
         {
@@ -183,7 +183,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // original text one character over the limit
-        // OZ-EXAM AddClinicalAddendum UTC073
+        // OZ-EXAM-20 AddClinicalAddendum UTC073
         [Fact]
         public async Task AddAddendumAsync_ShouldThrow_WhenOriginalTooLong()
         {

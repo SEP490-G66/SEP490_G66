@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-09")]
     public class RoomCapacityWorkShiftTests : WorkShiftTestBase
     {
-        // OZ-WS RoomCapacity UTC065
+        // OZ-WS-09 RoomCapacity UTC065
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldAllowSecondOverlap_WhenRoomHasTwoSlots()
         {
@@ -30,7 +30,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddAsync(It.IsAny<StaffSchedule>()), Times.Once);
         }
 
-        // OZ-WS RoomCapacity UTC066
+        // OZ-WS-09 RoomCapacity UTC066
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldReject_WhenOverlapsReachSlotCount()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 .Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomOverlap);
         }
 
-        // OZ-WS RoomCapacity UTC067
+        // OZ-WS-09 RoomCapacity UTC067
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldRejectSecondOverlap_WhenRoomHasOneSlot()
         {

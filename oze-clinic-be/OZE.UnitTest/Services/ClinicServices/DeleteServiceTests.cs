@@ -17,7 +17,7 @@ namespace OZE.UnitTest.Services.ClinicServices
     [Trait("Tab", "OZ-SVC-08")]
     public class DeleteServiceTests : ClinicServiceTestBase
     {
-        // OZ-SVC DeleteService UTC017
+        // OZ-SVC-08 DeleteService UTC017
         [Fact]
         public async Task DeleteServiceAsync_ShouldDeleteAndInvalidateCache_WhenNotInUse()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             _serviceRepositoryMock.Verify(r => r.DeleteAsync(service, It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // OZ-SVC DeleteService UTC018
+        // OZ-SVC-08 DeleteService UTC018
         [Fact]
         public async Task DeleteServiceAsync_ShouldFail_WhenServiceInUse()
         {

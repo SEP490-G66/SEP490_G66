@@ -35,7 +35,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class GetPrescriptionTests : PrescriptionTestBase
     {
         // the prescription with its medications
-        // OZ-EXAM GetPrescription UTC021
+        // OZ-EXAM-09 GetPrescription UTC021
         [Fact]
         public async Task GetPrescriptionAsync_ShouldReturnPrescriptionWithItems()
         {
@@ -48,7 +48,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no prescription yet gives an empty draft
-        // OZ-EXAM GetPrescription UTC022
+        // OZ-EXAM-09 GetPrescription UTC022
         [Fact]
         public async Task GetPrescriptionAsync_ShouldReturnEmptyDraft_WhenNone()
         {
@@ -65,7 +65,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class SavePrescriptionNotesTests : PrescriptionTestBase
     {
         // the first note creates the draft prescription
-        // OZ-EXAM SavePrescriptionNotes UTC023
+        // OZ-EXAM-10 SavePrescriptionNotes UTC023
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldCreateDraftWithNote()
         {
@@ -76,7 +76,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a note one character over the limit
-        // OZ-EXAM SavePrescriptionNotes UTC024
+        // OZ-EXAM-10 SavePrescriptionNotes UTC024
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldThrow_WhenNoteTooLong()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a finalized prescription must be reopened first
-        // OZ-EXAM SavePrescriptionNotes UTC025
+        // OZ-EXAM-10 SavePrescriptionNotes UTC025
         [Fact]
         public async Task SavePrescriptionNotesAsync_ShouldThrow_WhenFinalized()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class AddPrescriptionItemTests : PrescriptionTestBase
     {
         // a medication is added after the existing one
-        // OZ-EXAM AddPrescriptionItem UTC026
+        // OZ-EXAM-11 AddPrescriptionItem UTC026
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldAddMedicationAtTheEnd()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // no medication name
-        // OZ-EXAM AddPrescriptionItem UTC027
+        // OZ-EXAM-11 AddPrescriptionItem UTC027
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenNameMissing()
         {
@@ -127,7 +127,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // quantity 0 is below the minimum
-        // OZ-EXAM AddPrescriptionItem UTC028
+        // OZ-EXAM-11 AddPrescriptionItem UTC028
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenQuantityZero()
         {
@@ -137,7 +137,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // quantity one over the maximum
-        // OZ-EXAM AddPrescriptionItem UTC029
+        // OZ-EXAM-11 AddPrescriptionItem UTC029
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenQuantityAboveMaximum()
         {
@@ -147,7 +147,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a finalized prescription
-        // OZ-EXAM AddPrescriptionItem UTC030
+        // OZ-EXAM-11 AddPrescriptionItem UTC030
         [Fact]
         public async Task AddPrescriptionItemAsync_ShouldThrow_WhenFinalized()
         {
@@ -164,7 +164,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class UpdatePrescriptionItemTests : PrescriptionTestBase
     {
         // the medication line is changed
-        // OZ-EXAM UpdatePrescriptionItem UTC031
+        // OZ-EXAM-12 UpdatePrescriptionItem UTC031
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldChangeMedication()
         {
@@ -178,7 +178,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the line is not in this prescription
-        // OZ-EXAM UpdatePrescriptionItem UTC032
+        // OZ-EXAM-12 UpdatePrescriptionItem UTC032
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldThrow_WhenItemNotFound()
         {
@@ -190,7 +190,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a name one character over the limit
-        // OZ-EXAM UpdatePrescriptionItem UTC033
+        // OZ-EXAM-12 UpdatePrescriptionItem UTC033
         [Fact]
         public async Task UpdatePrescriptionItemAsync_ShouldThrow_WhenNameTooLong()
         {
@@ -208,7 +208,7 @@ namespace OZE.UnitTest.Services.Examinations
     public class DeletePrescriptionItemTests : PrescriptionTestBase
     {
         // the medication line is removed
-        // OZ-EXAM DeletePrescriptionItem UTC034
+        // OZ-EXAM-13 DeletePrescriptionItem UTC034
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldRemoveLine()
         {
@@ -222,7 +222,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // the line is not in this prescription
-        // OZ-EXAM DeletePrescriptionItem UTC035
+        // OZ-EXAM-13 DeletePrescriptionItem UTC035
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldThrow_WhenItemNotFound()
         {
@@ -234,7 +234,7 @@ namespace OZE.UnitTest.Services.Examinations
         }
 
         // a finalized prescription
-        // OZ-EXAM DeletePrescriptionItem UTC036
+        // OZ-EXAM-13 DeletePrescriptionItem UTC036
         [Fact]
         public async Task DeletePrescriptionItemAsync_ShouldThrow_WhenFinalized()
         {

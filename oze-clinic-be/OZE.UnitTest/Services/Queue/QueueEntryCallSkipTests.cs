@@ -50,11 +50,11 @@ namespace OZE.UnitTest.Services.Queue
     }
 
     // CallQueueEntry
-    [Trait("Tab", "OZ-Q")]
+    [Trait("Tab", "OZ-Q-03")]
     public class CallQueueNumberTests : QueueNumberTestBase
     {
         // The doctor on shift calls their own waiting patient into room 3
-        // OZ-Q CallQueueEntry UTC014
+        // OZ-Q-03 CallQueueEntry UTC014
         [Fact]
         public async Task CallAsync_ShouldMarkCalled_WhenOwnWaitingPatient()
         {
@@ -69,7 +69,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // The number does not exist
-        // OZ-Q CallQueueEntry UTC015
+        // OZ-Q-03 CallQueueEntry UTC015
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenEntryNotFound()
         {
@@ -79,7 +79,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // A doctor cannot call another doctor's patient
-        // OZ-Q CallQueueEntry UTC016
+        // OZ-Q-03 CallQueueEntry UTC016
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenPatientOfAnotherDoctor()
         {
@@ -91,7 +91,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // A doctor off shift cannot call a new patient
-        // OZ-Q CallQueueEntry UTC017
+        // OZ-Q-03 CallQueueEntry UTC017
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenDoctorOffShift()
         {
@@ -104,7 +104,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // A number of yesterday is not in today's queue
-        // OZ-Q CallQueueEntry UTC018
+        // OZ-Q-03 CallQueueEntry UTC018
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenNumberFromYesterday()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // Only a waiting number can be called
-        // OZ-Q CallQueueEntry UTC019
+        // OZ-Q-03 CallQueueEntry UTC019
         [Fact]
         public async Task CallAsync_ShouldThrow_WhenAlreadyCalled()
         {
@@ -129,11 +129,11 @@ namespace OZE.UnitTest.Services.Queue
     }
 
     // SkipQueueEntry
-    [Trait("Tab", "OZ-Q")]
+    [Trait("Tab", "OZ-Q-04")]
     public class SkipQueueNumberTests : QueueNumberTestBase
     {
         // A called patient who did not come in is SKIPPED (end of the queue), one more missed call
-        // OZ-Q SkipQueueEntry UTC020
+        // OZ-Q-04 SkipQueueEntry UTC020
         [Fact]
         public async Task SkipAsync_ShouldMarkSkipped_WhenCalled()
         {
@@ -147,7 +147,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // Only a called number can be skipped
-        // OZ-Q SkipQueueEntry UTC021
+        // OZ-Q-04 SkipQueueEntry UTC021
         [Fact]
         public async Task SkipAsync_ShouldThrow_WhenStillWaiting()
         {
@@ -159,7 +159,7 @@ namespace OZE.UnitTest.Services.Queue
         }
 
         // A doctor cannot skip another doctor's patient
-        // OZ-Q SkipQueueEntry UTC022
+        // OZ-Q-04 SkipQueueEntry UTC022
         [Fact]
         public async Task SkipAsync_ShouldThrow_WhenPatientOfAnotherDoctor()
         {

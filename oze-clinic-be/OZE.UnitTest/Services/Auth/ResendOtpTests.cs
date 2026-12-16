@@ -18,7 +18,7 @@ namespace OZE.UnitTest.Services.Auth
     [Trait("Tab", "OZ-AUTH-03")]
     public class ResendOtpTests : AuthServiceTestBase
     {
-        // OZ-AUTH ResendOtp UTC021
+        // OZ-AUTH-03 ResendOtp UTC021
         [Fact]
         public async Task ResendOtpAsync_AfterCooldown_ShouldSendNewCodeAndRestartSession()
         {
@@ -41,7 +41,7 @@ namespace OZE.UnitTest.Services.Auth
             _pendingStoreMock.Verify(s => s.Save(pending, It.IsAny<TimeSpan>()), Times.Once);
         }
 
-        // OZ-AUTH ResendOtp UTC022
+        // OZ-AUTH-03 ResendOtp UTC022
         [Fact]
         public async Task ResendOtpAsync_TooSoon_ShouldFail()
         {
@@ -57,7 +57,7 @@ namespace OZE.UnitTest.Services.Auth
             _smsSenderMock.Verify(s => s.SendSmsAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        // OZ-AUTH ResendOtp UTC023
+        // OZ-AUTH-03 ResendOtp UTC023
         [Fact]
         public async Task ResendOtpAsync_WhenSessionNotFound_ShouldFail()
         {
@@ -72,7 +72,7 @@ namespace OZE.UnitTest.Services.Auth
             result.Message.Should().Be(ErrorConstants.AuthMessage.OtpExpired);
         }
 
-        // OZ-AUTH ResendOtp UTC024
+        // OZ-AUTH-03 ResendOtp UTC024
         [Fact]
         public async Task ResendOtpAsync_WhenSessionExpired_ShouldFail()
         {
