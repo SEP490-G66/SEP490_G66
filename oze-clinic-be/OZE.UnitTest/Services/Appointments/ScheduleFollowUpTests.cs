@@ -61,7 +61,7 @@ namespace OZE.UnitTest.Services.Appointments
             original.Examination.FollowUpNotes.Should().Be("Tái khám theo hẹn");
 
             _notificationsMock.Verify(n => n.NotifyPatientAsync(original.PatientId,
-                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.FollowUpPendingTitle && c.ReferenceId == "500"),
+                It.Is<NotificationContent>(c => c.Title == NotificationConstants.Text.AppointmentConfirmedTitle && c.ReferenceId == "500"),
                 It.IsAny<CancellationToken>()), Times.Once);
 
             _auditLogMock.Verify(a => a.LogAsync(
