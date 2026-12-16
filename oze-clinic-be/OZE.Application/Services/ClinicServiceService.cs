@@ -169,7 +169,14 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNameExist);
             }
 
+            var websiteError = await ValidateWebsiteAsync(request.Website, null, cancellationToken);
+            if (websiteError != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(websiteError);
+            }
+
             var service = _mapper.Map<Service>(request);
+            if (request.Website != null) ServiceWebsite.Apply(service, request.Website);
             service.ServiceCode = normalizedCode;
             service.ServiceName = request.ServiceName.Trim();
             service.Description = request.Description?.Trim();
@@ -238,8 +245,15 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNameExist);
             }
 
+            var websiteError = await ValidateWebsiteAsync(request.Website, id, cancellationToken);
+            if (websiteError != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(websiteError);
+            }
+
             var before = ServiceSnapshot(service);
             var wasActive = service.IsActive;
+            if (request.Website != null) ServiceWebsite.Apply(service, request.Website);
 
             service.ServiceCode = normalizedCode;
             service.ServiceName = request.ServiceName.Trim();
@@ -648,6 +662,24 @@ namespace OZE.Application.Services
             _cache?.Remove(ActiveServicesCacheKey);
         }
 
+        // The services of the public website, read by every visitor
+        public async Task<ApiResponse<List<WebsiteServiceResponse>>> GetWebsiteServicesAsync(CancellationToken cancellationToken = default)
+        {
+            var services = await _serviceRepository.GetWebsiteServicesAsync(cancellationToken);
+            return ApiResponse<List<WebsiteServiceResponse>>.SuccessResult(services.Select(ServiceWebsite.ToResponse).ToList());
+        }
+
+        private async Task<string?> ValidateWebsiteAsync(ServiceWebsiteDto? website, int? serviceId, CancellationToken cancellationToken)
+        {
+            if (website == null) return null;
+            var error = ServiceWebsite.Validate(website);
+            if (error != null) return error;
+            var slug = ServiceWebsite.NormalizeSlug(website.Slug);
+            return slug != null && await _serviceRepository.ExistsBySlugAsync(slug, serviceId, cancellationToken)
+                ? ErrorConstants.ServiceMessage.WebsiteSlugExist
+                : null;
+        }
+
         private Task AuditAsync(string action, string entityId, object? oldValues, object? newValues) =>
             _auditLog == null
                 ? Task.CompletedTask
@@ -669,7 +701,14 @@ namespace OZE.Application.Services
             service.ImagingAreaMode,
             service.ImagingDefaultArea,
             service.ImagingAreaOptions,
-            service.IsActive
+            service.IsActive,
+            service.ShowOnWebsite,
+            service.Slug,
+            service.WebsiteOrder,
+            service.ImageUrl,
+            service.WebsiteDetails,
+            service.WebsiteBenefits,
+            service.WebsiteSteps
         };
 
         private static object VariantSnapshot(ServiceVariant variant) => new

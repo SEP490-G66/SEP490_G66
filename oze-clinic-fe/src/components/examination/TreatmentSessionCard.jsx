@@ -33,7 +33,7 @@ const TreatmentSessionCard = ({ plan, session, serviceTitle, doneOn, onEditPlan 
             <Fact label="Ngày thực hiện" value={formatDate(doneOn)} />
         </dl>
         <div className="flex flex-col gap-1">
-            <p className="text-caption text-muted">Nội dung điều trị dự kiến{session.duration ? ` · ${session.duration} phút` : ""}</p>
+            <p className="text-caption text-muted">Nội dung điều trị dự kiến</p>
             <p className="text-body-sm font-medium text-ink">{session.title || "Chưa nhập nội dung khi lập phương án."}</p>
             {session.note?.trim() && <p className="text-body-sm whitespace-pre-line text-body">{session.note}</p>}
         </div>

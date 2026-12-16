@@ -14,6 +14,7 @@ export const CONFIG_GROUPS = [
     { key: "checkIn", title: "Check-in" },
     { key: "queue", title: "Hàng chờ" },
     { key: "clinic", title: "Giờ làm việc" },
+    { key: "contact", title: "Liên hệ" },
     { key: "other", title: "Khác" },
 ];
 
@@ -37,8 +38,17 @@ export const CONFIG_FIELDS = {
     "Clinic.WorkStartTime": { group: "clinic", label: "Giờ mở cửa", dataType: TIME },
     "Clinic.WorkEndTime": { group: "clinic", label: "Giờ đóng cửa", dataType: TIME },
     "Clinic.EndOfDayTime": { group: "clinic", label: "Giờ chốt ngày", dataType: TIME },
+    "Clinic.Hotline": {
+        group: "contact",
+        label: "Số hotline",
+        dataType: TEXT,
+        maxLength: 20,
+        pattern: /^\+?\d(?:[ .-]?\d){7,14}$/,
+        patternMessage: "Số hotline gồm 8 đến 15 chữ số.",
+    },
     "Clinic.SlotDurationMinutes": { group: "clinic", label: "Độ dài khung giờ hẹn", dataType: INT, unit: "phút", min: 5, max: 240 },
 };
 
 export const WORK_START_KEY = "Clinic.WorkStartTime";
 export const WORK_END_KEY = "Clinic.WorkEndTime";
+export const HOTLINE_KEY = "Clinic.Hotline";

@@ -11,12 +11,17 @@ import EarliestSlotBar from "@/components/booking/EarliestSlotBar";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { BOOKING_IDS, dayText } from "@/utils/booking";
 import { formatTime } from "@/utils/format";
-import { BOOKING_TEXT, CLINIC_HOTLINE, PATIENT_APPOINTMENT_STATUS, RECEPTION_BOOKING_TEXT } from "@/utils/messages";
+import { BOOKING_TEXT, PATIENT_APPOINTMENT_STATUS, RECEPTION_BOOKING_TEXT } from "@/utils/messages";
 import { ROUTES, getAppointmentDetailRoute } from "@/utils/routes";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const GROUP_LABEL = "mt-7 mb-2.5 block font-heading text-heading-3 text-ink";
 
-export const Hotline = () => <a href={`tel:${CLINIC_HOTLINE.TEL}`}>{CLINIC_HOTLINE.DISPLAY}</a>;
+// The clinic hotline as a call link; "phòng khám" while it is not known
+export const Hotline = () => {
+    const hotline = useClinicHotline();
+    return hotline ? <a href={`tel:${hotline.tel}`}>{hotline.display}</a> : "phòng khám";
+};
 
 export const BookingSectionHeading = ({ number, title }) => (
     <div className="mb-4 flex items-center gap-3">

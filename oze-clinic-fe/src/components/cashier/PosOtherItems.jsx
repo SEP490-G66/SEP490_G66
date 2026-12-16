@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import { money } from "@/components/reception/receptionUtils";
 import { CASHIER_POS_TEXT as T } from "@/utils/messages";
 import { LabelBadge } from "./cashierUi";
+import { ItemLines } from "./PosDueList";
 
 const ItemList = ({ rows }) => (
     <ul className="divide-y divide-border border-t border-border">
@@ -10,6 +11,7 @@ const ItemList = ({ rows }) => (
                 <span className="min-w-0">
                     <span className="block font-medium text-body">{row.name}</span>
                     {row.sub.length > 0 && <span className="block text-caption text-muted">{row.sub.join(" · ")}</span>}
+                    <ItemLines items={row.items} />
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                     <span className="num text-body">{money(row.value)}</span>

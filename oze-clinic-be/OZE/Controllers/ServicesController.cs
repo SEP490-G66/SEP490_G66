@@ -56,6 +56,16 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Services shown on the public website (menu, home page, service pages), in menu order, with their active variants.
+        /// </summary>
+        [HttpGet("website")]
+        [AllowAnonymous]
+        public async Task<ActionResult<ApiResponse<List<WebsiteServiceResponse>>>> GetWebsiteServicesAsync(CancellationToken cancellationToken)
+        {
+            return Ok(await _clinicService.GetWebsiteServicesAsync(cancellationToken));
+        }
+
+        /// <summary>
         /// Retrieves a single clinic service by its ID.
         /// </summary>
         [HttpGet("{id:int}")]

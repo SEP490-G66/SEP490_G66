@@ -6,6 +6,15 @@ namespace OZE.Domain.Entities
         public string ServiceCode { get; set; } = string.Empty;
         public string ServiceName { get; set; } = string.Empty;
         public string? Description { get; set; }
+        // Public website (set by the clinic manager): shown or not, page address, menu order, picture (path under the
+        // website's /images), longer text, and the benefit cards and process steps as JSON lists
+        public bool ShowOnWebsite { get; set; }
+        public string? Slug { get; set; }
+        public int? WebsiteOrder { get; set; }
+        public string? ImageUrl { get; set; }
+        public string? WebsiteDetails { get; set; }
+        public string? WebsiteBenefits { get; set; }
+        public string? WebsiteSteps { get; set; }
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         public string? RequiredRoomType { get; set; }

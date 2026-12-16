@@ -5,17 +5,17 @@ import Modal from "@/components/ui/Modal";
 import { getEditableReceipt, updateReceipt } from "@/services/cashierService";
 import { METHOD } from "@/utils/cashier";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
-import { amountError, rowKeyOf, rowsOf } from "./posRows";
+import { PosVisitGroup } from "./PosDueList";
+import { ITEM_STATE, groupsOf, itemKeysOf, linesOfItems } from "./posRows";
 
 const EDIT_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 
 // Sửa phiếu: a transfer receipt still waiting for the money, changed in place (same code, so the same QR content):
-// which items it pays, how much, and how. Ceilings are worked out without this receipt's own amounts. Switching to cash
-// confirms it at once. onSaved(receipt) gets the receipt as saved, each line named.
+// which items it pays (each at its full price) and how. Items are worked out without this receipt, so what it paid is
+// open again and starts ticked. Switching to cash confirms it at once. onSaved(receipt) gets the receipt, one line per item.
 const EditReceiptDialog = ({ patientId, receiptId, onClose, onSaved }) => {
     const [loaded, setLoaded] = useState(null);
     const [picked, setPicked] = useState({});
-    const [amounts, setAmounts] = useState({});
     const [method, setMethod] = useState(null);
     const [saving, setSaving] = useState(false);
 
@@ -28,38 +28,28 @@ const EditReceiptDialog = ({ patientId, receiptId, onClose, onSaved }) => {
     }, [patientId, receiptId]);
 
     const receipt = loaded?.success ? loaded.data.receipt : null;
-    const rows = useMemo(() => (loaded?.success ? rowsOf(loaded.data.view).filter((r) => r.take > 0) : []), [loaded]);
-    // What the receipt pays now starts ticked with its amounts
-    const current = useMemo(() => {
-        const map = new Map();
-        (receipt?.lines ?? []).forEach((l) => {
-            const key = rowKeyOf(l);
-            if (key) map.set(key, (map.get(key) ?? 0) + l.amount);
-        });
-        return map;
-    }, [receipt]);
+    const groups = useMemo(() => (loaded?.success ? groupsOf(loaded.data.view).filter((g) => g.due > 0) : []), [loaded]);
+    const current = useMemo(() => itemKeysOf(receipt?.lines, groups), [receipt, groups]);
     const methods = receipt && !EDIT_METHODS.includes(receipt.method) ? [...EDIT_METHODS, receipt.method] : EDIT_METHODS;
     const chosenMethod = method ?? receipt?.method ?? METHOD.BANK_TRANSFER;
 
-    const isPicked = (row) => picked[row.key] ?? current.has(row.key);
-    const amountOf = (row) => amounts[row.key] ?? String(current.get(row.key) ?? row.take);
-    const lines = rows.filter(isPicked).map((row) => ({ ...row, amount: Number(amountOf(row)) }));
-    const total = lines.reduce((s, l) => s + (Number.isFinite(l.amount) ? l.amount : 0), 0);
+    const isPicked = (item) => picked[item.key] ?? current.has(item.key);
+    const pickedItems = groups.flatMap((g) => g.items.filter((i) => i.state === ITEM_STATE.DUE && isPicked(i)));
+    const total = pickedItems.reduce((s, i) => s + i.left, 0);
     const oldTotal = (receipt?.lines ?? []).reduce((s, l) => s + l.amount, 0);
-    const error = !lines.length ? T.ERR_NONE : (lines.map((l) => amountError(l, l.amount)).find(Boolean) ?? null);
+    const error = !pickedItems.length ? T.ERR_NONE : null;
     const cash = chosenMethod === METHOD.CASH;
 
     const save = async () => {
         setSaving(true);
-        const result = await updateReceipt({ patientId, receiptId, method: chosenMethod, lines: lines.map((l) => ({ ...l.line, amount: l.amount })) });
+        const result = await updateReceipt({ patientId, receiptId, method: chosenMethod, lines: linesOfItems(pickedItems) });
         setSaving(false);
         if (!result.success) {
             toast.error(result.message);
             return;
         }
-        const names = new Map(rows.map((r) => [r.key, r.name]));
         toast.success(cash ? T.EDIT_SAVED_CASH(receiptId) : T.EDIT_SAVED(receiptId));
-        onSaved({ ...result.data, lines: result.data.lines.map((l) => ({ ...l, name: names.get(rowKeyOf(l)) ?? "" })) });
+        onSaved({ ...result.data, lines: pickedItems.map((i) => ({ key: i.key, name: i.name, amount: i.left })) });
     };
 
     return (
@@ -74,39 +64,21 @@ const EditReceiptDialog = ({ patientId, receiptId, onClose, onSaved }) => {
                 <>
                     <fieldset className="mt-3">
                         <legend className="label label-required mb-1.5">{T.ITEMS}</legend>
-                        {rows.length === 0 ? (
+                        {groups.length === 0 ? (
                             <p className="text-body-sm text-muted">{T.NOTHING}</p>
                         ) : (
-                            <ul className="divide-y divide-border rounded-lg border border-border">
-                                {rows.map((row) => (
-                                    <li key={row.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5 text-body-sm">
-                                        <label className="flex min-w-0 flex-1 basis-60 cursor-pointer items-start gap-2">
-                                            <input
-                                                type="checkbox"
-                                                className="mt-0.5 size-4 shrink-0 accent-primary"
-                                                checked={isPicked(row)}
-                                                disabled={saving}
-                                                onChange={(e) => setPicked((s) => ({ ...s, [row.key]: e.target.checked }))}
-                                            />
-                                            <span className="min-w-0">
-                                                <span className="block font-semibold break-words text-ink">{row.name}</span>
-                                                <span className="num block text-caption text-muted">{T.EDIT_MAX(money(row.take))}</span>
-                                            </span>
-                                        </label>
-                                        <input
-                                            type="number"
-                                            min={1}
-                                            step={1}
-                                            inputMode="numeric"
-                                            className="input num ml-auto w-36 text-right"
-                                            aria-label={T.TAKE_LABEL(row.name)}
-                                            disabled={saving || !isPicked(row)}
-                                            value={amountOf(row)}
-                                            onChange={(e) => setAmounts((s) => ({ ...s, [row.key]: e.target.value }))}
-                                        />
-                                    </li>
+                            <div className="space-y-3">
+                                {groups.map((group) => (
+                                    <PosVisitGroup
+                                        key={group.key}
+                                        group={group}
+                                        isPicked={isPicked}
+                                        onPick={(item, on) => setPicked((s) => ({ ...s, [item.key]: on }))}
+                                        disabled={saving}
+                                        compact
+                                    />
                                 ))}
-                            </ul>
+                            </div>
                         )}
                     </fieldset>
                     <fieldset className="mt-3">

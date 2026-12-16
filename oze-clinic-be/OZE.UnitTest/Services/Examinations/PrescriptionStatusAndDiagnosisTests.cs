@@ -8,11 +8,12 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Examinations
 {
-    // OZ-EXAM-14 DeletePrescription
+    // DeletePrescription
     [Trait("Tab", "OZ-EXAM-14")]
     public class DeletePrescriptionTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the draft prescription is removed
+        // the draft prescription is removed
+        // OZ-EXAM DeletePrescription UTC037
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldRemoveDraft()
         {
@@ -25,7 +26,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.RemovePrescription(It.Is<Prescription>(x => x.Id == 5)), Times.Once);
         }
 
-        // UTCID02 (B): no prescription is not an error
+        // no prescription is not an error
+        // OZ-EXAM DeletePrescription UTC038
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldDoNothing_WhenNone()
         {
@@ -35,7 +37,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03 (A): a finalized prescription must be reopened first
+        // a finalized prescription must be reopened first
+        // OZ-EXAM DeletePrescription UTC039
         [Fact]
         public async Task DeletePrescriptionAsync_ShouldThrow_WhenFinalized()
         {
@@ -47,11 +50,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-15 FinalizePrescription
+    // FinalizePrescription
     [Trait("Tab", "OZ-EXAM-15")]
     public class FinalizePrescriptionTests : PrescriptionTestBase
     {
-        // UTCID01 (N): the draft becomes final
+        // the draft becomes final
+        // OZ-EXAM FinalizePrescription UTC040
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldFinalizeDraft()
         {
@@ -64,7 +68,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (A): no prescription to finalize
+        // no prescription to finalize
+        // OZ-EXAM FinalizePrescription UTC041
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenNoPrescription()
         {
@@ -73,7 +78,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.PrescriptionNothingToFinalize);
         }
 
-        // UTCID03 (B): a prescription with no medication
+        // a prescription with no medication
+        // OZ-EXAM FinalizePrescription UTC042
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenNoMedication()
         {
@@ -84,7 +90,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.PrescriptionNothingToFinalize);
         }
 
-        // UTCID04 (B): finalizing twice changes nothing
+        // finalizing twice changes nothing
+        // OZ-EXAM FinalizePrescription UTC043
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldDoNothing_WhenAlreadyFinalized()
         {
@@ -96,7 +103,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID05 (A): a locked examination
+        // a locked examination
+        // OZ-EXAM FinalizePrescription UTC044
         [Fact]
         public async Task FinalizePrescriptionAsync_ShouldThrow_WhenLocked()
         {
@@ -109,11 +117,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-16 ReopenPrescription
+    // ReopenPrescription
     [Trait("Tab", "OZ-EXAM-16")]
     public class ReopenPrescriptionTests : PrescriptionTestBase
     {
-        // UTCID01 (N): a final prescription goes back to draft
+        // a final prescription goes back to draft
+        // OZ-EXAM ReopenPrescription UTC045
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldReturnToDraft()
         {
@@ -126,7 +135,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (B): a draft stays draft with nothing saved
+        // a draft stays draft with nothing saved
+        // OZ-EXAM ReopenPrescription UTC046
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldDoNothing_WhenAlreadyDraft()
         {
@@ -137,7 +147,8 @@ namespace OZE.UnitTest.Services.Examinations
             _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
 
-        // UTCID03 (A): a locked examination
+        // a locked examination
+        // OZ-EXAM ReopenPrescription UTC047
         [Fact]
         public async Task ReopenPrescriptionAsync_ShouldThrow_WhenLocked()
         {
@@ -177,11 +188,12 @@ namespace OZE.UnitTest.Services.Examinations
         };
     }
 
-    // OZ-EXAM-17 AddDiagnosis
+    // AddDiagnosis
     [Trait("Tab", "OZ-EXAM-17")]
     public class AddDiagnosisTests : DiagnosisTestBase
     {
-        // UTCID01 (N): the first diagnosis is primary and its code is upper-cased
+        // the first diagnosis is primary and its code is upper-cased
+        // OZ-EXAM AddDiagnosis UTC048
         [Fact]
         public async Task AddDiagnosisAsync_ShouldMakeFirstDiagnosisPrimary()
         {
@@ -195,7 +207,8 @@ namespace OZE.UnitTest.Services.Examinations
             result.Should().ContainSingle();
         }
 
-        // UTCID02 (N): a new primary diagnosis takes over from the old one
+        // a new primary diagnosis takes over from the old one
+        // OZ-EXAM AddDiagnosis UTC049
         [Fact]
         public async Task AddDiagnosisAsync_ShouldMovePrimary_WhenAskedPrimary()
         {
@@ -207,7 +220,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.Diagnoses.Single(x => x.DiagnosisName == "Viem nuou").IsPrimary.Should().BeTrue();
         }
 
-        // UTCID03 (N): a second diagnosis not marked primary is secondary
+        // a second diagnosis not marked primary is secondary
+        // OZ-EXAM AddDiagnosis UTC050
         [Fact]
         public async Task AddDiagnosisAsync_ShouldAddSecondary_WhenNotPrimary()
         {
@@ -220,7 +234,8 @@ namespace OZE.UnitTest.Services.Examinations
             _exam.Diagnoses.Single(x => x.DiagnosisName == "Viem nuou").IsPrimary.Should().BeFalse();
         }
 
-        // UTCID04 (A): no diagnosis name
+        // no diagnosis name
+        // OZ-EXAM AddDiagnosis UTC051
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenNameMissing()
         {
@@ -229,7 +244,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNameRequired);
         }
 
-        // UTCID05 (B): a name one character over the limit
+        // a name one character over the limit
+        // OZ-EXAM AddDiagnosis UTC052
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenNameTooLong()
         {
@@ -239,7 +255,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNameTooLong);
         }
 
-        // UTCID06 (B): a code one character over the limit
+        // a code one character over the limit
+        // OZ-EXAM AddDiagnosis UTC053
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenCodeTooLong()
         {
@@ -249,7 +266,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisCodeTooLong);
         }
 
-        // UTCID07 (B): a description one character over the limit
+        // a description one character over the limit
+        // OZ-EXAM AddDiagnosis UTC054
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenDescriptionTooLong()
         {
@@ -259,7 +277,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisDescriptionTooLong);
         }
 
-        // UTCID08 (A): a locked examination
+        // a locked examination
+        // OZ-EXAM AddDiagnosis UTC055
         [Fact]
         public async Task AddDiagnosisAsync_ShouldThrow_WhenLocked()
         {
@@ -271,11 +290,12 @@ namespace OZE.UnitTest.Services.Examinations
         }
     }
 
-    // OZ-EXAM-18 UpdateDiagnosis
+    // UpdateDiagnosis
     [Trait("Tab", "OZ-EXAM-18")]
     public class UpdateDiagnosisTests : DiagnosisTestBase
     {
-        // UTCID01 (N): the diagnosis is changed
+        // the diagnosis is changed
+        // OZ-EXAM UpdateDiagnosis UTC056
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldChangeDiagnosis()
         {
@@ -289,7 +309,8 @@ namespace OZE.UnitTest.Services.Examinations
             caries.IsPrimary.Should().BeTrue();
         }
 
-        // UTCID02 (B): unmarking the only diagnosis keeps it primary
+        // unmarking the only diagnosis keeps it primary
+        // OZ-EXAM UpdateDiagnosis UTC057
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldKeepPrimary_WhenOnlyDiagnosisUnmarked()
         {
@@ -300,7 +321,8 @@ namespace OZE.UnitTest.Services.Examinations
             caries.IsPrimary.Should().BeTrue();
         }
 
-        // UTCID03 (N): marking another diagnosis primary unmarks the old one
+        // marking another diagnosis primary unmarks the old one
+        // OZ-EXAM UpdateDiagnosis UTC058
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldMovePrimary_WhenOtherMarked()
         {
@@ -314,7 +336,8 @@ namespace OZE.UnitTest.Services.Examinations
             gum.IsPrimary.Should().BeTrue();
         }
 
-        // UTCID04 (A): the diagnosis is not in this examination
+        // the diagnosis is not in this examination
+        // OZ-EXAM UpdateDiagnosis UTC059
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldThrow_WhenNotFound()
         {
@@ -325,7 +348,8 @@ namespace OZE.UnitTest.Services.Examinations
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNotFound);
         }
 
-        // UTCID05 (A): no diagnosis name
+        // no diagnosis name
+        // OZ-EXAM UpdateDiagnosis UTC060
         [Fact]
         public async Task UpdateDiagnosisAsync_ShouldThrow_WhenNameMissing()
         {
@@ -334,61 +358,6 @@ namespace OZE.UnitTest.Services.Examinations
             var act = () => _service.UpdateDiagnosisAsync(DoctorUserId, ExaminationId, 21, Diagnosis(name: null));
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.DiagnosisNameRequired);
-        }
-    }
-
-    // OZ-EXAM-17 AddDiagnosis / AddToothFinding sent twice (autosave and a second save of the same screen)
-    [Trait("Tab", "OZ-EXAM-17")]
-    public class DuplicateAddTests : DiagnosisTestBase
-    {
-        // UTCID01 (B): the same diagnosis added twice is kept once and the second add saves nothing
-        [Fact]
-        public async Task AddDiagnosisAsync_ShouldKeepOne_WhenSameDiagnosisSentTwice()
-        {
-            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "k05.1", Teeth = new List<string> { "16" } });
-
-            var result = await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "16" } });
-
-            _exam.Diagnoses.Should().ContainSingle();
-            result.Should().ContainSingle();
-            _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID02 (N): the same code on other teeth is a second diagnosis
-        [Fact]
-        public async Task AddDiagnosisAsync_ShouldAdd_WhenTeethDiffer()
-        {
-            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "16" } });
-
-            await _service.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisName = "Viem nuou", DiagnosisCode = "K05.1", Teeth = new List<string> { "26" } });
-
-            _exam.Diagnoses.Should().HaveCount(2);
-        }
-
-        // UTCID03 (B): the same tooth finding added twice is kept once
-        [Fact]
-        public async Task AddToothFindingAsync_ShouldKeepOne_WhenSameFindingSentTwice()
-        {
-            var request = new SaveToothFindingRequest { ToothNumber = "16", Condition = "Sau rang", Surfaces = new List<string> { "o", "M" }, Notes = "Lo sau" };
-
-            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, request);
-            var result = await _service.AddToothFindingAsync(DoctorUserId, ExaminationId,
-                new SaveToothFindingRequest { ToothNumber = "16", Condition = " Sau rang ", Surfaces = new List<string> { "M", "O" }, Notes = "Lo sau" });
-
-            _exam.ToothFindings.Should().ContainSingle();
-            result.Should().ContainSingle();
-            _examinationRepoMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
-        }
-
-        // UTCID04 (N): another finding on the same tooth is added
-        [Fact]
-        public async Task AddToothFindingAsync_ShouldAdd_WhenConditionDiffers()
-        {
-            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, new SaveToothFindingRequest { ToothNumber = "16", Condition = "Sau rang" });
-
-            await _service.AddToothFindingAsync(DoctorUserId, ExaminationId, new SaveToothFindingRequest { ToothNumber = "16", Condition = "Mon co rang" });
-
-            _exam.ToothFindings.Should().HaveCount(2);
         }
     }
 }

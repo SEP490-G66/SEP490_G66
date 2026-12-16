@@ -24,6 +24,7 @@ namespace OZE.Persistence.Configurations
             builder.Property(x => x.ReceiptCode).HasMaxLength(30);
             builder.Property(x => x.CreatedByUserId).HasMaxLength(450);
             builder.Property(x => x.StatusReason).HasMaxLength(500);
+            builder.Property(x => x.PaidItems).HasMaxLength(4000);
             builder.Property(x => x.VoidedByUserId).HasMaxLength(450);
             builder.Property(x => x.ReportNote).HasMaxLength(500);
             builder.Property(x => x.ReportedByUserId).HasMaxLength(450);

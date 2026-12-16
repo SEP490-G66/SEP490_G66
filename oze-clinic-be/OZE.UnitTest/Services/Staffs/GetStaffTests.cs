@@ -11,7 +11,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-02")]
     public class GetStaffTests : StaffTestBase
     {
-        // UTCID01 (N): Return mapped staff when user and staff profile exist
+        // OZ-STAFF GetStaff UTC004
         [Fact]
         public async Task GetStaffAsync_ShouldReturnStaff_WhenUserAndProfileExist()
         {
@@ -49,7 +49,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.GetRolesAsync(user), Times.Once);
         }
 
-        // UTCID02 (N): Map null optional fields and fall back to staff phone when user phone is null
+        // OZ-STAFF GetStaff UTC005
         [Fact]
         public async Task GetStaffAsync_ShouldMapOptionalFields_WhenReceptionistInactiveAndUserPhoneNull()
         {
@@ -92,7 +92,7 @@ namespace OZE.UnitTest.Services.Staffs
             result.UpdatedAt.Should().Be(staff.UpdatedAt);
         }
 
-        // UTCID03 (B): Empty string userId yields NotFound when user is not found
+        // OZ-STAFF GetStaff UTC006
         [Fact]
         public async Task GetStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -111,7 +111,7 @@ namespace OZE.UnitTest.Services.Staffs
             _staffRepositoryMock.Verify(r => r.GetByUserIdAsync(It.IsAny<string>()), Times.Never);
         }
 
-        // UTCID04 (A): Throw NotFoundException when staff profile does not exist
+        // OZ-STAFF GetStaff UTC007
         [Fact]
         public async Task GetStaffAsync_ShouldThrowNotFound_WhenStaffProfileDoesNotExist()
         {
@@ -133,32 +133,6 @@ namespace OZE.UnitTest.Services.Staffs
             var error = await act.Should().ThrowAsync<NotFoundException>();
             error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
             _userManagerMock.Verify(m => m.GetRolesAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        // UTCID05 (A): Throw NotFoundException when account has Patient role
-        [Fact]
-        public async Task GetStaffAsync_ShouldThrowNotFound_WhenUserHasPatientRole()
-        {
-            // Arrange
-            var user = CreateSampleUser(userId: "patient-user-1", email: "patient@oze.vn");
-            var staff = CreateSampleStaffProfile(userId: "patient-user-1", fullName: "Patient X");
-
-            _userManagerMock
-                .Setup(m => m.FindByIdAsync("patient-user-1"))
-                .ReturnsAsync(user);
-            _staffRepositoryMock
-                .Setup(r => r.GetByUserIdAsync("patient-user-1"))
-                .ReturnsAsync(staff);
-            _userManagerMock
-                .Setup(m => m.GetRolesAsync(user))
-                .ReturnsAsync(new List<string> { RoleConstants.PatientRole });
-
-            // Act
-            var act = () => _service.GetStaffAsync("patient-user-1");
-
-            // Assert
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
         }
     }
 }

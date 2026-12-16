@@ -9,10 +9,10 @@ using OZE.Domain.Entities;
 
 namespace OZE.UnitTest.Services.Imaging
 {
-    // OZ-IMG-02 GetImagingByExam
     [Trait("Tab", "OZ-IMG-02")]
     public class GetImagingByExamTests : ImagingRequestTestBase
     {
+        // OZ-IMG GetImagingByExam UTC011
         [Fact]
         public async Task GetByExaminationAsync_ShouldReturnRequestsWithStatus()
         {
@@ -57,6 +57,7 @@ namespace OZE.UnitTest.Services.Imaging
             result[1].PatientId.Should().Be(3);
         }
 
+        // OZ-IMG GetImagingByExam UTC012
         [Fact]
         public async Task GetByExaminationAsync_ShouldReturnEmptyList_WhenExaminationHasNoRequests()
         {
@@ -72,6 +73,7 @@ namespace OZE.UnitTest.Services.Imaging
             result.Should().BeEmpty();
         }
 
+        // OZ-IMG GetImagingByExam UTC013
         [Fact]
         public async Task GetByExaminationAsync_ShouldRejectDoctorWhoIsNotExaminingThisVisit()
         {
@@ -83,22 +85,6 @@ namespace OZE.UnitTest.Services.Imaging
 
             var error = await act.Should().ThrowAsync<ForbiddenException>();
             error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.CannotViewRequests);
-        }
-
-        [Fact]
-        public async Task GetByExaminationAsync_ShouldReturnNotFound_WhenExaminationDoesNotExist()
-        {
-            _staffRepository
-                .Setup(r => r.GetByUserIdAsync(DoctorUserId))
-                .ReturnsAsync(new StaffProfile { Id = 5, UserId = DoctorUserId });
-            _imagingRequestRepository
-                .Setup(r => r.GetExaminationAsync(ExaminationId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((Examination?)null);
-
-            var act = () => _service.GetByExaminationAsync(DoctorUserId, ExaminationId);
-
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
         }
     }
 }

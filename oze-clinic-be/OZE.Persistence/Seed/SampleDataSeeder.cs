@@ -94,6 +94,28 @@ namespace OZE.Persistence.Seed
 
         // The clinic has a reception, examination rooms, a minor surgery room and an imaging room. The reception is not a
         // room in the BE (receptionist shifts have no room, their assignment reads "Phòng tiếp tân").
+        // What the public website shows of a doctor, by license number (same data as migration AddPublicProfileFields)
+        private record PublicProfile(string ImageUrl, string Introduction, string Certificates);
+
+        private static readonly Dictionary<string, PublicProfile> PublicProfiles = new()
+        {
+            ["001234/HNO-CCHN"] = new("/images/doctors/doctor-1.png",
+                "BS. Trần Minh Khoa là bác sĩ Răng hàm mặt tại Nha khoa Oze, phụ trách thăm khám tổng quát, điều trị nội nha và tư vấn phục hình. Bác sĩ luôn giải thích rõ tình trạng răng miệng và các phương án điều trị để khách hàng an tâm lựa chọn.",
+                "Tốt nghiệp Bác sĩ Răng hàm mặt\nChứng chỉ Nội nha và Phục hình răng sứ\nThường xuyên tham gia các hội thảo chuyên ngành Răng hàm mặt"),
+            ["002345/HNO-CCHN"] = new("/images/doctors/doctor-5.png",
+                "BS. Lê Thu Hà là bác sĩ Răng hàm mặt tại Nha khoa Oze, có nhiều kinh nghiệm trong điều trị nha chu, cấy ghép Implant và bọc răng sứ. Bác sĩ chú trọng xây dựng phác đồ phù hợp với tình trạng và nhu cầu của từng khách hàng.",
+                "Tốt nghiệp Bác sĩ Răng hàm mặt\nChứng chỉ Cấy ghép Implant nha khoa\nChứng chỉ Điều trị nha chu"),
+            ["003456/HNO-CCHN"] = new("/images/doctors/doctor-3.png",
+                "BS. Ngô Văn Đức là bác sĩ Răng hàm mặt tại Nha khoa Oze, tập trung vào tiểu phẫu nhổ răng khôn và điều trị các bệnh lý răng miệng thường gặp. Bác sĩ luôn cẩn trọng trong từng bước thăm khám để quá trình điều trị nhẹ nhàng và an toàn.",
+                "Tốt nghiệp Bác sĩ Răng hàm mặt\nChứng chỉ Phẫu thuật trong miệng\nLiên tục cập nhật kỹ thuật và phương pháp điều trị mới"),
+            ["004567/HNO-CCHN"] = new("/images/doctors/doctor-2.png",
+                "BS. Phan Ngọc Ánh là bác sĩ Răng hàm mặt tại Nha khoa Oze, theo đuổi lĩnh vực chỉnh nha và nha khoa thẩm mỹ. Bác sĩ luôn lắng nghe mong muốn của khách hàng để mang lại nụ cười hài hòa, tự nhiên.",
+                "Tốt nghiệp Bác sĩ Răng hàm mặt\nChứng chỉ Chỉnh hình răng mặt\nChứng chỉ Nha khoa thẩm mỹ"),
+            ["005678/HNO-CCHN"] = new("/images/doctors/doctor-4.png",
+                "BS. Đặng Quốc Huy là bác sĩ Răng hàm mặt tại Nha khoa Oze, có kinh nghiệm khám và điều trị răng miệng cho cả người lớn và trẻ em. Bác sĩ đề cao sự tận tâm, giúp khách hàng thoải mái trong suốt quá trình điều trị.",
+                "Tốt nghiệp Bác sĩ Răng hàm mặt\nChứng chỉ Răng trẻ em\nThường xuyên tham gia các chương trình đào tạo chuyên ngành trong nước"),
+        };
+
         private record RoomRow(string Key, string Name, string Type, string Floor, string Description, string Status);
 
         private static readonly RoomRow[] RoomRows =
@@ -285,6 +307,38 @@ namespace OZE.Persistence.Seed
         // service. RecallMonths null = no auto recall (form "0").
         // Services of the old flat list that past visits and invoices still point at are kept, inactive and archived
         // (off the admin list). The ones nothing pointed at were dropped; RetiredCodes archives them where they still exist.
+        // Picture of a service on the public website, by service code
+        private static readonly Dictionary<string, string> ServiceImages = new()
+        {
+            ["DV006"] = "/images/services/oze_dich_vu_nieng_rang.png",
+            ["DV005"] = "/images/services/oze_dich_vu_implant.png",
+            ["DV012"] = "/images/services/oze_dich_vu_boc_su_veneer.png",
+            ["DV004"] = "/images/services/oze_dich_vu_nho_rang_khon.png",
+            ["DV024"] = "/images/services/oze_dich_vu_kham_tong_quat.png",
+        };
+
+        // Public website content of a service (same data as migration AddServiceWebsiteContent); benefits and steps are JSON
+        private record WebsiteRow(string Code, string Slug, int Order, string? Details, string? Benefits, string? Steps);
+
+        private static readonly WebsiteRow[] WebsiteRows =
+        {
+            new("DV006", "nieng-rang", 1, "Niềng răng (chỉnh nha) dùng mắc cài hoặc khay trong suốt tạo lực nhẹ, liên tục để dịch chuyển răng dần về đúng vị trí. Phương pháp này cải thiện các tình trạng răng hô, móm, thưa, khấp khểnh và lệch khớp cắn. Trước khi điều trị, bác sĩ thăm khám, chụp phim và lập kế hoạch riêng cho từng khách hàng, kể cả thời gian dự kiến của liệu trình.",
+                "[{\"icon\":\"Smile\",\"title\":\"Nụ cười đều đẹp, tự tin\",\"description\":\"Răng thẳng hàng giúp nụ cười hài hòa, tự tin hơn khi giao tiếp.\"},{\"icon\":\"Utensils\",\"title\":\"Cải thiện khớp cắn và ăn nhai\",\"description\":\"Hai hàm khớp đúng giúp ăn nhai hiệu quả, giảm áp lực lên khớp thái dương hàm.\"},{\"icon\":\"ShieldCheck\",\"title\":\"Dễ vệ sinh răng miệng\",\"description\":\"Răng đều, ít kẽ hở giúp chải răng sạch hơn, hạn chế sâu răng và viêm nướu.\"},{\"icon\":\"Sparkles\",\"title\":\"Khuôn mặt hài hòa\",\"description\":\"Với răng hô, móm, niềng răng góp phần cải thiện đường nét môi và khuôn mặt.\"}]",
+                "[{\"icon\":\"Stethoscope\",\"title\":\"Thăm khám và chụp phim\"},{\"icon\":\"ClipboardList\",\"title\":\"Lấy dấu, lập kế hoạch điều trị\"},{\"icon\":\"Wrench\",\"title\":\"Gắn mắc cài hoặc trao khay\"},{\"icon\":\"CalendarCheck\",\"title\":\"Tái khám định kỳ\"},{\"icon\":\"BadgeCheck\",\"title\":\"Tháo mắc cài, đeo hàm duy trì\"}]"),
+            new("DV005", "trong-rang-implant", 2, "Trồng răng Implant thay thế chân răng đã mất bằng trụ Titanium đặt vào xương hàm, sau đó gắn răng sứ phía trên. Răng Implant đứng độc lập, không cần mài răng bên cạnh và giúp hạn chế tiêu xương hàm. Bác sĩ chụp phim, đánh giá xương hàm và tình trạng sức khỏe để chọn loại trụ và phương án phù hợp.",
+                "[{\"icon\":\"Utensils\",\"title\":\"Ăn nhai gần như răng thật\",\"description\":\"Trụ Implant bám chắc trong xương, ăn nhai thoải mái, không lo lung lay.\"},{\"icon\":\"ShieldCheck\",\"title\":\"Hạn chế tiêu xương hàm\",\"description\":\"Trụ thay thế chân răng truyền lực nhai xuống xương, giữ khuôn mặt không bị hóp.\"},{\"icon\":\"Gem\",\"title\":\"Không ảnh hưởng răng bên cạnh\",\"description\":\"Không cần mài răng kế bên như khi làm cầu răng sứ.\"},{\"icon\":\"BadgeCheck\",\"title\":\"Bền lâu, có bảo hành\",\"description\":\"Chăm sóc đúng cách, răng Implant có thể sử dụng lâu dài.\"}]",
+                "[{\"icon\":\"ScanLine\",\"title\":\"Khám và chụp phim CT\"},{\"icon\":\"ClipboardList\",\"title\":\"Lập kế hoạch cấy ghép\"},{\"icon\":\"Syringe\",\"title\":\"Cấy trụ Implant\"},{\"icon\":\"Activity\",\"title\":\"Chờ trụ tích hợp xương\"},{\"icon\":\"Gem\",\"title\":\"Gắn răng sứ trên Implant\"},{\"icon\":\"CalendarCheck\",\"title\":\"Tái khám định kỳ\"}]"),
+            new("DV012", "boc-rang-su-veneer", 3, "Bọc răng sứ phủ một mão sứ lên răng thật, còn Veneer là mặt dán sứ mỏng gắn lên mặt ngoài răng. Hai phương pháp này giúp cải thiện màu sắc, hình dáng và khe thưa, đồng thời bảo vệ răng yếu hoặc vỡ lớn. Bác sĩ tư vấn chất liệu và màu sứ phù hợp, ưu tiên giữ lại tối đa mô răng thật.",
+                "[{\"icon\":\"Sparkles\",\"title\":\"Răng đều màu, đẹp tự nhiên\",\"description\":\"Che các vết ố, xỉn màu lâu năm mà tẩy trắng không cải thiện được.\"},{\"icon\":\"Smile\",\"title\":\"Cải thiện hình dáng răng\",\"description\":\"Khắc phục răng mẻ, thưa, lệch nhẹ hoặc kích thước không đều.\"},{\"icon\":\"ShieldCheck\",\"title\":\"Bảo vệ răng yếu\",\"description\":\"Mão sứ bao bọc và bảo vệ răng đã điều trị tủy hoặc vỡ lớn.\"},{\"icon\":\"Utensils\",\"title\":\"Ăn nhai chắc chắn\",\"description\":\"Sứ có độ cứng cao, chịu được lực nhai hằng ngày.\"}]",
+                "[{\"icon\":\"Stethoscope\",\"title\":\"Thăm khám, tư vấn màu răng\"},{\"icon\":\"Ruler\",\"title\":\"Chuẩn bị răng\"},{\"icon\":\"Layers\",\"title\":\"Lấy dấu, gắn răng tạm\"},{\"icon\":\"Gem\",\"title\":\"Thử và gắn răng sứ\"},{\"icon\":\"CalendarCheck\",\"title\":\"Hướng dẫn chăm sóc, tái khám\"}]"),
+            new("DV004", "nho-rang-khon", 4, "Răng khôn (răng số 8) thường mọc muộn và dễ mọc lệch, mọc kẹt hoặc ngầm trong xương, gây đau nhức, sưng viêm và ảnh hưởng răng bên cạnh. Bác sĩ chụp phim để đánh giá vị trí chân răng và dây thần kinh trước khi lên phương án nhổ. Các trường hợp khó được thực hiện bằng kỹ thuật phẫu thuật, có giảm đau.",
+                "[{\"icon\":\"HeartPulse\",\"title\":\"Hết đau nhức, sưng viêm\",\"description\":\"Loại bỏ nguyên nhân gây viêm lợi trùm và đau nhức tái đi tái lại.\"},{\"icon\":\"ShieldCheck\",\"title\":\"Bảo vệ răng bên cạnh\",\"description\":\"Tránh răng khôn mọc lệch đẩy và gây sâu răng số 7.\"},{\"icon\":\"Activity\",\"title\":\"Phòng biến chứng xương hàm\",\"description\":\"Hạn chế nguy cơ nang, viêm xương do răng mọc ngầm.\"},{\"icon\":\"Brush\",\"title\":\"Dễ vệ sinh răng miệng\",\"description\":\"Không còn vùng khó chải sạch ở cuối cung hàm.\"}]",
+                "[{\"icon\":\"ScanLine\",\"title\":\"Khám và chụp phim\"},{\"icon\":\"ClipboardList\",\"title\":\"Đánh giá, lên phương án\"},{\"icon\":\"Syringe\",\"title\":\"Gây tê\"},{\"icon\":\"Bandage\",\"title\":\"Nhổ răng, khâu vết thương\"},{\"icon\":\"CalendarCheck\",\"title\":\"Hướng dẫn chăm sóc, cắt chỉ\"}]"),
+            new("DV024", "nha-khoa-tong-quat", 5, null,
+                null,
+                null),
+        };
+
         private record ServiceRow(string Code, string Name, string Description, decimal Price, int Minutes, string? RoomType, int? RecallMonths = null, bool Active = true, bool Archived = false);
 
         private static readonly ServiceRow[] ServiceRows =
@@ -386,9 +440,12 @@ namespace OZE.Persistence.Seed
             ("Queue.AutoExpireMinutes", "60", "Int", "Chờ quá thì tự huỷ khỏi hàng chờ (phút)"),
             (ConfigKeyConstants.QueueMaxSkips, "3", "Int", "Bệnh nhân được gọi mà vắng mặt quá số lần này thì lượt khám thành không đến"),
             ("Clinic.WorkStartTime", "08:00", "String", "Giờ mở cửa"),
-            ("Clinic.WorkEndTime", "17:00", "String", "Giờ đóng cửa"),
+            ("Clinic.WorkEndTime", "19:00", "String", "Giờ đóng cửa"),
+            (ConfigKeyConstants.ClinicBreakStartTime, "12:00", "String", "Bắt đầu nghỉ trưa: không nhận lịch hẹn (HH:mm)"),
+            (ConfigKeyConstants.ClinicBreakEndTime, "13:30", "String", "Hết nghỉ trưa (HH:mm)"),
             (ConfigKeyConstants.ClinicEndOfDayTime, "21:00", "String", "Giờ chốt ngày: lịch còn mở được đánh dấu không đến hoặc tự hủy (HH:mm)"),
             (ConfigKeyConstants.SlotDurationMinutes, "30", "Int", "Độ dài một khung giờ hẹn (phút)"),
+            (ConfigKeyConstants.ClinicHotline, "0866 866 010", "String", "Số hotline của phòng khám, hiện trên website và trang của bệnh nhân"),
         };
 
         // Patients of the mocks, one record per person (the mocks gave some of them different codes on different screens).
@@ -535,6 +592,9 @@ namespace OZE.Persistence.Seed
                         DateOfBirth = ParseDate(row.BirthDate),
                         LicenseNumber = row.License,
                         Specialization = row.Role == RoleConstants.DoctorRole ? "Răng hàm mặt" : null,
+                        ImageUrl = row.License != null ? PublicProfiles.GetValueOrDefault(row.License)?.ImageUrl : null,
+                        Introduction = row.License != null ? PublicProfiles.GetValueOrDefault(row.License)?.Introduction : null,
+                        Certificates = row.License != null ? PublicProfiles.GetValueOrDefault(row.License)?.Certificates : null,
                         IsActive = !row.Locked,
                         CreatedAt = now
                     };
@@ -628,6 +688,18 @@ namespace OZE.Persistence.Seed
 
                     service.ServiceName = row.Name;
                     service.Description = row.Description;
+                    // Website content is the manager's from then on: written only while the service has none
+                    var website = WebsiteRows.FirstOrDefault(w => w.Code == row.Code);
+                    if (website != null && service.Slug == null)
+                    {
+                        service.ShowOnWebsite = true;
+                        service.Slug = website.Slug;
+                        service.WebsiteOrder = website.Order;
+                        service.WebsiteDetails = website.Details;
+                        service.WebsiteBenefits = website.Benefits;
+                        service.WebsiteSteps = website.Steps;
+                    }
+                    service.ImageUrl ??= ServiceImages.GetValueOrDefault(row.Code);
                     service.ReferencePrice = row.Price;
                     service.EstimatedMinutes = row.Minutes;
                     service.RequiredRoomType = row.RoomType;

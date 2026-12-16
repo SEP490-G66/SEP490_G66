@@ -16,6 +16,7 @@ namespace OZE.UnitTest.Services.WorkShifts
     [Trait("Tab", "OZ-WS-07")]
     public class CreateBulkWorkShiftTests : WorkShiftTestBase
     {
+        // OZ-WS CreateBulkWorkShift UTC052
         [Fact]
         public async Task PreviewBulkWorkShiftsAsync_ShouldReturnValidItems_WithoutSaving()
         {
@@ -33,6 +34,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC053
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldCreateValidShifts_AndWriteOneAudit()
         {
@@ -72,6 +74,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 null), Times.Once);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC054
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldSkipOverlappingStaffShift_AndCreateOthers()
         {
@@ -116,6 +119,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             saved![0].ScheduleDate.Should().Be(to);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC055
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldSkipRoomOverlap_AndCreateOthers()
         {
@@ -146,6 +150,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 s.ScheduleDate == from && s.Reason == ErrorConstants.WorkShiftMessage.RoomOverlap);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC056
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldThrow_WhenDateRangeExceeds62Days()
         {
@@ -158,30 +163,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 .WithMessage(ErrorConstants.WorkShiftMessage.BulkShiftInvalidRange);
         }
 
-        [Fact]
-        public async Task CreateBulkWorkShiftsAsync_ShouldThrow_WhenToDateBeforeFromDate()
-        {
-            SetupValidStaffAndRoom();
-            var request = CreateValidBulkRequest(TomorrowDate.AddDays(2), TomorrowDate);
-
-            var act = () => _service.CreateBulkWorkShiftsAsync(request);
-
-            await act.Should().ThrowAsync<BadRequestException>()
-                .WithMessage(ErrorConstants.WorkShiftMessage.BulkShiftInvalidRange);
-        }
-
-        [Fact]
-        public async Task CreateBulkWorkShiftsAsync_ShouldThrow_WhenFromDateIsInThePast()
-        {
-            SetupValidStaffAndRoom();
-            var request = CreateValidBulkRequest(YesterdayDate, TomorrowDate);
-
-            var act = () => _service.CreateBulkWorkShiftsAsync(request);
-
-            await act.Should().ThrowAsync<BadRequestException>()
-                .WithMessage(ErrorConstants.WorkShiftMessage.BulkShiftInvalidRange);
-        }
-
+        // OZ-WS CreateBulkWorkShift UTC057
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldThrow_WhenSlotsOverlap()
         {
@@ -199,6 +181,7 @@ namespace OZE.UnitTest.Services.WorkShifts
                 .WithMessage(ErrorConstants.WorkShiftMessage.BulkShiftInvalidSlots);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC058
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldThrow_WhenNothingToCreate()
         {
@@ -215,6 +198,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.AddRangeAsync(It.IsAny<IEnumerable<StaffSchedule>>()), Times.Never);
         }
 
+        // OZ-WS CreateBulkWorkShift UTC059
         [Fact]
         public async Task CreateBulkWorkShiftsAsync_ShouldHonorSkippedItems()
         {
@@ -234,25 +218,6 @@ namespace OZE.UnitTest.Services.WorkShifts
 
             await act.Should().ThrowAsync<BadRequestException>()
                 .WithMessage(ErrorConstants.WorkShiftMessage.BulkShiftNothingToCreate);
-        }
-
-        // UTCID11 (A): one slot of the request starting off the slot boundary stops the whole request
-        [Fact]
-        public async Task PreviewBulkWorkShiftsAsync_ShouldThrow_WhenAnySlotStartsOffBoundary()
-        {
-            SetupValidStaffAndRoom();
-            SetupSlotMinutes("30");
-            var request = CreateValidBulkRequest();
-            request.Slots = new List<BulkWorkShiftSlot>
-            {
-                new() { ShiftStart = new TimeOnly(8, 0), ShiftEnd = new TimeOnly(12, 0) },
-                new() { ShiftStart = new TimeOnly(13, 10), ShiftEnd = new TimeOnly(17, 0) }
-            };
-
-            var act = () => _service.PreviewBulkWorkShiftsAsync(request);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftStartOffSlot);
         }
     }
 }

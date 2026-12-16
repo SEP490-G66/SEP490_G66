@@ -6,6 +6,7 @@ namespace OZE.Common.Models
         public string ServiceCode { get; set; } = string.Empty;
         public string ServiceName { get; set; } = string.Empty;
         public string? Description { get; set; }
+        public string? ImageUrl { get; set; }
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         // X-ray services are ordered by the doctor during the visit, so the booking forms leave them out

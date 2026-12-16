@@ -21,6 +21,9 @@ namespace OZE.Common.Models
         public string Status { get; set; } = string.Empty;
         public DateTimeOffset? CalledAt { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
+        // Examination time counted so far (seconds, imaging excluded), and since when it is still running (null: paused)
+        public int ElapsedSeconds { get; set; }
+        public DateTimeOffset? RunningSince { get; set; }
         public DateTimeOffset? CompletedAt { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

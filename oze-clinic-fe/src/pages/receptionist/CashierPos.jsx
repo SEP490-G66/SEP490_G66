@@ -10,7 +10,7 @@ import { PosReceiptDialog, PosReviewDialog } from "@/components/cashier/PosDialo
 import PosDueList from "@/components/cashier/PosDueList";
 import PosOtherItems from "@/components/cashier/PosOtherItems";
 import PosReceiptHistory from "@/components/cashier/PosReceiptHistory";
-import { amountError, rowKeyOf, rowsOf } from "@/components/cashier/posRows";
+import { ITEM_STATE, groupsOf, itemKeysOf, linesOfItems } from "@/components/cashier/posRows";
 import { ConfirmDialog, ReasonDialog } from "@/components/cashier/ReceiptActionDialogs";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
@@ -25,18 +25,11 @@ const POS_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 // A transfer receipt still waiting for the money
 const waitingTransfer = (receipt) => receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
 const totalOf = (receipt) => receipt.lines.reduce((s, l) => s + l.amount, 0);
-// What a receipt pays, by till row
-const amountsByRow = (lines) => {
-    const map = new Map();
-    (lines ?? []).forEach((l) => {
-        const key = rowKeyOf(l);
-        if (key) map.set(key, (map.get(key) ?? 0) + l.amount);
-    });
-    return map;
-};
+const sameTarget = (a, b) => a.kind === b.kind && (a.kind === LINE.VISIT_SERVICE ? a.visitId === b.visitId : a.periodId === b.periodId);
 
-// Thu tiền: one patient at the till (BR-TT-01..07). Pick the items, set the amount of each, pick cash or a QR transfer,
-// check the receipt, then save it. Cash counts at once; a transfer waits for SePay (or a confirmation by hand).
+// Thu tiền: one patient at the till (BR-TT-01..07). Each visit lists what was done in it (exam, X-ray, each procedure)
+// with its price; tick what the patient pays now (each at its full price), pick cash or a QR transfer, check the
+// receipt, then save it. Cash counts at once; a transfer waits for SePay (or a confirmation by hand).
 const CashierPos = () => {
     const { patientId } = useParams();
     const location = useLocation();
@@ -44,11 +37,9 @@ const CashierPos = () => {
     const lock = useCashShiftLock();
     // Lập lại after Hoàn tác (from Quản lý phiếu thu): what the undone receipt held starts ticked with its amounts
     const redo = location.state?.redo ?? null;
-    const redoAmounts = useMemo(() => (redo ? amountsByRow(redo.lines) : null), [redo]);
     const [state, setState] = useState(null);
     const [version, setVersion] = useState(0);
     const [picked, setPicked] = useState({});
-    const [amounts, setAmounts] = useState({});
     const [method, setMethod] = useState(() => (POS_METHODS.includes(redo?.method) ? redo.method : METHOD.CASH));
     const [review, setReview] = useState(null);
     const [saving, setSaving] = useState(false);
@@ -75,7 +66,6 @@ const CashierPos = () => {
                 editing,
             });
             setPicked({});
-            setAmounts({});
             if (editing && !redo) setMethod(POS_METHODS.includes(editing.method) ? editing.method : METHOD.BANK_TRANSFER);
         });
         return () => {
@@ -87,42 +77,40 @@ const CashierPos = () => {
 
     const loading = state?.key !== `${patientId}|${version}`;
     const view = !loading && state?.account.success ? state.account.data : null;
-    const rows = useMemo(() => (view ? rowsOf(view) : []), [view]);
+    const groups = useMemo(() => (view ? groupsOf(view) : []), [view]);
     const editing = view ? (state.editing ?? null) : null;
-    const editAmounts = useMemo(() => (editing ? amountsByRow(editing.lines) : null), [editing]);
-    const seed = redoAmounts ?? editAmounts;
-    const dueRows = rows.filter((r) => r.take > 0 && !r.ahead);
+    // A receipt changed or issued again: the items it paid start ticked
+    const editKeys = useMemo(() => (editing ? itemKeysOf(editing.lines, groups) : null), [editing, groups]);
+    const redoKeys = useMemo(() => (redo ? itemKeysOf(redo.lines, groups) : null), [redo, groups]);
+    const seed = redoKeys ?? editKeys;
+    const dueGroups = groups.filter((g) => g.due > 0 && !g.ahead);
     // Sessions not done yet: paid ahead only when the patient asks, so they start unticked
-    const aheadRows = rows.filter((r) => r.take > 0 && r.ahead);
-    const otherRows = rows.filter((r) => r.take <= 0);
-    // From a "Cần thu ngay" row (?add=visit:12,period:5): only those lines start ticked, older debts stay unticked
+    const aheadGroups = groups.filter((g) => g.due > 0 && g.ahead);
+    // Visits paid or waiting for a transfer, newest first
+    const otherRows = groups
+        .filter((g) => g.due <= 0 && !g.ahead)
+        .slice(0, 10)
+        .map((g) => ({ key: g.key, name: g.name, sub: [], items: g.items, value: g.value, status: g.status }));
+    // From a "Cần thu ngay" row (?add=visit:12,period:5): only those visits start ticked, older debts stay unticked
     const urgentKeys = useMemo(() => new Set(new URLSearchParams(location.search).get("add")?.split(",").filter(Boolean) ?? []), [location.search]);
-    const isPicked = (row) =>
-        picked[row.key] ?? (seed ? seed.has(row.key) : row.ahead ? urgentKeys.has(row.key) : urgentKeys.size === 0 || urgentKeys.has(row.key));
-    const amountOf = (row) => amounts[row.key] ?? seed?.get(row.key) ?? row.take;
-    const lines = [...dueRows, ...aheadRows].filter(isPicked).map((row) => ({ ...row, amount: amountOf(row) }));
+    const aheadKeys = useMemo(() => new Set(aheadGroups.flatMap((g) => g.items.map((i) => i.key))), [aheadGroups]);
+    const isPicked = (item) =>
+        picked[item.key] ??
+        (seed ? seed.has(item.key) : aheadKeys.has(item.key) ? urgentKeys.has(item.part.key) : urgentKeys.size === 0 || urgentKeys.has(item.part.key));
+    const pickedItems = [...dueGroups, ...aheadGroups].flatMap((g) => g.items.filter((i) => i.state === ITEM_STATE.DUE && isPicked(i)));
+    const lines = pickedItems.map((i) => ({ key: i.key, name: i.name, short: i.name, amount: i.left }));
     const total = lines.reduce((s, l) => s + l.amount, 0);
-    const valid = lines.every((l) => !amountError(l, l.amount));
-    const blocked = !lock.open || !lines.length || !valid;
+    const blocked = !lock.open || !lines.length;
     const checkout = {
         lines,
         total,
-        valid,
+        valid: true,
         method,
         onMethod: setMethod,
         blocked,
-        onPay: () => setReview({ lines, total, method }),
+        onPay: () => setReview({ lines, total, method, sent: linesOfItems(pickedItems) }),
     };
-    const pick = (row, on) => {
-        setPicked((s) => ({ ...s, [row.key]: on }));
-        // Ticked again: back to the full amount, not what was typed before
-        if (on)
-            setAmounts((s) => {
-                const rest = { ...s };
-                delete rest[row.key];
-                return rest;
-            });
-    };
+    const pick = (item, on) => setPicked((s) => ({ ...s, [item.key]: on }));
 
     const listSearch = safeListSearch(location.state?.listSearch);
     const listHref = `${ROUTES.RECEPTION_PAYMENTS}${listSearch}`;
@@ -131,7 +119,7 @@ const CashierPos = () => {
 
     const save = async () => {
         setSaving(true);
-        const sent = review.lines.map((l) => ({ ...l.line, amount: l.amount }));
+        const sent = review.sent;
         const result = editing
             ? await updateReceipt({ patientId: Number(patientId), receiptId: editing.id, method: review.method, lines: sent })
             : await collect({ patientId: Number(patientId), method: review.method, lines: sent });
@@ -140,14 +128,8 @@ const CashierPos = () => {
             toast.error(result.message);
             return;
         }
-        const names = new Map(review.lines.map((l) => [l.line.kind === LINE.VISIT_SERVICE ? `v${l.line.visitId}` : `${l.line.kind}${l.line.periodId ?? l.line.planId}`, l.name]));
-        const named = {
-            ...result.data,
-            lines: result.data.lines.map((l) => ({
-                ...l,
-                name: names.get(l.kind === LINE.VISIT_SERVICE ? `v${l.visitId}` : `${l.kind}${l.periodId ?? l.planId}`) ?? "",
-            })),
-        };
+        // The receipt shows each item paid with its price
+        const named = { ...result.data, lines: review.lines };
         setReview(null);
         if (redo) endRedo();
         setShown(named);
@@ -160,8 +142,12 @@ const CashierPos = () => {
     };
 
     // Waiting transfers of this patient, in the shape the confirm / reject dialogs show
-    const rowNames = new Map(rows.map((r) => [r.key, r.name]));
-    const lineName = (line) => rowNames.get(rowKeyOf(line)) ?? (line.items ?? []).map((x) => x.name).join(", ");
+    const allItems = groups.flatMap((g) => g.items);
+    const lineName = (line) => {
+        const own = allItems.filter((i) => sameTarget(i.part.line, line));
+        const paid = line.itemIds?.length ? own.filter((i) => line.itemIds.includes(i.id)) : own;
+        return (paid.length ? paid : (line.items ?? [])).map((x) => x.name).join(", ");
+    };
     const waitingReceipts = view ? state.receipts.filter(waitingTransfer) : [];
     const asItem = (r) => ({ ...r, patientId: Number(patientId), patientName: view.name, patientCode: view.code, items: r.lines.map(lineName), total: totalOf(r) });
     const actDone = () => {
@@ -222,7 +208,7 @@ const CashierPos = () => {
                 <PageSkeleton />
             ) : !view ? (
                 <LoadError onRetry={() => setVersion((v) => v + 1)} />
-            ) : dueRows.length === 0 && aheadRows.length === 0 ? (
+            ) : dueGroups.length === 0 && aheadGroups.length === 0 ? (
                 // Nothing to take now: the patient's items and receipts only, no till
                 <div className="space-y-6">
                     <PosOtherItems rows={otherRows} standalone />
@@ -232,24 +218,8 @@ const CashierPos = () => {
                 <>
                     <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
                         <div className="min-w-0 space-y-6">
-                            {[
-                                [false, dueRows],
-                                [true, aheadRows],
-                            ].map(
-                                ([ahead, list]) =>
-                                    list.length > 0 && (
-                                        <PosDueList
-                                            key={ahead ? "ahead" : "due"}
-                                            ahead={ahead}
-                                            rows={list}
-                                            isPicked={isPicked}
-                                            onPick={pick}
-                                            amountOf={amountOf}
-                                            onAmount={(row, amount) => setAmounts((s) => ({ ...s, [row.key]: amount }))}
-                                            errorOf={(row) => amountError(row, amountOf(row))}
-                                        />
-                                    ),
-                            )}
+                            {dueGroups.length > 0 && <PosDueList groups={dueGroups} isPicked={isPicked} onPick={pick} />}
+                            {aheadGroups.length > 0 && <PosDueList ahead groups={aheadGroups} isPicked={isPicked} onPick={pick} />}
                             <PosOtherItems rows={otherRows} />
                             <PosReceiptHistory receipts={state.receipts} onOpen={setShown} />
                         </div>

@@ -1,5 +1,6 @@
-import { CONFIG_DATA_TYPES, CONFIG_FIELDS, CONFIG_GROUPS, OTHER_GROUP, WORK_END_KEY, WORK_START_KEY } from "../utils/constants/systemConfig";
+import { CONFIG_DATA_TYPES, CONFIG_FIELDS, CONFIG_GROUPS, OTHER_GROUP, HOTLINE_KEY, WORK_END_KEY, WORK_START_KEY } from "../utils/constants/systemConfig";
 import api from "./api";
+import { clearClinicContact } from "./clinicContactService";
 import { call } from "./receptionService";
 
 // System settings (api/system-configs, ClinicManager only). The backend saves one setting per call and checks
@@ -22,6 +23,7 @@ const MESSAGES = {
     "Value must be a time in HH:mm format.": "Giờ không hợp lệ (HH:mm).",
     "Opening time must be earlier than closing time.": "Giờ đóng cửa phải sau giờ mở cửa.",
     "No active service has this code.": "Không có dịch vụ đang hoạt động nào có mã này.",
+    "Value must be a phone number of 8 to 15 digits.": "Số hotline gồm 8 đến 15 chữ số.",
 };
 
 const toVietnamese = (message) => MESSAGES[message] ?? message ?? "Có lỗi xảy ra, vui lòng thử lại sau.";
@@ -45,7 +47,10 @@ const valueError = (config, value) => {
     const text = (value ?? "").trim();
     if (!text) return "Vui lòng nhập giá trị.";
     if (config.dataType === CONFIG_DATA_TYPES.TIME) return TIME_PATTERN.test(text) ? null : "Giờ không hợp lệ (HH:mm).";
-    if (config.dataType === CONFIG_DATA_TYPES.TEXT) return text.length > (config.maxLength ?? MAX_VALUE_LENGTH) ? "Giá trị quá dài." : null;
+    if (config.dataType === CONFIG_DATA_TYPES.TEXT) {
+        if (text.length > (config.maxLength ?? MAX_VALUE_LENGTH)) return "Giá trị quá dài.";
+        return config.pattern && !config.pattern.test(text) ? config.patternMessage : null;
+    }
     if (!WHOLE_NUMBER_PATTERN.test(text)) return "Vui lòng nhập số nguyên.";
     const number = Number(text);
     if ((config.min !== undefined && number < config.min) || (config.max !== undefined && number > config.max)) {
@@ -102,6 +107,8 @@ export const saveSystemConfigs = async (values, saved) => {
 
     for (const key of changed) await save(key);
     for (const key of [WORK_START_KEY, WORK_END_KEY].filter((key) => errors[key])) await save(key);
+    // The hotline is read once per page load by the public screens: a new one is read again
+    if (stored[HOTLINE_KEY] !== saved[HOTLINE_KEY]) clearClinicContact();
 
     const failed = Object.keys(errors).length;
     return {

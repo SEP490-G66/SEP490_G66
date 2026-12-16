@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-01")]
     public class GetMyScheduleTests : DoctorScheduleTestBase
     {
-        // UTCID01 (N): no dates -> the current week, only the signed-in doctor's shifts
+        // OZ-DS GetMySchedule UTC001
         [Fact]
         public async Task GetMyScheduleAsync_ShouldUseCurrentWeek_WhenNoDates()
         {
@@ -26,11 +26,11 @@ namespace OZE.UnitTest.Services.Schedules
             result.Should().ContainSingle(x => x.Id == ShiftId);
         }
 
-        // UTCID02 (B): a range of exactly 7 days is allowed
+        // OZ-DS GetMySchedule UTC002
         [Fact]
         public async Task GetMyScheduleAsync_ShouldSucceed_WhenRangeIsSevenDays()
         {
-            var from = Today;
+            var from = new DateOnly(2026, 11, 1);
             _shiftRepo.Setup(r => r.GetAllAsync(from, from.AddDays(6), DoctorUserId, null)).ReturnsAsync(new List<StaffSchedule>());
 
             var result = await _service.GetMyScheduleAsync(DoctorUserId, new DoctorScheduleQueryRequest { FromDate = from, ToDate = from.AddDays(6) });
@@ -38,25 +38,25 @@ namespace OZE.UnitTest.Services.Schedules
             result.Should().BeEmpty();
         }
 
-        // UTCID03 (A): from date after to date
+        // OZ-DS GetMySchedule UTC003
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenFromDateAfterToDate()
         {
-            var act = () => _service.GetMyScheduleAsync(DoctorUserId, new DoctorScheduleQueryRequest { FromDate = Today.AddDays(1), ToDate = Today });
+            var act = () => _service.GetMyScheduleAsync(DoctorUserId, new DoctorScheduleQueryRequest { FromDate = new DateOnly(2026, 11, 2), ToDate = new DateOnly(2026, 11, 1) });
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.InvalidDateRange);
         }
 
-        // UTCID04 (A): more than one week
+        // OZ-DS GetMySchedule UTC004
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenRangeLongerThanOneWeek()
         {
-            var act = () => _service.GetMyScheduleAsync(DoctorUserId, new DoctorScheduleQueryRequest { FromDate = Today, ToDate = Today.AddDays(7) });
+            var act = () => _service.GetMyScheduleAsync(DoctorUserId, new DoctorScheduleQueryRequest { FromDate = new DateOnly(2026, 11, 1), ToDate = new DateOnly(2026, 11, 8) });
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.DateRangeTooLong);
         }
 
-        // UTCID05 (A): the account has no staff profile
+        // OZ-DS GetMySchedule UTC005
         [Fact]
         public async Task GetMyScheduleAsync_ShouldThrow_WhenDoctorNotFound()
         {
@@ -70,7 +70,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-02")]
     public class GetMyShiftDetailTests : DoctorScheduleTestBase
     {
-        // UTCID01 (N): own shift with the appointments inside its time
+        // OZ-DS GetMyShiftDetail UTC006
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldReturnShiftWithAppointments()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Schedules
             result.Appointments.Should().ContainSingle(x => x.Id == 1);
         }
 
-        // UTCID02 (A): the shift does not exist
+        // OZ-DS GetMyShiftDetail UTC007
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldThrow_WhenShiftNotFound()
         {
@@ -97,7 +97,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotFound);
         }
 
-        // UTCID03 (A): another doctor's shift looks the same as a missing one
+        // OZ-DS GetMyShiftDetail UTC008
         [Fact]
         public async Task GetMyShiftDetailAsync_ShouldThrow_WhenShiftBelongsToAnotherDoctor()
         {
@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-03")]
     public class StartShiftTests : DoctorScheduleTestBase
     {
-        // UTCID01 (N): a shift of today running now is started
+        // OZ-DS StartShift UTC009
         [Fact]
         public async Task StartShiftAsync_ShouldRecordClockIn()
         {
@@ -126,7 +126,7 @@ namespace OZE.UnitTest.Services.Schedules
             _shiftRepo.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID02 (A): a shift of another day
+        // OZ-DS StartShift UTC010
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenShiftNotToday()
         {
@@ -137,7 +137,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotToday);
         }
 
-        // UTCID03 (A): already started
+        // OZ-DS StartShift UTC011
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenAlreadyStarted()
         {
@@ -148,7 +148,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftAlreadyStarted);
         }
 
-        // UTCID04 (B): the shift time is already over
+        // OZ-DS StartShift UTC012
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenShiftTimeIsOver()
         {
@@ -159,7 +159,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftOverCannotStart);
         }
 
-        // UTCID05 (A): another doctor is working in the room
+        // OZ-DS StartShift UTC013
         [Fact]
         public async Task StartShiftAsync_ShouldThrow_WhenRoomInUse()
         {
@@ -178,7 +178,7 @@ namespace OZE.UnitTest.Services.Schedules
     [Trait("Tab", "OZ-DS-04")]
     public class EndShiftTests : DoctorScheduleTestBase
     {
-        // UTCID01 (N): a started shift without patients is ended
+        // OZ-DS EndShift UTC014
         [Fact]
         public async Task EndShiftAsync_ShouldRecordClockOut()
         {
@@ -190,7 +190,7 @@ namespace OZE.UnitTest.Services.Schedules
             shift.ActualEndTime.Should().NotBeNull();
         }
 
-        // UTCID02 (N): a confirmed patient whose time has passed becomes NO_SHOW
+        // OZ-DS EndShift UTC015
         [Fact]
         public async Task EndShiftAsync_ShouldMarkLatePatientNoShow()
         {
@@ -205,7 +205,7 @@ namespace OZE.UnitTest.Services.Schedules
             late.Status.Should().Be(AppointmentConstants.NoShowStatus);
         }
 
-        // UTCID03 (A): the shift was not started
+        // OZ-DS EndShift UTC016
         [Fact]
         public async Task EndShiftAsync_ShouldThrow_WhenShiftNotStarted()
         {
@@ -216,7 +216,7 @@ namespace OZE.UnitTest.Services.Schedules
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.ShiftNotStarted);
         }
 
-        // UTCID04 (A): a patient is still being examined
+        // OZ-DS EndShift UTC017
         [Fact]
         public async Task EndShiftAsync_ShouldThrow_WhenExaminationStillRunning()
         {

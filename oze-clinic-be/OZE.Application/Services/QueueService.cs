@@ -92,6 +92,7 @@ namespace OZE.Application.Services
 
             var now = ClinicClock.UtcNow;
             entry.Status = newStatus;
+            var examination = queueType == QueueConstants.ExaminationType;
 
             if (newStatus == QueueConstants.Called)
             {
@@ -99,10 +100,24 @@ namespace OZE.Application.Services
             }
             else if (newStatus == QueueConstants.InProgress)
             {
-                entry.StartedAt = now;
+                // Examination: "Bắt đầu khám" / "Tiếp tục khám" keeps the first start and runs the clock again after a pause
+                if (examination)
+                {
+                    StartClock(entry, now);
+                }
+                else
+                {
+                    entry.StartedAt = now;
+                }
+            }
+            else if (newStatus == QueueConstants.Paused || newStatus == QueueConstants.Waiting || newStatus == QueueConstants.Skipped)
+            {
+                // Sent to imaging (or back to the waiting list): the time away is not examination time
+                StopClock(entry, now);
             }
             else if (newStatus == QueueConstants.Completed || newStatus == QueueConstants.NoShow || newStatus == QueueConstants.Cancelled)
             {
+                StopClock(entry, now);
                 entry.CompletedAt = now;
             }
 
@@ -368,10 +383,18 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(entry!.Status == QueueConstants.Called, ErrorConstants.QueueMessage.OnlyCalledCanAttend);
 
             // Checked again in the update itself: the entry may have been marked absent at this very moment
-            ConditionGuard.Ensure(await _queueRepository.TryMarkAttendedAsync(entry.Id, cancellationToken), ErrorConstants.QueueMessage.OnlyCalledCanAttend);
+            // Examination: the clock starts when the patient is first present in the room
+            var now = ClinicClock.UtcNow;
+            var clockAt = entry.QueueType == QueueConstants.ExaminationType ? now : (DateTimeOffset?)null;
+            ConditionGuard.Ensure(await _queueRepository.TryMarkAttendedAsync(entry.Id, clockAt, cancellationToken), ErrorConstants.QueueMessage.OnlyCalledCanAttend);
             _queueRepository.Detach(entry);
 
             entry.Status = QueueConstants.Attended;
+            if (clockAt != null && entry.StartedAt == null)
+            {
+                entry.StartedAt = clockAt;
+                entry.RunningSince = clockAt;
+            }
             _logger.LogInformation("Queue entry {QueueId} of appointment {AppointmentId} is present in the room", entry.Id, entry.AppointmentId);
             return MapToResponse(entry, includePatientDetails: true);
         }
@@ -531,7 +554,7 @@ namespace OZE.Application.Services
             var attended = new List<QueueEntry>();
             foreach (var entry in entries.Where(x => x.Status == QueueConstants.Called))
             {
-                if (await _queueRepository.TryMarkAttendedAsync(entry.Id, cancellationToken))
+                if (await _queueRepository.TryMarkAttendedAsync(entry.Id, null, cancellationToken))
                 {
                     entry.Status = QueueConstants.Attended;
                     attended.Add(entry);
@@ -678,6 +701,7 @@ namespace OZE.Application.Services
             // Called (or present) for the doctor who left: waiting again, now for the new doctor
             if (entry.Status == QueueConstants.Called || entry.Status == QueueConstants.Attended)
             {
+                StopClock(entry, ClinicClock.UtcNow);
                 entry.Status = QueueConstants.Waiting;
                 entry.CalledAt = null;
             }
@@ -732,10 +756,30 @@ namespace OZE.Application.Services
             Status = x.Status,
             CalledAt = x.CalledAt,
             StartedAt = x.StartedAt,
+            ElapsedSeconds = x.ElapsedSeconds,
+            RunningSince = x.RunningSince,
             CompletedAt = x.CompletedAt,
             Notes = includePatientDetails ? x.Notes : null,
             CreatedAt = x.CreatedAt
         };
+
+        // Examination clock: the first start stays; the clock runs again from now (no-op while already running)
+        internal static void StartClock(QueueEntry entry, DateTimeOffset now)
+        {
+            entry.StartedAt ??= now;
+            entry.RunningSince ??= now;
+        }
+
+        // Adds the running stretch to the time counted and stops the clock (no-op when it is not running)
+        internal static void StopClock(QueueEntry entry, DateTimeOffset now)
+        {
+            if (entry.RunningSince is not { } since)
+            {
+                return;
+            }
+            entry.ElapsedSeconds += Math.Max(0, (int)(now - since).TotalSeconds);
+            entry.RunningSince = null;
+        }
 
         // "Nguyen Van An" -> "N*** V*** A***": enough for a patient to recognise the name, not for a stranger to learn it
         private static string MaskName(string? fullName)

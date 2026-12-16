@@ -10,7 +10,7 @@ import { isRequiredEmpty, requiredMessage, validateEmail, validatePhone } from "
 const LICENSE_MAX = 50;
 const SPECIALIZATION_MAX = 100;
 
-const EMPTY_FORM = { fullName: "", role: "", email: "", phone: "", specialization: "", licenseNumber: "" };
+const EMPTY_FORM = { fullName: "", role: "", email: "", phone: "", specialization: "", licenseNumber: "", imageUrl: "", introduction: "", certificates: "" };
 
 const validateStaff = (form) => {
     const errors = {};
@@ -37,6 +37,9 @@ const StaffFormPopup = ({ member, onClose, onSaved }) => {
                   phone: member.phone,
                   specialization: member.specialization ?? "",
                   licenseNumber: member.licenseNumber ?? "",
+                  imageUrl: member.imageUrl ?? "",
+                  introduction: member.introduction ?? "",
+                  certificates: member.certificates ?? "",
               }
             : EMPTY_FORM,
     );
@@ -143,6 +146,21 @@ const StaffFormPopup = ({ member, onClose, onSaved }) => {
                                 />
                             </FormField>
                         </div>
+                        <p className="mt-2 text-label font-semibold text-ink">Hồ sơ trên website</p>
+                        <FormField id="staff-imageUrl" label="Ảnh" error={errors.imageUrl}>
+                            <div className="flex items-center gap-3">
+                                <input {...fieldProps("imageUrl")} className="input" maxLength={500} />
+                                {form.imageUrl.trim() && (
+                                    <img src={form.imageUrl.trim()} alt="" className="h-14 w-11 shrink-0 rounded-md bg-surface object-cover object-top" />
+                                )}
+                            </div>
+                        </FormField>
+                        <FormField id="staff-introduction" label="Giới thiệu" error={errors.introduction}>
+                            <textarea {...fieldProps("introduction")} className="input min-h-24" maxLength={2000} />
+                        </FormField>
+                        <FormField id="staff-certificates" label="Chứng chỉ (mỗi dòng một chứng chỉ)" error={errors.certificates}>
+                            <textarea {...fieldProps("certificates")} className="input min-h-24" />
+                        </FormField>
                     </div>
                 )}
 

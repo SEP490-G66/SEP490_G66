@@ -12,10 +12,11 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-12 CancelAppointment
+    // CancelAppointment
     [Trait("Tab", "OZ-APPT-12")]
     public class CancelAppointmentTests : AppointmentFollowUpTestBase
     {
+        // OZ-APPT CancelAppointment UTC044
         [Fact]
         public async Task CancelAppointmentAsync_ShouldClearFollowUpAppointmentId_OnParentExamination()
         {

@@ -21,6 +21,9 @@ const FIELD_MESSAGES = {
     "Please enter license number.": ["licenseNumber", "Vui lòng nhập số chứng chỉ hành nghề."],
     "License number is invalid. Please check again.": ["licenseNumber", "Số chứng chỉ hành nghề không hợp lệ."],
     "Specialization is invalid. Please check again.": ["specialization", "Chuyên khoa không hợp lệ."],
+    "The photo path cannot exceed 500 characters.": ["imageUrl", "Đường dẫn ảnh tối đa 500 ký tự."],
+    "The introduction cannot exceed 2000 characters.": ["introduction", "Giới thiệu tối đa 2000 ký tự."],
+    "The certificates cannot exceed 2000 characters in all.": ["certificates", "Chứng chỉ tối đa 2000 ký tự."],
     "Full name is invalid. Please check again.": ["fullName", VALIDATION_MESSAGES.FULL_NAME_TOO_LONG],
     "Role is invalid. Please check again.": ["role", "Vai trò không hợp lệ."],
 };
@@ -57,6 +60,10 @@ const toMember = (item) => ({
     role: roleFromBackend(item.role),
     specialization: item.specialization ?? "",
     licenseNumber: item.licenseNumber ?? "",
+    // Shown on the public website: photo path, introduction, certificates (one per line in the form)
+    imageUrl: item.imageUrl ?? "",
+    introduction: item.introduction ?? "",
+    certificates: (item.certificates ?? []).join("\n"),
     status: item.isActive ? ACCOUNT_STATUSES.ACTIVE : ACCOUNT_STATUSES.LOCKED,
     temporaryPassword: item.temporaryPassword ?? undefined,
 });
@@ -71,6 +78,9 @@ const toApiRequest = (request) => {
         role: BACKEND_ROLE_NAMES[request.role],
         specialization: isDoctor ? request.specialization.trim() || null : null,
         licenseNumber: isDoctor ? request.licenseNumber.trim() || null : null,
+        imageUrl: isDoctor ? request.imageUrl.trim() || null : null,
+        introduction: isDoctor ? request.introduction.trim() || null : null,
+        certificates: isDoctor ? request.certificates.split("\n").map((line) => line.trim()).filter(Boolean) : [],
     };
 };
 

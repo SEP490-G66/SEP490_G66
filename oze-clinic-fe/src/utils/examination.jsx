@@ -82,9 +82,6 @@ export const CHART_TYPE = { ADULT: "adult", CHILD: "child" };
 
 export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, duration: "", note: "", status: "pending", doctorId: "" });
 
-// Longest session length the backend accepts (minutes)
-export const PLAN_SESSION_MAX_MINUTES = 600;
-
 // Quantity of a type with a unit (TreatmentPlanConstants.MinQuantity / MaxQuantity)
 export const PLAN_QUANTITY = { MIN: 1, MAX: 99 };
 
@@ -159,8 +156,6 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "") => 
         service.sessions.forEach((session) => {
             const sessionErrors = {};
             if (!session.title.trim()) sessionErrors.title = "Nhập nội dung điều trị.";
-            const minutes = Number(session.duration);
-            if (session.duration && (minutes < 1 || minutes > PLAN_SESSION_MAX_MINUTES)) sessionErrors.duration = `Thời lượng từ 1 đến ${PLAN_SESSION_MAX_MINUTES} phút.`;
             // A session done, being done or cancelled keeps its date, even one already past
             if (session.date && session.status !== "done" && !session.lockReason) {
                 if (today && session.date < today) sessionErrors.date = "Ngày dự kiến không được ở quá khứ.";
@@ -208,6 +203,16 @@ export const planProgress = (services) => {
 // Sessions still to do after today's: the choices for "Buổi tiếp theo".
 export const upcomingPlanSessions = (services, currentSessionId) =>
     planSessionList(services).filter((session) => session.status !== "done" && session.id !== currentSessionId);
+
+// Today's work of a visit: for each service of the plan, its next session not done (sessions of one service go in
+// order, different services can be done the same day), and the sessions already done today. today: "yyyy-mm-dd".
+export const todayTreatmentSessions = (services, today) =>
+    services.flatMap((service, serviceIndex) => {
+        const all = planSessionList([service]).map((session) => ({ ...session, serviceIndex: serviceIndex + 1 }));
+        const doneToday = all.filter((session) => session.status === "done" && session.actualDate === today);
+        const next = all.find((session) => session.status !== "done");
+        return next ? [...doneToday, next] : doneToday;
+    });
 
 // Session treated in this visit: the one already picked if it is still in the plan, else the first one not done.
 export const currentTreatmentSessionId = (plan, draft) => {

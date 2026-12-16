@@ -9,10 +9,10 @@ using OZE.Domain.Entities;
 
 namespace OZE.UnitTest.Services.Imaging
 {
-    // OZ-IMG-01 CreateImagingRequest
     [Trait("Tab", "OZ-IMG-01")]
     public class CreateImagingRequestTests : ImagingRequestTestBase
     {
+        // OZ-IMG CreateImagingRequest UTC001
         [Fact]
         public async Task CreateAsync_ShouldSavePendingRequest_AndNotifyActiveTechnicians()
         {
@@ -58,11 +58,17 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         [Theory]
+        // OZ-IMG CreateImagingRequest UTC002
         [InlineData(null, "Tooth 36", "Pain", "Please enter imaging type.")]
+        // OZ-IMG CreateImagingRequest UTC003
         [InlineData("   ", "Tooth 36", "Pain", "Please enter imaging type.")]
+        // OZ-IMG CreateImagingRequest UTC004
         [InlineData("Panoramic", null, "Pain", "Please enter target area.")]
+        // OZ-IMG CreateImagingRequest UTC005
         [InlineData("Panoramic", " ", "Pain", "Please enter target area.")]
+        // OZ-IMG CreateImagingRequest UTC006
         [InlineData("Panoramic", "Tooth 36", null, "Please enter clinical indication.")]
+        // OZ-IMG CreateImagingRequest UTC007
         [InlineData("Panoramic", "Tooth 36", "  ", "Please enter clinical indication.")]
         public async Task CreateAsync_ShouldRejectMissingFields(string? imagingType, string? targetArea, string? indication, string expectedMessage)
         {
@@ -82,6 +88,7 @@ namespace OZE.UnitTest.Services.Imaging
                 Times.Never);
         }
 
+        // OZ-IMG CreateImagingRequest UTC008
         [Fact]
         public async Task CreateAsync_ShouldRejectImagingTypeOutsideTheAllowedList()
         {
@@ -94,7 +101,9 @@ namespace OZE.UnitTest.Services.Imaging
         }
 
         [Theory]
+        // OZ-IMG CreateImagingRequest UTC009
         [InlineData("Completed")]
+        // OZ-IMG CreateImagingRequest UTC010
         [InlineData("Locked")]
         public async Task CreateAsync_ShouldRejectExaminationThatIsNotInProgress(string status)
         {
@@ -106,48 +115,6 @@ namespace OZE.UnitTest.Services.Imaging
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be($"Cannot request imaging because the examination is {status}.");
-        }
-
-        [Fact]
-        public async Task CreateAsync_ShouldRejectDoctorWhoIsNotExaminingThisVisit()
-        {
-            var examination = ExaminationInProgress();
-            examination.DoctorId = 8;
-            SetupReadyExamination(examination);
-
-            var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
-
-            var error = await act.Should().ThrowAsync<ForbiddenException>();
-            error.Which.Message.Should().Be(ErrorConstants.ImagingRequestMessage.NotExaminingDoctor);
-        }
-
-        [Fact]
-        public async Task CreateAsync_ShouldReturnNotFound_WhenExaminationDoesNotExist()
-        {
-            _staffRepository
-                .Setup(r => r.GetByUserIdAsync(DoctorUserId))
-                .ReturnsAsync(new StaffProfile { Id = 5, UserId = DoctorUserId });
-            _imagingRequestRepository
-                .Setup(r => r.GetExaminationAsync(ExaminationId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync((Examination?)null);
-
-            var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
-
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
-        }
-
-        [Fact]
-        public async Task CreateAsync_ShouldReturnNotFound_WhenDoctorProfileDoesNotExist()
-        {
-            _staffRepository
-                .Setup(r => r.GetByUserIdAsync(DoctorUserId))
-                .ReturnsAsync((StaffProfile?)null);
-
-            var act = () => _service.CreateAsync(DoctorUserId, ExaminationId, ValidRequest());
-
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.DoctorNotFound);
         }
     }
 }

@@ -3,7 +3,8 @@ import { toast } from "react-toastify";
 import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
 import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft } from "@/services/examinationService";
-import { currentTreatmentSessionId, planSessionList } from "@/utils/examination";
+import { EMPTY_TREATMENT_DRAFT } from "@/utils/data/mockExamination";
+import { currentTreatmentSessionId, planSessionList, todayTreatmentSessions } from "@/utils/examination";
 import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import ExamReferenceCard from "@/components/examination/ExamReferenceCard";
@@ -15,6 +16,7 @@ import TreatmentItemTable from "@/components/examination/TreatmentItemTable";
 import TreatmentNoteCard from "@/components/examination/TreatmentNoteCard";
 import TreatmentProgressCard from "@/components/examination/TreatmentProgressCard";
 import TreatmentSessionCard from "@/components/examination/TreatmentSessionCard";
+import TodayTreatmentList from "@/components/examination/TodayTreatmentList";
 
 // Draft to start from: today's session picked (the procedures are typed by the doctor, nothing is filled in from the plan)
 const initialDraftOf = ({ plan, treatment }) => ({
@@ -69,6 +71,18 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         setConfirmed(true);
     };
 
+    // Another service of today's work: its own procedures and note (the one being done is finished or still empty)
+    const switchTo = (sessionId, force = false) => {
+        if (sessionId === draft.sessionId) return;
+        if (!force && draft.items.length) {
+            toast.error("Hoàn thành việc đang làm (hoặc xoá thủ thuật đã ghi) trước khi chuyển sang việc khác.");
+            return;
+        }
+        setDraft({ ...structuredClone(EMPTY_TREATMENT_DRAFT), followUp: draft.followUp, sessionId });
+        setConfirmed(isTodaySessionStarted(queueId, sessionId));
+        setItemsError(null);
+    };
+
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
     // The service's type ("Điều trị tủy răng"), else its own name
     const titleOf = (service) =>
@@ -117,13 +131,46 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
             toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
             return;
         }
-        toast.success(response.data.status === "Completed" ? "Đã hoàn thành buổi điều trị cuối của phương án." : "Đã hoàn thành buổi điều trị.");
         onPlanChange(response.data);
+        // Other services planned are done in the same visit: the next one opens, the prescription when none is left
+        const left = todayTreatmentSessions(response.data.services ?? [], getClinicToday()).filter((entry) => entry.status !== "done");
+        if (left.length) {
+            toast.success(`Đã hoàn thành. Làm tiếp: ${titleOf(left[0].service)}, hoặc chuyển sang Kê đơn thuốc.`);
+            switchTo(left[0].id, true);
+            return;
+        }
+        toast.success(response.data.status === "Completed" ? "Đã hoàn thành buổi điều trị cuối của phương án." : "Đã hoàn thành buổi điều trị.");
         onComplete();
     };
 
     useExamDraft(visitDraft, saveNow, statusText);
 
+    // Today's work (several services of the plan can be done in one visit): pick which one is being recorded
+    const today = getClinicToday();
+    const todayList = SAVED_STATUSES.includes(record.plan.status) ? todayTreatmentSessions(record.plan.services, today) : [];
+    const picker =
+        todayList.length > 1 || todayList.some((entry) => entry.status === "done") ? (
+            <TodayTreatmentList
+                sessions={todayList}
+                currentId={draft.sessionId}
+                titleOf={titleOf}
+                disabled={busy || working}
+                onPick={(id) => switchTo(id)}
+                onDone={todayList.some((entry) => entry.status === "done") ? onComplete : undefined}
+            />
+        ) : null;
+
+    const body = renderBody();
+    return picker ? (
+        <div className="flex flex-col gap-5">
+            {picker}
+            {body}
+        </div>
+    ) : (
+        body
+    );
+
+    function renderBody() {
     if (!record.plan.planId) {
         return (
             <StepBlockedCard
@@ -167,6 +214,15 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                 text="Thêm buổi điều trị ở bước Phương án điều trị để thực hiện."
                 actionLabel={BACK_TO_PLAN}
                 onAction={onEditPlan}
+            />
+        );
+    }
+
+    if (session.status === "done") {
+        return (
+            <StepBlockedCard
+                title={`Đã hoàn thành: ${titleOf(session.service)} · buổi ${session.number}/${session.sessionCount}`}
+                text="Chọn việc khác trong danh sách hôm nay, hoặc chuyển sang Kê đơn thuốc."
             />
         );
     }
@@ -237,6 +293,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
             {dialog?.type === "delete" && <TreatmentItemDeleteDialog item={dialog.item} onConfirm={removeItem} onClose={() => setDialog(null)} />}
         </>
     );
+    }
 };
 
 export default TreatmentTab;

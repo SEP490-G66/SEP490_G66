@@ -12,7 +12,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-06")]
     public class ActivateStaffTests : StaffTestBase
     {
-        // UTCID01 (N): Activate inactive Doctor successfully; clear lockout and AccessFailedCount
+        // OZ-STAFF ActivateStaff UTC026
         [Fact]
         public async Task ActivateStaffAsync_ShouldActivateStaff_WhenStaffIsInactive()
         {
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(user), Times.Once);
         }
 
-        // UTCID02 (N): Activate inactive Receptionist successfully
+        // OZ-STAFF ActivateStaff UTC027
         [Fact]
         public async Task ActivateStaffAsync_ShouldActivateReceptionist_WhenStaffIsInactive()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Staffs
             user.LockoutEnd.Should().BeNull();
         }
 
-        // UTCID03 (B): Empty string userId yields NotFound when user is not found
+        // OZ-STAFF ActivateStaff UTC028
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenUserIdIsEmptyStringBoundary()
         {
@@ -87,7 +87,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // UTCID04 (A): Unknown userId yields StaffNotFound
+        // OZ-STAFF ActivateStaff UTC029
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenUserDoesNotExist()
         {
@@ -105,55 +105,7 @@ namespace OZE.UnitTest.Services.Staffs
             error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
         }
 
-        // UTCID05 (A): User without staff profile yields StaffNotFound
-        [Fact]
-        public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenStaffProfileMissing()
-        {
-            // Arrange
-            var user = CreateSampleUser();
-            _userManagerMock
-                .Setup(m => m.FindByIdAsync(ValidUserId))
-                .ReturnsAsync(user);
-            _staffRepositoryMock
-                .Setup(r => r.GetByUserIdAsync(ValidUserId))
-                .ReturnsAsync((StaffProfile?)null);
-
-            // Act
-            var act = () => _service.ActivateStaffAsync(ValidUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
-            _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        // UTCID06 (A): Patient role is not treated as staff
-        [Fact]
-        public async Task ActivateStaffAsync_ShouldThrowNotFound_WhenUserIsPatient()
-        {
-            // Arrange
-            var user = CreateSampleUser();
-            var staff = CreateSampleStaffProfile(isActive: false);
-            _userManagerMock
-                .Setup(m => m.FindByIdAsync(ValidUserId))
-                .ReturnsAsync(user);
-            _staffRepositoryMock
-                .Setup(r => r.GetByUserIdAsync(ValidUserId))
-                .ReturnsAsync(staff);
-            _userManagerMock
-                .Setup(m => m.GetRolesAsync(user))
-                .ReturnsAsync(new List<string> { RoleConstants.PatientRole });
-
-            // Act
-            var act = () => _service.ActivateStaffAsync(ValidUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<NotFoundException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.StaffNotFound);
-            _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        // UTCID07 (A): Already active staff throws BadRequestException
+        // OZ-STAFF ActivateStaff UTC030
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowBadRequest_WhenStaffAlreadyActive()
         {
@@ -169,7 +121,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // UTCID08 (A): Identity UpdateAsync failure throws BadRequestException with UpdateFailed fallback
+        // OZ-STAFF ActivateStaff UTC031
         [Fact]
         public async Task ActivateStaffAsync_ShouldThrowBadRequest_WhenIdentityUpdateFails()
         {

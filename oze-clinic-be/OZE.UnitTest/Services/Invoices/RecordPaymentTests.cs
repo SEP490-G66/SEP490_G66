@@ -38,7 +38,8 @@ namespace OZE.UnitTest.Services.Invoices
                         .Callback<Payment, CancellationToken>((p, _) => _invoice.Payments.Add(p));
         }
 
-        // UTCID01 (N): one cash payment counts once, even when EF already attached it to the invoice
+        // one cash payment counts once, even when EF already attached it to the invoice
+        // OZ-INV CreatePayment UTC012
         [Fact]
         public async Task CashPayment_CountsOnce()
         {
@@ -50,7 +51,8 @@ namespace OZE.UnitTest.Services.Invoices
             result.InvoiceRemainingAmount.Should().Be(200_000m);
         }
 
-        // UTCID02 (N): a duplicated entry in the collection is still summed once
+        // a duplicated entry in the collection is still summed once
+        // OZ-INV CreatePayment UTC013
         [Fact]
         public void Recalculate_IgnoresDuplicateEntries()
         {
@@ -64,7 +66,8 @@ namespace OZE.UnitTest.Services.Invoices
             _invoice.PaymentStatus.Should().Be(InvoiceConstants.Paid);
         }
 
-        // UTCID03 (N): a bank transfer waits for confirmation and does not count as paid yet
+        // a bank transfer waits for confirmation and does not count as paid yet
+        // OZ-INV CreatePayment UTC014
         [Fact]
         public async Task BankTransfer_StaysPending()
         {
@@ -75,7 +78,8 @@ namespace OZE.UnitTest.Services.Invoices
             _invoice.PaymentStatus.Should().Be(InvoiceConstants.PendingConfirmation);
         }
 
-        // UTCID04 (A): the invoice does not exist
+        // the invoice does not exist
+        // OZ-INV CreatePayment UTC015
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenInvoiceNotFound()
         {
@@ -84,7 +88,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.InvoiceNotFound);
         }
 
-        // UTCID05 (A): a cancelled invoice
+        // a cancelled invoice
+        // OZ-INV CreatePayment UTC016
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenInvoiceCancelled()
         {
@@ -95,7 +100,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.InvoiceNotPayable);
         }
 
-        // UTCID06 (A): a method outside the list
+        // a method outside the list
+        // OZ-INV CreatePayment UTC017
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenMethodInvalid()
         {
@@ -104,7 +110,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.MethodInvalid);
         }
 
-        // UTCID07 (B): amount 0
+        // amount 0
+        // OZ-INV CreatePayment UTC018
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenAmountZero()
         {
@@ -113,7 +120,8 @@ namespace OZE.UnitTest.Services.Invoices
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.PaymentMessage.AmountInvalid);
         }
 
-        // UTCID08 (B): cash one dong over the balance
+        // cash one dong over the balance
+        // OZ-INV CreatePayment UTC019
         [Fact]
         public async Task RecordAsync_ShouldThrow_WhenAmountExceedsRemaining()
         {

@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-11 ResetPassword
     [Trait("Tab", "OZ-AUTH-11")]
     public class ResetPasswordTests : AuthServiceTestBase
     {
+        // OZ-AUTH ResetPassword UTC069
         [Fact]
         public async Task ResetPasswordAsync_WithVerifiedSession_ShouldSetNewPasswordAndSignOutAllDevices()
         {
@@ -39,6 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
+        // OZ-AUTH ResetPassword UTC070
         [Fact]
         public async Task ResetPasswordAsync_WhenSessionNotFound_ShouldFail()
         {
@@ -54,6 +55,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
+        // OZ-AUTH ResetPassword UTC071
         [Fact]
         public async Task ResetPasswordAsync_WhenOtpNotVerifiedYet_ShouldFail()
         {
@@ -69,6 +71,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
+        // OZ-AUTH ResetPassword UTC073
         [Fact]
         public async Task ResetPasswordAsync_WhenResetTokenMissing_ShouldFail()
         {
@@ -86,6 +89,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
+        // OZ-AUTH ResetPassword UTC074
         [Fact]
         public async Task ResetPasswordAsync_WhenSessionExpired_ShouldFail()
         {
@@ -103,6 +107,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
+        // OZ-AUTH ResetPassword UTC075
         [Fact]
         public async Task ResetPasswordAsync_WhenUserDeleted_ShouldFailAndDeleteSession()
         {
@@ -120,6 +125,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverReset();
         }
 
+        // OZ-AUTH ResetPassword UTC072
         [Fact]
         public async Task ResetPasswordAsync_WhenPasswordBreaksPolicy_ShouldKeepSessionForRetry()
         {
@@ -141,6 +147,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }
 
+        // OZ-AUTH ResetPassword UTC076
         [Fact]
         public async Task PasswordRecovery_ForgotThenVerifyThenReset_ShouldSucceed()
         {
@@ -193,6 +200,7 @@ namespace OZE.UnitTest.Services.Auth
             sessions.Should().NotContainKey(sessionId);
         }
 
+        // OZ-AUTH ResetPassword UTC077
         [Fact]
         public async Task PasswordRecovery_SkippingOtpStep_ShouldNotResetPassword()
         {

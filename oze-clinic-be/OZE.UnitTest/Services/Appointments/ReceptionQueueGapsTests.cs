@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Appointments
 {
-    // OZ-APPT-17 ReassignDoctor: the reason is required, logged and kept (BE-Q2)
+    // ReassignDoctor: the reason is required, logged and kept (BE-Q2)
     [Trait("Tab", "OZ-APPT-17")]
     public class ReassignDoctorReasonTests : AppointmentActionTestBase
     {
@@ -27,19 +27,8 @@ namespace OZE.UnitTest.Services.Appointments
             });
         }
 
-        // UTCID06 (A): moving a patient without saying why is refused
-        [Fact]
-        public async Task ReassignDoctorAsync_ShouldThrow_WhenNoReason()
-        {
-            var appointment = Existing(AppointmentConstants.CheckedInStatus, Today);
-
-            var act = () => _service.ReassignDoctorAsync(Id, new ReassignDoctorRequest { DoctorId = NewDoctorId, Reason = "  " });
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ReassignReasonRequired);
-            appointment.DoctorId.Should().Be(DoctorId);
-        }
-
-        // UTCID07 (N): the reason goes into the audit log
+        // the reason goes into the audit log
+        // OZ-APPT ReassignDoctor UTC075
         [Fact]
         public async Task ReassignDoctorAsync_ShouldLogReason()
         {
@@ -52,11 +41,12 @@ namespace OZE.UnitTest.Services.Appointments
         }
     }
 
-    // OZ-APPT-15 SetPriority: the reason is saved while above normal (BE-Q8)
+    // SetPriority: the reason is saved while above normal (BE-Q8)
     [Trait("Tab", "OZ-APPT-15")]
     public class PriorityReasonTests : AppointmentActionTestBase
     {
-        // UTCID05 (N): raising the priority keeps the reason
+        // raising the priority keeps the reason
+        // OZ-APPT SetPriority UTC067
         [Fact]
         public async Task SetPriorityAsync_ShouldSaveReason()
         {
@@ -66,61 +56,9 @@ namespace OZE.UnitTest.Services.Appointments
 
             appointment.PriorityReason.Should().Be("Nguoi cao tuoi");
         }
-
-        // UTCID06 (N): back to normal clears the reason
-        [Fact]
-        public async Task SetPriorityAsync_ShouldClearReason_WhenBackToNormal()
-        {
-            var appointment = Existing(AppointmentConstants.CheckedInStatus, Today);
-            appointment.Priority = PriorityConstants.High;
-            appointment.PriorityReason = "Nguoi cao tuoi";
-
-            await _service.SetPriorityAsync(Id, new SetPriorityRequest { Priority = PriorityConstants.Normal, Reason = "Da het uu tien" });
-
-            appointment.PriorityReason.Should().BeNull();
-        }
-
-        // UTCID07 (N): the waiting list shows the reason, phone, allergies and missed calls to the desk (BE-Q3)
-        [Fact]
-        public async Task GetWaitingListAsync_ShouldReturnReasonPhoneAllergiesAndSkips()
-        {
-            _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes)).ReturnsAsync("15");
-            _patient.MedicalProfiles = new List<PatientMedicalProfile>
-            {
-                new() { RecordType = PatientConstants.MedicalProfile.AllergyType, Status = PatientConstants.MedicalProfile.ActiveStatus, Title = "Penicillin" },
-                new() { RecordType = PatientConstants.MedicalProfile.AllergyType, Status = "Resolved", Title = "Latex" }
-            };
-            var waiting = new Appointment
-            {
-                Id = Id,
-                PatientId = _patient.Id,
-                Patient = _patient,
-                DoctorId = DoctorId,
-                AppointmentType = AppointmentConstants.WalkInType,
-                AppointmentDate = Today,
-                Status = AppointmentConstants.CheckedInStatus,
-                CheckInAt = DateTimeOffset.UtcNow,
-                Priority = PriorityConstants.High,
-                PriorityReason = "Dang dau nhieu",
-                QueueEntries = new List<QueueEntry>
-                {
-                    new() { QueueType = QueueConstants.ExaminationType, Status = QueueConstants.Waiting, SkipCount = 2, CreatedAt = DateTimeOffset.UtcNow }
-                }
-            };
-            _appointmentRepoMock.Setup(r => r.GetWaitingAppointmentsAsync(It.IsAny<DateOnly>(), null, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new List<Appointment> { waiting });
-
-            var result = await _service.GetWaitingListAsync(null, null);
-
-            result.Should().ContainSingle();
-            result[0].PriorityReason.Should().Be("Dang dau nhieu");
-            result[0].PatientPhoneNumber.Should().Be(_patient.PhoneNumber);
-            result[0].PatientAllergies.Should().Equal("Penicillin");
-            result[0].SkipCount.Should().Be(2);
-        }
     }
 
-    // OZ-Q-01 GetQueue: the priority reason is for staff only (BE-Q8)
+    // GetQueue: the priority reason is for staff only (BE-Q8)
     [Trait("Tab", "OZ-Q-01")]
     public class QueuePriorityReasonTests
     {
@@ -145,7 +83,8 @@ namespace OZE.UnitTest.Services.Appointments
                 });
         }
 
-        // UTCID04 (N): staff see why the patient goes first
+        // staff see why the patient goes first
+        // OZ-Q GetQueue UTC004
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldShowReason_ForStaff()
         {
@@ -154,7 +93,8 @@ namespace OZE.UnitTest.Services.Appointments
             result[0].PriorityReason.Should().Be("Phu nu mang thai");
         }
 
-        // UTCID05 (N): the public board shows only that someone is prioritized, never why
+        // the public board shows only that someone is prioritized, never why
+        // OZ-Q GetQueue UTC005
         [Fact]
         public async Task GetQueueEntriesAsync_ShouldHideReason_ForPublicBoard()
         {

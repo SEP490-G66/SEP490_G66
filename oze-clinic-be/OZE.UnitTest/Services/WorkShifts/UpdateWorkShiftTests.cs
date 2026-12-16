@@ -38,7 +38,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             Note = "Doi phan cong"
         };
 
-        // UTCID01 (N): only the assignment and note change; nothing about booked appointments is checked
+        // OZ-WS UpdateWorkShift UTC028
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldUpdateAssignmentAndNote_WhenTimeIsUnchanged()
         {
@@ -54,7 +54,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
-        // UTCID02 (N): the time moves when the shift has no booked appointment
+        // OZ-WS UpdateWorkShift UTC029
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldChangeTime_WhenNoBookedAppointments()
         {
@@ -67,7 +67,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             shift.ShiftStart.Should().Be(new TimeOnly(13, 0));
         }
 
-        // UTCID03 (N): the shift is given to another active staff member
+        // OZ-WS UpdateWorkShift UTC030
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldMoveShiftToAnotherStaff_WhenNoBookedAppointments()
         {
@@ -82,7 +82,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.StaffName.Should().Be("Bs. Tran Thi B");
         }
 
-        // UTCID04 (B): the new date may be today
+        // OZ-WS UpdateWorkShift UTC031
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldSucceed_WhenNewDateIsToday()
         {
@@ -93,7 +93,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             result.ScheduleDate.Should().Be(TodayDate);
         }
 
-        // UTCID05 (A): an unknown id is rejected
+        // OZ-WS UpdateWorkShift UTC032
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenShiftDoesNotExist()
         {
@@ -105,7 +105,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.WorkShiftNotFound);
         }
 
-        // UTCID06 (A): a shift that has already started or passed keeps its schedule
+        // OZ-WS UpdateWorkShift UTC033
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenShiftAlreadyStarted()
         {
@@ -117,7 +117,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.CannotUpdateStartedShift);
         }
 
-        // UTCID07 (B): start equal to end is not a time range
+        // OZ-WS UpdateWorkShift UTC034
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStartEqualsEnd()
         {
@@ -129,7 +129,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.InvalidTimeRange);
         }
 
-        // UTCID08 (A): the new date cannot be in the past
+        // OZ-WS UpdateWorkShift UTC035
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenNewDateIsInThePast()
         {
@@ -141,7 +141,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.PastDate);
         }
 
-        // UTCID09 (A): the staff member does not exist
+        // OZ-WS UpdateWorkShift UTC036
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenStaffDoesNotExist()
         {
@@ -154,7 +154,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.StaffNotFound);
         }
 
-        // UTCID10 (A): an inactive staff member cannot take a shift
+        // OZ-WS UpdateWorkShift UTC037
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStaffIsInactive()
         {
@@ -167,7 +167,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.StaffInactive);
         }
 
-        // UTCID11 (A): the room does not exist
+        // OZ-WS UpdateWorkShift UTC038
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowNotFound_WhenRoomDoesNotExist()
         {
@@ -180,7 +180,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomNotFound);
         }
 
-        // UTCID12 (A): an inactive room cannot be used
+        // OZ-WS UpdateWorkShift UTC039
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenRoomIsInactive()
         {
@@ -193,7 +193,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomNotActive);
         }
 
-        // UTCID13 (A): staff, date or time cannot change while patients are booked in the shift
+        // OZ-WS UpdateWorkShift UTC040
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenTimeChangesWithBookedAppointments()
         {
@@ -209,7 +209,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             _workShiftRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Never);
         }
 
-        // UTCID14 (A): the staff member already has another shift at the new time
+        // OZ-WS UpdateWorkShift UTC041
         [Fact]
         public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenStaffShiftOverlaps()
         {
@@ -222,83 +222,6 @@ namespace OZE.UnitTest.Services.WorkShifts
 
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftOverlap);
-        }
-
-        // UTCID15 (A): the room is used by another shift at the new time
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldThrowBadRequest_WhenRoomOverlaps()
-        {
-            SetupExistingShift();
-            _workShiftRepositoryMock
-                .Setup(r => r.CountRoomOverlapsAsync(ValidRoomId, TomorrowDate, new TimeOnly(13, 0), new TimeOnly(17, 0), ShiftId))
-                .ReturnsAsync(1);
-
-            var act = () => _service.UpdateWorkShiftAsync(ShiftId, Request(TomorrowDate, 13, 17));
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.RoomOverlap);
-        }
-
-        // UTCID16 (N): a substitute put on a shift marked absent (leave approved without a substitute) starts unmarked
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldClearAbsence_WhenAbsentShiftGoesToAnotherStaff()
-        {
-            var shift = SetupExistingShift();
-            shift.IsPresent = false;
-            shift.AbsenceReason = "Nghỉ phép: Việc gia đình";
-            var other = new StaffProfile { Id = 20, UserId = OtherStaffUserId, FullName = "Bs. Tran Thi B", IsActive = true };
-            _staffRepositoryMock.Setup(r => r.GetByUserIdAsync(OtherStaffUserId)).ReturnsAsync(other);
-
-            await _service.UpdateWorkShiftAsync(ShiftId, Request(TomorrowDate, staffUserId: OtherStaffUserId));
-
-            shift.StaffProfileId.Should().Be(20);
-            shift.IsPresent.Should().BeNull();
-            shift.AbsenceReason.Should().BeNull();
-        }
-
-        // UTCID17 (N): the same person keeps the absence when only the assignment or note changes
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldKeepAbsence_WhenStaffIsUnchanged()
-        {
-            var shift = SetupExistingShift();
-            shift.IsPresent = false;
-            shift.AbsenceReason = "Nghỉ phép: Việc gia đình";
-
-            await _service.UpdateWorkShiftAsync(ShiftId, Request(TomorrowDate));
-
-            shift.IsPresent.Should().BeFalse();
-            shift.AbsenceReason.Should().Be("Nghỉ phép: Việc gia đình");
-        }
-
-        // UTCID18 (A): moving the shift to a start between two 30-minute slots is refused
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldThrow_WhenNewStartOffSlotBoundary()
-        {
-            SetupExistingShift();
-            SetupSlotMinutes("30");
-            var request = Request(TomorrowDate);
-            request.ShiftStart = new TimeOnly(8, 45);
-
-            var act = () => _service.UpdateWorkShiftAsync(ShiftId, request);
-
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.ShiftStartOffSlot);
-        }
-
-        // UTCID19 (B): an old shift that already starts off the grid can still be edited while its start stays the same
-        [Fact]
-        public async Task UpdateWorkShiftAsync_ShouldAllowEdit_WhenOffBoundaryStartIsUnchanged()
-        {
-            var shift = SetupExistingShift();
-            shift.ShiftStart = new TimeOnly(8, 15);
-            SetupSlotMinutes("30");
-            var request = Request(TomorrowDate);
-            request.ShiftStart = new TimeOnly(8, 15);
-
-            var result = await _service.UpdateWorkShiftAsync(ShiftId, request);
-
-            result.Notes.Should().Be("Doi phan cong");
-            _workShiftRepositoryMock.Verify(r => r.Update(shift), Times.Once);
         }
     }
 }

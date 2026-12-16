@@ -19,9 +19,10 @@ import { CHANGE_REQUEST_STATUS, CHANGE_REQUEST_TYPE, getMyChangeRequests, withdr
 import { getMyAppointments } from "@/services/appointmentService";
 import { getMyTreatmentPlans } from "@/services/medicalBookService";
 import { formatDate, formatTimeRange, formatWeekday } from "@/utils/format";
-import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, CLINIC_HOTLINE, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
+import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, GENERIC_ERROR_MESSAGE } from "@/utils/messages";
 import { ROUTES, getAppointmentDetailRoute, getTreatmentPlanRoute } from "@/utils/routes";
 import { buildUpcomingVisits, findAppointmentSession, findNextSession, visitDoctor, visitSource, visitTitle } from "@/utils/upcomingVisits";
+import useClinicHotline from "@/hooks/useClinicHotline";
 
 const TITLE_ID = "my-appointments-title";
 const MODAL = { CANCEL: "cancel", RESCHEDULE: "reschedule" };
@@ -135,6 +136,7 @@ const sourceOf = (appointment, session) => {
 };
 
 const MyAppointments = () => {
+    const hotline = useClinicHotline();
     const [version, setVersion] = useState(0);
     const [modal, setModal] = useState(null);
     const [patientId] = useActivePatient();
@@ -175,15 +177,25 @@ const MyAppointments = () => {
         reload();
     };
 
+    // A confirmed own booking can only be changed by the front desk: the patient calls
+    const callActions = hotline && (
+        <a href={`tel:${hotline.tel}`} className="btn btn-primary min-h-11 md:min-h-0">
+            <Phone className="size-4" aria-hidden="true" />
+            Gọi lễ tân <span className="num">{hotline.display}</span>
+        </a>
+    );
+
     const askActions = currentRequest ? (
         <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-secondary min-h-11 md:min-h-0" onClick={() => withdraw(currentRequest)}>
                 Rút yêu cầu
             </button>
-            <a href={`tel:${CLINIC_HOTLINE.TEL}`} className="btn btn-primary min-h-11 md:min-h-0">
-                <Phone className="size-4" aria-hidden="true" />
-                Gọi lễ tân
-            </a>
+            {hotline && (
+                <a href={`tel:${hotline.tel}`} className="btn btn-primary min-h-11 md:min-h-0">
+                    <Phone className="size-4" aria-hidden="true" />
+                    Gọi lễ tân <span className="num">{hotline.display}</span>
+                </a>
+            )}
         </div>
     ) : (
         <div className="flex flex-wrap gap-2">
@@ -238,7 +250,15 @@ const MyAppointments = () => {
                                 appointment={current}
                                 source={sourceOf(current, session)}
                                 canChange={own && current.status === APPOINTMENT_STATUS.PENDING}
-                                actions={!own && [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? askActions : undefined}
+                                actions={
+                                    own
+                                        ? current.status === APPOINTMENT_STATUS.CONFIRMED
+                                            ? callActions || undefined
+                                            : undefined
+                                        : [APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status)
+                                          ? askActions
+                                          : undefined
+                                }
                                 notice={own || ![APPOINTMENT_STATUS.PENDING, APPOINTMENT_STATUS.CONFIRMED].includes(current.status) ? getNotice(current) : clinicNotice(currentRequest)}
                                 onReschedule={() => setModal(MODAL.RESCHEDULE)}
                                 onCancel={() => setModal(MODAL.CANCEL)}

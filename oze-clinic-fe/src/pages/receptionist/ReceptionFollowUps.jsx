@@ -282,9 +282,12 @@ const ReceptionFollowUps = () => {
                                         const last = item.lastRemindedAt ? clockOf(item.lastRemindedAt) : null;
                                         const reminded = remindedText(item, last);
                                         const canRemind = state === "PENDING" || state === "NONE";
+                                        // The doctor only set the day: booking the time is the front desk's job, so it is the main button
+                                        const toBook = state === "NONE";
                                         const when = [slot && slotRange(slot), due === today && !finished && TEXT.TODAY].filter(Boolean).join(" · ");
                                         const menu = [
-                                            canRemind ? { label: TEXT.CONFIRM, onSelect: () => setDialog({ type: state === "PENDING" ? "confirm" : "book", item, state, reminded }) } : null,
+                                            state === "PENDING" ? { label: TEXT.CONFIRM, onSelect: () => setDialog({ type: "confirm", item, state, reminded }) } : null,
+                                            toBook ? { label: TEXT.REMIND, disabled: Boolean(unlock) || reminding === item.examinationId, onSelect: () => remind(item) } : null,
                                             state === "PENDING" || state === "CONFIRMED" ? { label: TEXT.MENU_MOVE, onSelect: () => setDialog({ type: "move", item, state }) } : null,
                                             missed ? { label: TEXT.MENU_BOOK, onSelect: () => setDialog({ type: "book", item, state }) } : null,
                                             { label: TEXT.MENU_DECLINE, danger: true, onSelect: () => setDialog({ type: "decline", item, state }) },
@@ -328,7 +331,15 @@ const ReceptionFollowUps = () => {
                                                     {!finished && (
                                                         <div className="flex flex-col items-end gap-1 @max-4xl:w-full">
                                                             <div className="flex w-full justify-end gap-1.5">
-                                                                {canRemind ? (
+                                                                {toBook ? (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="btn btn-primary h-8 w-32 px-3 text-label whitespace-nowrap @max-4xl:max-w-80 @max-4xl:flex-1"
+                                                                        onClick={() => setDialog({ type: "book", item, state })}
+                                                                    >
+                                                                        {TEXT.SCHEDULE}
+                                                                    </button>
+                                                                ) : canRemind ? (
                                                                     <button
                                                                         type="button"
                                                                         className="btn btn-primary h-8 w-32 px-3 text-label whitespace-nowrap @max-4xl:max-w-80 @max-4xl:flex-1"

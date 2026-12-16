@@ -4,8 +4,10 @@ import Breadcrumb from "@/components/navigation/Breadcrumb";
 import DoctorCompactCard from "@/components/doctor/DoctorCompactCard";
 import ImageCard from "@/components/ui/ImageCard";
 import SearchInput from "@/components/ui/SearchInput";
-import { searchServices, toSearchText } from "@/services/dentalService";
-import { searchDoctors } from "@/services/doctorService";
+import useMenuServices from "@/hooks/useMenuServices";
+import { filterServices, toSearchText } from "@/services/dentalService";
+import useDoctors from "@/hooks/useDoctors";
+import { filterDoctors } from "@/services/doctorService";
 import { PUBLIC_SEARCH_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES, getDoctorSearchRoute, getServiceDetailRoute, getServiceSearchRoute } from "@/utils/routes";
 
@@ -33,8 +35,10 @@ const SearchResults = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const keyword = searchParams.get("q") ?? "";
     const blank = !toSearchText(keyword);
-    const services = blank ? [] : searchServices(keyword);
-    const doctors = blank ? [] : searchDoctors(keyword);
+    const allServices = useMenuServices();
+    const services = blank ? [] : filterServices(allServices ?? [], keyword);
+    const allDoctors = useDoctors();
+    const doctors = blank ? [] : filterDoctors(allDoctors ?? [], keyword);
     const shown = keyword.trim();
 
     const changeKeyword = (value) =>
@@ -91,7 +95,7 @@ const SearchResults = () => {
                                                 imageUrl={service.imageUrl}
                                                 imageAlt={service.name}
                                                 title={service.name}
-                                                description={service.summary}
+                                                description={service.intro}
                                                 to={getServiceDetailRoute(service.slug)}
                                                 className="w-full"
                                             />

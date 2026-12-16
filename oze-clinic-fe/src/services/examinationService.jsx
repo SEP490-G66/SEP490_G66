@@ -55,7 +55,7 @@ const MESSAGES = [
     [/imaging service is not available/i, "Dịch vụ chụp này đã ngừng, chọn dịch vụ khác."],
     [/Money was already taken for this imaging order/i, "Bệnh nhân đã trả tiền chỉ định chụp này. Hoàn tiền tại quầy trước rồi mới huỷ được."],
     [/A session is done today only during an examination/i, "Chỉ làm buổi điều trị hôm nay trong lượt khám đang diễn ra của bệnh nhân này."],
-    [/Only the next session of the plan/i, "Chỉ làm hôm nay được buổi kế tiếp của phương án."],
+    [/Only the next session of this service/i, "Mỗi dịch vụ chỉ làm được buổi kế tiếp của dịch vụ đó."],
     [/Please enter target area/i, "Nhập vùng hoặc răng cần chụp."],
     [/Tooth surfaces must be/i, "Mặt răng chỉ gồm M, O, D, B, L."],
     [/tooth condition/i, "Nhập tình trạng răng (tối đa 100 ký tự)."],
@@ -406,6 +406,11 @@ const toQueueItem = (item) => {
         badge,
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId && !surgery ? readStep(item.examinationId) : undefined,
         startedAt: item.startedAt ? Date.parse(item.startedAt) : undefined,
+        // Examination time: seconds counted so far (imaging left out) and since when it runs (undefined while paused)
+        elapsedSeconds: item.elapsedSeconds ?? 0,
+        runningSince: item.runningSince ? Date.parse(item.runningSince) : undefined,
+        // Back from the X-ray with the examination open: "Tiếp tục khám" goes on from where it paused
+        returning: Boolean(item.isReturning),
         // Booked time of the visit; the end moves when the doctor extends it (walk-ins have none)
         slotStart: item.timeSlotStart ? item.timeSlotStart.slice(0, 5) : null,
         slotEnd: item.timeSlotEnd ? item.timeSlotEnd.slice(0, 5) : null,
@@ -505,7 +510,7 @@ export const startExamination = async (id) => {
     // A new examination starts at step 1; one resumed after an X-ray keeps the step it had reached
     if (!item.examinationId) writeStep(response.data.examinationId, 0);
     const reloaded = await loadWorkspace();
-    return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Khám tiếp" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
+    return reloaded.success ? success(reloaded.data, `${item.examinationId ? "Tiếp tục khám" : "Bắt đầu khám"} ${item.patientName}.`) : reloaded;
 };
 
 // "Kết thúc khám & chuyển tiểu phẫu": the examination ends here as with "Kết thúc lượt khám" (same checks), and the patient
@@ -1101,7 +1106,8 @@ const writePlan = async (item, plan) => {
             serviceVariantId: typeId ? Number(typeId) : null,
             quantity: Number(service.quantity) || 1,
             scheduledDate: session.date || null,
-            durationMinutes: Number(session.duration) > 0 ? Number(session.duration) : null,
+            // No length typed in the plan: the booking uses the service's estimate
+            durationMinutes: null,
             // Left out, the backend gives the session to the doctor making the plan
             assignedDoctorId: session.doctorId ? Number(session.doctorId) : null,
         };

@@ -13,10 +13,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Patients
 {
-    // OZ-PAT-01 GetPatients
     [Trait("Tab", "OZ-PAT-01")]
     public class GetPatientsTests : PatientServiceTestBase
     {
+        // OZ-PAT GetPatients UTC001
         [Fact]
         public async Task GetPatientsAsync_ShouldReturnPagedPatients()
         {

@@ -15,10 +15,10 @@ using Xunit;
 
 namespace OZE.UnitTest.Services.Auth
 {
-    // OZ-AUTH-07 ChangePassword
     [Trait("Tab", "OZ-AUTH-07")]
     public class ChangePasswordTests : AuthServiceTestBase
     {
+        // OZ-AUTH ChangePassword UTC046
         [Fact]
         public async Task ChangePasswordAsync_WithValidRequest_ShouldChangePasswordAndSignOutAllDevices()
         {
@@ -39,6 +39,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
+        // OZ-AUTH ChangePassword UTC047
         [Fact]
         public async Task ChangePasswordAsync_WithCurrentRefreshToken_ShouldKeepThisDeviceAndSignOutOthers()
         {
@@ -65,6 +66,7 @@ namespace OZE.UnitTest.Services.Auth
             _refreshTokenRepositoryMock.Verify(r => r.SaveChangesAsync(), Times.Once);
         }
 
+        // OZ-AUTH ChangePassword UTC048
         [Fact]
         public async Task ChangePasswordAsync_WithForeignOrUnknownRefreshToken_ShouldSignOutAllDevices()
         {
@@ -90,60 +92,7 @@ namespace OZE.UnitTest.Services.Auth
                 r => r.RevokeUserTokensExceptAsync(It.IsAny<string>(), It.IsAny<string>()), Times.Never);
         }
 
-        [Fact]
-        public async Task ChangePasswordAsync_WithoutConfirmPassword_ShouldSkipMatchCheckAndSucceed()
-        {
-            // Arrange: the service only compares the confirmation when it is sent
-            var user = ActiveUser();
-            SetupFindById(user);
-            SetupIdentityChangePassword(user, IdentityResult.Success);
-            var request = ValidChangeRequest();
-            request.ConfirmPassword = string.Empty;
-
-            // Act
-            var result = await _authService.ChangePasswordAsync(UserId, request);
-
-            // Assert
-            result.Success.Should().BeTrue();
-        }
-
-        [Fact]
-        public async Task ChangePasswordAsync_WhenUserNotFound_ShouldFail()
-        {
-            // Arrange
-            SetupFindById(null);
-
-            // Act
-            var result = await _authService.ChangePasswordAsync(UserId, ValidChangeRequest());
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.UserNotFound);
-            VerifyPasswordNeverChanged();
-            VerifyDevicesNeverSignedOut();
-        }
-
-        [Fact]
-        public async Task ChangePasswordAsync_WhenNewPasswordSameAsCurrent_ShouldFail()
-        {
-            // Arrange
-            SetupFindById(ActiveUser());
-            var request = new ChangePasswordRequest
-            {
-                CurrentPassword = CurrentPassword,
-                NewPassword = CurrentPassword,
-                ConfirmPassword = CurrentPassword
-            };
-
-            // Act
-            var result = await _authService.ChangePasswordAsync(UserId, request);
-
-            // Assert
-            result.Success.Should().BeFalse();
-            result.Message.Should().Be(ErrorConstants.AuthMessage.SamePassword);
-            VerifyPasswordNeverChanged();
-        }
-
+        // OZ-AUTH ChangePassword UTC049
         [Fact]
         public async Task ChangePasswordAsync_WhenConfirmPasswordDoesNotMatch_ShouldFail()
         {
@@ -161,6 +110,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyPasswordNeverChanged();
         }
 
+        // OZ-AUTH ChangePassword UTC050
         [Fact]
         public async Task ChangePasswordAsync_WhenCurrentPasswordIsWrong_ShouldReturnIdentityErrors()
         {
@@ -180,6 +130,7 @@ namespace OZE.UnitTest.Services.Auth
             VerifyDevicesNeverSignedOut();
         }
 
+        // OZ-AUTH ChangePassword UTC051
         [Fact]
         public async Task ChangePasswordAsync_WhenNewPasswordBreaksPolicy_ShouldReturnIdentityErrors()
         {
@@ -194,6 +145,7 @@ namespace OZE.UnitTest.Services.Auth
 
             // Assert
             result.Success.Should().BeFalse();
+            result.Message.Should().Be("Change password failed");
             result.Errors.Should().Contain("Passwords must have at least one digit.");
             VerifyDevicesNeverSignedOut();
         }

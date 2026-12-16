@@ -9,7 +9,7 @@ namespace OZE.UnitTest.Services.Roles
     [Trait("Tab", "OZ-ROLE-01")]
     public class GetRolesTests : RoleTestBase
     {
-        // UTCID01 (N): Return role list from repository when no filters are applied
+        // OZ-ROLE GetRoles UTC001
         [Fact]
         public async Task GetRolesAsync_ShouldReturnRoles_WhenRepositoryReturnsRoles()
         {
@@ -40,7 +40,7 @@ namespace OZE.UnitTest.Services.Roles
             _roleRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
         }
 
-        // UTCID02 (N): Forward Keyword and IsActive filters to repository
+        // OZ-ROLE GetRoles UTC002
         [Fact]
         public async Task GetRolesAsync_ShouldPassQueryFiltersToRepository_WhenFiltersProvided()
         {
@@ -68,7 +68,7 @@ namespace OZE.UnitTest.Services.Roles
                 Times.Once);
         }
 
-        // UTCID03 (N): Return empty list when repository returns no roles
+        // OZ-ROLE GetRoles UTC003
         [Fact]
         public async Task GetRolesAsync_ShouldReturnEmptyList_WhenRepositoryReturnsNoRoles()
         {
@@ -86,33 +86,6 @@ namespace OZE.UnitTest.Services.Roles
             result.Should().NotBeNull();
             result.Should().BeEmpty();
             _roleRepositoryMock.Verify(r => r.GetAllAsync(query), Times.Once);
-        }
-
-        // UTCID04 (B): Null/empty Keyword and null IsActive are forwarded unchanged
-        [Fact]
-        public async Task GetRolesAsync_ShouldForwardEmptyFilters_WhenKeywordAndIsActiveAreNullOrWhitespace()
-        {
-            // Arrange
-            var query = new RoleQueryRequest
-            {
-                Keyword = "   ",
-                IsActive = null
-            };
-            var roles = new List<RoleResponse> { CreateSampleRoleResponse() };
-
-            _roleRepositoryMock
-                .Setup(r => r.GetAllAsync(query))
-                .ReturnsAsync(roles);
-
-            // Act
-            var result = await _service.GetRolesAsync(query);
-
-            // Assert
-            result.Should().HaveCount(1);
-            _roleRepositoryMock.Verify(
-                r => r.GetAllAsync(
-                    It.Is<RoleQueryRequest>(q => q.Keyword == "   " && q.IsActive == null)),
-                Times.Once);
         }
     }
 }

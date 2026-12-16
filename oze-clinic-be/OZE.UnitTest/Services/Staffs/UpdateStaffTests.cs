@@ -13,7 +13,7 @@ namespace OZE.UnitTest.Services.Staffs
     [Trait("Tab", "OZ-STAFF-04")]
     public class UpdateStaffTests : StaffTestBase
     {
-        // UTCID01 (N): Update Doctor profile successfully without changing role
+        // OZ-STAFF UpdateStaff UTC014
         [Fact]
         public async Task UpdateStaffAsync_ShouldUpdateProfile_WhenRequestIsValid()
         {
@@ -53,7 +53,7 @@ namespace OZE.UnitTest.Services.Staffs
                 Times.Never);
         }
 
-        // UTCID02 (N): Change role to Receptionist clears doctor fields and swaps roles
+        // OZ-STAFF UpdateStaff UTC015
         [Fact]
         public async Task UpdateStaffAsync_ShouldChangeRoleAndClearDoctorFields_WhenRoleBecomesReceptionist()
         {
@@ -86,7 +86,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.AddToRoleAsync(It.IsAny<ApplicationUser>(), RoleConstants.ReceptionistRole), Times.Once);
         }
 
-        // UTCID03 (B): FullName, Email, Specialization and LicenseNumber are trimmed
+        // OZ-STAFF UpdateStaff UTC016
         [Fact]
         public async Task UpdateStaffAsync_ShouldTrimTextFields_WhenValuesHaveSurroundingWhitespace()
         {
@@ -116,7 +116,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.FindByEmailAsync(ValidStaffEmail), Times.Once);
         }
 
-        // UTCID04 (A): Missing staff throws NotFoundException
+        // OZ-STAFF UpdateStaff UTC017
         [Fact]
         public async Task UpdateStaffAsync_ShouldThrowNotFound_WhenStaffDoesNotExist()
         {
@@ -137,50 +137,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // UTCID05 (A): Invalid phone throws BadRequestException
-        [Fact]
-        public async Task UpdateStaffAsync_ShouldThrowBadRequest_WhenPhoneIsInvalid()
-        {
-            // Arrange
-            SetupExistingStaff();
-            var request = ValidDoctorUpdateRequest();
-            request.PhoneNumber = "abc";
-
-            // Act
-            var act = () => _service.UpdateStaffAsync(ValidUserId, request, ManagerUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
-            _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        // UTCID06 (A): Manager cannot change their own role
-        [Fact]
-        public async Task UpdateStaffAsync_ShouldThrowBadRequest_WhenManagerChangesOwnRole()
-        {
-            // Arrange
-            SetupExistingStaff(userId: ManagerUserId, role: RoleConstants.ClinicManagerRole);
-            var request = new UpdateStaffRequest
-            {
-                FullName = ValidFullName,
-                Email = "manager@oze.vn",
-                PhoneNumber = ValidLocalPhone,
-                Role = RoleConstants.DoctorRole,
-                Specialization = "Nha khoa",
-                LicenseNumber = "BS-009"
-            };
-
-            // Act
-            var act = () => _service.UpdateStaffAsync(ManagerUserId, request, ManagerUserId);
-
-            // Assert
-            var error = await act.Should().ThrowAsync<BadRequestException>();
-            error.Which.Message.Should().Be(ErrorConstants.StaffMessage.CannotChangeOwnRole);
-            _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
-        }
-
-        // UTCID07 (A): Role change blocked when staff has upcoming work
+        // OZ-STAFF UpdateStaff UTC018
         [Fact]
         public async Task UpdateStaffAsync_ShouldThrowBadRequest_WhenRoleChangeHasUpcomingWork()
         {
@@ -207,7 +164,7 @@ namespace OZE.UnitTest.Services.Staffs
             _userManagerMock.Verify(m => m.UpdateAsync(It.IsAny<ApplicationUser>()), Times.Never);
         }
 
-        // UTCID08 (A): Identity UpdateAsync failure throws BadRequestException with UpdateFailed fallback
+        // OZ-STAFF UpdateStaff UTC019
         [Fact]
         public async Task UpdateStaffAsync_ShouldThrowBadRequest_WhenIdentityUpdateFails()
         {

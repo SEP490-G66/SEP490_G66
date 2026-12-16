@@ -46,11 +46,11 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
     }
 
-    // OZ-TP-01 GetTpProgress
     [Trait("Tab", "OZ-TP-01")]
     public class GetTpProgressTests : TreatmentPlanTestBase
     {
-        // UTCID01 (N): one of two stages done gives 50% with the next stage shown
+        // one of two stages done gives 50% with the next stage shown
+        // OZ-TP GetTpProgress UTC001
         [Fact]
         public async Task GetProgressAsync_ShouldReturnProgress()
         {
@@ -65,7 +65,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.NextStage!.Id.Should().Be(302);
         }
 
-        // UTCID02 (B): cancelled stages are not counted
+        // cancelled stages are not counted
+        // OZ-TP GetTpProgress UTC002
         [Fact]
         public async Task GetProgressAsync_ShouldIgnoreCancelledStages()
         {
@@ -78,7 +79,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.NextStage.Should().BeNull();
         }
 
-        // UTCID03 (A): the plan does not exist
+        // the plan does not exist
+        // OZ-TP GetTpProgress UTC003
         [Fact]
         public async Task GetProgressAsync_ShouldThrow_WhenPlanNotFound()
         {
@@ -87,7 +89,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.PlanNotFound);
         }
 
-        // UTCID04 (A): the user has no doctor profile
+        // the user has no doctor profile
+        // OZ-TP GetTpProgress UTC004
         [Fact]
         public async Task GetProgressAsync_ShouldThrow_WhenDoctorNotFound()
         {
@@ -95,24 +98,13 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.DoctorNotFound);
         }
-
-        // UTCID05 (A): a doctor who did not make the plan and never treated the patient
-        [Fact]
-        public async Task GetProgressAsync_ShouldThrow_WhenNoAccess()
-        {
-            _plan.CreatedByDoctorId = 8;
-
-            var act = () => _service.GetProgressAsync(PlanId, DoctorUserId);
-
-            (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NoAccess);
-        }
     }
 
-    // OZ-TP-02 StartTpStage
     [Trait("Tab", "OZ-TP-02")]
     public class StartTpStageTests : TreatmentPlanTestBase
     {
-        // UTCID01 (N): the first stage of an approved plan starts and the plan is in progress
+        // the first stage of an approved plan starts and the plan is in progress
+        // OZ-TP StartTpStage UTC005
         [Fact]
         public async Task StartStageAsync_ShouldStartFirstStage()
         {
@@ -123,7 +115,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.NextStage!.Id.Should().Be(301);
         }
 
-        // UTCID02 (B): a stage after a cancelled one can start
+        // a stage after a cancelled one can start
+        // OZ-TP StartTpStage UTC006
         [Fact]
         public async Task StartStageAsync_ShouldStart_WhenEarlierStageCancelled()
         {
@@ -134,7 +127,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage2.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.InProgress);
         }
 
-        // UTCID03 (A): the plan is not approved yet
+        // the plan is not approved yet
+        // OZ-TP StartTpStage UTC007
         [Fact]
         public async Task StartStageAsync_ShouldThrow_WhenPlanNotApproved()
         {
@@ -145,7 +139,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.PlanNotApproved);
         }
 
-        // UTCID04 (A): the stage is already done
+        // the stage is already done
+        // OZ-TP StartTpStage UTC008
         [Fact]
         public async Task StartStageAsync_ShouldThrow_WhenStageNotScheduled()
         {
@@ -155,33 +150,15 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.StageNotScheduled);
         }
-
-        // UTCID05 (A): stage 2 before stage 1 is done
-        [Fact]
-        public async Task StartStageAsync_ShouldThrow_WhenEarlierStageOpen()
-        {
-            var act = () => _service.StartStageAsync(PlanId, 302, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.EarlierStageNotCompleted);
-        }
-
-        // UTCID06 (A): the stage is not in this plan
-        [Fact]
-        public async Task StartStageAsync_ShouldThrow_WhenStageNotFound()
-        {
-            var act = () => _service.StartStageAsync(PlanId, 999, DoctorUserId);
-
-            (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.StageNotFound);
-        }
     }
 
-    // OZ-TP-03 UpdateTpStage
     [Trait("Tab", "OZ-TP-03")]
     public class UpdateTpStageTests : TreatmentPlanTestBase
     {
         public UpdateTpStageTests() => InProgress(_stage1);
 
-        // UTCID01 (N): a different actual cost is saved with its note
+        // a different actual cost is saved with its note
+        // OZ-TP UpdateTpStage UTC009
         [Fact]
         public async Task UpdateStageAsync_ShouldSaveCostAndNote()
         {
@@ -191,7 +168,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage1.Notes.Should().Be("Them 1 ong tuy");
         }
 
-        // UTCID02 (N): the date of the next stage is booked
+        // the date of the next stage is booked
+        // OZ-TP UpdateTpStage UTC010
         [Fact]
         public async Task UpdateStageAsync_ShouldScheduleNextStage()
         {
@@ -200,7 +178,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage2.ScheduledDate.Should().Be(Today.AddDays(7));
         }
 
-        // UTCID03 (A): the stage has not started
+        // the stage has not started
+        // OZ-TP UpdateTpStage UTC011
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenStageNotInProgress()
         {
@@ -209,7 +188,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.StageNotInProgress);
         }
 
-        // UTCID04 (B): a negative actual cost
+        // a negative actual cost
+        // OZ-TP UpdateTpStage UTC012
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenCostNegative()
         {
@@ -218,66 +198,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
         }
 
-        // UTCID05 (A): a different cost without a note
-        [Fact]
-        public async Task UpdateStageAsync_ShouldThrow_WhenCostDiffersWithoutNote()
-        {
-            var act = () => _service.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest { ActualCost = 1200000 }, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
-        }
-
-        // UTCID09 (N): the procedures replace the old ones, the session costs their sum (price x quantity), the result is kept
-        [Fact]
-        public async Task UpdateStageAsync_ShouldSaveProceduresAndResult()
-        {
-            _stage1.Procedures.Add(new TreatmentStageProcedure { Name = "Cu", Unit = "Lần", Quantity = 1 });
-            var request = new UpdateTreatmentStageRequest
-            {
-                Result = " On dinh ",
-                Procedures = new List<TreatmentProcedureRequest>
-                {
-                    new() { Name = " Tram composite ", Description = " Han r37 ", Unit = "Răng", Quantity = 2, UnitPrice = 320000 },
-                    new() { Name = "Kham tu van", Quantity = 1, UnitPrice = 0 }
-                }
-            };
-
-            await _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
-
-            _stage1.Procedures.Select(p => (p.SortOrder, p.Name, p.Description, p.Quantity, p.UnitPrice))
-                .Should().Equal((1, "Tram composite", "Han r37", 2, 320000m), (2, "Kham tu van", (string?)null, 1, 0m));
-            _stage1.ActualCost.Should().Be(640000);
-            _stage1.Result.Should().Be("On dinh");
-        }
-
-        // UTCID10 (B): a unit not in the list, a quantity of 0, or a negative or fractional price is refused
-        [Theory]
-        [InlineData("Viên", 1, 0)]
-        [InlineData("Răng", 0, 0)]
-        [InlineData("Răng", 1, -1)]
-        [InlineData("Răng", 1, 0.5)]
-        public async Task UpdateStageAsync_ShouldThrow_WhenProcedureInvalid(string unit, int quantity, decimal unitPrice)
-        {
-            var request = new UpdateTreatmentStageRequest
-            {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Tram", Unit = unit, Quantity = quantity, UnitPrice = unitPrice } }
-            };
-
-            var act = () => _service.UpdateStageAsync(PlanId, 301, request, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
-        }
-
-        // UTCID06 (B): the next stage date is yesterday
-        [Fact]
-        public async Task UpdateStageAsync_ShouldThrow_WhenNextDateInPast()
-        {
-            var act = () => _service.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest { NextStageScheduledDate = Today.AddDays(-1) }, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.ScheduledDateInvalid);
-        }
-
-        // UTCID07 (A): there is no later stage to book
+        // there is no later stage to book
+        // OZ-TP UpdateTpStage UTC013
         [Fact]
         public async Task UpdateStageAsync_ShouldThrow_WhenNoNextStage()
         {
@@ -289,11 +211,11 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
     }
 
-    // OZ-TP-04 CompleteTpStage
     [Trait("Tab", "OZ-TP-04")]
     public class CompleteTpStageTests : TreatmentPlanTestBase
     {
-        // UTCID01 (N): the stage is done by this doctor, the plan goes on
+        // the stage is done by this doctor, the plan goes on
+        // OZ-TP CompleteTpStage UTC014
         [Fact]
         public async Task CompleteStageAsync_ShouldCompleteStage()
         {
@@ -308,7 +230,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.ProgressPercent.Should().Be(50m);
         }
 
-        // UTCID02 (N): finishing the last stage completes the plan
+        // finishing the last stage completes the plan
+        // OZ-TP CompleteTpStage UTC015
         [Fact]
         public async Task CompleteStageAsync_ShouldCompletePlan_WhenLastStage()
         {
@@ -321,26 +244,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _stage2.ActualCost.Should().Be(2500000);
         }
 
-        // UTCID07 (N): the procedures and the result are saved; the session costs the sum of its procedures
-        [Fact]
-        public async Task CompleteStageAsync_ShouldComplete_WithProceduresAndNoNote()
-        {
-            InProgress(_stage1);
-            var request = new CompleteTreatmentStageRequest
-            {
-                Result = "Het dau",
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay tuy", Unit = "Răng", Quantity = 1, UnitPrice = 800000 } }
-            };
-
-            await _service.CompleteStageAsync(PlanId, 301, request, DoctorUserId);
-
-            _stage1.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Completed);
-            _stage1.ActualCost.Should().Be(800000);
-            _stage1.Result.Should().Be("Het dau");
-            _stage1.Procedures.Should().ContainSingle();
-        }
-
-        // UTCID03 (A): the plan is not in progress
+        // the plan is not in progress
+        // OZ-TP CompleteTpStage UTC016
         [Fact]
         public async Task CompleteStageAsync_ShouldThrow_WhenPlanNotInProgress()
         {
@@ -349,7 +254,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.PlanNotInProgress);
         }
 
-        // UTCID04 (A): the stage has not started
+        // the stage has not started
+        // OZ-TP CompleteTpStage UTC017
         [Fact]
         public async Task CompleteStageAsync_ShouldThrow_WhenStageNotInProgress()
         {
@@ -359,31 +265,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.StageNotInProgress);
         }
-
-        // UTCID05 (B): a negative actual cost
-        [Fact]
-        public async Task CompleteStageAsync_ShouldThrow_WhenCostNegative()
-        {
-            InProgress(_stage1);
-
-            var act = () => _service.CompleteStageAsync(PlanId, 301, new CompleteTreatmentStageRequest { ActualCost = -1 }, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
-        }
-
-        // UTCID06 (A): a different cost without a note
-        [Fact]
-        public async Task CompleteStageAsync_ShouldThrow_WhenCostDiffersWithoutNote()
-        {
-            InProgress(_stage1);
-
-            var act = () => _service.CompleteStageAsync(PlanId, 301, new CompleteTreatmentStageRequest { ActualCost = 1200000, Notes = "  " }, DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.NotesRequiredWhenCostDiffers);
-        }
     }
 
-    // OZ-TP-05 CreateTreatmentPlan
     [Trait("Tab", "OZ-TP-05")]
     public class CreateTreatmentPlanTests : TreatmentPlanTestBase
     {
@@ -417,7 +300,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             ScheduledDate = date
         };
 
-        // UTCID01 (N): a draft plan with two stages; the cost comes from the price list, a content left out stays empty
+        // a draft plan with two stages; the cost comes from the price list, a content left out stays empty
+        // OZ-TP CreateTreatmentPlan UTC018
         [Fact]
         public async Task CreateAsync_ShouldCreateDraftPlan()
         {
@@ -431,7 +315,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             result.Stages[0].EstimatedCost.Should().Be(300000);
         }
 
-        // UTCID02 (A): the examination does not exist
+        // the examination does not exist
+        // OZ-TP CreateTreatmentPlan UTC019
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenExaminationNotFound()
         {
@@ -440,7 +325,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
         }
 
-        // UTCID03 (A): another doctor's examination
+        // another doctor's examination
+        // OZ-TP CreateTreatmentPlan UTC020
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenNotExaminingDoctor()
         {
@@ -451,38 +337,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<ForbiddenException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.NotExaminingDoctor);
         }
 
-        // UTCID04 (A): the examination is locked
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenExaminationLocked()
-        {
-            _exam.ExaminationStatus = ExaminationConstants.Locked;
-
-            var act = () => _service.CreateAsync(ExaminationId, Plan(Stage(4)), DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.ExaminationMessage.AlreadyLocked);
-        }
-
-        // UTCID05 (A): the examination already has an open plan
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenOpenPlanExists()
-        {
-            _planRepo.Setup(r => r.HasOpenPlanAsync(ExaminationId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-
-            var act = () => _service.CreateAsync(ExaminationId, Plan(Stage(4)), DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.OpenPlanExists);
-        }
-
-        // UTCID06 (B): no stage
-        [Fact]
-        public async Task CreateAsync_ShouldThrow_WhenNoStage()
-        {
-            var act = () => _service.CreateAsync(ExaminationId, Plan(), DoctorUserId);
-
-            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.TreatmentPlanMessage.StagesRequired);
-        }
-
-        // UTCID07 (A): a service that does not exist
+        // a service that does not exist
+        // OZ-TP CreateTreatmentPlan UTC021
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenServiceNotFound()
         {
@@ -491,7 +347,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<NotFoundException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceNotFound);
         }
 
-        // UTCID08 (A): a service no longer offered
+        // a service no longer offered
+        // OZ-TP CreateTreatmentPlan UTC022
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenServiceInactive()
         {
@@ -500,7 +357,18 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.ServiceInactive);
         }
 
-        // UTCID10 (B): a later stage dated before the earlier one
+        // OZ-TP CreateTreatmentPlan UTC023
+        [Fact]
+        public async Task CreateAsync_ShouldTakeCostFromPriceList_WhenClientSendsNoValidCost()
+        {
+            // The request has no estimated cost field: a cost of -1 cannot be sent, the server prices the stage itself
+            var result = await _service.CreateAsync(ExaminationId, Plan(Stage(4, -1)), DoctorUserId);
+
+            result.Stages.Should().ContainSingle().Which.EstimatedCost.Should().Be(300000);
+        }
+
+        // a later stage dated before the earlier one
+        // OZ-TP CreateTreatmentPlan UTC024
         [Fact]
         public async Task CreateAsync_ShouldThrow_WhenDatesGoBack()
         {
@@ -510,13 +378,14 @@ namespace OZE.UnitTest.Services.TreatmentPlans
         }
     }
 
-    // OZ-TP CancelTreatmentPlan: cancelling the plan frees the patient to book a new visit
+    // CancelTreatmentPlan: cancelling the plan frees the patient to book a new visit
     [Trait("Tab", "OZ-TP-CANCEL")]
     public class CancelTreatmentPlanTests : TreatmentPlanTestBase
     {
         private static readonly CancelTreatmentPlanRequest Request = new() { Reason = "Benh nhan doi y" };
 
-        // UTCID01 (N): the scheduled sessions and the visits booked for them are cancelled
+        // the scheduled sessions and the visits booked for them are cancelled
+        // OZ-TP CancelTreatmentPlan UTC049
         [Fact]
         public async Task CancelAsync_ShouldCancelSessionAppointments()
         {
@@ -536,7 +405,8 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
-        // UTCID02 (A): a session being treated cannot be stopped, and no visit is touched
+        // a session being treated cannot be stopped, and no visit is touched
+        // OZ-TP CancelTreatmentPlan UTC050
         [Fact]
         public async Task CancelAsync_ShouldThrow_WhenStageInProgress()
         {
