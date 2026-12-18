@@ -28,6 +28,7 @@ namespace OZE.Common.Constants
         public const string QueueNoShow = "QUEUE_NO_SHOW";
         // The receptionist changed the priority of a patient waiting in a queue (examination, imaging or minor surgery)
         public const string QueuePriorityChanged = "QUEUE_PRIORITY_CHANGED";
+        public const string QueueCalledOutOfOrder = "QUEUE_CALLED_OUT_OF_ORDER";
         public const string ShiftStarted = "STAFF_SHIFT_STARTED";
         public const string ShiftAutoAbsent = "STAFF_SHIFT_AUTO_ABSENT";
         public const string ShiftEnded = "STAFF_SHIFT_ENDED";

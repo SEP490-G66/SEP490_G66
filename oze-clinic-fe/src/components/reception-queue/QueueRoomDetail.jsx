@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import DutyBadge from "./DutyBadge";
+import CalledAheadIcon from "@/components/examination/CalledAheadIcon";
 import { OverrunBadge } from "@/components/examination/VisitTime";
-import { minutesLeft, useClinicMinute } from "@/utils/visitTime";
+import { examMinutes, minutesLeft, useClinicMinute } from "@/utils/visitTime";
 import { PRIORITY_BADGE, PRIORITY_LABEL, clockOf } from "@/components/reception/receptionUtils";
 import { NO_DOCTOR_KEY, isWaitingRow, isWithStaffRow, needsDecision } from "@/utils/queueBoard";
 import { QUEUE_TEXT as TEXT } from "@/utils/messages";
@@ -39,6 +40,9 @@ const PriorityCell = ({ row }) =>
         <span className="badge badge-neutral">{TEXT.PRIORITY_NONE}</span>
     );
 
+// Minutes in the room so far, once the patient has been marked present (null before)
+const roomMinutes = (row) => (row.clockStarted ? examMinutes(row.elapsedSeconds, row.runningSince) : null);
+
 // The patient(s) with the staff now (called, present or being served), with their state
 const CurrentPatients = ({ rows, tab, highlightId, now }) =>
     rows.length ? (
@@ -46,9 +50,11 @@ const CurrentPatients = ({ rows, tab, highlightId, now }) =>
             <span key={r.key} data-appointment-row={r.appointmentId} className={cx("flex flex-wrap items-center gap-2", highlightId === r.appointmentId && "rounded ring-2 ring-warning-solid")}>
                 {r.number != null && <span className="num font-semibold text-muted">{numberText(r.number)}</span>}
                 <b className="text-body text-ink">{r.patientName}</b>
+                <CalledAheadIcon numbers={r.calledAheadOf} />
                 {r.state === "serving" && <span className="badge badge-info">{TEXT.SERVING[tab]}</span>}
                 {r.state === "called" && <span className="badge badge-warning">{TEXT.CALLED}</span>}
                 {r.state === "attended" && <span className="badge badge-success">{TEXT.ATTENDED}</span>}
+                {roomMinutes(r) !== null && <span className="num text-body-sm text-body">{TEXT.ROOM_TIME[tab](roomMinutes(r))}</span>}
                 {r.state === "serving" && <OverrunBadge slotEnd={r.slotEnd} now={now} />}
             </span>
         ))
@@ -164,8 +170,9 @@ const DoctorQueue = ({ room, rows, hit, highlightId, canMove, onMove, onMoveAll,
                                     {r.number != null && <span className="num inline-grid h-7 min-w-9 place-items-center rounded-lg bg-surface-muted px-1.5 font-semibold text-ink">{String(r.number).padStart(2, "0")}</span>}
                                 </span>
                                 <span className="min-w-0">
-                                    <b className="block text-body font-semibold text-ink">
+                                    <b className="flex flex-wrap items-center gap-1.5 text-body font-semibold text-ink">
                                         {r.patientName}
+                                        <CalledAheadIcon numbers={r.calledAheadOf} />
                                         {r.number != null && <span className="num ml-1.5 font-normal text-muted @2xl:hidden">· {String(r.number).padStart(2, "0")}</span>}
                                     </b>
                                     <small className="block text-body-sm text-muted">{r.patientCode}</small>
@@ -173,6 +180,7 @@ const DoctorQueue = ({ room, rows, hit, highlightId, canMove, onMove, onMoveAll,
                                 </span>
                                 <span className="flex min-w-0 flex-wrap gap-1.5 @2xl:flex-col @2xl:items-start @max-2xl:col-start-2">
                                     {paused && <CellBadge tone="badge-neutral">{TEXT.AT_IMAGING}</CellBadge>}
+                                    {paused && roomMinutes(r) !== null && <small className="num text-body-sm text-muted">{TEXT.EXAMINED_SO_FAR(roomMinutes(r))}</small>}
                                     {r.state === "waiting" && <CellBadge tone="badge-neutral">{TEXT.WAITING}</CellBadge>}
                                     {decide ? <CellBadge tone="badge-danger">{TEXT.ABSENT_MANY(r.skips)}</CellBadge> : r.absent && <CellBadge tone="badge-danger">{TEXT.ABSENT}</CellBadge>}
                                 </span>

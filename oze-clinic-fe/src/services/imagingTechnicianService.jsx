@@ -87,7 +87,9 @@ export const completeImagingRequest = async (id) => {
 };
 
 // "Gọi vào chụp": the patient of this order (all their orders) is told to come to the imaging room. data: their queue rows.
-export const callImagingPatient = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/call`)));
+// With others waiting ahead, the API answers code QUEUE_ERROR_CODE.CALL_OUT_OF_ORDER; once confirmed it is sent with force.
+export const callImagingPatient = async (requestId, { force = false } = {}) =>
+    translate(await call(() => api.post(`/api/imaging-requests/${requestId}/call`, null, { params: force ? { force: true } : undefined })));
 
 // "Có mặt": the called patient is in the imaging room; "Tiếp nhận" (receive) comes next. data: their queue rows.
 export const markImagingPresent = async (requestId) => translate(await call(() => api.post(`/api/imaging-requests/${requestId}/attend`)));

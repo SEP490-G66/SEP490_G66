@@ -143,9 +143,11 @@ namespace OZE.Controllers
         [HttpPost("imaging-requests/{id:long}/call")]
         public async Task<ActionResult<ApiResponse<List<ImagingRequestQueueResponse>>>> CallAsync(
             long id,
+            [FromQuery] bool force,
             CancellationToken cancellationToken)
         {
-            var rows = await _imagingRequestService.CallPatientAsync(id, CurrentUserId, cancellationToken);
+            // force: the technician confirmed calling this patient although others wait ahead (409 QUEUE_CALL_OUT_OF_ORDER without it)
+            var rows = await _imagingRequestService.CallPatientAsync(id, CurrentUserId, force, cancellationToken);
             return Ok(ApiResponse<List<ImagingRequestQueueResponse>>.SuccessResult(rows, "Patient called to the imaging room."));
         }
 

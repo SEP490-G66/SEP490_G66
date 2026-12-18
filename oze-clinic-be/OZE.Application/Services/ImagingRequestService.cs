@@ -310,9 +310,49 @@ namespace OZE.Application.Services
                 .ToList();
         }
 
-        public Task<List<ImagingRequestQueueResponse>> CallPatientAsync(long requestId, string? technicianUserId = null, CancellationToken cancellationToken = default) =>
-            ActOnPatientAsync(requestId,
-                (appointmentId, ct) => _queueService!.CallAppointmentAsync(appointmentId, QueueConstants.ImagingType, technicianUserId, ct), cancellationToken);
+        public async Task<List<ImagingRequestQueueResponse>> CallPatientAsync(long requestId, string? technicianUserId = null, bool force = false,
+            CancellationToken cancellationToken = default)
+        {
+            // Others waiting ahead: refused until the technician confirms (force), then recorded as a call out of order
+            var (ahead, number) = await NumbersAheadAsync(requestId, cancellationToken);
+            if (!force && ahead.Count > 0)
+            {
+                throw new ConflictException(
+                    string.Format(ErrorConstants.QueueMessage.CalledOutOfOrder, string.Join(", ", ahead), number),
+                    QueueConstants.CallOutOfOrderCode);
+            }
+
+            return await ActOnPatientAsync(requestId, async (appointmentId, ct) =>
+            {
+                var called = await _queueService!.CallAppointmentAsync(appointmentId, QueueConstants.ImagingType, technicianUserId, ct);
+                await _queueService.MarkCalledAheadAsync(called, ahead, ct);
+                return called;
+            }, cancellationToken);
+        }
+
+        // The numbers still waiting ahead of this patient in the imaging queue (the order of GetQueueAsync, as the technician sees it)
+        private async Task<(List<int> Ahead, int? Number)> NumbersAheadAsync(long requestId, CancellationToken cancellationToken)
+        {
+            if (_queueService == null)
+            {
+                return (new List<int>(), null);
+            }
+
+            var queue = await GetQueueAsync(cancellationToken);
+            var target = queue.FirstOrDefault(row => row.Id == requestId);
+            if (target?.QueueNumber == null)
+            {
+                return (new List<int>(), null);
+            }
+
+            var ahead = queue
+                .TakeWhile(row => row.AppointmentId != target.AppointmentId)
+                .Where(row => row.QueueNumber.HasValue && row.QueueStatus != null && QueueConstants.CallableStatuses.Contains(row.QueueStatus))
+                .Select(row => row.QueueNumber!.Value)
+                .Distinct()
+                .ToList();
+            return (ahead, target.QueueNumber);
+        }
 
         public Task<List<ImagingRequestQueueResponse>> MarkPresentAsync(long requestId, CancellationToken cancellationToken = default) =>
             ActOnPatientAsync(requestId, (appointmentId, ct) => _queueService!.AttendAppointmentAsync(appointmentId, QueueConstants.ImagingType, ct), cancellationToken);
@@ -598,6 +638,7 @@ namespace OZE.Application.Services
                 Priority = entries.Count == 0 ? 0 : entries.Max(x => x.Priority),
                 PriorityReason = entries.OrderByDescending(x => x.Priority).Select(x => x.PriorityReason).FirstOrDefault(x => x != null),
                 QueueNumber = entries.Count == 0 ? null : entries.Min(x => x.QueueNumber),
+                CalledAheadOf = entries.Select(x => x.CalledAheadOf).FirstOrDefault(x => x != null),
                 CalledAt = entries.Max(x => x.CalledAt),
                 PatientId = request.Examination?.PatientId ?? 0,
                 PatientName = request.Examination?.Patient?.FullName?.Trim() ?? string.Empty,

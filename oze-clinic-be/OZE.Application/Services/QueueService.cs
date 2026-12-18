@@ -92,7 +92,6 @@ namespace OZE.Application.Services
 
             var now = ClinicClock.UtcNow;
             entry.Status = newStatus;
-            var examination = queueType == QueueConstants.ExaminationType;
 
             if (newStatus == QueueConstants.Called)
             {
@@ -100,15 +99,8 @@ namespace OZE.Application.Services
             }
             else if (newStatus == QueueConstants.InProgress)
             {
-                // Examination: "Bắt đầu khám" / "Tiếp tục khám" keeps the first start and runs the clock again after a pause
-                if (examination)
-                {
-                    StartClock(entry, now);
-                }
-                else
-                {
-                    entry.StartedAt = now;
-                }
+                // "Bắt đầu" / "Tiếp tục" keeps the first start and runs the clock again after a pause (every room)
+                StartClock(entry, now);
             }
             else if (newStatus == QueueConstants.Paused || newStatus == QueueConstants.Waiting || newStatus == QueueConstants.Skipped)
             {
@@ -327,6 +319,7 @@ namespace OZE.Application.Services
             long queueEntryId,
             int? roomId = null,
             string? doctorUserId = null,
+            bool force = false,
             CancellationToken cancellationToken = default)
         {
             var entry = await _queueRepository.GetByIdAsync(queueEntryId, cancellationToken);
@@ -353,6 +346,15 @@ namespace OZE.Application.Services
             var targetRoomId = roomId ?? entry.RoomId;
             await EnsureRoomHasFreeSlotAsync(targetRoomId, cancellationToken);
 
+            // Others waiting ahead: refused until the caller confirms (force), then recorded as a call out of order
+            var ahead = await NumbersAheadAsync(entry, cancellationToken);
+            if (!force && ahead.Count > 0)
+            {
+                throw new ConflictException(
+                    string.Format(ErrorConstants.QueueMessage.CalledOutOfOrder, string.Join(", ", ahead), entry.QueueNumber),
+                    QueueConstants.CallOutOfOrderCode);
+            }
+
             var calledAt = ClinicClock.UtcNow;
             // Checked again in the update itself: someone else may have called this number a moment ago
             ConditionGuard.Ensure(await _queueRepository.TryMarkCalledAsync(entry.Id, roomId, null, calledAt, cancellationToken),
@@ -366,6 +368,7 @@ namespace OZE.Application.Services
             {
                 entry.RoomId = roomId.Value;
             }
+            await MarkCalledAheadAsync(new[] { entry }, ahead, cancellationToken);
 
             var response = MapToResponse(entry, includePatientDetails: true);
             await NotifyCalledAsync(entry, response, cancellationToken);
@@ -383,18 +386,13 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(entry!.Status == QueueConstants.Called, ErrorConstants.QueueMessage.OnlyCalledCanAttend);
 
             // Checked again in the update itself: the entry may have been marked absent at this very moment
-            // Examination: the clock starts when the patient is first present in the room
+            // Every room: the clock runs from the moment the patient is present (again after imaging)
             var now = ClinicClock.UtcNow;
-            var clockAt = entry.QueueType == QueueConstants.ExaminationType ? now : (DateTimeOffset?)null;
-            ConditionGuard.Ensure(await _queueRepository.TryMarkAttendedAsync(entry.Id, clockAt, cancellationToken), ErrorConstants.QueueMessage.OnlyCalledCanAttend);
+            ConditionGuard.Ensure(await _queueRepository.TryMarkAttendedAsync(entry.Id, now, cancellationToken), ErrorConstants.QueueMessage.OnlyCalledCanAttend);
             _queueRepository.Detach(entry);
 
             entry.Status = QueueConstants.Attended;
-            if (clockAt != null && entry.StartedAt == null)
-            {
-                entry.StartedAt = clockAt;
-                entry.RunningSince = clockAt;
-            }
+            StartClock(entry, now);
             _logger.LogInformation("Queue entry {QueueId} of appointment {AppointmentId} is present in the room", entry.Id, entry.AppointmentId);
             return MapToResponse(entry, includePatientDetails: true);
         }
@@ -501,6 +499,50 @@ namespace OZE.Application.Services
             }
         }
 
+        // The numbers still waiting ahead of this one in its line ("call next" would take them first). The line of the
+        // examination and minor surgery queues is the doctor's own.
+        private async Task<List<int>> NumbersAheadAsync(QueueEntry entry, CancellationToken cancellationToken)
+        {
+            var staffId = DoctorQueues.Contains(entry.QueueType) ? entry.AssignedStaffId : null;
+            var line = await _queueRepository.GetActiveEntriesAsync(entry.QueueType, null, staffId, cancellationToken) ?? new List<QueueEntry>();
+            if (!line.Any(x => x.Id != entry.Id && QueueConstants.CallableStatuses.Contains(x.Status)))
+            {
+                return new List<int>();
+            }
+
+            // A doctor off duty is only handed patients already examined, so the others are not ahead of anyone
+            var offDuty = entry.QueueType == QueueConstants.ExaminationType && staffId.HasValue
+                && await IsDoctorOffDutyAsync(staffId.Value, cancellationToken);
+            return (await OrderForCallingAsync(line, entry.QueueType, cancellationToken))
+                .TakeWhile(x => x.Id != entry.Id)
+                .Where(x => QueueConstants.CallableStatuses.Contains(x.Status) && (!offDuty || x.Appointment?.Examination != null))
+                .Select(x => x.QueueNumber)
+                .ToList();
+        }
+
+        public async Task MarkCalledAheadAsync(IReadOnlyCollection<QueueEntry> called, IReadOnlyCollection<int> passedOver, CancellationToken cancellationToken = default)
+        {
+            if (called.Count == 0 || passedOver.Count == 0)
+            {
+                return;
+            }
+
+            var numbers = string.Join(", ", passedOver);
+            await _queueRepository.SetCalledAheadOfAsync(called.Select(x => x.Id).ToList(), numbers, cancellationToken);
+            foreach (var entry in called)
+            {
+                entry.CalledAheadOf = numbers;
+            }
+
+            var first = called.First();
+            if (_auditLogService != null)
+            {
+                await _auditLogService.LogAsync(AuditConstants.QueueCalledOutOfOrder, AuditConstants.QueueEntryEntity, first.Id.ToString(),
+                    null, new { first.QueueType, first.AppointmentId, first.QueueNumber, PassedOver = numbers });
+            }
+            _logger.LogInformation("Queue number {QueueNumber} ({QueueType}) was called ahead of {PassedOver}", first.QueueNumber, first.QueueType, numbers);
+        }
+
         public async Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, string? technicianUserId = null, CancellationToken cancellationToken = default)
         {
             var entries = await GetOpenEntriesOfAppointmentAsync(appointmentId, queueType, cancellationToken);
@@ -551,12 +593,14 @@ namespace OZE.Application.Services
         public async Task<List<QueueEntry>> AttendAppointmentAsync(long appointmentId, string queueType, CancellationToken cancellationToken = default)
         {
             var entries = await GetOpenEntriesOfAppointmentAsync(appointmentId, queueType, cancellationToken);
+            var now = ClinicClock.UtcNow;
             var attended = new List<QueueEntry>();
             foreach (var entry in entries.Where(x => x.Status == QueueConstants.Called))
             {
-                if (await _queueRepository.TryMarkAttendedAsync(entry.Id, null, cancellationToken))
+                if (await _queueRepository.TryMarkAttendedAsync(entry.Id, now, cancellationToken))
                 {
                     entry.Status = QueueConstants.Attended;
+                    StartClock(entry, now);
                     attended.Add(entry);
                 }
             }
@@ -755,6 +799,7 @@ namespace OZE.Application.Services
             SkipCount = x.SkipCount,
             Status = x.Status,
             CalledAt = x.CalledAt,
+            CalledAheadOf = includePatientDetails ? x.CalledAheadOf : null,
             StartedAt = x.StartedAt,
             ElapsedSeconds = x.ElapsedSeconds,
             RunningSince = x.RunningSince,
@@ -763,7 +808,7 @@ namespace OZE.Application.Services
             CreatedAt = x.CreatedAt
         };
 
-        // Examination clock: the first start stays; the clock runs again from now (no-op while already running)
+        // Room clock: the first start stays; the clock runs again from now (no-op while already running)
         internal static void StartClock(QueueEntry entry, DateTimeOffset now)
         {
             entry.StartedAt ??= now;

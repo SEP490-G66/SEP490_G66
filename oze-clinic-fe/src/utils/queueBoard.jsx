@@ -127,6 +127,14 @@ export const otherRooms = (entries, surgeons = []) => {
     return [...map.values()].sort((a, b) => String(a.name ?? "~").localeCompare(String(b.name ?? "~"), "vi", { numeric: true }));
 };
 
+// Time in the room of a queue entry: counted from "Có mặt", without the time away at imaging (runningSince in ms)
+const roomClock = (entry) => ({
+    calledAheadOf: entry?.calledAheadOf ?? null,
+    clockStarted: Boolean(entry?.startedAt),
+    elapsedSeconds: entry?.elapsedSeconds ?? 0,
+    runningSince: entry?.runningSince ? Date.parse(entry.runningSince) : null,
+});
+
 export const examRows = (waiting, serving, entries = []) => {
     const entryOf = new Map(entries.filter((e) => e.queueType === EXAM_TYPE).map((e) => [e.appointmentId, e]));
     // A visit in service is in the exam room only while its examination entry is open: being examined, at imaging
@@ -144,6 +152,7 @@ export const examRows = (waiting, serving, entries = []) => {
         patientPhoneNumber: a.patientPhoneNumber,
         allergies: a.patientAllergies ?? [],
         number: entryOf.get(a.id)?.queueNumber ?? null,
+        ...roomClock(entryOf.get(a.id)),
         state: entryOf.has(a.id) ? entryState(entryOf.get(a.id).status) : "serving",
         absent: skipsOf(entryOf.get(a.id) ?? {}) > 0,
         skips: skipsOf(entryOf.get(a.id) ?? {}),
@@ -170,6 +179,7 @@ export const examRows = (waiting, serving, entries = []) => {
             patientPhoneNumber: w.patientPhoneNumber,
             allergies: w.patientAllergies ?? [],
             number: entry?.queueNumber ?? null,
+            ...roomClock(entry),
             state: ["called", "attended"].includes(entryState(entry?.status)) ? entryState(entry?.status) : "waiting",
             absent: Math.max(skipsOf(w), skipsOf(entry ?? {})) > 0,
             skips: Math.max(skipsOf(w), skipsOf(entry ?? {})),
@@ -199,6 +209,7 @@ export const entryRows = (entries) =>
             patientPhoneNumber: e.patientPhoneNumber,
             allergies: e.patientAllergies ?? [],
             number: e.queueNumber ?? null,
+            ...roomClock(e),
             state: entryState(e.status),
             absent: (Number(e.skipCount) || 0) > 0,
             skips: skipsOf(e),

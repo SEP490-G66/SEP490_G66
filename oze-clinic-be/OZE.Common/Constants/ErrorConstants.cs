@@ -603,6 +603,8 @@ namespace OZE.Common.Constants
             public const string PriorityOnlyWaiting = "The priority can only be changed while the patient is waiting in the queue";
             public const string PriorityChangeReasonRequired = "Please enter why the priority is changed";
             public const string PriorityReasonTooLong = "The reason can be at most 500 characters";
+            // {0}: the numbers waiting ahead, {1}: the number chosen
+            public const string CalledOutOfOrder = "Waiting ahead of number {1}: {0}. Call number {1} anyway?";
             public const string TechnicianAlreadyHasPatient = "You already have a patient in the imaging room. Mark that patient absent or send the result before calling another one";
         }
 

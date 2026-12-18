@@ -128,6 +128,112 @@ namespace OZE.UnitTest.Services.Queue
         }
     }
 
+    // CallQueueEntry out of order: another patient waits ahead of the chosen number
+    [Trait("Tab", "OZ-Q-03")]
+    public class CallQueueNumberOutOfOrderTests : QueueNumberTestBase
+    {
+        public CallQueueNumberOutOfOrderTests()
+        {
+            _queueRepo.Setup(r => r.IsOffDutyAsync(DoctorId, It.IsAny<DateOnly>(), It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            _queueRepo.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, It.IsAny<CancellationToken>())).ReturnsAsync("15");
+        }
+
+        private static QueueEntry Other(long id, int number, string status, int priority = PriorityConstants.Normal, string queueType = QueueConstants.ExaminationType) =>
+            new()
+            {
+                Id = id,
+                AppointmentId = id * 10,
+                QueueType = queueType,
+                AssignedStaffId = DoctorId,
+                Status = status,
+                QueueNumber = number,
+                Priority = priority,
+                CreatedAt = DateTimeOffset.Now,
+                Appointment = new Appointment { Id = id * 10, Priority = priority }
+            };
+
+        private void Line(string queueType, params QueueEntry[] entries) =>
+            _queueRepo.Setup(r => r.GetActiveEntriesAsync(queueType, null, DoctorId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(entries.ToList());
+
+        // Number 3 waits ahead of the chosen number 5 (higher priority): the call is refused so the doctor is asked first
+        // OZ-Q-03 CallQueueEntry UTC100
+        [Fact]
+        public async Task CallAsync_ShouldThrowOutOfOrder_WhenAnotherPatientWaitsAhead()
+        {
+            var entry = Entry(QueueConstants.Waiting);
+            entry.Appointment.Priority = PriorityConstants.Normal;
+            Line(QueueConstants.ExaminationType, Other(31, 3, QueueConstants.Waiting, PriorityConstants.High), entry);
+
+            var act = () => _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
+
+            var error = (await act.Should().ThrowAsync<ConflictException>()).Which;
+            error.Code.Should().Be(QueueConstants.CallOutOfOrderCode);
+            error.Message.Should().Be(string.Format(ErrorConstants.QueueMessage.CalledOutOfOrder, "3", 5));
+            _queueRepo.Verify(r => r.TryMarkCalledAsync(EntryId, It.IsAny<int?>(), It.IsAny<int?>(), It.IsAny<DateTimeOffset>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // The doctor confirmed: the chosen number is called although number 3 waits ahead
+        // OZ-Q-03 CallQueueEntry UTC101
+        [Fact]
+        public async Task CallAsync_ShouldCall_WhenForcedOutOfOrder()
+        {
+            var entry = Entry(QueueConstants.Waiting);
+            Line(QueueConstants.ExaminationType, Other(31, 3, QueueConstants.Waiting, PriorityConstants.High), entry);
+
+            var result = await _service.CallAsync(EntryId, doctorUserId: DoctorUserId, force: true);
+
+            result.Status.Should().Be(QueueConstants.Called);
+            // Kept on the entry for the day: the board shows "gọi vượt số 3"
+            result.CalledAheadOf.Should().Be("3");
+            _queueRepo.Verify(r => r.SetCalledAheadOfAsync(It.Is<IReadOnlyCollection<long>>(ids => ids.Single() == EntryId), "3", It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // Only waiting patients are ahead: one at imaging (paused) does not hold the chosen number back
+        // OZ-Q-03 CallQueueEntry UTC102
+        [Fact]
+        public async Task CallAsync_ShouldCall_WhenPatientAheadIsAtImaging()
+        {
+            var entry = Entry(QueueConstants.Waiting);
+            Line(QueueConstants.ExaminationType, Other(31, 3, QueueConstants.Paused, PriorityConstants.High), entry);
+
+            var result = await _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Called);
+        }
+
+        // Number 7 waits behind the chosen number 5: no question is asked
+        // OZ-Q-03 CallQueueEntry UTC103
+        [Fact]
+        public async Task CallAsync_ShouldCall_WhenChosenNumberIsFirstInLine()
+        {
+            var entry = Entry(QueueConstants.Waiting);
+            entry.Appointment.Priority = PriorityConstants.High;
+            Line(QueueConstants.ExaminationType, entry, Other(31, 7, QueueConstants.Waiting));
+
+            var result = await _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
+
+            result.Status.Should().Be(QueueConstants.Called);
+            // Called in turn: nothing recorded
+            result.CalledAheadOf.Should().BeNull();
+            _queueRepo.Verify(r => r.SetCalledAheadOfAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        // Minor surgery queue (priority, missed calls, number): number 2 waits ahead of number 5
+        // OZ-Q-03 CallQueueEntry UTC104
+        [Fact]
+        public async Task CallAsync_ShouldThrowOutOfOrder_WhenMinorSurgeryNumberWaitsAhead()
+        {
+            var entry = Entry(QueueConstants.Waiting);
+            entry.QueueType = QueueConstants.MinorSurgeryType;
+            Line(QueueConstants.MinorSurgeryType, Other(32, 2, QueueConstants.Skipped, queueType: QueueConstants.MinorSurgeryType), entry);
+
+            var act = () => _service.CallAsync(EntryId, doctorUserId: DoctorUserId);
+
+            (await act.Should().ThrowAsync<ConflictException>()).Which.Code.Should().Be(QueueConstants.CallOutOfOrderCode);
+        }
+    }
+
     // SkipQueueEntry
     [Trait("Tab", "OZ-Q-04")]
     public class SkipQueueNumberTests : QueueNumberTestBase

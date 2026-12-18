@@ -197,8 +197,8 @@ namespace OZE.Persistence.Repositories
                 ? await query.ExecuteUpdateAsync(setters => setters.SetProperty(x => x.Status, QueueConstants.Attended), cancellationToken)
                 : await query.ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.Attended)
-                    // Both read the values before the update: the clock starts only on the first "Có mặt"
-                    .SetProperty(x => x.RunningSince, x => x.StartedAt == null ? clockAt : x.RunningSince)
+                    // The clock runs from "Có mặt", again when the patient is back from imaging; the first start stays
+                    .SetProperty(x => x.RunningSince, x => x.RunningSince ?? clockAt)
                     .SetProperty(x => x.StartedAt, x => x.StartedAt ?? clockAt), cancellationToken);
             return rows == 1;
         }
@@ -216,6 +216,13 @@ namespace OZE.Persistence.Repositories
             return rows == 1;
         }
 
+        public async Task SetCalledAheadOfAsync(IReadOnlyCollection<long> ids, string numbers, CancellationToken cancellationToken = default)
+        {
+            await _context.QueueEntries
+                .Where(x => ids.Contains(x.Id))
+                .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.CalledAheadOf, numbers), cancellationToken);
+        }
+
         public async Task<bool> TryMarkStartedAsync(long id, DateTimeOffset startedAt, CancellationToken cancellationToken = default)
         {
             var rows = await _context.QueueEntries
@@ -223,7 +230,9 @@ namespace OZE.Persistence.Repositories
                     || x.Status == QueueConstants.Called || x.Status == QueueConstants.Attended))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Status, QueueConstants.InProgress)
-                    .SetProperty(x => x.StartedAt, startedAt), cancellationToken);
+                    // Keeps a clock already running from "Có mặt"; starts it when the patient was never marked present
+                    .SetProperty(x => x.RunningSince, x => x.RunningSince ?? startedAt)
+                    .SetProperty(x => x.StartedAt, x => x.StartedAt ?? startedAt), cancellationToken);
             return rows == 1;
         }
 

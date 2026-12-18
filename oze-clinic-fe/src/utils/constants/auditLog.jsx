@@ -21,6 +21,7 @@ export const AUDIT_ACTION_LABELS = {
     MINOR_SURGERY_COMPLETED: { label: "Hoàn thành tiểu phẫu", variant: "success" },
     QUEUE_NO_SHOW: { label: "Vắng mặt quá số lần, không đến", variant: "danger" },
     QUEUE_PRIORITY_CHANGED: { label: "Đổi mức ưu tiên trong hàng chờ", variant: "warning" },
+    QUEUE_CALLED_OUT_OF_ORDER: { label: "Gọi vượt bệnh nhân đang chờ trước", variant: "warning" },
     APPOINTMENT_FOLLOW_UP_SCHEDULED: { label: "Đặt lịch tái khám", variant: "success" },
     STAFF_SHIFT_STARTED: { label: "Vào ca", variant: "info" },
     STAFF_SHIFT_ENDED: { label: "Kết thúc ca", variant: "info" },

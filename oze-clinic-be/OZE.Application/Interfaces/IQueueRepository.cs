@@ -36,6 +36,8 @@ namespace OZE.Application.Interfaces
         // false when the entry is no longer in the called state
         Task<bool> TryMoveBackAsync(long id, bool noShow, DateTimeOffset at, CancellationToken cancellationToken = default);
         // The patient is taken in; false when the entry is no longer open (or paused at imaging)
+        // Records the numbers a call passed over on these entries
+        Task SetCalledAheadOfAsync(IReadOnlyCollection<long> ids, string numbers, CancellationToken cancellationToken = default);
         Task<bool> TryMarkStartedAsync(long id, DateTimeOffset startedAt, CancellationToken cancellationToken = default);
         // A patient not examined yet who never came when called: the visit becomes NO_SHOW. False when the visit is no
         // longer only checked in (examined, or closed by someone else)

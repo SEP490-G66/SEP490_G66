@@ -20,6 +20,8 @@ namespace OZE.Common.Models
         public int SkipCount { get; set; }
         public string Status { get; set; } = string.Empty;
         public DateTimeOffset? CalledAt { get; set; }
+        // Called ahead of these waiting numbers ("1, 2"), null when called in turn
+        public string? CalledAheadOf { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
         // Examination time counted so far (seconds, imaging excluded), and since when it is still running (null: paused)
         public int ElapsedSeconds { get; set; }

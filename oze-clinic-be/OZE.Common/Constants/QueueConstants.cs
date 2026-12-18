@@ -40,6 +40,9 @@ namespace OZE.Common.Constants
         // The room's staff is busy with this patient: no one else can be called
         public static readonly string[] BusyStatuses = { Called, Attended, InProgress };
 
+        // A chosen number was called while others wait ahead of it: the caller confirms and calls again with force
+        public const string CallOutOfOrderCode = "QUEUE_CALL_OUT_OF_ORDER";
+
         // Missed calls allowed before an unexamined patient of the examination queue becomes NO_SHOW (Queue.MaxSkips)
         public const int DefaultMaxSkips = 3;
 

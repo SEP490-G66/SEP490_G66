@@ -15,7 +15,9 @@ namespace OZE.Domain.Entities
         public int SkipCount { get; set; }
         public string Status { get; set; } = "WAITING";
         public DateTimeOffset? CalledAt { get; set; }
-        // Examination queue: when the patient was first marked present ("Có mặt"); other queues: when the work started
+        // Called ahead of others who were waiting before them ("1, 2"): the numbers passed over; kept for the day
+        public string? CalledAheadOf { get; set; }
+        // When the patient was first marked present ("Có mặt") in the room, else when the work started
         public DateTimeOffset? StartedAt { get; set; }
         // Examination time already counted, in seconds, without the time spent at imaging
         public int ElapsedSeconds { get; set; }

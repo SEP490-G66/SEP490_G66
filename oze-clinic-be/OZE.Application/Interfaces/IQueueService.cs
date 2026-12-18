@@ -50,11 +50,13 @@ namespace OZE.Application.Interfaces
 
         // "Gọi": calls this very number instead of the first in line, e.g. when the patient first in line is not there.
         // A doctor can only call own patients of the examination and minor surgery queues, and only while no other patient
-        // of theirs is called, present or being served.
+        // of theirs is called, present or being served. With others waiting ahead of the number, it is refused (code
+        // QueueConstants.CallOutOfOrderCode) unless force says the caller confirmed it.
         Task<QueueEntryResponse> CallAsync(
             long queueEntryId,
             int? roomId = null,
             string? doctorUserId = null,
+            bool force = false,
             CancellationToken cancellationToken = default);
 
         // "Có mặt": the called patient is in the room (ATTENDED); the room's staff starts when ready
@@ -91,6 +93,9 @@ namespace OZE.Application.Interfaces
 
         // A patient of the imaging queue holds one entry per order; these act on all the open entries of the visit at once.
         // Call: every entry waiting is called by the technician (technicianUserId) and the patient is told to come in.
+        // A call confirmed while others waited ahead: records the numbers passed over on the entries called and in the audit log
+        Task MarkCalledAheadAsync(IReadOnlyCollection<QueueEntry> called, IReadOnlyCollection<int> passedOver, CancellationToken cancellationToken = default);
+
         Task<List<QueueEntry>> CallAppointmentAsync(long appointmentId, string queueType, string? technicianUserId = null, CancellationToken cancellationToken = default);
 
         // "Có mặt": the called patient is in the room
