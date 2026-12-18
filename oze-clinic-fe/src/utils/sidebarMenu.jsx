@@ -106,7 +106,7 @@ const SIDEBAR_MENU = {
                 { key: "prescription", label: "Kê đơn thuốc", to: getDoctorExamStepRoute(4) },
             ],
         },
-        { ...ACCOUNT_GROUP, label: "Tài khoản", children: [...ACCOUNT_GROUP.children, { key: "dependents", label: "Người thân", to: ROUTES.DEPENDENTS }] },
+        { ...ACCOUNT_GROUP, label: "Tài khoản" },
     ],
     // No overview page: the technician works from the imaging queue (also where /dashboard leads, see DashboardPage)
     [USER_ROLES.DENTAL_IMAGING_TECHNICIAN]: [
@@ -204,7 +204,8 @@ const SIDEBAR_MENU = {
                 { key: "refund-requests", label: "Yêu cầu hoàn tiền", to: ROUTES.REFUND_REQUESTS },
             ],
         },
-        { ...ACCOUNT_GROUP, label: "Tài khoản" },
+        // Only a patient keeps family profiles (/api/me/dependents)
+        { ...ACCOUNT_GROUP, label: "Tài khoản", children: [...ACCOUNT_GROUP.children, { key: "dependents", label: "Người thân", to: ROUTES.DEPENDENTS }] },
     ],
 };
 

@@ -2424,6 +2424,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("AssignedStaffId")
                         .HasColumnType("int");
 
+                    b.Property<string>("CalledAheadOf")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<DateTimeOffset?>("CalledAt")
                         .HasColumnType("datetimeoffset");
 

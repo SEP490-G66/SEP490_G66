@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import ConfirmExamDialog from "@/components/examination/ConfirmExamDialog";
+import CalledAheadIcon from "@/components/examination/CalledAheadIcon";
 import MinorSurgeryPanel from "@/components/examination/MinorSurgeryPanel";
 import QueueCurrentBanner from "@/components/examination/QueueCurrentBanner";
 import MyShiftBar from "@/components/staff/MyShiftBar";
@@ -24,7 +25,7 @@ import {
     startMinorSurgery,
 } from "@/services/examinationService";
 import { cx } from "@/utils/cx";
-import { EXAM_QUEUE_STATUS, GENERIC_ERROR_MESSAGE, QUEUE_STATUS } from "@/utils/messages";
+import { EXAM_QUEUE_STATUS, GENERIC_ERROR_MESSAGE, QUEUE_ERROR_CODE, QUEUE_STATUS, callOutOfOrderQuestion } from "@/utils/messages";
 import { ROUTES, getDoctorPatientRoute } from "@/utils/routes";
 
 const PAGE_SIZE = 8;
@@ -60,6 +61,7 @@ const toRows = (workspace) => [
         status: DONE,
         surgery: item.surgery,
         finishedAt: item.finishedAt,
+        calledAheadOf: item.calledAheadOf,
     })),
 ];
 
@@ -91,6 +93,8 @@ const DoctorQueuePage = () => {
     const [status, setStatus] = useState("");
     const [busy, setBusy] = useState(false);
     const [absent, setAbsent] = useState(null);
+    // "Gọi" on a number while others wait ahead of it: { row, question } until the doctor confirms or cancels
+    const [outOfOrder, setOutOfOrder] = useState(null);
 
     useEffect(() => {
         let alive = true;
@@ -113,13 +117,15 @@ const DoctorQueuePage = () => {
     const waitingCount = rows.filter((row) => WAITING.includes(row.status)).length;
     const shift = workspace?.shift;
 
-    // Runs a queue action and shows the new queue; true when it worked
-    const run = async (action, id) => {
+    // Runs a queue action and shows the new queue; true when it worked. onOutOfOrder: what to do when the API asks to
+    // confirm a call out of order (others wait ahead)
+    const run = async (action, id, onOutOfOrder) => {
         setBusy(true);
         const response = await action(id);
         setBusy(false);
         if (!response.success) {
-            toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
+            if (onOutOfOrder && response.code === QUEUE_ERROR_CODE.CALL_OUT_OF_ORDER) onOutOfOrder(response);
+            else toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
             return false;
         }
         if (response.message) toast.success(response.message);
@@ -138,6 +144,10 @@ const DoctorQueuePage = () => {
     };
     const confirmAbsent = async () => {
         if (await run(markAbsent, absent.id)) setAbsent(null);
+    };
+    const callRow = (row) => run(callPatient, row.id, (response) => setOutOfOrder({ row, question: callOutOfOrderQuestion(response.message) }));
+    const confirmOutOfOrder = async () => {
+        if (await run((id) => callPatient(id, { force: true }), outOfOrder.row.id)) setOutOfOrder(null);
     };
     const saveProcedures = (procedures) => run((id) => saveMinorSurgeryProcedures(id, procedures), inRoom.id);
     const finishSurgery = () => run(completeMinorSurgery, inRoom.id);
@@ -192,7 +202,7 @@ const DoctorQueuePage = () => {
                 className={cx("btn btn-secondary", SMALL_BUTTON)}
                 disabled={busy || Boolean(inRoom)}
                 title={inRoom ? "Đang có bệnh nhân trong phòng" : undefined}
-                onClick={() => run(callPatient, row.id)}
+                onClick={() => callRow(row)}
             >
                 {row.status === QUEUE_STATUS.SKIPPED ? "Gọi lại" : "Gọi"}
             </button>
@@ -223,6 +233,7 @@ const DoctorQueuePage = () => {
                 <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                         {row.patientName}
+                        <CalledAheadIcon numbers={row.calledAheadOf} />
                         {row.priority && (
                             <span className={cx("badge", row.priorityLevel >= 2 ? "badge-danger" : "badge-warning")} title={row.priorityReason ? `Lý do: ${row.priorityReason}` : undefined}>
                                 {row.priorityLevel >= 2 ? "Khẩn cấp" : "Ưu tiên"}
@@ -341,6 +352,17 @@ const DoctorQueuePage = () => {
                     busy={busy}
                     onConfirm={confirmAbsent}
                     onClose={() => setAbsent(null)}
+                />
+            )}
+
+            {outOfOrder && (
+                <ConfirmExamDialog
+                    title="Gọi không theo thứ tự"
+                    description={`${outOfOrder.question} (${outOfOrder.row.patientName})`}
+                    confirmLabel={`Gọi số ${outOfOrder.row.queueNumber}`}
+                    busy={busy}
+                    onConfirm={confirmOutOfOrder}
+                    onClose={() => setOutOfOrder(null)}
                 />
             )}
         </>

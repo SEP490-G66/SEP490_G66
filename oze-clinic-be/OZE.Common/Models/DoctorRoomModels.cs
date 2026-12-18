@@ -30,6 +30,8 @@ namespace OZE.Common.Models
         // DONE (đã có kết quả chụp) for a patient back from the X-ray, else null. A patient still at imaging is not in this queue
         public string? ImagingStage { get; set; }
         public DateTimeOffset? CalledAt { get; set; }
+        // Called ahead of these waiting numbers ("1, 2"), null when called in turn
+        public string? CalledAheadOf { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
         // Examination time counted so far (seconds, imaging excluded), and since when it is still running (null: paused)
         public int ElapsedSeconds { get; set; }
@@ -79,5 +81,7 @@ namespace OZE.Common.Models
         public int QueueNumber { get; set; }
         public string PatientName { get; set; } = string.Empty;
         public DateTimeOffset? CompletedAt { get; set; }
+        // Called ahead of these waiting numbers ("1, 2"), null when called in turn
+        public string? CalledAheadOf { get; set; }
     }
 }

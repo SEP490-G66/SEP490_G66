@@ -402,6 +402,7 @@ const toQueueItem = (item) => {
         procedures: (item.procedures ?? []).map((procedure) => ({ ...procedure, unit: "", quantity: 1, description: procedure.description ?? "" })),
         queueNumber: item.queueNumber,
         patientName: item.patientName,
+        calledAheadOf: item.calledAheadOf ?? null,
         status,
         badge,
         step: status === QUEUE_STATUS.IN_EXAMINATION && item.examinationId && !surgery ? readStep(item.examinationId) : undefined,
@@ -448,6 +449,7 @@ const loadWorkspace = async () => {
             queueNumber: item.queueNumber,
             patientName: item.patientName,
             finishedAt: formatClock(item.completedAt),
+            calledAheadOf: item.calledAheadOf ?? null,
         })),
     };
     return success(state.snapshot);
@@ -471,11 +473,15 @@ export const getExamWorkspace = () => loadWorkspace();
 
 const roomOf = (item) => (item.queueType === QUEUE_TYPE.MINOR_SURGERY ? "phòng tiểu phẫu" : "phòng khám");
 
-// "Gọi": a waiting patient, or one skipped earlier (at the end of the queue)
-export const callPatient = async (id) => {
+// "Gọi": a waiting patient, or one skipped earlier (at the end of the queue). With others waiting ahead, the API answers
+// code QUEUE_ERROR_CODE.CALL_OUT_OF_ORDER; once the doctor confirms, the call is sent again with force.
+export const callPatient = async (id, { force = false } = {}) => {
     const item = itemOf(id);
     if (!item || (item.status !== "WAITING" && item.status !== "SKIPPED")) return failure("Bệnh nhân không còn trong hàng chờ.");
-    return thenReload(() => api.post(`/api/queues/${item.queueEntryId}/call`), `Đã gọi số ${item.queueNumber} · ${item.patientName} vào ${roomOf(item)}.`);
+    return thenReload(
+        () => api.post(`/api/queues/${item.queueEntryId}/call`, null, { params: force ? { force: true } : undefined }),
+        `Đã gọi số ${item.queueNumber} · ${item.patientName} vào ${roomOf(item)}.`,
+    );
 };
 
 // "Có mặt": the called patient is in the room (then "Bắt đầu")

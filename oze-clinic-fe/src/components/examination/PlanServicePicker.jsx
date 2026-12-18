@@ -30,7 +30,7 @@ const PlanServicePicker = ({ catalog = [], typeOptionsOf, priceOf, failed = fals
             const types = typeOptionsOf({ serviceId: entry.serviceId });
             const items = types.length
                 ? types.map((type) => ({ key: `${entry.serviceId}-${type.id}`, typeId: type.id, name: type.name, price: type.price }))
-                : [{ key: String(entry.serviceId), typeId: "", name: entry.name, price: priceOf({ serviceId: entry.serviceId, typeId: "" }) }];
+                : [{ key: String(entry.serviceId), typeId: "", name: entry.name, price: priceOf({ serviceId: entry.serviceId, typeId: "", quantity: 1 }) }];
             const groupMatches = needle && norm(entry.name).includes(needle);
             return { ...entry, items: needle && !groupMatches ? items.filter((item) => norm(item.name).includes(needle)) : items };
         })

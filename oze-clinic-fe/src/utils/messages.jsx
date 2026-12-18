@@ -731,6 +731,20 @@ export const BOOKING_ERROR_CODE = {
     GENERIC: "GENERIC",
 };
 
+// "Gọi" on a number while others wait ahead of it (examination, minor surgery, imaging): the API answers 409 with this
+// code until the call is sent again with force
+export const QUEUE_ERROR_CODE = {
+    CALL_OUT_OF_ORDER: "QUEUE_CALL_OUT_OF_ORDER",
+};
+
+// "Waiting ahead of number 3: 1, 2. Call number 3 anyway?" -> the question of the confirm dialog
+export const callOutOfOrderQuestion = (message) => {
+    const match = /Waiting ahead of number (\d+): ([\d, ]+)\./i.exec(message ?? "");
+    if (!match) return "Đang có bệnh nhân chờ trước. Vẫn gọi bệnh nhân này?";
+    const [, chosen, ahead] = match;
+    return `Số ${ahead} đang chờ trước số ${chosen}. Vẫn gọi số ${chosen}?`;
+};
+
 // "Đặt lịch hộ": the receptionist books for a patient; the booking is confirmed at once
 export const RECEPTION_BOOKING_TEXT = {
     TITLE: "Đặt lịch hộ",
@@ -1794,6 +1808,11 @@ export const QUEUE_TEXT = {
     CHAIR_CURRENT: "Đang phục vụ",
     CHAIR_WAITING: (n) => `Đang chờ · ${n}`,
     AT_IMAGING: "Đang chụp phim",
+    // Time in the room so far (exam time without the time at imaging)
+    ROOM_TIME: { kham: (m) => `Khám ${m} phút`, xq: (m) => `Chụp ${m} phút`, tp: (m) => `Tiểu phẫu ${m} phút` },
+    EXAMINED_SO_FAR: (m) => `Đã khám ${m} phút`,
+    // A patient called while others waited ahead of them
+    CALLED_AHEAD: (numbers) => `Gọi vượt số ${numbers}`,
     ROOM_WAITING_TOTAL: (n) => `Tổng đang chờ: ${n}`,
     ROOM_DOCTORS: (n) => `${n} bác sĩ cùng ca`,
 };

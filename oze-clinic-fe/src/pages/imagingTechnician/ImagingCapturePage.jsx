@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-toastify";
 import AppointmentTabs from "@/components/appointment/AppointmentTabs";
+import ConfirmExamDialog from "@/components/examination/ConfirmExamDialog";
 import CaptureSoftwarePanel from "@/components/imagingTechnician/CaptureSoftwarePanel";
 import DicomReviewStep from "@/components/imagingTechnician/DicomReviewStep";
 import ImageStoreStep from "@/components/imagingTechnician/ImageStoreStep";
@@ -27,6 +28,7 @@ import {
 } from "@/services/imagingTechnicianService";
 import { DICOM_ERRORS, DICOM_SEX, IMAGING_QUEUE_STATUSES, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
 import { formatClock } from "@/utils/format";
+import { QUEUE_ERROR_CODE, callOutOfOrderQuestion } from "@/utils/messages";
 
 const REFRESH_MS = 20_000;
 const TABS = [
@@ -66,6 +68,7 @@ const groupQueue = (rows) => {
                 priorityReason: row.priorityReason ?? "",
                 queueNumber: row.queueNumber ?? null,
                 calledAt: row.calledAt,
+                calledAheadOf: row.calledAheadOf ?? null,
                 patientName: row.patientName,
                 patientCode: row.patientCode,
                 dateOfBirth: row.dateOfBirth,
@@ -121,6 +124,8 @@ const ImagingCapturePage = () => {
     // Manual upload being checked: { orderId, files }
     const [manual, setManual] = useState(null);
     const [busy, setBusy] = useState(false);
+    // "Gọi vào chụp" while others wait ahead: the question shown until the technician confirms or cancels
+    const [outOfOrder, setOutOfOrder] = useState(null);
     const [sentMessage, setSentMessage] = useState(null);
     // Pictures of the store, by result id
     const [urls, setUrls] = useState({});
@@ -213,6 +218,12 @@ const ImagingCapturePage = () => {
         setBusy(true);
         const response = await action(orders[0].id);
         setBusy(false);
+        if (!response.success && response.code === QUEUE_ERROR_CODE.CALL_OUT_OF_ORDER) {
+            // Others wait ahead: the technician is asked first, nothing changed yet
+            setOutOfOrder(callOutOfOrderQuestion(response.message));
+            return;
+        }
+        setOutOfOrder(null);
         if (!response.success) {
             toast.error(response.message || "Không thực hiện được.");
         } else {
@@ -220,7 +231,8 @@ const ImagingCapturePage = () => {
         }
         reload();
     };
-    const callIn = () => queueAction(callImagingPatient, `Đã gọi ${patient.patientName} vào phòng chụp.`);
+    const callIn = (force = false) =>
+        queueAction((id) => callImagingPatient(id, { force }), `Đã gọi ${patient.patientName} vào phòng chụp.`);
     const markPresent = () => queueAction(markImagingPresent, `${patient.patientName} đã có mặt ở phòng chụp.`);
     const markAbsent = () => queueAction(markImagingAbsent, `Đã chuyển ${patient.patientName} xuống cuối hàng chờ chụp.`);
     // "Tiếp nhận" only once the patient is called and marked present (the backend refuses otherwise)
@@ -424,7 +436,7 @@ const ImagingCapturePage = () => {
                 </label>
                 <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
                     {callable && (
-                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={callIn}>
+                        <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => callIn()}>
                             {patient.queueStatus === IMAGING_QUEUE_STATUSES.SKIPPED ? "Gọi lại" : "Gọi vào chụp"}
                         </button>
                     )}
@@ -680,6 +692,17 @@ const ImagingCapturePage = () => {
                     </div>
                 </div>
             </div>
+
+            {outOfOrder && patient && (
+                <ConfirmExamDialog
+                    title="Gọi không theo thứ tự"
+                    description={`${outOfOrder} (${patient.patientName})`}
+                    confirmLabel="Vẫn gọi vào chụp"
+                    busy={busy}
+                    onConfirm={() => callIn(true)}
+                    onClose={() => setOutOfOrder(null)}
+                />
+            )}
         </div>
     );
 };

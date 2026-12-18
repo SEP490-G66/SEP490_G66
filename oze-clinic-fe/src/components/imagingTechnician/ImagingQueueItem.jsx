@@ -1,4 +1,5 @@
 import Avatar from "@/components/ui/Avatar";
+import CalledAheadIcon from "@/components/examination/CalledAheadIcon";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { formatClock } from "@/utils/format";
@@ -34,6 +35,7 @@ const ImagingQueueItem = ({ item, selected = false, onSelect }) => {
                 <span className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="truncate font-semibold text-ink">{item.patientName}</span>
+                        <CalledAheadIcon numbers={item.calledAheadOf} />
                         <StatusBadge status={item.status} labels={IMAGING_REQUEST_STATUS_LABELS} />
                         {QUEUE_BADGES.includes(item.queueStatus) && <StatusBadge status={item.queueStatus} labels={QUEUE_ENTRY_STATUS_LABELS} />}
                         {item.priority > 0 && !(item.retake && item.priority === 1 && !item.priorityReason) && (

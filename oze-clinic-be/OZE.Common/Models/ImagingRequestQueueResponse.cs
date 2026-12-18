@@ -36,6 +36,8 @@ namespace OZE.Common.Models
         // Number of the patient in the imaging queue (the lowest of the visit's entries); null when not queued
         public int? QueueNumber { get; set; }
         public DateTimeOffset? CalledAt { get; set; }
+        // Called ahead of these waiting numbers ("1, 2"), null when called in turn
+        public string? CalledAheadOf { get; set; }
         // Null while the request waits to be received
         public string? ReceivedByName { get; set; }
         public DateTimeOffset? ReceivedAt { get; set; }

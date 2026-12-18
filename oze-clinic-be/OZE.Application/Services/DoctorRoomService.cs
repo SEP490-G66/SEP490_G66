@@ -58,7 +58,8 @@ namespace OZE.Application.Services
                     QueueType = entry.QueueType,
                     QueueNumber = entry.QueueNumber,
                     PatientName = entry.Appointment?.Patient?.FullName?.Trim() ?? string.Empty,
-                    CompletedAt = entry.CompletedAt
+                    CompletedAt = entry.CompletedAt,
+                    CalledAheadOf = entry.CalledAheadOf
                 }).ToList()
             };
         }
@@ -88,6 +89,7 @@ namespace OZE.Application.Services
                 IsReturning = returning,
                 ImagingStage = returning ? QueueConstants.ImagingStageDone : null,
                 CalledAt = entry.CalledAt,
+                CalledAheadOf = entry.CalledAheadOf,
                 StartedAt = entry.StartedAt,
                 ElapsedSeconds = entry.ElapsedSeconds,
                 RunningSince = entry.RunningSince,

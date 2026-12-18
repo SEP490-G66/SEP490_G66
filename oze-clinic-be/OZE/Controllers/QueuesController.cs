@@ -73,9 +73,11 @@ namespace OZE.Controllers
         public async Task<ActionResult<ApiResponse<QueueEntryResponse>>> CallAsync(
             long id,
             [FromQuery] int? roomId,
+            [FromQuery] bool force,
             CancellationToken cancellationToken)
         {
-            var result = await _queueService.CallAsync(id, roomId, LimitedDoctorUserId, cancellationToken);
+            // force: the caller confirmed calling this number although others wait ahead of it (409 QUEUE_CALL_OUT_OF_ORDER without it)
+            var result = await _queueService.CallAsync(id, roomId, LimitedDoctorUserId, force, cancellationToken);
             return Ok(ApiResponse<QueueEntryResponse>.SuccessResult(result, $"Number {result.QueueNumber} called successfully."));
         }
 

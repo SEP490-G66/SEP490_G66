@@ -45,7 +45,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(entry.Appointment.Status == AppointmentConstants.InServiceStatus, ErrorConstants.MinorSurgeryMessage.VisitNotInService);
 
             entry.Status = QueueConstants.InProgress;
-            entry.StartedAt = ClinicClock.UtcNow;
+            QueueService.StartClock(entry, ClinicClock.UtcNow);
             await _repository.SaveChangesAsync(cancellationToken);
 
             return ToResponse(entry, await _repository.GetTrackedProceduresAsync(entry.Id, cancellationToken));
@@ -79,6 +79,7 @@ namespace OZE.Application.Services
 
             var now = ClinicClock.UtcNow;
             entry.Status = QueueConstants.Completed;
+            QueueService.StopClock(entry, now);
             entry.CompletedAt = now;
             var oldStatus = appointment.Status;
             appointment.Status = AppointmentConstants.CompletedStatus;
