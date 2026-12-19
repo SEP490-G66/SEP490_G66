@@ -86,11 +86,6 @@ const DicomReviewStep = ({ items, index, orderOf, busy, onSelect, onAccept, onDr
                             </tr>
                         </thead>
                         <tbody>
-                            <tr>
-                                <td colSpan={4} className="py-2 font-semibold text-ink">
-                                    File {index + 1}: {item.file.name} → {target}
-                                </td>
-                            </tr>
                             {checks.map((check) => (
                                 <tr key={check.field} className="border-t border-border">
                                     <td className="py-2 pr-3 font-semibold text-ink">{DICOM_FIELD_LABELS[check.field] ?? check.field}</td>

@@ -63,6 +63,11 @@ namespace OZE.Persistence.Repositories
             _context.ImagingResults.AddRange(results);
         }
 
+        public void RemoveResult(ImagingResult result)
+        {
+            _context.ImagingResults.Remove(result);
+        }
+
         public Task<ImagingResult?> GetResultWithOwnerAsync(long resultId, CancellationToken cancellationToken = default)
         {
             return _context.ImagingResults

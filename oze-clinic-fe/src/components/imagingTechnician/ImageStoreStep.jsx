@@ -1,69 +1,67 @@
 import { imagingTypeLabel } from "@/utils/imagingRequest";
 
-const full = (order) => order.images.length >= order.requiredImageCount;
+const isFull = (order) => order.images.length >= order.requiredImageCount;
 const MANUAL_SOURCE = "Manual";
 // A .dcm uploaded by hand is one OZE cannot read: there is no picture to show
 const noPicture = (image) => image.source === MANUAL_SOURCE && /\.dcm$/i.test(image.fileName ?? "");
 
-// "Kho ảnh": the pictures accepted for each received request of the patient. "Gửi bác sĩ" sends every request that has
-// all its pictures; the others wait for more files.
-// orders: received queue orders ({ id, imagingType, requiredImageCount, images }); urls: resultId → picture URL.
-const ImageStoreStep = ({ orders, urls, busy, message, onMore, onSend }) => {
-    const anyFull = orders.some(full);
-    return (
-        <div className="flex flex-col gap-4">
-            <div>
-                <h3 className="font-heading text-title text-ink">Kho ảnh</h3>
-                <p className="num text-caption text-muted">
-                    {orders.map((order) => `IR-${order.id}: ${order.images.length}/${order.requiredImageCount} ảnh`).join(" · ")}
-                </p>
-            </div>
-            {orders.map((order) => (
-                <section key={order.id} aria-label={`IR-${order.id}`} className="flex flex-col gap-2">
+// "Ảnh chụp": the pictures kept (after "Đối chiếu") for each received request of the patient. Until the request is sent
+// to the doctor a picture can be removed (onDelete) and another one uploaded; a request still missing pictures offers
+// the manual upload for it (onManual).
+// orders: received queue orders ({ id, imagingType, targetArea, requiredImageCount, images }); urls: resultId → picture URL.
+const ImageStoreStep = ({ orders, urls, busy, onDelete, onManual }) => (
+    <div className="flex flex-col gap-4">
+        {orders.map((order) => (
+            <section key={order.id} aria-label={`IR-${order.id}`} className="flex flex-col gap-3 rounded-lg border border-border px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <h4 className="font-semibold text-ink">
-                        IR-{order.id} · {imagingTypeLabel(order.imagingType)} · {order.images.length}/{order.requiredImageCount} ảnh
+                        IR-{order.id} · {[imagingTypeLabel(order.imagingType), order.targetArea].filter(Boolean).join(" · ")}
                     </h4>
-                    {order.images.length ? (
-                        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                            {order.images.map((image) => (
-                                <li key={image.resultId} className="flex flex-col gap-1">
-                                    <div className="grid aspect-4/3 place-items-center overflow-hidden rounded-lg bg-black">
-                                        {noPicture(image) ? (
-                                            <span className="text-caption text-white/70">Không xem trước được ảnh</span>
-                                        ) : urls[image.resultId] ? (
-                                            <img src={urls[image.resultId]} alt={image.fileName} className="size-full object-contain" />
-                                        ) : (
-                                            <span className="skeleton size-full" aria-hidden="true" />
-                                        )}
-                                    </div>
-                                    {image.source === MANUAL_SOURCE && <span className="badge badge-neutral self-start">Tải thủ công</span>}
-                                    <span className="truncate text-caption text-muted">{image.fileName}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : (
-                        <p className="text-body-sm text-muted">Chưa có ảnh</p>
-                    )}
-                </section>
-            ))}
-            {message && (
-                <p role="status" className="alert alert-success">
-                    {message}
-                </p>
-            )}
-            <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
-                {!orders.every(full) && (
-                    <button type="button" className="btn btn-secondary" disabled={busy} onClick={onMore}>
-                        Tải thêm file
-                    </button>
+                    <span className={isFull(order) ? "badge badge-success" : "badge badge-neutral"}>
+                        {order.images.length}/{order.requiredImageCount} ảnh
+                    </span>
+                </div>
+                {order.images.length ? (
+                    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                        {order.images.map((image) => (
+                            <li key={image.resultId} className="flex flex-col gap-1">
+                                <div className="grid aspect-4/3 place-items-center overflow-hidden rounded-lg bg-black">
+                                    {noPicture(image) ? (
+                                        <span className="text-caption text-white/70">Không xem trước được ảnh</span>
+                                    ) : urls[image.resultId] ? (
+                                        <img src={urls[image.resultId]} alt={image.fileName} className="size-full object-contain" />
+                                    ) : (
+                                        <span className="skeleton size-full" aria-hidden="true" />
+                                    )}
+                                </div>
+                                {image.source === MANUAL_SOURCE && <span className="badge badge-neutral self-start">Tải thủ công</span>}
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="min-w-0 truncate text-caption text-muted">{image.fileName}</span>
+                                    <button
+                                        type="button"
+                                        className="btn btn-link h-auto shrink-0 text-caption text-danger"
+                                        disabled={busy}
+                                        onClick={() => onDelete(order, image)}
+                                    >
+                                        Xoá
+                                    </button>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
+                ) : (
+                    <p className="text-body-sm text-muted">Chưa có ảnh</p>
                 )}
-                <button type="button" className="btn btn-primary" disabled={busy || !anyFull} onClick={onSend}>
-                    {busy && <span className="btn-spinner" aria-hidden="true" />}
-                    Gửi bác sĩ
-                </button>
-            </div>
-        </div>
-    );
-};
+                {!isFull(order) && (
+                    <div>
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={busy} onClick={() => onManual(order)}>
+                            Tải ảnh thủ công
+                        </button>
+                    </div>
+                )}
+            </section>
+        ))}
+    </div>
+);
 
 export default ImageStoreStep;

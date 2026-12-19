@@ -25,5 +25,13 @@ namespace OZE.Application.Interfaces
             List<UploadedImagingFile> files,
             ManualImagingUpload form,
             CancellationToken cancellationToken = default);
+
+        // Removes a picture from the store (Kho ảnh) before the request is sent to the doctor: a wrong or blurred picture
+        // is taken out and another one uploaded in its place
+        Task DeleteImageAsync(
+            string technicianUserId,
+            long imagingRequestId,
+            long resultId,
+            CancellationToken cancellationToken = default);
     }
 }

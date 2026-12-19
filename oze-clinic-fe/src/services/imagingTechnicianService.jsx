@@ -42,17 +42,18 @@ const MESSAGES = [
     [/cannot be accepted: (CLOSED|NOT_RECEIVED|REQUEST_NOT_FOUND)/i, "Chỉ định này không còn nhận ảnh."],
     [/choose a DICOM file/i, "Vui lòng chọn file DICOM."],
     [/enter the image source/i, "Vui lòng nhập nguồn ảnh / thiết bị chụp."],
-    [/enter the verification evidence/i, "Vui lòng nhập căn cứ xác minh."],
     [/must be at most \d+ characters/i, "Nội dung nhập quá dài."],
     [/is not a JPG\/PNG image or a \.dcm file/i, "Chỉ nhận ảnh JPG/PNG hoặc file .dcm."],
-    [/is a readable DICOM file/i, "File DICOM đọc được, hãy tải ở bước Tải file DICOM."],
+    [/is a readable DICOM file/i, "File DICOM đọc được, hãy tải bằng nút Chọn file .dcm."],
     [/has already been uploaded/i, "Ảnh này đã được liên kết (trùng nội dung), không nhận lại."],
     [/needs only \d+ more image/i, "Số ảnh chọn nhiều hơn số ảnh chỉ định còn thiếu."],
     [/entered details do not match the request/i, "Thông tin KTV nhập không khớp với phiếu."],
-    [/enter the patient ID, patient name and accession number/i, "Nhập Patient ID, Patient Name và Accession No."],
+    [/enter the patient ID, patient name and accession number/i, "Nhập Patient ID, Patient Name và Mã mục chụp."],
     [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
     [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
     [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
+    [/Image not found in imaging request/i, "Ảnh không còn trong kho. Tải lại hàng chờ."],
+    [/has been sent to the doctor; its images can no longer be removed/i, "Chỉ định đã gửi bác sĩ, không xoá ảnh được nữa."],
     // "Gọi vào chụp" / "Có mặt" / "Vắng mặt" / "Tiếp nhận"
     [/Only a number that is waiting can be called/i, "Bệnh nhân đã được gọi hoặc đã vào phòng chụp. Tải lại hàng chờ."],
     [/You already have a patient called|already have a patient in the imaging room/i, "Bạn đang có bệnh nhân được gọi hoặc đang chụp. Hoàn thành hoặc báo vắng mặt trước khi gọi người tiếp theo."],
@@ -120,6 +121,10 @@ export const acceptDicomFile = async (requestId, file) => {
     return translate(await call(() => api.post(`/api/imaging-requests/${requestId}/dicom`, form, { headers: { "Content-Type": "multipart/form-data" } })));
 };
 
+// Removes a picture from the store of a request not sent to the doctor yet
+export const deleteImagingImage = async (requestId, resultId) =>
+    translate(await call(() => api.delete(`/api/imaging-requests/${requestId}/images/${resultId}`)));
+
 // ---- Capture on the X-ray device (ImagingCapturesController; the backend talks to oze-xray-simulator) ----
 
 // These calls answer 503 when the simulator is off: the capture block says so and keeps "Tải ảnh thủ công",
@@ -133,7 +138,7 @@ export const getImagingDevices = async () => {
 };
 
 // "Tải ảnh thủ công" when there is no DICOM file OZE can read (.jpg, .png, or a .dcm OZE cannot read).
-// details: { source, evidence, patientCode, patientName, birthDate, service, area }, read on the source record;
+// details: { source, patientCode, patientName, service, area }, read on the source record;
 // the backend keeps the pictures only when they match the request. data: [{ resultId, fileName, fileUrl, source, createdAt }]
 export const uploadManualImages = async (requestId, files, details) => {
     const form = new FormData();
@@ -173,7 +178,7 @@ export const getImagingHistoryDetail = async (id) => {
 
 // ---- Simulated capture software on "Chụp chiếu" (OZE forwards to oze-xray-simulator; nothing is stored) ----
 
-// shot: { patientId, patientName, birthDate, sex, accessionNumber, serviceCode, modality, area, deviceId, sequenceNumber }.
+// shot: { patientId, patientName, accessionNumber, serviceCode, modality, area, deviceId, sequenceNumber }.
 // Errors come back as a JSON blob: read the message out of it.
 const consoleCall = async (path, shot) => {
     try {
