@@ -393,7 +393,7 @@ const shiftOf = (shifts) => {
     return { name: start < AFTERNOON_STARTS_AT ? "Ca sáng" : "Ca chiều", start, end: String(shift.shiftEnd ?? "").slice(0, 5), roomName: shift.roomName ?? null };
 };
 
-// A waiting patient back with the films (a patient still at imaging is not in this queue)
+// A waiting patient back with the films (a patient still at imaging is in atImaging)
 const imagingBadge = (item) => (item.imagingStage === "DONE" && !item.note ? "IMAGING_DONE" : undefined);
 
 const toQueueItem = (item) => {
@@ -451,6 +451,8 @@ const loadWorkspace = async () => {
     state.snapshot = {
         shift: shiftOf(shifts.filter((s) => String(s.workDate ?? today).slice(0, 10) === today)),
         queue: room.queue.map(toQueueItem),
+        // Sent to imaging and not back yet: listed after the queue on the "Hàng chờ" page
+        atImaging: (room.atImaging ?? []).map((item) => ({ ...toQueueItem(item), status: QUEUE_STATUS.PAUSED, badge: "AT_IMAGING" })),
         done: [...room.done].reverse().map((item) => ({
             id: item.appointmentId,
             surgery: item.queueType === QUEUE_TYPE.MINOR_SURGERY,

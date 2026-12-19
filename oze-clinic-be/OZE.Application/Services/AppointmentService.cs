@@ -667,8 +667,14 @@ namespace OZE.Application.Services
             var doctorIds = candidates.Select(x => x.DoctorId).Distinct().ToList();
             var booked = await _appointmentRepository.GetActiveAppointmentsInRangeAsync(date, date, doctorIds);
 
+            // Only the bookings in the same half of the day (morning or afternoon) as the slot count, so a doctor
+            // working both halves is not held busier than one working a single half
+            static bool IsMorning(TimeOnly time) => time < LeaveRequestConstants.AfternoonStartsAt;
+
             return candidates
-                .OrderBy(c => booked.Count(a => a.DoctorId == c.DoctorId))
+                .OrderBy(c => booked.Count(a => a.DoctorId == c.DoctorId
+                    && a.TimeSlotStart.HasValue
+                    && IsMorning(a.TimeSlotStart.Value) == IsMorning(c.SlotStart)))
                 .ThenBy(c => c.DoctorId)
                 .First();
         }

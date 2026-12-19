@@ -203,7 +203,10 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(files!.Count <= ImagingRequestConstants.UploadMaxFiles, ErrorConstants.ImagingCaptureMessage.UploadTooManyFiles);
             CheckSizes(files);
             var source = Required(form?.Source, ErrorConstants.ImagingCaptureMessage.ManualSourceRequired, "Source", ImagingDicomConstants.ManualSourceMaxLength);
-            var evidence = Required(form?.Evidence, ErrorConstants.ImagingCaptureMessage.ManualEvidenceRequired, "Evidence", ImagingDicomConstants.ManualEvidenceMaxLength);
+            // The screen no longer asks for it: kept only when a caller still sends one
+            var evidence = string.IsNullOrWhiteSpace(form?.Evidence)
+                ? null
+                : Limited(form.Evidence, "Evidence", ImagingDicomConstants.ManualEvidenceMaxLength);
 
             var hashes = new List<string>();
             foreach (var file in files)
@@ -283,6 +286,13 @@ namespace OZE.Application.Services
             }).ToList();
         }
 
+        private static string Limited(string value, string label, int maxLength)
+        {
+            var text = value.Trim();
+            ConditionGuard.Ensure(text.Length <= maxLength, string.Format(ErrorConstants.ImagingCaptureMessage.ManualTextTooLong, label, maxLength));
+            return text;
+        }
+
         private static string Required(string? value, string missingMessage, string label, int maxLength)
         {
             var text = value?.Trim() ?? string.Empty;
@@ -307,11 +317,6 @@ namespace OZE.Application.Services
             if (string.IsNullOrWhiteSpace(form.PatientName) || Plain(form.PatientName) != Plain(patient?.FullName))
             {
                 wrong.Add(ImagingDicomConstants.FieldPatientName);
-            }
-
-            if (patient?.DateOfBirth != null && ParseDate(form.BirthDate) != patient.DateOfBirth)
-            {
-                wrong.Add(ImagingDicomConstants.FieldBirthDate);
             }
 
             // The name on the OZE request: the service name, or for an old order the Vietnamese name of its type
@@ -341,13 +346,6 @@ namespace OZE.Application.Services
         private static string Digits(string? value) =>
             string.Join(',', System.Text.RegularExpressions.Regex.Matches(value ?? string.Empty, "[0-9]+").Select(m => m.Value).Order(StringComparer.Ordinal));
 
-        private static DateOnly? ParseDate(string? value)
-        {
-            var text = value?.Trim() ?? string.Empty;
-            string[] formats = { "yyyy-M-d", "yyyy/M/d", "yyyy.M.d", "d/M/yyyy", "d-M-yyyy", "d.M.yyyy", "ddMMyyyy" };
-            return DateOnly.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
-        }
-
         private static void CheckSizes(List<UploadedImagingFile> files)
         {
             foreach (var file in files)
@@ -357,6 +355,40 @@ namespace OZE.Application.Services
                     file.Data.LongLength <= ImagingRequestConstants.UploadMaxFileBytes,
                     string.Format(ErrorConstants.ImagingCaptureMessage.UploadFileTooLarge, file.FileName));
             }
+        }
+
+        public async Task DeleteImageAsync(
+            string technicianUserId,
+            long imagingRequestId,
+            long resultId,
+            CancellationToken cancellationToken = default)
+        {
+            var technician = await _staffRepository.GetByUserIdAsync(technicianUserId);
+            ConditionGuard.Ensure<NotFoundException>(technician != null, ErrorConstants.ImagingCaptureMessage.TechnicianNotFound);
+
+            var request = (await _imagingRequestRepository.GetTrackedByIdsAsync(new[] { imagingRequestId }, cancellationToken)).FirstOrDefault();
+            ConditionGuard.Ensure<NotFoundException>(request != null, ErrorConstants.ImagingRequestMessage.RequestNotFound);
+
+            var result = request!.Results.FirstOrDefault(r => r.Id == resultId);
+            ConditionGuard.Ensure<NotFoundException>(result != null, string.Format(ErrorConstants.ImagingCaptureMessage.ImageNotFound, request.Id));
+
+            // Once sent the doctor may have seen it: the picture stays, and a wrong one is fixed by a retake
+            ConditionGuard.Ensure(
+                StateError(request) == null && result!.ReviewStatus == MedicalRecordConstants.PendingImageStatus,
+                string.Format(ErrorConstants.ImagingCaptureMessage.ImageLocked, request.Id));
+
+            var paths = new[] { result!.FilePath, result.DicomFilePath };
+            _captureRepository.RemoveResult(result);
+            await _captureRepository.SaveChangesAsync(cancellationToken);
+            foreach (var path in paths.Where(p => !string.IsNullOrWhiteSpace(p)))
+            {
+                await _fileStore.DeleteAsync(path!, cancellationToken);
+            }
+
+            // Who removed which picture, as the row itself is gone
+            _logger.LogInformation(
+                "Image {ResultId} ({FileName}, {Source}) removed from imaging request {RequestId} by technician {TechnicianId}",
+                result.Id, result.FileName, result.Source, request.Id, technician!.Id);
         }
 
         // Closed or not yet received: no picture can be added
@@ -384,13 +416,6 @@ namespace OZE.Application.Services
         {
             var patient = request.Examination?.Patient;
             var serviceName = request.Service?.ServiceName ?? request.ImagingType;
-            var sex = patient?.Gender switch
-            {
-                PatientConstants.Gender.Male => "M",
-                PatientConstants.Gender.Female => "F",
-                PatientConstants.Gender.Other => "O",
-                _ => null
-            };
 
             return new List<DicomFieldCheck>
             {
@@ -399,12 +424,6 @@ namespace OZE.Application.Services
                 Check(ImagingDicomConstants.FieldPatientCode, info.PatientId, patient?.PatientCode,
                     Exact(info.PatientId, patient?.PatientCode, missingIsWarn: false)),
                 Check(ImagingDicomConstants.FieldPatientName, info.PatientName, patient?.FullName?.Trim(), Name(info.PatientName, patient?.FullName)),
-                Check(ImagingDicomConstants.FieldBirthDate, info.BirthDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? info.BirthDateText,
-                    patient?.DateOfBirth?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    patient?.DateOfBirth == null ? ImagingDicomConstants.StatusOk
-                    : info.BirthDateText == null ? ImagingDicomConstants.StatusWarn
-                    : info.BirthDate == patient.DateOfBirth ? ImagingDicomConstants.StatusOk : ImagingDicomConstants.StatusBad),
-                Check(ImagingDicomConstants.FieldSex, info.Sex, sex, sex == null ? ImagingDicomConstants.StatusOk : Exact(info.Sex, sex, missingIsWarn: true)),
                 // The capture software names the service by its code; a name typed in by hand is accepted too
                 Check(ImagingDicomConstants.FieldService, info.StudyDescription, serviceName,
                     info.StudyDescription == null ? ImagingDicomConstants.StatusWarn

@@ -314,7 +314,8 @@ export const QUEUE_ENTRY_STATUS_LABELS = {
 };
 
 // Row statuses of the doctor's queue (examination and minor surgery rows)
-export const QUEUE_STATUS = { WAITING: "WAITING", SKIPPED: "SKIPPED", CALLED: "CALLED", ATTENDED: "ATTENDED", IN_EXAMINATION: "IN_EXAMINATION" };
+// PAUSED: sent to imaging by this doctor and not back yet (shown on the queue page only, never called)
+export const QUEUE_STATUS = { WAITING: "WAITING", SKIPPED: "SKIPPED", CALLED: "CALLED", ATTENDED: "ATTENDED", IN_EXAMINATION: "IN_EXAMINATION", PAUSED: "PAUSED" };
 
 // Badge of a row in the doctor's queue. Keys are QUEUE_STATUS values.
 export const EXAM_QUEUE_STATUS = {
@@ -323,7 +324,9 @@ export const EXAM_QUEUE_STATUS = {
     [QUEUE_STATUS.CALLED]: QUEUE_ENTRY_STATUS_LABELS.CALLED,
     [QUEUE_STATUS.ATTENDED]: QUEUE_ENTRY_STATUS_LABELS.ATTENDED,
     [QUEUE_STATUS.IN_EXAMINATION]: QUEUE_ENTRY_STATUS_LABELS.IN_PROGRESS,
-    // Display only (still waiting): back from the X-ray with the visit still open
+    [QUEUE_STATUS.PAUSED]: QUEUE_ENTRY_STATUS_LABELS.PAUSED,
+    // Display only, next to the status: at the X-ray (paused), or back from it with the visit still open (waiting)
+    AT_IMAGING: { label: "Đang chụp phim", badge: "badge-neutral" },
     IMAGING_DONE: { label: "Đã có kết quả chụp", badge: "badge-info" },
 };
 

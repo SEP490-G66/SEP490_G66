@@ -54,7 +54,7 @@ namespace OZE.Controllers
 
         /// <summary>
         /// Pictures uploaded by hand ("files": .jpg, .jpeg, .png, or a .dcm OZE cannot read) with the reason, the source,
-        /// the verification evidence and the details read on the source record.
+        /// and the details read on the source record.
         /// </summary>
         [HttpPost("imaging-requests/{id:long}/manual-images")]
         [RequestSizeLimit(ImagingRequestConstants.UploadMaxRequestBytes)]
@@ -68,6 +68,16 @@ namespace OZE.Controllers
             var uploaded = await ReadAsync(files, cancellationToken);
             var stored = await _dicomService.UploadManualAsync(CurrentUserId ?? string.Empty, id, uploaded, form, cancellationToken);
             return Ok(ApiResponse<List<ImagingStoredImageResponse>>.SuccessResult(stored, ErrorConstants.ImagingCaptureMessage.ManualImagesAccepted));
+        }
+
+        /// <summary>
+        /// Removes a picture from the store (Kho ảnh) of a request not sent to the doctor yet.
+        /// </summary>
+        [HttpDelete("imaging-requests/{id:long}/images/{resultId:long}")]
+        public async Task<ActionResult<ApiResponse>> DeleteImageAsync(long id, long resultId, CancellationToken cancellationToken)
+        {
+            await _dicomService.DeleteImageAsync(CurrentUserId ?? string.Empty, id, resultId, cancellationToken);
+            return Ok(ApiResponse.SuccessResult(ErrorConstants.ImagingCaptureMessage.ImageRemoved));
         }
 
         private static async Task<List<UploadedImagingFile>> ReadAsync(List<IFormFile>? files, CancellationToken cancellationToken)

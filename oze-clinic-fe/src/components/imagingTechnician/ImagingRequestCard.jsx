@@ -21,7 +21,8 @@ const ImagingRequestCard = ({ orders, onReceive }) => (
                 const waiting = !order.receivedAt;
                 const content = (
                     <>
-                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        {/* basis-64: when the card is narrow the badges drop below the details instead of squeezing them */}
+                        <span className="flex min-w-0 grow basis-64 flex-col gap-0.5">
                             <span className="font-semibold text-ink">
                                 IR-{order.id} · {imagingTypeLabel(order.imagingType)}
                             </span>
@@ -35,7 +36,7 @@ const ImagingRequestCard = ({ orders, onReceive }) => (
                         <span className={cx("badge shrink-0", status.badge)}>{status.label}</span>
                         {order.isRetake && <span className="badge badge-warning shrink-0">Chụp lại</span>}
                         {order.receivedAt && (
-                            <span className="num shrink-0 text-caption text-primary">
+                            <span className="num text-caption text-primary">
                                 Tiếp nhận bởi {[order.receivedByName, formatClock(order.receivedAt)].filter(Boolean).join(" · ")}
                             </span>
                         )}

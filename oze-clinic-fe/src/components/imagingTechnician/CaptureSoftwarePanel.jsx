@@ -2,11 +2,10 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import { exportDicomOnConsole, shootOnConsole } from "@/services/imagingTechnicianService";
 import { cx } from "@/utils/cx";
-import { DICOM_SEX } from "@/utils/imagingRequest";
 
 const STEPS = ["Bệnh nhân", "Chụp", "Xuất DICOM"];
 const HISTORY_KEY = "oze-console-patients";
-const EMPTY_PATIENT = { pid: "", name: "", dob: "", sex: "" };
+const EMPTY_PATIENT = { pid: "", name: "" };
 
 const field =
     "h-11 w-full rounded-lg border border-[#334155] bg-[#111a2e] px-3.5 text-[#e2e8f0] placeholder:text-[#64748b] focus:border-[#0f766e] focus:outline-none";
@@ -29,7 +28,6 @@ const readHistory = () => {
 // fillFrom: the patient chosen in OZE with its received requests, for "Điền theo bệnh nhân đang chọn ở OZE".
 const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackToOze }) => {
     const [step, setStep] = useState(1);
-    const [fault, setFault] = useState(false);
     const [deviceId, setDeviceId] = useState("");
     const [mode, setMode] = useState("new");
     const [patient, setPatient] = useState(EMPTY_PATIENT);
@@ -48,7 +46,11 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
     const deviceOf = (code) => devices.find((device) => device.supportedModalities?.includes(kindOf(code)?.modality));
     const itemText = (item) => [item.acc, kindOf(item.kind)?.serviceName, item.area].filter(Boolean).join(" · ");
     const device = deviceId || devices[0]?.id || "";
-    const kind = entry.kind || services[0]?.serviceCode || "";
+    // Only the kinds the chosen machine can shoot: a 2D machine lists the 2D kinds, a 3D machine the 3D ones
+    const deviceServices = services.filter((service) =>
+        devices.find((item) => item.id === device)?.supportedModalities?.includes(service.modality),
+    );
+    const kind = deviceServices.some((service) => service.serviceCode === entry.kind) ? entry.kind : deviceServices[0]?.serviceCode || "";
     const current = items[itemIndex];
 
     useEffect(() => () => shot && URL.revokeObjectURL(shot), [shot]);
@@ -78,11 +80,14 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         setPatient({
             pid: fillFrom.patientCode ?? "",
             name: fillFrom.patientName ?? "",
-            dob: fillFrom.dateOfBirth ?? "",
-            sex: DICOM_SEX[fillFrom.gender] ?? "",
         });
-        setItems(fillFrom.orders.map((order) => ({ acc: `IR-${order.id}`, kind: order.serviceCode, area: order.targetArea ?? "", shots: 0 })));
-        setEntry({ acc: "", kind, area: "" });
+        const [first, ...rest] = fillFrom.orders.map((order) => ({ acc: `IR-${order.id}`, kind: order.serviceCode, area: order.targetArea ?? "", shots: 0 }));
+        // The first order goes in the item fields (Mã mục chụp, Kiểu chụp, Vùng chụp), the others in the list below
+        setItems(rest);
+        setEntry(first ? { acc: first.acc, kind: first.kind, area: first.area } : { acc: "", kind, area: "" });
+        // Show the machine that shoots that kind, so the kind list has it
+        const found = first && deviceOf(first.kind);
+        if (found) setDeviceId(found.id);
         setMode("new");
         // The items are new: no shot or exported file of the earlier items stays on screen
         setItemIndex(0);
@@ -109,8 +114,6 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
     const body = (item) => ({
         patientId: patient.pid.trim(),
         patientName: patient.name.trim(),
-        birthDate: patient.dob.trim() || null,
-        sex: patient.sex || null,
         accessionNumber: item.acc,
         serviceCode: item.kind,
         modality: kindOf(item.kind)?.modality,
@@ -133,11 +136,6 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
 
     const exportFile = async () => {
         setError(null);
-        // "Giả lập máy lỗi": the machine gives no file, as when the technician has to upload the pictures by hand
-        if (fault) {
-            setError(`Lỗi thiết bị ${device}: không xuất được file DICOM.`);
-            return;
-        }
         setBusy(true);
         const response = await exportDicomOnConsole(body(current));
         setBusy(false);
@@ -171,7 +169,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         setStep(1);
     };
 
-    const patientReady = patient.pid.trim() && patient.name.trim() && patient.dob.trim() && patient.sex;
+    const patientReady = patient.pid.trim() && patient.name.trim();
     const exported = outputs.length > 0 && current && outputs[0].text === itemText(current);
 
     const renderPatient = () => (
@@ -208,12 +206,12 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                                         type="button"
                                         className="flex w-full justify-between gap-2 rounded-lg border border-[#334155] px-3 py-2.5 text-left hover:border-[#0f766e]"
                                         onClick={() => {
-                                            setPatient(item);
+                                            setPatient({ pid: item.pid, name: item.name });
                                             setItems([]);
                                             setMode("new");
                                         }}
                                     >
-                                        <span>{[item.pid, item.name, item.dob].join(" · ")}</span>
+                                        <span>{[item.pid, item.name].join(" · ")}</span>
                                         <span className="text-[#94a3b8]">Chọn</span>
                                     </button>
                                 </li>
@@ -223,7 +221,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                         )}
                     </ul>
                 )}
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label htmlFor="sim-pid" className={label}>
                             Patient ID (mã BN)
@@ -236,23 +234,6 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                         </label>
                         <input id="sim-name" className={field} value={patient.name} onChange={setPatientField("name")} />
                     </div>
-                    <div>
-                        <label htmlFor="sim-dob" className={label}>
-                            Birth Date
-                        </label>
-                        <input id="sim-dob" className={field} placeholder="yyyy-mm-dd" value={patient.dob} onChange={setPatientField("dob")} />
-                    </div>
-                    <div>
-                        <label htmlFor="sim-sex" className={label}>
-                            Sex
-                        </label>
-                        <select id="sim-sex" className={field} value={patient.sex} onChange={setPatientField("sex")}>
-                            <option value="">–</option>
-                            <option>F</option>
-                            <option>M</option>
-                            <option>O</option>
-                        </select>
-                    </div>
                 </div>
                 <div className="flex flex-col gap-3 rounded-lg border border-[#334155] p-3.5">
                     <b className="text-[#e2e8f0]">Mục chụp</b>
@@ -260,7 +241,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                     <div className="grid items-end gap-4 sm:grid-cols-3">
                         <div>
                             <label htmlFor="sim-acc" className={label}>
-                                Accession No. (mã mục chụp)
+                                Mã mục chụp
                             </label>
                             <input id="sim-acc" className={field} value={entry.acc} onChange={(event) => setEntry({ ...entry, acc: event.target.value })} />
                         </div>
@@ -269,22 +250,16 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                                 Kiểu chụp
                             </label>
                             <select id="sim-kind" className={field} value={kind} onChange={(event) => setEntry({ ...entry, kind: event.target.value })}>
-                                {devices.map((item) => (
-                                    <optgroup key={item.id} label={item.name}>
-                                        {services
-                                            .filter((service) => item.supportedModalities?.includes(service.modality))
-                                            .map((service) => (
-                                                <option key={service.serviceCode} value={service.serviceCode}>
-                                                    {service.serviceName}
-                                                </option>
-                                            ))}
-                                    </optgroup>
+                                {deviceServices.map((service) => (
+                                    <option key={service.serviceCode} value={service.serviceCode}>
+                                        {service.serviceName}
+                                    </option>
                                 ))}
                             </select>
                         </div>
                         <div>
                             <label htmlFor="sim-area" className={label}>
-                                Body Part / vùng chụp
+                                Vùng chụp
                             </label>
                             <input id="sim-area" className={field} value={entry.area} onChange={(event) => setEntry({ ...entry, area: event.target.value })} />
                         </div>
@@ -329,7 +304,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
             <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5">
                 <h3 className="text-title font-semibold text-[#e2e8f0]">Chụp</h3>
                 <span className="rounded-lg border border-[#0f766e] bg-[#111a2e] px-3.5 py-2 font-semibold">
-                    {[patient.pid, patient.name, patient.dob, patient.sex].join(" · ")}
+                    {[patient.pid, patient.name].join(" · ")}
                 </span>
             </div>
             <div className="flex flex-col gap-4 px-6 py-4">
@@ -500,14 +475,10 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                 })}
             </ol>
 
-            <section aria-label="OZE Imaging Console" className="rounded-xl border border-[#24324d] bg-[#0b1220] text-[#e2e8f0]">
+            <section aria-label="OZE Imaging" className="rounded-xl border border-[#24324d] bg-[#0b1220] text-[#e2e8f0]">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#24324d] px-6 py-3.5">
-                    <h2 className="font-semibold text-[#e2e8f0]">OZE Imaging Console</h2>
+                    <h2 className="font-semibold text-[#e2e8f0]">OZE Imaging</h2>
                     <div className="flex flex-wrap items-center gap-4">
-                        <label className="flex cursor-pointer items-center gap-2 text-caption text-[#94a3b8]">
-                            <input type="checkbox" className="size-4 accent-[#0f766e]" checked={fault} onChange={(event) => setFault(event.target.checked)} />
-                            Giả lập máy lỗi (chỉ trong demo)
-                        </label>
                         <select
                             aria-label="Máy chụp"
                             className={cx(field, "w-auto min-w-64 font-bold")}
