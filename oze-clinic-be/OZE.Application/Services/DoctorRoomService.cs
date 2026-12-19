@@ -26,15 +26,17 @@ namespace OZE.Application.Services
             // Same order as "call next" (WaitingOrder: priority first), so the patient on top is the one called
             var lateValue = await _queueRepository.GetConfigValueAsync(ConfigKeyConstants.CheckInLateMinutes, cancellationToken);
             var lateMinutes = int.TryParse(lateValue, out var late) ? late : 0;
-            var entries = WaitingOrder.Sort(((await _queueRepository.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, doctorId, cancellationToken))
-                    ?? new List<QueueEntry>())
-                .Where(x => x.Status != QueueConstants.Paused), e => e.Appointment, e => e.SkipCount, lateMinutes);
+            var examEntries = (await _queueRepository.GetActiveEntriesAsync(QueueConstants.ExaminationType, null, doctorId, cancellationToken))
+                ?? new List<QueueEntry>();
+            var entries = WaitingOrder.Sort(examEntries.Where(x => x.Status != QueueConstants.Paused), e => e.Appointment, e => e.SkipCount, lateMinutes);
+            // This doctor's patients away at imaging: shown apart, after the queue, and never called from here
+            var atImaging = examEntries.Where(x => x.Status == QueueConstants.Paused).OrderBy(x => x.QueueNumber).ToList();
             // Patients sent to this doctor's minor surgery room once their examination was finished (priority, missed calls, number)
             var surgery = QueueOrder.Sort((await _queueRepository.GetActiveEntriesAsync(QueueConstants.MinorSurgeryType, null, doctorId, cancellationToken))
                 ?? new List<QueueEntry>());
             // One list for the doctor: the higher priority first, each queue keeping its own order inside a priority
             var all = entries.Concat(surgery).OrderByDescending(x => x.Priority).ToList();
-            var appointmentIds = all.Select(x => x.AppointmentId).Distinct().ToList();
+            var appointmentIds = all.Concat(atImaging).Select(x => x.AppointmentId).Distinct().ToList();
 
             var imaged = (await _queueRepository.GetAppointmentsWithImagingTakenAsync(appointmentIds, cancellationToken) ?? new HashSet<long>())
                 .ToHashSet();
@@ -52,6 +54,7 @@ namespace OZE.Application.Services
             return new DoctorRoomResponse
             {
                 Queue = all.Select(entry => ToPatient(entry, imaged.Contains(entry.AppointmentId), services, procedures)).ToList(),
+                AtImaging = atImaging.Select(entry => ToPatient(entry, false, services, procedures)).ToList(),
                 Done = done.Select(entry => new DoctorRoomDoneResponse
                 {
                     AppointmentId = entry.AppointmentId,

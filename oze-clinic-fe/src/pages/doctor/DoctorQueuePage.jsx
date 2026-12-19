@@ -40,6 +40,7 @@ const STATUS_OPTIONS = [
     { value: QUEUE_STATUS.CALLED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.CALLED].label },
     { value: QUEUE_STATUS.ATTENDED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.ATTENDED].label },
     { value: QUEUE_STATUS.IN_EXAMINATION, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.IN_EXAMINATION].label },
+    { value: QUEUE_STATUS.PAUSED, label: EXAM_QUEUE_STATUS[QUEUE_STATUS.PAUSED].label },
     { value: DONE, label: ROW_STATUS[DONE].label },
 ];
 
@@ -51,9 +52,10 @@ const SMALL_BUTTON = "h-9 px-3 max-md:h-11";
 
 const normalize = (value) => String(value ?? "").normalize("NFC").trim().toLocaleLowerCase("vi");
 
-// Patients still in the queue, then those already seen this shift
+// Patients still in the queue, those away at imaging, then those already seen this shift
 const toRows = (workspace) => [
     ...workspace.queue,
+    ...(workspace.atImaging ?? []),
     ...workspace.done.map((item) => ({
         id: `done-${item.id}`,
         queueNumber: item.queueNumber,
@@ -155,7 +157,7 @@ const DoctorQueuePage = () => {
     const startLabel = (row) => (row.surgery ? "Bắt đầu tiểu phẫu" : row.returning ? "Tiếp tục khám" : "Bắt đầu khám");
 
     const actionsOf = (row) => {
-        if (row.status === DONE) return null;
+        if (row.status === DONE || row.status === QUEUE_STATUS.PAUSED) return null;
         const recordLink = row.patientId && (
             <Link to={getDoctorPatientRoute(row.patientId)} className={cx("btn btn-secondary", SMALL_BUTTON)}>
                 Xem hồ sơ
@@ -249,7 +251,10 @@ const DoctorQueuePage = () => {
             key: "status",
             label: "Trạng thái",
             render: (row) => (
-                <StatusBadge status={row.badge ?? row.status} labels={ROW_STATUS} />
+                <div className="flex flex-wrap gap-2">
+                    <StatusBadge status={row.status} labels={ROW_STATUS} />
+                    {row.badge && <StatusBadge status={row.badge} labels={ROW_STATUS} />}
+                </div>
             ),
         },
         { key: "actions", label: "Thao tác", align: "right", actions: true, render: (row) => <div className="flex flex-wrap justify-end gap-2">{actionsOf(row)}</div> },
@@ -336,7 +341,7 @@ const DoctorQueuePage = () => {
                         rows={list.rows}
                         labelledBy={TITLE_ID}
                         loading={!workspace && !loadFailed}
-                        rowClassName={(row) => row.status === QUEUE_STATUS.IN_EXAMINATION && "bg-primary-softer"}
+                        rowClassName={(row) => (row.status === QUEUE_STATUS.IN_EXAMINATION ? "bg-primary-softer" : row.status === QUEUE_STATUS.PAUSED && "opacity-60")}
                         empty={rows.length === 0 ? "Hàng chờ đang trống." : "Không có bệnh nhân nào khớp với bộ lọc."}
                         footer={list.total > 0 && <ListFooter list={list} label="Phân trang hàng chờ" />}
                     />

@@ -5,6 +5,8 @@ namespace OZE.Common.Models
     public class DoctorRoomResponse
     {
         public List<DoctorRoomPatientResponse> Queue { get; set; } = new();
+        // The doctor's patients sent to imaging and not back yet (Status PAUSED): shown on the queue page, not callable
+        public List<DoctorRoomPatientResponse> AtImaging { get; set; } = new();
         public List<DoctorRoomDoneResponse> Done { get; set; } = new();
     }
 
@@ -19,7 +21,7 @@ namespace OZE.Common.Models
         public long? ExaminationId { get; set; }
         public string? ExaminationStatus { get; set; }
         public int QueueNumber { get; set; }
-        // WAITING, CALLED, SKIPPED, ATTENDED or IN_PROGRESS (a patient PAUSED at imaging is not listed)
+        // WAITING, CALLED, SKIPPED, ATTENDED or IN_PROGRESS; PAUSED in AtImaging
         public string Status { get; set; } = string.Empty;
         public int Priority { get; set; }
         // Why the patient is moved up (receptionist or check-in); null at normal priority
