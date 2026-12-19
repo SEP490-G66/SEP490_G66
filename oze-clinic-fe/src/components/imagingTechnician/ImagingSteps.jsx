@@ -1,7 +1,8 @@
 import { Check } from "lucide-react";
 import { cx } from "@/utils/cx";
 
-const IMAGING_STEPS = ["Tiếp nhận", "Nhập vào máy chụp", "Tải file DICOM", "Đối chiếu", "Kho ảnh"];
+// "Ảnh chụp" is where files are added, kept pictures removed and the requests sent; "Đối chiếu" checks the files added
+const IMAGING_STEPS = ["Tiếp nhận", "Nhập vào máy chụp", "Ảnh chụp", "Đối chiếu"];
 
 // Steps of one patient on "Chụp chiếu"; current is 1-based.
 const ImagingSteps = ({ current }) => (

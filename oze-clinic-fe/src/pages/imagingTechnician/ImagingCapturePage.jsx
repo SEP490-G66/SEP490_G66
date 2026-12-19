@@ -17,6 +17,7 @@ import {
     acceptDicomFile,
     callImagingPatient,
     completeImagingRequest,
+    deleteImagingImage,
     getConsoleDevices,
     getImagingQueue,
     getImagingServiceList,
@@ -26,7 +27,7 @@ import {
     receiveImagingRequests,
     uploadManualImages,
 } from "@/services/imagingTechnicianService";
-import { DICOM_ERRORS, DICOM_SEX, IMAGING_QUEUE_STATUSES, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
+import { DICOM_ERRORS, IMAGING_QUEUE_STATUSES, IMAGING_REQUEST_STATUSES, dicomErrorText, imagingTypeLabel } from "@/utils/imagingRequest";
 import { formatClock } from "@/utils/format";
 import { QUEUE_ERROR_CODE, callOutOfOrderQuestion } from "@/utils/messages";
 
@@ -35,18 +36,19 @@ const TABS = [
     { key: "oze", label: "OZE Clinic" },
     { key: "device", label: "Phần mềm máy chụp" },
 ];
+// "Ảnh chụp" is the upload and the store in one screen: files chosen there go through "Đối chiếu" (DICOM) or the manual
+// check, and come back to it once kept
 const STEP = {
     RECEIVE: 1,
     ENTER: 2,
-    UPLOAD: 3,
+    PHOTOS: 3,
     REVIEW: 4,
-    STORE: 5,
     MANUAL: "manual",
     MANUAL_REVIEW: "manual-review",
 };
 // Where the manual screens sit on the stepper
 const SHOWN_STEP = {
-    [STEP.MANUAL]: STEP.UPLOAD,
+    [STEP.MANUAL]: STEP.PHOTOS,
     [STEP.MANUAL_REVIEW]: STEP.REVIEW,
 };
 
@@ -127,6 +129,8 @@ const ImagingCapturePage = () => {
     // "Gọi vào chụp" while others wait ahead: the question shown until the technician confirms or cancels
     const [outOfOrder, setOutOfOrder] = useState(null);
     const [sentMessage, setSentMessage] = useState(null);
+    // Picture the technician asked to remove, until confirmed: { order, image }
+    const [removing, setRemoving] = useState(null);
     // Pictures of the store, by result id
     const [urls, setUrls] = useState({});
     const loadedIds = useRef(new Set());
@@ -181,9 +185,11 @@ const ImagingCapturePage = () => {
 
     useEffect(() => () => releasePictures(Object.values(urls).map((url) => ({ url }))), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    let step = patient ? (steps[patient.id] ?? (received.length ? STEP.ENTER : STEP.RECEIVE)) : STEP.RECEIVE;
-    if (!received.length || (step === STEP.RECEIVE && !waiting.length)) step = received.length ? STEP.ENTER : STEP.RECEIVE;
-    if (step === STEP.REVIEW && !review) step = STEP.UPLOAD;
+    // Pictures already kept: the technician is past the machine, on "Ảnh chụp"
+    const started = received.length ? (received.some((order) => order.images.length) ? STEP.PHOTOS : STEP.ENTER) : STEP.RECEIVE;
+    let step = patient ? (steps[patient.id] ?? started) : STEP.RECEIVE;
+    if (!received.length || (step === STEP.RECEIVE && !waiting.length)) step = started;
+    if (step === STEP.REVIEW && !review) step = STEP.PHOTOS;
     if (step === STEP.MANUAL_REVIEW && !manual) step = STEP.MANUAL;
     const goStep = (next) => patient && setSteps((current) => ({ ...current, [patient.id]: next }));
 
@@ -332,7 +338,7 @@ const ImagingCapturePage = () => {
             return;
         }
         setReview(null);
-        goStep(list.some((entry) => entry.state === "ok") ? STEP.STORE : STEP.UPLOAD);
+        goStep(STEP.PHOTOS);
     };
 
     const mark = (state) => {
@@ -364,10 +370,29 @@ const ImagingCapturePage = () => {
         }
         setRows((current) => current.map((row) => (row.id === manual.orderId ? { ...row, images: [...(row.images ?? []), ...response.data] } : row)));
         setManual(null);
-        goStep(STEP.STORE);
+        goStep(STEP.PHOTOS);
     };
 
-    // ---- Step 5: send every request that has all its pictures
+    // ---- "Ảnh chụp": a picture removed before the request is sent; another one can then be uploaded
+    const removeImage = async () => {
+        const { order, image } = removing;
+        setBusy(true);
+        const response = await deleteImagingImage(order.id, image.resultId);
+        setBusy(false);
+        setRemoving(null);
+        if (!response.success) {
+            toast.error(response.message || "Không xoá được ảnh.");
+            reload();
+            return;
+        }
+        setRows((current) =>
+            current.map((row) => (row.id === order.id ? { ...row, images: (row.images ?? []).filter((item) => item.resultId !== image.resultId) } : row)),
+        );
+        setSentMessage(null);
+        toast.success(`Đã xoá ${image.fileName} khỏi IR-${order.id}.`);
+    };
+
+    // ---- "Ảnh chụp": send every request that has all its pictures
     const send = async () => {
         const ready = received.filter((order) => remaining(order) === 0);
         setBusy(true);
@@ -463,10 +488,8 @@ const ImagingCapturePage = () => {
         const fields = [
             ["Patient ID", patient.patientCode],
             ["Patient Name", patient.patientName],
-            ["Birth Date", patient.dateOfBirth ?? ""],
-            ["Sex", DICOM_SEX[patient.gender] ?? ""],
             ...received.map((order) => [
-                "Accession No.",
+                "Mã mục chụp",
                 [`IR-${order.id}`, imagingTypeLabel(order.imagingType), order.targetArea, deviceName(order)].filter(Boolean).join(" · "),
             ]),
         ];
@@ -482,7 +505,7 @@ const ImagingCapturePage = () => {
                     ))}
                 </dl>
                 <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
-                    <button type="button" className="btn btn-primary" onClick={() => goStep(STEP.UPLOAD)}>
+                    <button type="button" className="btn btn-primary" onClick={() => goStep(STEP.PHOTOS)}>
                         Đã chụp xong, tải kết quả
                     </button>
                 </div>
@@ -490,65 +513,78 @@ const ImagingCapturePage = () => {
         );
     };
 
-    const renderUpload = () => {
+    // "Ảnh chụp": the store of each request (remove a picture, manual upload) and the DICOM files to check and add
+    const renderPhotos = () => {
         const errors = [
             ...pickErrors,
             ...over.map((order) => `IR-${order.id} chỉ còn thiếu ${remaining(order)} ảnh, đang chọn ${pickedFor(order)} file. Bỏ bớt file.`),
         ];
+        const missing = received.some((order) => remaining(order) > 0);
         return (
             <div className="flex flex-col gap-4">
-                <div>
-                    <h3 className="font-heading text-title text-ink">Tải file DICOM cho {patient.patientName}</h3>
-                    <p className="num text-caption text-muted">
-                        {received
-                            .map(
-                                (order) =>
-                                    `IR-${order.id} · ${imagingTypeLabel(order.imagingType)}: chọn ${pickedFor(order)}, còn thiếu ${remaining(order)} ảnh`,
-                            )
-                            .join("   |   ")}
-                    </p>
-                </div>
-                <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-primary px-4 py-6 text-center">
-                    <b className="text-ink">{picked.length ? `Đã chọn ${picked.length} file` : "Chưa chọn file"}</b>
-                    <span className="text-caption text-muted">Chỉ nhận file DICOM (.dcm), chọn được nhiều file một lần</span>
-                    {lastExports.length > 0 && (
-                        <button type="button" className="btn btn-secondary btn-sm" disabled={reading} onClick={useLastExports}>
-                            Dùng file vừa xuất
-                        </button>
-                    )}
-                    <label className="btn btn-secondary cursor-pointer">
-                        {reading && <span className="btn-spinner" aria-hidden="true" />}
-                        Chọn file .dcm
-                        <input type="file" accept=".dcm,application/dicom" multiple hidden disabled={reading} onChange={choose} />
-                    </label>
-                </div>
+                <h3 className="font-heading text-title text-ink">Ảnh chụp của {patient.patientName}</h3>
+                <ImageStoreStep
+                    orders={received}
+                    urls={urls}
+                    busy={busy}
+                    onDelete={(order, image) => setRemoving({ order, image })}
+                    onManual={(order) => {
+                        setManual({ orderId: order.id, files: [] });
+                        goStep(STEP.MANUAL);
+                    }}
+                />
+                {missing && (
+                    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-primary px-4 py-6 text-center">
+                        <b className="text-ink">{picked.length ? `Đã chọn ${picked.length} file` : "Tải file DICOM"}</b>
+                        <span className="text-caption text-muted">Chỉ nhận file DICOM (.dcm), chọn được nhiều file một lần</span>
+                        <div className="flex flex-wrap justify-center gap-2">
+                            {lastExports.length > 0 && (
+                                <button type="button" className="btn btn-secondary" disabled={reading} onClick={useLastExports}>
+                                    Dùng file vừa xuất
+                                </button>
+                            )}
+                            <label className="btn btn-secondary cursor-pointer">
+                                {reading && <span className="btn-spinner" aria-hidden="true" />}
+                                Chọn file .dcm
+                                <input type="file" accept=".dcm,application/dicom" multiple hidden disabled={reading} onChange={choose} />
+                            </label>
+                        </div>
+                    </div>
+                )}
                 {picked.length > 0 && (
-                    <ul className="flex flex-col gap-2">
-                        {picked.map((entry, position) => {
-                            const order = orderOf(entry.info.requestId);
-                            return (
-                                <li
-                                    key={`${entry.file.name}-${position}`}
-                                    className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2.5 text-body-sm"
-                                >
-                                    <span className="min-w-0 flex-1 truncate text-ink">{entry.file.name}</span>
-                                    <span className="text-muted">
-                                        → IR-{entry.info.requestId} · {imagingTypeLabel(order?.imagingType)}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        className="btn btn-link h-auto text-caption"
-                                        onClick={() => {
-                                            setPicked(picked.filter((_, index) => index !== position));
-                                            setPickErrors([]);
-                                        }}
+                    <div className="flex flex-col gap-2">
+                        <ul className="flex flex-col gap-2">
+                            {picked.map((entry, position) => {
+                                const order = orderOf(entry.info.requestId);
+                                return (
+                                    <li
+                                        key={`${entry.file.name}-${position}`}
+                                        className="flex flex-wrap items-center gap-3 rounded-lg border border-border px-4 py-2.5 text-body-sm"
                                     >
-                                        Bỏ
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                                        <span className="min-w-0 flex-1 truncate text-ink">{entry.file.name}</span>
+                                        <span className="text-muted">
+                                            → IR-{entry.info.requestId} · {imagingTypeLabel(order?.imagingType)}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            className="btn btn-link h-auto text-caption"
+                                            onClick={() => {
+                                                setPicked(picked.filter((_, index) => index !== position));
+                                                setPickErrors([]);
+                                            }}
+                                        >
+                                            Bỏ
+                                        </button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                        <div className="flex justify-end">
+                            <button type="button" className="btn btn-primary" disabled={over.length > 0 || reading} onClick={startReview}>
+                                Đối chiếu {picked.length} file
+                            </button>
+                        </div>
+                    </div>
                 )}
                 {errors.length > 0 && (
                     <div role="alert" className="alert alert-danger flex flex-col gap-1">
@@ -557,19 +593,18 @@ const ImagingCapturePage = () => {
                         ))}
                     </div>
                 )}
+                {sentMessage && (
+                    <p role="status" className="alert alert-success">
+                        {sentMessage}
+                    </p>
+                )}
                 <div className="flex flex-wrap justify-between gap-3 border-t border-border pt-4">
-                    <div className="flex flex-wrap gap-3">
-                        <button type="button" className="btn btn-secondary" onClick={() => goStep(STEP.ENTER)}>
-                            Quay lại
-                        </button>
-                        {received.some((order) => remaining(order) > 0) && (
-                            <button type="button" className="btn btn-secondary" onClick={() => goStep(STEP.MANUAL)}>
-                                Tải ảnh thủ công
-                            </button>
-                        )}
-                    </div>
-                    <button type="button" className="btn btn-primary" disabled={!picked.length || over.length > 0 || reading} onClick={startReview}>
-                        Tải lên
+                    <button type="button" className="btn btn-secondary" onClick={() => goStep(STEP.ENTER)}>
+                        Quay lại
+                    </button>
+                    <button type="button" className="btn btn-primary" disabled={busy || picked.length > 0 || !received.some((order) => remaining(order) === 0)} onClick={send}>
+                        {busy && <span className="btn-spinner" aria-hidden="true" />}
+                        Gửi bác sĩ
                     </button>
                 </div>
             </div>
@@ -584,10 +619,13 @@ const ImagingCapturePage = () => {
                     initialOrderId={manual?.orderId}
                     splitDicom={splitDicom}
                     onDicomOnly={(count) => {
-                        setPickErrors((current) => [...current, `${count} file DICOM đọc được, đã chuyển sang Tải file DICOM để đối chiếu tự động.`]);
-                        goStep(STEP.UPLOAD);
+                        setPickErrors((current) => [...current, `${count} file DICOM đọc được, đã chuyển vào danh sách file DICOM để đối chiếu tự động.`]);
+                        goStep(STEP.PHOTOS);
                     }}
-                    onBack={() => goStep(STEP.UPLOAD)}
+                    onBack={() => {
+                        setManual(null);
+                        goStep(STEP.PHOTOS);
+                    }}
                     onUpload={(next) => {
                         setManual(next);
                         goStep(STEP.MANUAL_REVIEW);
@@ -607,7 +645,6 @@ const ImagingCapturePage = () => {
             );
         if (step === STEP.RECEIVE) return renderReceive();
         if (step === STEP.ENTER) return renderEnter();
-        if (step === STEP.UPLOAD) return renderUpload();
         if (step === STEP.REVIEW)
             return (
                 <DicomReviewStep
@@ -620,19 +657,7 @@ const ImagingCapturePage = () => {
                     onDrop={() => mark("drop")}
                 />
             );
-        return (
-            <ImageStoreStep
-                orders={received}
-                urls={urls}
-                busy={busy}
-                message={sentMessage}
-                onMore={() => {
-                    setSentMessage(null);
-                    goStep(STEP.UPLOAD);
-                }}
-                onSend={send}
-            />
-        );
+        return renderPhotos();
     };
 
     return (
@@ -660,7 +685,7 @@ const ImagingCapturePage = () => {
                                 onExported={(file, patientCode, accession) => setExports((current) => [...current, { file, patientCode, accession }])}
                                 onBackToOze={() => {
                                     setTab("oze");
-                                    if (patient && received.length && (step === STEP.ENTER || step === STEP.RECEIVE)) goStep(STEP.UPLOAD);
+                                    if (patient && received.length && (step === STEP.ENTER || step === STEP.RECEIVE)) goStep(STEP.PHOTOS);
                                 }}
                             />
                         </div>
@@ -692,6 +717,17 @@ const ImagingCapturePage = () => {
                     </div>
                 </div>
             </div>
+
+            {removing && (
+                <ConfirmExamDialog
+                    title="Xoá ảnh"
+                    description={`Xoá ${removing.image.fileName} khỏi IR-${removing.order.id}? Sau khi xoá có thể tải ảnh khác vào chỗ này.`}
+                    confirmLabel="Xoá ảnh"
+                    busy={busy}
+                    onConfirm={removeImage}
+                    onClose={() => setRemoving(null)}
+                />
+            )}
 
             {outOfOrder && patient && (
                 <ConfirmExamDialog

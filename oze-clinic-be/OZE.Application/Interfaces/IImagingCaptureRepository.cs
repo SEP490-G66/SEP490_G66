@@ -14,6 +14,7 @@ namespace OZE.Application.Interfaces
         // A kept picture (not rejected) with this DICOM instance UID or this file content already exists
         Task<bool> HasResultAsync(string? sopInstanceUid, string contentHash, CancellationToken cancellationToken = default);
         void AddResults(IEnumerable<ImagingResult> results);
+        void RemoveResult(ImagingResult result);
         // With its request, examination and patient, to check who may see it
         Task<ImagingResult?> GetResultWithOwnerAsync(long resultId, CancellationToken cancellationToken = default);
         Task SaveChangesAsync(CancellationToken cancellationToken = default);

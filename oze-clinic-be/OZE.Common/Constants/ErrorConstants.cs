@@ -753,7 +753,6 @@ namespace OZE.Common.Constants
             public const string RequestNotReceived = "Imaging request IR-{0} has not been received yet.";
             public const string NotEnoughImages = "Imaging request IR-{0} needs {1} image(s) but has {2}.";
             public const string ManualSourceRequired = "Please enter the image source.";
-            public const string ManualEvidenceRequired = "Please enter the verification evidence.";
             public const string ManualTextTooLong = "{0} must be at most {1} characters.";
             public const string ManualFileTypeInvalid = "{0} is not a JPG/PNG image or a .dcm file.";
             public const string ManualReadableDicom = "{0} is a readable DICOM file; upload it as a DICOM file.";
@@ -761,6 +760,9 @@ namespace OZE.Common.Constants
             public const string ManualTooMany = "Imaging request IR-{0} needs only {1} more image(s).";
             public const string ManualFieldsMismatch = "The entered details do not match the request: {0}.";
             public const string ManualImagesAccepted = "Images linked to the request.";
+            public const string ImageNotFound = "Image not found in imaging request IR-{0}.";
+            public const string ImageLocked = "Imaging request IR-{0} has been sent to the doctor; its images can no longer be removed.";
+            public const string ImageRemoved = "Image removed from the store.";
             public const string ConsoleFieldsRequired = "Please enter the patient ID, patient name and accession number.";
             public const string ConsoleBirthDateInvalid = "Birth date must be yyyy-mm-dd.";
             public const string ConsoleServiceUnknown = "There is no sample picture for imaging service {0}.";

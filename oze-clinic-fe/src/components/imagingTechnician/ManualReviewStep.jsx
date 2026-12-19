@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { cx } from "@/utils/cx";
-import { formatDate } from "@/utils/format";
 import { imagingTypeLabel } from "@/utils/imagingRequest";
 
 // Lower case, no accents, đ → d, single spaces
@@ -9,25 +8,12 @@ const plain = (value) =>
 const collapse = (value) => (value ?? "").replace(/\s+/g, " ").trim().toLowerCase();
 const digits = (value) => ((value ?? "").match(/\d+/g) ?? []).sort().join(",");
 
-// yyyy-mm-dd from "20/05/1995", "1995-05-20" or "20051995"
-const toIso = (value) => {
-    const text = (value ?? "").trim();
-    let match = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
-    if (match) return `${match[1]}-${match[2].padStart(2, "0")}-${match[3].padStart(2, "0")}`;
-    match = text.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
-    if (match) return `${match[3]}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
-    match = text.match(/^(\d{2})(\d{2})(\d{4})$/);
-    return match ? `${match[3]}-${match[2]}-${match[1]}` : "";
-};
-
 // "" (not typed yet), ok, warn (name differs only by accents) or bad. Same rules as the backend.
 const statusOf = (field, value) => {
     if (!value.trim()) return "";
     switch (field.key) {
         case "patientCode":
             return value.replace(/\s+/g, "").toUpperCase() === field.oze.toUpperCase() ? "ok" : "bad";
-        case "birthDate":
-            return toIso(value) === field.raw ? "ok" : "bad";
         case "patientName":
             return collapse(value) === collapse(field.oze) ? "ok" : plain(value) === plain(field.oze) ? "warn" : "bad";
         case "service":
@@ -43,14 +29,13 @@ const DOT_CLASS = { ok: "bg-success", warn: "bg-warning", bad: "bg-danger", "": 
 
 // "Đối chiếu ảnh tải thủ công": the technician types each detail read on the source record (paper, other software,
 // the other clinic) and says where the pictures came from; the pictures are linked only when nothing differs.
-// patient: { patientCode, patientName, dateOfBirth }; onLink(details) sends them with the pictures.
+// patient: { patientCode, patientName }; onLink(details) sends them with the pictures.
 const ManualReviewStep = ({ patient, order, files, busy, onCancel, onLink }) => {
     const fields = useMemo(
         () =>
             [
                 { key: "patientCode", label: "Mã bệnh nhân", oze: patient.patientCode ?? "" },
                 { key: "patientName", label: "Họ tên", oze: patient.patientName ?? "" },
-                patient.dateOfBirth && { key: "birthDate", label: "Ngày sinh", oze: formatDate(patient.dateOfBirth), raw: patient.dateOfBirth },
                 {
                     key: "service",
                     label: "Loại chụp",
@@ -63,7 +48,6 @@ const ManualReviewStep = ({ patient, order, files, busy, onCancel, onLink }) => 
     );
     const [values, setValues] = useState({});
     const [source, setSource] = useState("");
-    const [evidence, setEvidence] = useState("");
     const [checked, setChecked] = useState(false);
 
     // Pictures shown while checking; a .dcm OZE cannot read has none
@@ -73,13 +57,13 @@ const ManualReviewStep = ({ patient, order, files, busy, onCancel, onLink }) => 
     const statuses = Object.fromEntries(fields.map((field) => [field.key, statusOf(field, values[field.key] ?? "")]));
     const wrong = fields.filter((field) => statuses[field.key] === "bad").map((field) => field.label);
     const warn = fields.filter((field) => statuses[field.key] === "warn").map((field) => field.label);
-    const missing = fields.some((field) => !statuses[field.key]) || !source.trim() || !evidence.trim();
+    const missing = fields.some((field) => !statuses[field.key]) || !source.trim();
     const ready = !missing && !wrong.length;
 
     const message = wrong.length
         ? ["alert-danger", `Sai lệch: ${wrong.join(", ")}. Kiểm tra lại hồ sơ nguồn hoặc thay ảnh.`]
         : missing
-          ? ["alert-warning", "Chưa đủ thông tin và căn cứ xác minh."]
+          ? ["alert-warning", "Chưa đủ thông tin."]
           : warn.length
             ? ["alert-warning", `${warn.join(", ")} khác dấu so với phiếu. Đối chiếu kỹ trước khi xác nhận.`]
             : ["alert-success", "Thông tin KTV nhập phù hợp với phiếu."];
@@ -93,10 +77,8 @@ const ManualReviewStep = ({ patient, order, files, busy, onCancel, onLink }) => 
     const link = () =>
         onLink({
             source: source.trim(),
-            evidence: evidence.trim(),
             patientCode: values.patientCode ?? "",
             patientName: values.patientName ?? "",
-            birthDate: values.birthDate ?? "",
             service: values.service ?? "",
             area: values.area ?? "",
         });
@@ -164,20 +146,6 @@ const ManualReviewStep = ({ patient, order, files, busy, onCancel, onLink }) => 
                     Nguồn ảnh / thiết bị chụp
                 </label>
                 <input id="manual-source" className="input" maxLength={200} value={source} disabled={busy} onChange={edit(setSource)} />
-            </div>
-            <div className="flex flex-col gap-1.5">
-                <label htmlFor="manual-evidence" className="text-body-sm font-semibold text-ink">
-                    Căn cứ xác minh
-                </label>
-                <textarea
-                    id="manual-evidence"
-                    className="input h-auto min-h-20 py-2"
-                    rows={3}
-                    maxLength={1000}
-                    value={evidence}
-                    disabled={busy}
-                    onChange={edit(setEvidence)}
-                />
             </div>
 
             <p role="status" className={cx("alert", message[0])}>
