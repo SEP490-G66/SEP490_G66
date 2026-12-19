@@ -792,9 +792,14 @@ export const getExamRecord = async (id) => {
 // Plan status (API) -> MEDICAL_RECORD_PLAN_STATUS key; a draft was never proposed and is not shown
 const VISIT_PLAN_STATUS = { Proposed: "proposed", Approved: "active", InProgress: "active", Completed: "done", Cancelled: "stopped", Superseded: "superseded", Rejected: "rejected" };
 
-// "Hàn răng (Hàn r37) — 320.000 ₫"
-const procedureText = (procedure) =>
-    `${procedure.description ? `${procedure.name} (${procedure.description})` : procedure.name} — ${formatNumber((Number(procedure.unitPrice) || 0) * (Number(procedure.quantity) || 1))} ₫`;
+// "Hàn răng (Hàn r37) — 320.000 ₫"; a procedure of the plan has no price of its own ("Cấy trụ Implant (r36)")
+const procedureText = (procedure) => {
+    const name = procedure.description ? `${procedure.name} (${procedure.description})` : procedure.name;
+    const quantity = Number(procedure.quantity) > 1 ? ` x${procedure.quantity}` : "";
+    return procedure.isExtra === false
+        ? `${name}${quantity}`
+        : `${name}${quantity} — ${formatNumber((Number(procedure.unitPrice) || 0) * (Number(procedure.quantity) || 1))} ₫`;
+};
 
 // One previous visit, everything done that day (medical-records/examinations/{id}): reason, services, diagnoses, the
 // sessions done with their procedures, the plans, the prescription, the reviewed X-ray images and the addenda.
@@ -1219,11 +1224,15 @@ function treatmentFromStage(stage) {
         const items = stage.procedures.map((procedure) => ({
             id: `item-${procedure.id}`,
             procedureId: procedure.procedureId ?? null,
+            serviceId: procedure.serviceId ?? null,
+            serviceVariantId: procedure.serviceVariantId ?? null,
             name: procedure.name,
             unit: procedure.unit,
             description: procedure.description ?? "",
             quantity: procedure.quantity,
             unitPrice: Number(procedure.unitPrice) || 0,
+            isExtra: procedure.isExtra !== false,
+            priceNote: procedure.priceNote ?? "",
             createdAt,
         }));
         return { items, result, note: stage.notes ?? "" };
@@ -1234,7 +1243,7 @@ function treatmentFromStage(stage) {
     for (; index < lines.length; index += 1) {
         const match = lines[index].match(ITEM_LINE);
         if (!match) break;
-        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, createdAt });
+        items.push({ id: `item-${index}`, name: match[1], unit: "Lần", quantity: 1, isExtra: true, createdAt });
     }
     return { items, result, note: lines.slice(index).join("\n").trim() };
 }
@@ -1243,15 +1252,24 @@ function treatmentFromStage(stage) {
 const stageBody = (treatment) => ({
     notes: treatment.note?.trim() ?? "",
     result: treatment.result?.trim() ?? "",
-    // Picked from the clinic's list (procedureId), or typed by the doctor when the list lacks it (name only)
-    procedures: treatment.items.map((item) => ({
-        procedureId: item.procedureId ?? null,
-        name: item.name.trim(),
-        unit: item.unit,
-        description: item.description?.trim() || null,
-        quantity: item.quantity,
-        unitPrice: Number(item.unitPrice) || 0,
-    })),
+    // Picked by its service and type (serviceId, serviceVariantId), or typed by the doctor ("Khác": name only; procedureId on
+    // those recorded from the old list). A procedure of the plan is recorded without a price; an extra (phát sinh) is
+    // charged on top of the session's share
+    procedures: treatment.items.map((item) => {
+        const isExtra = item.isExtra !== false;
+        return {
+            procedureId: item.serviceId ? null : (item.procedureId ?? null),
+            serviceId: item.serviceId ?? null,
+            serviceVariantId: item.serviceId ? (item.serviceVariantId ?? null) : null,
+            name: item.name.trim(),
+            unit: item.unit,
+            description: item.description?.trim() || null,
+            quantity: item.quantity,
+            isExtra,
+            unitPrice: isExtra ? Number(item.unitPrice) || 0 : null,
+            priceNote: isExtra ? item.priceNote?.trim() || null : null,
+        };
+    }),
 });
 
 // Today's stage and the plan it belongs to, or why the session cannot be saved to the backend

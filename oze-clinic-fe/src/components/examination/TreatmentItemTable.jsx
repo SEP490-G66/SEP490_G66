@@ -8,8 +8,13 @@ import RowActions from "./RowActions";
 // onAdd / onEdit(item) / onRemove(item) open the dialogs (owned by the parent); without them the table is read-only.
 // error: shown under the table (e.g. no procedure when the session is completed).
 // emptyText / totalLabel: wording for another use (the minor surgery room).
+// session: a treatment session of a plan: the procedures of the plan ("Theo phương án", in the session's share, no price)
+// and the extras ("Phát sinh", charged on top) are listed apart, with the quantity. The footer adds up what the session
+// costs: its share of the plan (share, null = not planned) + the extras = "Thu buổi này".
 const TreatmentItemTable = ({
     items = [],
+    session = false,
+    share = null,
     error,
     onAdd,
     onEdit,
@@ -19,7 +24,40 @@ const TreatmentItemTable = ({
 }) => {
     const editable = Boolean(onEdit || onRemove);
     const amountOf = (item) => (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0);
-    const total = items.reduce((sum, item) => sum + amountOf(item), 0);
+    const isExtra = (item) => !session || item.isExtra !== false;
+    const total = items.filter(isExtra).reduce((sum, item) => sum + amountOf(item), 0);
+    const columns = (session ? 4 : 3) + (editable ? 1 : 0);
+    const groups = session
+        ? [
+              { key: "plan", label: "Theo phương án", className: "bg-primary-soft text-primary", rows: items.filter((item) => !isExtra(item)) },
+              { key: "extra", label: "Phát sinh", className: "bg-warning-soft text-warning", rows: items.filter(isExtra) },
+          ].filter((group) => group.rows.length > 0)
+        : [{ key: "all", rows: items }];
+
+    const row = (item) => (
+        <tr key={item.id}>
+            <td data-primary className="py-3 text-body-sm text-ink">
+                {item.name}
+                {session && isExtra(item) && item.priceNote && <p className="text-caption text-warning">Đổi giá: {item.priceNote}</p>}
+            </td>
+            <td data-label="Nội dung thủ thuật" className="text-body-sm text-body">
+                {item.description || "—"}
+            </td>
+            {session && (
+                <td data-label="Số lượng" className="num text-right text-body-sm text-body">
+                    {formatNumber(Number(item.quantity) || 0)}
+                </td>
+            )}
+            <td data-label={session ? "Thành tiền" : "Đơn giá"} className="num text-right text-body-sm font-medium text-ink">
+                {isExtra(item) ? formatNumber(amountOf(item)) : <span className="font-normal text-muted">Trong phần buổi</span>}
+            </td>
+            {editable && (
+                <td data-actions className="text-right whitespace-nowrap">
+                    <RowActions label={item.name} onEdit={onEdit && (() => onEdit(item))} onRemove={onRemove && (() => onRemove(item))} />
+                </td>
+            )}
+        </tr>
+    );
 
     return (
         <ClinicalExamSection
@@ -45,8 +83,13 @@ const TreatmentItemTable = ({
                             <tr>
                                 <th scope="col">Tên thủ thuật</th>
                                 <th scope="col">Nội dung thủ thuật</th>
+                                {session && (
+                                    <th scope="col" className="w-16 text-right">
+                                        SL
+                                    </th>
+                                )}
                                 <th scope="col" className="w-32 text-right">
-                                    Đơn giá
+                                    {session ? "Thành tiền" : "Đơn giá"}
                                 </th>
                                 {editable && (
                                     <th scope="col" className="w-20">
@@ -55,34 +98,44 @@ const TreatmentItemTable = ({
                                 )}
                             </tr>
                         </thead>
-                        <tbody>
-                            {items.map((item) => (
-                                <tr key={item.id}>
-                                    <td data-primary className="py-3 text-body-sm text-ink">
-                                        {item.name}
-                                    </td>
-                                    <td data-label="Nội dung thủ thuật" className="text-body-sm text-body">
-                                        {item.description || "—"}
-                                    </td>
-                                    <td data-label="Đơn giá" className="num text-right text-body-sm font-medium text-ink">
-                                        {formatNumber(amountOf(item))}
-                                    </td>
-                                    {editable && (
-                                        <td data-actions className="text-right whitespace-nowrap">
-                                            <RowActions label={item.name} onEdit={onEdit && (() => onEdit(item))} onRemove={onRemove && (() => onRemove(item))} />
-                                        </td>
-                                    )}
+                        {groups.map((group) => (
+                            <tbody key={group.key}>
+                                {group.label && (
+                                    <tr>
+                                        <th scope="colgroup" colSpan={columns} className="bg-surface-muted py-2 text-left">
+                                            <span className={`rounded-full px-2 py-0.5 text-caption font-medium ${group.className}`}>{group.label}</span>
+                                        </th>
+                                    </tr>
+                                )}
+                                {group.rows.map(row)}
+                            </tbody>
+                        ))}
+                        <tfoot className="[&>tr:first-child>*]:border-t-2 [&>tr:first-child>*]:border-border">
+                            {session && (
+                                <tr>
+                                    <th scope="row" colSpan={3} className="pt-3 pb-1 text-right text-body-sm font-normal text-body">
+                                        Phần buổi theo phương án
+                                    </th>
+                                    <td className="num pt-3 pb-1 text-right text-body-sm whitespace-nowrap text-body">{share == null ? "—" : `${formatNumber(share)} ₫`}</td>
+                                    {editable && <td />}
                                 </tr>
-                            ))}
-                        </tbody>
-                        <tfoot>
+                            )}
                             <tr>
-                                <th scope="row" colSpan={2} className="py-3 text-right text-body-sm font-medium text-body">
+                                <th scope="row" colSpan={session ? 3 : 2} className={`text-right text-body-sm ${session ? "py-1 font-normal text-body" : "py-3 font-medium text-body"}`}>
                                     {totalLabel}
                                 </th>
-                                <td className="num py-3 text-right text-body font-semibold text-ink">{formatNumber(total)} ₫</td>
+                                <td className={`num text-right whitespace-nowrap ${session ? "py-1 text-body-sm text-body" : "py-3 text-body font-semibold text-ink"}`}>{formatNumber(total)} ₫</td>
                                 {editable && <td />}
                             </tr>
+                            {session && (
+                                <tr>
+                                    <th scope="row" colSpan={3} className="py-3 text-right text-body-sm font-medium text-ink">
+                                        Thu buổi này
+                                    </th>
+                                    <td className="num py-3 text-right text-body font-semibold whitespace-nowrap text-ink">{formatNumber((share ?? 0) + total)} ₫</td>
+                                    {editable && <td />}
+                                </tr>
+                            )}
                         </tfoot>
                     </table>
                 </div>

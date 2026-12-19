@@ -327,6 +327,8 @@ namespace OZE.Common.Constants
             public const string InvalidActualCost = "Actual cost is invalid. Please check again.";
             public const string InvalidProcedure = "Each procedure needs a name of at most 300 characters, a unit from the list, and a quantity from 1 to 1000.";
             public const string ProcedurePriceRequired = "Enter the price of each procedure that is not in the clinic's list (0 if free).";
+            public const string ProcedurePriceNoteRequired = "Give the reason when a procedure's price differs from the clinic's list (at most 500 characters).";
+            public const string ProcedureServiceUnknown = "Pick a service in use, and one of its types when it has some.";
             public const string StageResultTooLong = "The treatment result is at most 2000 characters.";
             public const string ScheduledDateInvalid = "Scheduled date is invalid. Please check again.";
             // MSG67

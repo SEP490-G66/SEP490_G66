@@ -202,12 +202,16 @@ namespace OZE.Application.Services
                         {
                             Id = p.Id,
                             ProcedureId = p.ProcedureCatalogItemId,
+                            ServiceId = p.ServiceId,
+                            ServiceVariantId = p.ServiceVariantId,
                             Name = p.Name,
                             Unit = p.Unit,
                             Quantity = p.Quantity,
                             Description = p.Description,
                             UnitPrice = p.UnitPrice,
-                            Amount = p.UnitPrice * p.Quantity
+                            Amount = p.UnitPrice * p.Quantity,
+                            IsExtra = p.IsExtra,
+                            PriceNote = p.PriceNote
                         }).ToList(),
                     Result = s.Result,
                     Notes = s.Notes
@@ -405,12 +409,14 @@ namespace OZE.Application.Services
         // 1500000 -> "1.500.000"
         private static string Money(decimal amount) => amount.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(",", ".");
 
-        // What the book shows of a session done: one line per procedure, the result, then the doctor's note
+        // What the book shows of a session done: one line per procedure (an extra with its price), the result, then the doctor's note
         private static string? SessionRecord(OZE.Domain.Entities.TreatmentPlanStage stage)
         {
             var lines = stage.Procedures
                 .OrderBy(p => p.SortOrder)
-                .Select(p => $"• {p.Name}{(string.IsNullOrWhiteSpace(p.Description) ? "" : $" ({p.Description})")} — {Money(p.UnitPrice * p.Quantity)} đ")
+                .Select(p => $"• {p.Name}{(string.IsNullOrWhiteSpace(p.Description) ? "" : $" ({p.Description})")}"
+                    + (p.Quantity > 1 ? $" x{p.Quantity}" : "")
+                    + (p.IsExtra ? $" — phát sinh {Money(p.UnitPrice * p.Quantity)} đ" : ""))
                 .ToList();
             if (!string.IsNullOrWhiteSpace(stage.Result)) lines.Add($"Kết quả: {stage.Result}");
             if (!string.IsNullOrWhiteSpace(stage.Notes)) lines.Add(stage.Notes);
