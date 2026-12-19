@@ -13,7 +13,8 @@ const Fact = ({ label, value }) => (
 // planned day). plan: { code, doctorName }; session: today's session from planSessionList; serviceTitle: the service's
 // type name; doneOn: "yyyy-mm-dd" (the clinic's today, or the day the session was done).
 // onEditPlan: "Xem / sửa phương án" (back to step 3); the link is hidden without it.
-const TreatmentSessionCard = ({ plan, session, serviceTitle, doneOn, onEditPlan }) => (
+// children: shown last, under a divider (the plan's progress).
+const TreatmentSessionCard = ({ plan, session, serviceTitle, doneOn, onEditPlan, children }) => (
     <ClinicalExamSection
         title="Buổi điều trị hôm nay"
         action={
@@ -37,6 +38,7 @@ const TreatmentSessionCard = ({ plan, session, serviceTitle, doneOn, onEditPlan 
             <p className="text-body-sm font-medium text-ink">{session.title || "Chưa nhập nội dung khi lập phương án."}</p>
             {session.note?.trim() && <p className="text-body-sm whitespace-pre-line text-body">{session.note}</p>}
         </div>
+        {children && <div className="border-t border-border pt-3">{children}</div>}
     </ClinicalExamSection>
 );
 

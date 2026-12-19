@@ -3340,15 +3340,28 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("IsExtra")
+                        .HasColumnType("bit");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<string>("PriceNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<int?>("ProcedureCatalogItemId")
                         .HasColumnType("int");
 
                     b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ServiceId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ServiceVariantId")
                         .HasColumnType("int");
 
                     b.Property<int>("SortOrder")
@@ -4377,6 +4390,18 @@ namespace OZE.Persistence.Migrations
 
             modelBuilder.Entity("OZE.Domain.Entities.TreatmentStageProcedure", b =>
                 {
+                    b.HasOne("OZE.Domain.Entities.Service", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_TreatmentStageProcedures_Services");
+
+                    b.HasOne("OZE.Domain.Entities.ServiceVariant", null)
+                        .WithMany()
+                        .HasForeignKey("ServiceVariantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_TreatmentStageProcedures_ServiceVariants");
+
                     b.HasOne("OZE.Domain.Entities.TreatmentPlanStage", "TreatmentPlanStage")
                         .WithMany("Procedures")
                         .HasForeignKey("TreatmentPlanStageId")

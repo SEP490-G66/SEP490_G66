@@ -200,6 +200,9 @@ namespace OZE.Persistence.Repositories
             var inTreatment = await _context.TreatmentPlanStages.AnyAsync(t => t.ServiceId == serviceId, cancellationToken);
             if (inTreatment) return true;
 
+            var inProcedure = await _context.TreatmentStageProcedures.AnyAsync(p => p.ServiceId == serviceId, cancellationToken);
+            if (inProcedure) return true;
+
             return await _context.AppointmentServiceItems.AnyAsync(a => a.ServiceId == serviceId, cancellationToken);
         }
 
@@ -275,6 +278,8 @@ namespace OZE.Persistence.Repositories
 
         public async Task<bool> IsVariantInUseAsync(int variantId, CancellationToken cancellationToken = default)
         {
+            // A procedure recorded with this type keeps it
+            if (await _context.TreatmentStageProcedures.AnyAsync(p => p.ServiceVariantId == variantId, cancellationToken)) return true;
             return await _context.AppointmentServiceItems.AnyAsync(a => a.VariantId == variantId, cancellationToken);
         }
 

@@ -808,7 +808,7 @@ namespace OZE.Application.Services
             var notes = request.Notes == null ? stage.Notes : (string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim());
             var result = ResultOf(request.Result, stage.Result);
             var procedures = await ProceduresOfAsync(request.Procedures, stage, cancellationToken);
-            // With procedures the session costs their sum (ReplaceProcedures); a cost typed by hand is for a session without any
+            // With procedures the session costs its share plus its extras (ReplaceProcedures); a cost typed by hand is for a session without any
             var actualCost = request.ActualCost ?? stage.ActualCost;
             var priced = (procedures ?? stage.Procedures.ToList()).Count > 0;
 
@@ -854,9 +854,88 @@ namespace OZE.Application.Services
         }
 
         // The procedures sent, checked; null when none were sent (the stage keeps its own). One whose name (or id) is an
-        // active entry of the clinic's list takes the list's name and price, whatever price was sent; one the list lacks is
-        // typed by the doctor with its price (0 if free). An entry turned off since stays on the session that has it, at the
-        // price sent (or the one it had).
+        // active entry of the clinic's list takes the list's name. A procedure of the plan is only recorded (price 0: the
+        // session's share covers it). An extra (phát sinh) of the list costs the list's price unless the doctor typed another
+        // one with the reason; one the list lacks is priced by the doctor (0 if free). An entry turned off since stays on the
+        // session that has it, at the price sent (or the one it had).
+        // A procedure picked by its service and type: the type's price (the service's when it has no type), its name unless
+        // the doctor wrote another. A service or type turned off since stays on the session that already has it, at the
+        // price sent (or the one it had). An extra at another price than the list's needs the reason.
+        private static TreatmentStageProcedure ServiceProcedure(
+            TreatmentProcedureRequest request,
+            IReadOnlyDictionary<int, Service> services,
+            List<TreatmentStageProcedure> before,
+            int index,
+            string name,
+            string? description,
+            decimal? sentPrice,
+            string? priceNote)
+        {
+            var serviceId = request.ServiceId!.Value;
+            services.TryGetValue(serviceId, out var service);
+            var serviceHad = before.Any(p => p.ServiceId == serviceId);
+            var serviceInUse = service != null && service.IsActive && !service.IsArchived
+                && service.RequiredRoomType != RoomTypeConstants.XRay;
+            ConditionGuard.Ensure(service != null && (serviceInUse || serviceHad), ErrorConstants.TreatmentPlanMessage.ProcedureServiceUnknown);
+
+            ServiceVariant? variant = null;
+            if (request.ServiceVariantId.HasValue)
+            {
+                var variantId = request.ServiceVariantId.Value;
+                variant = service!.Variants.FirstOrDefault(v => v.Id == variantId);
+                ConditionGuard.Ensure(variant != null && (variant.IsActive || before.Any(p => p.ServiceVariantId == variantId)),
+                    ErrorConstants.TreatmentPlanMessage.ProcedureServiceUnknown);
+            }
+            else
+            {
+                // A service with types in use is priced by the type picked
+                ConditionGuard.Ensure(!service!.Variants.Any(v => v.IsActive) || serviceHad,
+                    ErrorConstants.TreatmentPlanMessage.ProcedureServiceUnknown);
+            }
+
+            if (name.Length == 0) name = variant?.VariantName ?? service!.ServiceName;
+            ConditionGuard.Ensure(name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+
+            decimal price = 0m;
+            string? note = null;
+            if (request.IsExtra)
+            {
+                var listed = variant != null ? variant.IsActive && serviceInUse : serviceInUse;
+                var listPrice = variant?.ReferencePrice ?? service!.ReferencePrice;
+                if (listed)
+                {
+                    price = sentPrice ?? listPrice;
+                    if (price != listPrice)
+                    {
+                        ConditionGuard.Ensure(priceNote != null && priceNote.Length <= TreatmentPlanConstants.ProcedureDescriptionMaxLength,
+                            ErrorConstants.TreatmentPlanMessage.ProcedurePriceNoteRequired);
+                        note = priceNote;
+                    }
+                }
+                else
+                {
+                    var had = before.FirstOrDefault(p => p.ServiceId == serviceId && p.ServiceVariantId == variant?.Id)?.UnitPrice;
+                    var typed = sentPrice ?? had;
+                    ConditionGuard.Ensure(typed.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
+                    price = typed!.Value;
+                }
+            }
+
+            return new TreatmentStageProcedure
+            {
+                SortOrder = index + 1,
+                ServiceId = serviceId,
+                ServiceVariantId = variant?.Id,
+                Name = name,
+                Unit = string.Empty,
+                Quantity = request.Quantity,
+                Description = description,
+                UnitPrice = price,
+                IsExtra = request.IsExtra,
+                PriceNote = note
+            };
+        }
+
         private async Task<List<TreatmentStageProcedure>?> ProceduresOfAsync(
             List<TreatmentProcedureRequest>? requests,
             TreatmentPlanStage stage,
@@ -867,21 +946,29 @@ namespace OZE.Application.Services
                 ? new List<ProcedureCatalogItem>()
                 : await _catalog.GetProceduresAsync(includeInactive: true, cancellationToken);
             var before = stage.Procedures.ToList();
+            var serviceIds = requests.Where(r => r.ServiceId.HasValue).Select(r => r.ServiceId!.Value).Distinct().ToList();
+            var services = serviceIds.Count == 0
+                ? new Dictionary<int, Service>()
+                : (await _serviceRepository.GetByIdsAsync(serviceIds, cancellationToken)).ToDictionary(x => x.Id);
 
             return requests.Select((request, index) =>
             {
                 ConditionGuard.Ensure(request.Quantity >= 1 && request.Quantity <= TreatmentPlanConstants.ProcedureMaxQuantity,
                     ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
                 var description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
-                var sentPrice = request.UnitPrice;
+                var sentPrice = request.IsExtra ? request.UnitPrice : null;
                 ConditionGuard.Ensure(
                     (description?.Length ?? 0) <= TreatmentPlanConstants.ProcedureDescriptionMaxLength
                     && (!sentPrice.HasValue
                         || (sentPrice.Value >= 0 && sentPrice.Value <= TreatmentPlanConstants.ProcedureMaxUnitPrice
                             && sentPrice.Value == decimal.Truncate(sentPrice.Value))),
                     ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
+                var priceNote = string.IsNullOrWhiteSpace(request.PriceNote) ? null : request.PriceNote.Trim();
 
                 var name = request.Name?.Trim() ?? string.Empty;
+                if (request.ServiceId.HasValue)
+                    return ServiceProcedure(request, services, before, index, name, description, sentPrice, priceNote);
+
                 ProcedureCatalogItem? item;
                 if (request.ProcedureId.HasValue && _catalog != null)
                 {
@@ -896,37 +983,48 @@ namespace OZE.Application.Services
                     item = catalog.FirstOrDefault(x => x.IsActive && SameProcedureName(x.Name, name));
                 }
 
-                if (item != null)
+                var unit = item?.Unit ?? request.Unit?.Trim() ?? string.Empty;
+                if (item == null)
                 {
-                    var price = item.IsActive
-                        ? item.Price
-                        : sentPrice ?? before.FirstOrDefault(p => p.ProcedureCatalogItemId == item.Id)?.UnitPrice;
-                    ConditionGuard.Ensure(price.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
-                    return new TreatmentStageProcedure
-                    {
-                        SortOrder = index + 1,
-                        ProcedureCatalogItemId = item.Id,
-                        Name = item.Name,
-                        Unit = item.Unit,
-                        Quantity = request.Quantity,
-                        Description = description,
-                        UnitPrice = price!.Value
-                    };
+                    var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
+                        && (unit.Length == 0 || TreatmentPlanConstants.ProcedureUnits.Contains(unit));
+                    ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
                 }
 
-                var unit = request.Unit?.Trim() ?? string.Empty;
-                var valid = name.Length > 0 && name.Length <= TreatmentPlanConstants.ProcedureNameMaxLength
-                    && (unit.Length == 0 || TreatmentPlanConstants.ProcedureUnits.Contains(unit));
-                ConditionGuard.Ensure(valid, ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
-                ConditionGuard.Ensure(sentPrice.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
+                decimal price = 0m;
+                string? note = null;
+                if (request.IsExtra)
+                {
+                    if (item != null && item.IsActive)
+                    {
+                        price = sentPrice ?? item.Price;
+                        if (price != item.Price)
+                        {
+                            ConditionGuard.Ensure(priceNote != null && priceNote.Length <= TreatmentPlanConstants.ProcedureDescriptionMaxLength,
+                                ErrorConstants.TreatmentPlanMessage.ProcedurePriceNoteRequired);
+                            note = priceNote;
+                        }
+                    }
+                    else
+                    {
+                        var had = item == null ? null : before.FirstOrDefault(p => p.ProcedureCatalogItemId == item.Id)?.UnitPrice;
+                        var typed = sentPrice ?? had;
+                        ConditionGuard.Ensure(typed.HasValue, ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
+                        price = typed!.Value;
+                    }
+                }
+
                 return new TreatmentStageProcedure
                 {
                     SortOrder = index + 1,
-                    Name = name,
+                    ProcedureCatalogItemId = item?.Id,
+                    Name = item?.Name ?? name,
                     Unit = unit,
                     Quantity = request.Quantity,
                     Description = description,
-                    UnitPrice = sentPrice!.Value
+                    UnitPrice = price,
+                    IsExtra = request.IsExtra,
+                    PriceNote = note
                 };
             }).ToList();
         }
@@ -936,7 +1034,7 @@ namespace OZE.Application.Services
             typed.Length > 0 && string.Equals(listed.Trim().Normalize(), typed.Normalize(), StringComparison.OrdinalIgnoreCase);
 
         // The session's procedures are replaced as a whole (the old rows are deleted with the stage's collection). A session
-        // with procedures costs their sum; the plan's cost was only an estimate
+        // with procedures costs its share of the plan plus its extras (phát sinh); the plan's procedures are in the share
         private static void ReplaceProcedures(TreatmentPlanStage stage, List<TreatmentStageProcedure>? procedures)
         {
             if (procedures != null)
@@ -944,7 +1042,7 @@ namespace OZE.Application.Services
                 stage.Procedures.Clear();
                 foreach (var procedure in procedures) stage.Procedures.Add(procedure);
             }
-            if (stage.Procedures.Count > 0) stage.ActualCost = ProcedureCost(stage.Procedures);
+            if (stage.Procedures.Count > 0) stage.ActualCost = stage.EstimatedCost + ProcedureCost(stage.Procedures);
         }
 
         // A service line of the plan: the sessions in a row with the same service and type (as the plan page groups them).
@@ -970,8 +1068,9 @@ namespace OZE.Application.Services
                     && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled);
         }
 
+        // What the extras (phát sinh) add to the session; the plan's procedures cost nothing on top
         private static decimal ProcedureCost(IEnumerable<TreatmentStageProcedure> procedures) =>
-            procedures.Sum(p => p.UnitPrice * p.Quantity);
+            procedures.Where(p => p.IsExtra).Sum(p => p.UnitPrice * p.Quantity);
 
         private static void ApplyNextStageDate(
             TreatmentPlan plan,
@@ -1337,8 +1436,10 @@ namespace OZE.Application.Services
                     .OrderBy(p => p.SortOrder)
                     .Select(p => new TreatmentProcedureResponse
                     {
-                        Id = p.Id, ProcedureId = p.ProcedureCatalogItemId, Name = p.Name, Unit = p.Unit, Quantity = p.Quantity,
-                        Description = p.Description, UnitPrice = p.UnitPrice, Amount = p.UnitPrice * p.Quantity
+                        Id = p.Id, ProcedureId = p.ProcedureCatalogItemId, ServiceId = p.ServiceId, ServiceVariantId = p.ServiceVariantId,
+                        Name = p.Name, Unit = p.Unit, Quantity = p.Quantity,
+                        Description = p.Description, UnitPrice = p.UnitPrice, Amount = p.UnitPrice * p.Quantity,
+                        IsExtra = p.IsExtra, PriceNote = p.PriceNote
                     })
                     .ToList(),
                 CompletedAt = stage.CompletedAt,

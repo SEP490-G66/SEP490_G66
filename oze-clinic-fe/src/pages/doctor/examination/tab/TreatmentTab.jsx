@@ -7,15 +7,14 @@ import { EMPTY_TREATMENT_DRAFT } from "@/utils/data/mockExamination";
 import { currentTreatmentSessionId, planSessionList, todayTreatmentSessions } from "@/utils/examination";
 import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
-import SessionInvoiceCard from "@/components/examination/SessionInvoiceCard";
+import SessionExamFeeOption from "@/components/examination/SessionExamFeeOption";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
 import TreatmentItemDeleteDialog from "@/components/examination/TreatmentItemDeleteDialog";
 import TreatmentItemDialog from "@/components/examination/TreatmentItemDialog";
 import TreatmentItemTable from "@/components/examination/TreatmentItemTable";
 import TreatmentNoteCard from "@/components/examination/TreatmentNoteCard";
-import TreatmentProgressCard from "@/components/examination/TreatmentProgressCard";
+import { TreatmentProgress } from "@/components/examination/TreatmentProgress";
 import TreatmentSessionCard from "@/components/examination/TreatmentSessionCard";
-import TodayTreatmentList from "@/components/examination/TodayTreatmentList";
 
 // Draft to start from: today's session picked (the procedures are typed by the doctor, nothing is filled in from the plan)
 const initialDraftOf = ({ plan, treatment }) => ({
@@ -28,10 +27,9 @@ const SAVED_STATUSES = ["Approved", "InProgress", "Completed"];
 
 const BACK_TO_PLAN = "Quay lại Phương án điều trị";
 
-// Step 4 "Điều trị": today's session of the plan. Left: the session (plan, service, planned content), the procedures done
-// (procedure, unit, quantity, unit price, amount) and a note.
-// Right: the plan's progress and the session's cost (planned, actual); on a visit booked for the session, whether its exam
-// fee is collected (not by default; saved at once).
+// Step 4 "Điều trị": today's session of the plan (plan, service, planned content, the plan's progress), the procedures
+// done with the session's cost under them (its share of the plan, the extras, what is charged) and a note. On a visit
+// booked for the session, whether its exam fee is collected (not by default; saved at once).
 // record.treatment is the saved draft; changes are saved automatically (the session's stage is started on the first
 // change, then its procedures and note saved) and passed to onTreatmentChange.
 // "Hoàn thành buổi điều trị" completes the session's stage (onPlanChange gets the new plan) then onComplete (the
@@ -159,30 +157,15 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
 
     useExamDraft(visitDraft, saveNow, statusText);
 
-    // Today's work (several services of the plan can be done in one visit): pick which one is being recorded
-    const today = getClinicToday();
-    const todayList = SAVED_STATUSES.includes(record.plan.status) ? todayTreatmentSessions(record.plan.services, today) : [];
-    const picker =
-        todayList.length > 1 || todayList.some((entry) => entry.status === "done") ? (
-            <TodayTreatmentList
-                sessions={todayList}
-                currentId={draft.sessionId}
-                titleOf={titleOf}
-                disabled={busy || working}
-                onPick={(id) => switchTo(id)}
-                onDone={todayList.some((entry) => entry.status === "done") ? onComplete : undefined}
-            />
-        ) : null;
+    // What a procedure is picked from: the services in use (not the check-up nor imaging) with their types and prices
+    const procedureServices = (record.planCatalog ?? []).map((entry) => ({
+        id: entry.serviceId,
+        name: entry.name,
+        price: record.planPrices?.[entry.serviceId] ?? 0,
+        types: record.planTypes?.[entry.serviceId] ?? [],
+    }));
 
-    const body = renderBody();
-    return picker ? (
-        <div className="flex flex-col gap-5">
-            {picker}
-            {body}
-        </div>
-    ) : (
-        body
-    );
+    return renderBody();
 
     function renderBody() {
     if (!record.plan.planId) {
@@ -236,7 +219,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         return (
             <StepBlockedCard
                 title={`Đã hoàn thành: ${titleOf(session.service)} · buổi ${session.number}/${session.sessionCount}`}
-                text="Chọn việc khác trong danh sách hôm nay, hoặc chuyển sang Kê đơn thuốc."
+                text="Chuyển sang Kê đơn thuốc."
             />
         );
     }
@@ -260,7 +243,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
 
     return (
         <>
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+            <div>
                 <div className="flex min-w-0 flex-col gap-5">
                     <TreatmentSessionCard
                         plan={record.plan}
@@ -268,14 +251,20 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                         serviceTitle={titleOf(session.service)}
                         doneOn={session.actualDate || getClinicToday()}
                         onEditPlan={onEditPlan}
-                    />
+                    >
+                        <TreatmentProgress plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
+                    </TreatmentSessionCard>
                     <TreatmentItemTable
                         items={draft.items}
+                        session
+                        share={Number.isFinite(session.cost) ? session.cost : null}
+                        totalLabel="Tổng phát sinh"
                         error={itemsError}
                         onAdd={() => setDialog({ type: "add" })}
                         onEdit={(item) => setDialog({ type: "edit", item })}
                         onRemove={(item) => setDialog({ type: "delete", item })}
                     />
+                    {examFee && <SessionExamFeeOption examFee={examFee} busy={examFeeBusy} onChange={changeExamFee} />}
                     <TreatmentNoteCard note={draft.note} onChange={(changes) => setDraft({ ...draft, ...changes })} />
                     {/* Completes today's session of the plan (its actual cost goes to the cashier), then the prescription */}
                     <div className="flex justify-end">
@@ -285,16 +274,6 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                         </button>
                     </div>
                 </div>
-                <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-22">
-                    <TreatmentProgressCard plan={record.plan} currentSessionId={draft.sessionId} titleOf={titleOf} />
-                    <SessionInvoiceCard
-                        estimated={Number.isFinite(session.cost) ? session.cost : null}
-                        actual={draft.items.length ? draft.items.reduce((sum, item) => sum + (Number(item.unitPrice) || 0) * (Number(item.quantity) || 0), 0) : null}
-                        examFee={examFee}
-                        examFeeBusy={examFeeBusy}
-                        onExamFeeChange={changeExamFee}
-                    />
-                </div>
             </div>
 
             {(dialog?.type === "add" || dialog?.type === "edit") && (
@@ -302,6 +281,8 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                     item={dialog.item ?? null}
                     patientName={record.patient.name}
                     subtitle={`${record.patient.name} · Lượt khám ${record.encounterCode}`}
+                    session
+                    services={procedureServices}
                     onSave={saveItem}
                     onClose={() => setDialog(null)}
                 />

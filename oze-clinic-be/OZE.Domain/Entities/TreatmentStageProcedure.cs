@@ -10,14 +10,23 @@ namespace OZE.Domain.Entities
         public int SortOrder { get; set; }
         // The catalog entry picked (null on procedures typed before the catalog existed); Name and Unit are copied from it
         public int? ProcedureCatalogItemId { get; set; }
+        // The service and its type (variant) picked ("Nhổ răng khôn" / "Mọc ngầm"): the price comes from them. Null on
+        // procedures recorded before, and on one typed freely ("Khác")
+        public int? ServiceId { get; set; }
+        public int? ServiceVariantId { get; set; }
         public string Name { get; set; } = string.Empty;
         // Răng, Hàm, Lần, ... (TreatmentPlanConstants.ProcedureUnits)
         public string Unit { get; set; } = string.Empty;
         public int Quantity { get; set; }
         // What exactly was done ("Hàn r37"), optional
         public string? Description { get; set; }
-        // Price of one, entered by the doctor
+        // Price of one: the list's price, or the one the doctor typed (0 for a procedure of the plan)
         public decimal UnitPrice { get; set; }
+        // Phát sinh: done beyond the plan, charged on top of the session's share. A procedure of the plan (false) is only
+        // recorded; the session's share already covers it.
+        public bool IsExtra { get; set; }
+        // Why the price differs from the list's price (required then)
+        public string? PriceNote { get; set; }
         public virtual TreatmentPlanStage TreatmentPlanStage { get; set; } = null!;
     }
 }
