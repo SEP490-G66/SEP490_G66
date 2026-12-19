@@ -127,6 +127,20 @@ namespace OZE.UnitTest.Services.Cashier
             _repo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
 
+        // Edited at the same time as another receipt of the patient: the patient's account is locked first, then the
+        // receipt (the SePay matcher locks the receipt only), so the two never wait for each other in a circle
+        [Fact]
+        public async Task UpdateReceiptAsync_ShouldLockThePatientAccount_BeforeTheReceipt()
+        {
+            var order = new List<string>();
+            _repo.Setup(r => r.LockPatientAccountAsync(PatientId, It.IsAny<CancellationToken>())).Callback(() => order.Add("patient")).Returns(Task.CompletedTask);
+            _repo.Setup(r => r.LockReceiptAsync(Code, It.IsAny<CancellationToken>())).Callback(() => order.Add("receipt")).Returns(Task.CompletedTask);
+
+            await Edit(PaymentConstants.BankTransfer, Visit(40, 1_500_000), Visit(41, 500_000));
+
+            order.Should().Equal("patient", "receipt");
+        }
+
         // UTCID02 (N): fewer items: the line left over is removed
         [Fact]
         public async Task UpdateReceiptAsync_ShouldRemoveLinesLeftOver()

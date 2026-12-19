@@ -179,7 +179,7 @@ namespace OZE.Controllers
         }
 
         /// <summary>
-        /// Marks an imaging request as Completed by the technician and returns the patient to the Priority Return Queue (UC-55).
+        /// Marks an imaging request as Completed by the technician and sends the results to the doctor who ordered them; the patient goes back to that doctor's queue in the place they held (UC-55).
         /// </summary>
         [Authorize(Roles = RoleConstants.DentalImagingTechnicianRole)]
         [HttpPost("imaging-requests/{id:long}/complete")]
@@ -188,7 +188,7 @@ namespace OZE.Controllers
             CancellationToken cancellationToken)
         {
             var result = await _imagingRequestService.CompleteAsync(id, CurrentUserId, null, cancellationToken);
-            return Ok(ApiResponse<ImagingRequestResponse>.SuccessResult(result, "Imaging completed. The patient has been added to the priority return queue."));
+            return Ok(ApiResponse<ImagingRequestResponse>.SuccessResult(result, "Imaging completed. The results have been sent to the doctor and the patient is back in the doctor's queue."));
         }
     }
 }

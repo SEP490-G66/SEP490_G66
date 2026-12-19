@@ -173,6 +173,8 @@ namespace OZE.Application.Services
 
                 var patient = await _cashierRepository.GetPatientAsync(request.PatientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
+                // Another receipt for this patient being saved: wait for it, then check against what it took
+                await _cashierRepository.LockPatientAccountAsync(patient!.Id, cancellationToken);
                 var method = PaymentMethodHelper.Normalize(request.PaymentMethod);
                 var lines = request.Lines ?? new List<CreateReceiptLineRequest>();
 
@@ -255,6 +257,8 @@ namespace OZE.Application.Services
                 var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
                 var id = receiptId?.Trim() ?? string.Empty;
+                // The patient first, then the receipt (the SePay matcher takes the receipt only): no two waits in a circle
+                await _cashierRepository.LockPatientAccountAsync(patient!.Id, cancellationToken);
                 await _cashierRepository.LockReceiptAsync(id, cancellationToken);
 
                 var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);

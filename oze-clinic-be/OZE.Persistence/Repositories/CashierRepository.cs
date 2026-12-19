@@ -562,6 +562,17 @@ namespace OZE.Persistence.Repositories
                 IF @result < 0 THROW 50002, 'Could not get the receipt lock.', 1;", cancellationToken);
         }
 
+        // Held until the transaction ends: two receipts for one patient (two desks, two tabs) run one after the other; the
+        // later one reads the invoice and payments the first saved, so it neither opens a second invoice nor goes over
+        public async Task LockPatientAccountAsync(int patientId, CancellationToken cancellationToken = default)
+        {
+            var resource = $"{CashierConstants.PatientLockPrefix}{patientId}";
+            await _context.Database.ExecuteSqlInterpolatedAsync($@"
+                DECLARE @result int;
+                EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = {CashierConstants.ReceiptLockTimeoutMilliseconds};
+                IF @result < 0 THROW 50002, 'Could not get the patient account lock.', 1;", cancellationToken);
+        }
+
         public void RemovePayment(Payment payment)
         {
             _context.Payments.Remove(payment);

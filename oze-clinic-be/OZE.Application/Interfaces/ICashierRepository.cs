@@ -81,6 +81,10 @@ namespace OZE.Application.Interfaces
         /// <summary>Khóa một phiếu thu đến hết transaction (sửa phiếu, xác nhận, SePay không chạy chồng lên nhau).</summary>
         Task LockReceiptAsync(string receiptCode, CancellationToken cancellationToken = default);
 
+        /// <summary>Khóa tài khoản thu ngân của một bệnh nhân đến hết transaction: hai phiếu thu cùng lúc cho một bệnh nhân
+        /// chạy lần lượt, nên lần thu đầu của một lượt khám / phương án chỉ tạo một hóa đơn.</summary>
+        Task LockPatientAccountAsync(int patientId, CancellationToken cancellationToken = default);
+
         /// <summary>Xóa một dòng thanh toán đang chờ khi sửa phiếu thu.</summary>
         void RemovePayment(Payment payment);
 

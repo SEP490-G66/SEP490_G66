@@ -41,7 +41,7 @@ namespace OZE.Controllers
         /// <summary>
         /// Webhook receiver endpoint for X-ray Simulator Service.
         /// Processes capture session completion events, saves imaging results,
-        /// marks the imaging request as Completed, and places the patient into the Priority Return Queue.
+        /// marks the imaging request as Completed, and sends the patient back to the ordering doctor's queue, in the place they held.
         /// Every call must carry a valid HMAC SHA256 signature of the body.
         /// </summary>
         [HttpPost("imaging-simulator")]

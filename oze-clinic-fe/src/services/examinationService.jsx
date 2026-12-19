@@ -144,7 +144,7 @@ const state = {
     planSaves: new Map(), // examinationId → the plan save on its way (saves of one plan run one after another)
     types: new Map(), // serviceId → [{ id, name, price }]: the service's variants ("Loại dịch vụ")
     catalog: [], // [{ serviceId, name }]: the services a doctor can add to a plan (all bookable ones but the check-up)
-    catalogFailed: false, // the service list could not be loaded (the picker says so; a reload tries again)
+    catalogFailed: false, // the service list could not be loaded (the picker says so; opening a visit tries again)
     names: new Map(), // serviceId → the service's own name ("Nha khoa tổng quát"), shown under the type's name
     prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
 };
@@ -245,13 +245,18 @@ const PLAN_REJECTED = "Rejected";
 const PLAN_COMPLETED = "Completed";
 const STAGE_OPEN_STATUSES = ["Scheduled", "InProgress"];
 
-// The variants of every bookable service (GET api/appointments/bookable-services), loaded once, and the services the
-// doctor can add to a plan: what the examination finds may need a service the patient did not book
+// The variants of every bookable service (GET api/appointments/bookable-services) and the services the doctor can add
+// to a plan: what the examination finds may need a service the patient did not book. Loaded again each time a visit is
+// opened, so a price the manager changed shows in the next visit without reloading the page (a saved plan keeps the
+// cost it was quoted at); when the list cannot be loaded the one loaded before stays.
 const loadPlanTypes = async () => {
-    if (state.types.size) return;
     const response = await call(() => api.get("/api/appointments/bookable-services"));
-    state.catalogFailed = !response.success;
+    state.catalogFailed = !response.success && state.types.size === 0;
     if (!response.success) return;
+    state.types.clear();
+    state.names.clear();
+    state.prices.clear();
+    state.catalog.length = 0;
     for (const service of response.data ?? []) {
         state.names.set(service.serviceId, service.serviceName);
         state.types.set(
