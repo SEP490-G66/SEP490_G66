@@ -115,7 +115,7 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
             <XraySection
                 films={exam.films}
                 onRequest={() => setXrayOpen(true)}
-                onView={() => navigate(ROUTES.DOCTOR_IMAGING_REVIEWS)}
+                onView={(film) => navigate(`${ROUTES.DOCTOR_IMAGING_REVIEWS}?request=${film.id}`)}
             />
             <DiagnosisSection
                 items={exam.diagnoses}

@@ -1,38 +1,38 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, ImageOff, TriangleAlert } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft, CheckCircle2, ImageOff, TriangleAlert } from "lucide-react";
 import ApproveResultDialog from "@/components/imagingReview/ApproveResultDialog";
 import ImagingResultCard from "@/components/imagingReview/ImagingResultCard";
 import RetakeRequestDialog from "@/components/imagingReview/RetakeRequestDialog";
 import ReviewActionBar from "@/components/imagingReview/ReviewActionBar";
 import ReviewPatientStrip from "@/components/imagingReview/ReviewPatientStrip";
-import ReviewRequestList from "@/components/imagingReview/ReviewRequestList";
 import useAsync from "@/hooks/useAsync";
 import { approveImagingReview, getImagingReviews, loadReviewPictures, requestImagingRetake } from "@/services/imagingReviewService";
 import { releasePictures } from "@/services/imagingPictures";
 import { IMAGING_REVIEW_STATUS } from "@/utils/messages";
+import { getDoctorExamStepRoute } from "@/utils/routes";
 
-// Status order of the list (Chờ duyệt first), so the first result shown is one to review.
+// Step of the exam page the doctor goes back to (Khám & chẩn đoán)
+const DIAGNOSIS_STEP = 1;
+
+// Status order (Chờ duyệt first): without a film named in the link, the first result to review is shown.
 const STATUS_ORDER = Object.keys(IMAGING_REVIEW_STATUS);
 const statusRank = (status) => {
     const rank = STATUS_ORDER.indexOf(status);
     return rank === -1 ? STATUS_ORDER.length : rank;
 };
 
-const normalize = (value) => value.normalize("NFC").trim().toLocaleLowerCase("vi");
-
-const matchesSearch = (review, search) =>
-    !search || [review.patient.name, review.patient.code, review.code].some((field) => normalize(field).includes(search));
-
 const resultSubtitle = (review) =>
     [`Chỉ định ${review.orderedAt}`, review.capturedAt && `Chụp xong ${review.capturedAt}${review.technician ? ` bởi ${review.technician}` : ""}`]
         .filter(Boolean)
         .join(" · ");
 
+// One film of the visit, opened from "Khám & chẩn đoán" (?request=<imaging request id>): approve it or ask for a retake,
+// then go back to the exam. No list of results here.
 const ImagingReviewPage = () => {
-    const [search, setSearch] = useState("");
-    // "" = Tất cả, otherwise an IMAGING_REVIEW_STATUS key.
-    const [filter, setFilter] = useState("");
-    const [selectedId, setSelectedId] = useState(null);
+    const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const requestId = Number(params.get("request")) || null;
     const [dialog, setDialog] = useState(null);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState(null);
@@ -42,21 +42,11 @@ const ImagingReviewPage = () => {
     const { loading, value: result } = useAsync(getImagingReviews, []);
     const reviews = useMemo(() => (result?.success ? result.data.map((review) => updated[review.id] ?? review) : []), [result, updated]);
 
-    const visible = useMemo(() => {
-        const keyword = normalize(search);
-        return reviews
-            .filter((review) => (!filter || review.status === filter) && matchesSearch(review, keyword))
-            .sort((a, b) => statusRank(a.status) - statusRank(b.status));
-    }, [reviews, filter, search]);
-
-    // Count per status tab, "" = Tất cả.
-    const counts = { "": reviews.length };
-    STATUS_ORDER.forEach((status) => {
-        counts[status] = reviews.filter((review) => review.status === status).length;
-    });
-
-    // Keep the chosen result while it is in the list, otherwise show the first one.
-    const selected = visible.find((review) => review.id === selectedId) ?? visible[0] ?? null;
+    // The film named in the link, otherwise the first one waiting for review
+    const selected = useMemo(
+        () => (requestId ? reviews.find((review) => review.id === requestId) : [...reviews].sort((a, b) => statusRank(a.status) - statusRank(b.status))[0]) ?? null,
+        [reviews, requestId],
+    );
     const dialogSubtitle = selected ? `${selected.code} · ${selected.type} · ${selected.patient.name}` : "";
 
     // Pictures of the selected result, fetched once per result with the sign-in token and freed when the page closes.
@@ -90,7 +80,13 @@ const ImagingReviewPage = () => {
 
     return (
         <div className="flex flex-col gap-5">
-            <h1 className="page-title">Duyệt kết quả chụp</h1>
+            <div className="flex flex-col gap-3">
+                <button type="button" className="btn btn-secondary w-fit" onClick={() => navigate(getDoctorExamStepRoute(DIAGNOSIS_STEP))}>
+                    <ArrowLeft className="size-4" aria-hidden="true" />
+                    Quay lại Khám &amp; chẩn đoán
+                </button>
+                <h1 className="page-title">Duyệt kết quả chụp</h1>
+            </div>
 
             <div role="status">
                 {notice && (
@@ -104,27 +100,7 @@ const ImagingReviewPage = () => {
                 )}
             </div>
 
-            <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
-                {loading ? (
-                    <div className="flex w-full flex-col gap-3 lg:w-80 lg:shrink-0 xl:w-90" aria-hidden="true">
-                        <div className="skeleton h-10 w-full" />
-                        <div className="skeleton h-9 w-64" />
-                        <div className="skeleton h-21 w-full" />
-                        <div className="skeleton h-21 w-full" />
-                    </div>
-                ) : (
-                    <ReviewRequestList
-                        requests={visible.map((review) => ({ ...review, patientName: review.patient.name }))}
-                        selectedId={selected?.id}
-                        onSelect={setSelectedId}
-                        search={search}
-                        onSearchChange={setSearch}
-                        filter={filter}
-                        onFilterChange={setFilter}
-                        counts={counts}
-                    />
-                )}
-
+            <div className="flex flex-col gap-5">
                 <div className="flex min-w-0 flex-1 flex-col gap-4" aria-busy={loading}>
                     {loading ? (
                         <>
@@ -164,8 +140,7 @@ const ImagingReviewPage = () => {
                     ) : (
                         <div className="card-app empty-state">
                             <ImageOff className="empty-state-icon" aria-hidden="true" />
-                            <p className="empty-state-title">Chưa chọn kết quả chụp</p>
-                            <p className="empty-state-text">Không có kết quả nào khớp với bộ lọc hiện tại.</p>
+                            <p className="empty-state-title">Chưa có kết quả chụp</p>
                         </div>
                     )}
                 </div>
