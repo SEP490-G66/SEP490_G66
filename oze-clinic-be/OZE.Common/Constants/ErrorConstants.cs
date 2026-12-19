@@ -309,6 +309,7 @@ namespace OZE.Common.Constants
         public static class TreatmentPlanMessage
         {
             public const string AssignedDoctorInvalid = "The doctor chosen for a session is not an active doctor";
+            public const string SessionsOverPrice = "The sessions of a service cost more than the service price";
             public const string NoAccess = "You do not have access to this patient's treatment plan";
             // MSG67
             public const string PlanNotFound = "Treatment plan not found.";
@@ -767,6 +768,10 @@ namespace OZE.Common.Constants
             public const string ConsoleBirthDateInvalid = "Birth date must be yyyy-mm-dd.";
             public const string ConsoleServiceUnknown = "There is no sample picture for imaging service {0}.";
             public const string ConsoleDeviceCannotTake = "Device {0} cannot take {1}.";
+            public const string ConsolePatientIdInvalid = "Patient ID must be BN followed by 6 digits (e.g. BN000283).";
+            public const string ConsolePatientNameInvalid = "Patient name must be letters only, at most {0} characters.";
+            public const string ConsoleAccessionInvalid = "Accession number must be IR- followed by the request number (e.g. IR-130).";
+            public const string ConsoleAreaTooLong = "Area must be at most {0} characters.";
         }
 
         public static class InvoiceMessage

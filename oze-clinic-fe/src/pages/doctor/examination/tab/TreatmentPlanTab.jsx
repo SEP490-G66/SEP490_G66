@@ -56,7 +56,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const [asking, setAsking] = useState(false);
     const hasServices = plan.services.length > 0;
 
-    const check = (services) => validatePlan(services, typeOptionsOf, getClinicToday());
+    const check = (services) => validatePlan(services, typeOptionsOf, getClinicToday(), priceOf);
 
     const changeServices = (services) => {
         setPlan({ ...plan, services });

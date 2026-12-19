@@ -471,7 +471,8 @@ export const DialogActions = ({ onClose, submitLabel, disabled, danger, busy, cl
 // The reason is shown to staff only (receptionist, examining doctor), never to the patient.
 const PRIORITY_REASONS = ["Cấp cứu", "Trẻ em dưới 6 tuổi", "Phụ nữ có thai", "Người khuyết tật nặng", "Người từ 75 tuổi", "Người có công với cách mạng"];
 
-export const PriorityFields = ({ priority, setPriority, reason, setReason, idPrefix, checkedRef }) => (
+// error: message under the reason (shown after a confirm without one); reasonRef: to focus the reason box
+export const PriorityFields = ({ priority, setPriority, reason, setReason, idPrefix, checkedRef, error, reasonRef }) => (
     <>
         <fieldset className="field">
             <legend className="label">Mức ưu tiên</legend>
@@ -513,12 +514,21 @@ export const PriorityFields = ({ priority, setPriority, reason, setReason, idPre
                     ))}
                 </div>
                 <input
+                    ref={reasonRef}
                     id={`${idPrefix}-reason`}
                     className="input"
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Hoặc ghi lý do khác"
+                    maxLength={500}
+                    aria-invalid={error ? true : undefined}
+                    aria-describedby={error ? `${idPrefix}-reason-error` : undefined}
                 />
+                {error && (
+                    <p id={`${idPrefix}-reason-error`} role="alert" className="error-text">
+                        {error}
+                    </p>
+                )}
                 <p className="text-caption text-muted">Lý do chỉ lễ tân và bác sĩ thấy, không hiện cho bệnh nhân.</p>
             </div>
         )}

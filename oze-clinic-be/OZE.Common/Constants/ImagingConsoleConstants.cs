@@ -9,6 +9,16 @@ namespace OZE.Common.Constants
         public const string DicomMimeType = "application/dicom";
         public const string PngMimeType = "image/png";
 
+        // What the technician types on the machine: the OZE patient code (BN + 6 digits), the request (IR-{id}) and the
+        // name as letters only; lengths within the DICOM tags they go to (SH 16, PN/LO 64)
+        public const string PatientIdPattern = @"^BN\d{6,}$";
+        public const string AccessionPattern = @"^IR-\d+$";
+        public const string PatientNamePattern = @"^[\p{L}\p{M}\s.'-]+$";
+        public const int PatientIdMaxLength = 16;
+        public const int AccessionMaxLength = 16;
+        public const int PatientNameMaxLength = 64;
+        public const int AreaMaxLength = 64;
+
         // Id, name, device modalities it can take
         public static readonly (string Id, string Name, string[] Modalities)[] Devices =
         {
