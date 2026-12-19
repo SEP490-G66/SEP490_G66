@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import useAutosave from "@/hooks/useAutosave";
 import useExamDraft from "@/hooks/useExamDraft";
-import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft } from "@/services/examinationService";
+import { completeTreatmentSession, doSessionToday, isTodaySessionStarted, saveTreatmentDraft, setSessionExamFee } from "@/services/examinationService";
 import { EMPTY_TREATMENT_DRAFT } from "@/utils/data/mockExamination";
 import { currentTreatmentSessionId, planSessionList, todayTreatmentSessions } from "@/utils/examination";
 import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
+import SessionExamFeeOption from "@/components/examination/SessionExamFeeOption";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
 import TreatmentItemDeleteDialog from "@/components/examination/TreatmentItemDeleteDialog";
 import TreatmentItemDialog from "@/components/examination/TreatmentItemDialog";
@@ -27,7 +28,8 @@ const SAVED_STATUSES = ["Approved", "InProgress", "Completed"];
 const BACK_TO_PLAN = "Quay lại Phương án điều trị";
 
 // Step 4 "Điều trị": today's session of the plan (plan, service, planned content, the plan's progress), the procedures
-// done with the session's cost under them (its share of the plan, the extras, what is charged) and a note.
+// done with the session's cost under them (its share of the plan, the extras, what is charged) and a note. On a visit
+// booked for the session, whether its exam fee is collected (not by default; saved at once).
 // record.treatment is the saved draft; changes are saved automatically (the session's stage is started on the first
 // change, then its procedures and note saved) and passed to onTreatmentChange.
 // "Hoàn thành buổi điều trị" completes the session's stage (onPlanChange gets the new plan) then onComplete (the
@@ -54,6 +56,20 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     const [working, setWorking] = useState(false); // while "Hoàn thành buổi điều trị" runs
     const [itemsError, setItemsError] = useState(null);
     const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(queueId, initialDraft.sessionId));
+    // Phí khám of a visit booked for a plan session (null otherwise): shown ticked as soon as it is clicked, back on failure
+    const [examFee, setExamFee] = useState(record.examFee ?? null);
+    const [examFeeBusy, setExamFeeBusy] = useState(false);
+    const changeExamFee = async (charge) => {
+        const before = examFee;
+        setExamFee({ ...examFee, charge });
+        setExamFeeBusy(true);
+        const response = await setSessionExamFee(examFee.appointmentId, charge);
+        setExamFeeBusy(false);
+        if (!response.success) {
+            setExamFee(before);
+            toast.error(response.message || GENERIC_ERROR_MESSAGE);
+        }
+    };
     const [confirming, setConfirming] = useState(false);
 
     const doToday = async () => {
@@ -248,6 +264,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                         onEdit={(item) => setDialog({ type: "edit", item })}
                         onRemove={(item) => setDialog({ type: "delete", item })}
                     />
+                    {examFee && <SessionExamFeeOption examFee={examFee} busy={examFeeBusy} onChange={changeExamFee} />}
                     <TreatmentNoteCard note={draft.note} onChange={(changes) => setDraft({ ...draft, ...changes })} />
                     {/* Completes today's session of the plan (its actual cost goes to the cashier), then the prescription */}
                     <div className="flex justify-end">

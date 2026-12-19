@@ -13,6 +13,7 @@ export const AUDIT_ACTION_LABELS = {
     APPOINTMENT_PRIORITY_CHANGED: { label: "Đổi mức ưu tiên", variant: "warning" },
     APPOINTMENT_EXAMINATION_STARTED: { label: "Bắt đầu khám", variant: "info" },
     APPOINTMENT_COMPLETED: { label: "Hoàn thành khám", variant: "success" },
+    APPOINTMENT_EXAM_FEE_CHANGED: { label: "Đổi thu phí khám buổi điều trị", variant: "info" },
     APPOINTMENT_NO_SHOW: { label: "Đánh dấu lỡ hẹn", variant: "danger" },
     APPOINTMENT_NO_SHOW_REVERTED: { label: "Bỏ đánh dấu lỡ hẹn", variant: "warning" },
     APPOINTMENT_DOCTOR_REASSIGNED: { label: "Đổi bác sĩ", variant: "warning" },

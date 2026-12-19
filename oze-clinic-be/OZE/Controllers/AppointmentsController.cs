@@ -338,6 +338,20 @@ namespace OZE.Controllers
             return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, "Appointment extended"));
         }
 
+        /// <summary>
+        /// A visit for a plan session: the doctor of the visit chooses whether its exam fee is collected (body "charge").
+        /// </summary>
+        [HttpPut("{id:long}/exam-fee")]
+        [Authorize(Roles = RoleConstants.DoctorRole)]
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> SetExamFeeAsync(
+            [FromRoute] long id,
+            [FromBody] SetExamFeeRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _appointmentService.SetExamFeeAsync(id, request.Charge!.Value, CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, ErrorConstants.AppointmentMessage.ExamFeeUpdated));
+        }
+
         [HttpPost("{id:long}/refer-minor-surgery")]
         [Authorize(Roles = RoleConstants.DoctorRole)]
         public async Task<ActionResult<ApiResponse<AppointmentResponse>>> ReferToMinorSurgeryAsync(

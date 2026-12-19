@@ -173,6 +173,8 @@ namespace OZE.Application.Services
 
                 var patient = await _cashierRepository.GetPatientAsync(request.PatientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
+                // Another receipt for this patient being saved: wait for it, then check against what it took
+                await _cashierRepository.LockPatientAccountAsync(patient!.Id, cancellationToken);
                 var method = PaymentMethodHelper.Normalize(request.PaymentMethod);
                 var lines = request.Lines ?? new List<CreateReceiptLineRequest>();
 
@@ -255,6 +257,8 @@ namespace OZE.Application.Services
                 var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
                 ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
                 var id = receiptId?.Trim() ?? string.Empty;
+                // The patient first, then the receipt (the SePay matcher takes the receipt only): no two waits in a circle
+                await _cashierRepository.LockPatientAccountAsync(patient!.Id, cancellationToken);
                 await _cashierRepository.LockReceiptAsync(id, cancellationToken);
 
                 var payments = await _cashierRepository.GetTrackedReceiptPaymentsAsync(patientId, id, cancellationToken);
@@ -1000,10 +1004,9 @@ namespace OZE.Application.Services
             var appointment = await _cashierRepository.GetVisitAsync(patientId, appointmentId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.CashierMessage.WrongPatient);
             var sessions = await _cashierRepository.GetSessionServicesByAppointmentAsync(new[] { appointmentId }, cancellationToken);
-            var done = sessions.GetValueOrDefault(appointmentId) ?? new HashSet<int>();
+            var examCode = await _cashierRepository.GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);
 
-            var items = appointment!.ServiceItems
-                .Where(s => !done.Contains(s.ServiceId))
+            var items = VisitCharges.ChargedBookedLines(appointment!, sessions.GetValueOrDefault(appointmentId), examCode)
                 .OrderBy(s => s.Id)
                 .Select((s, index) => _bookedItems[s.Id] = new InvoiceItem
                 {
@@ -1050,7 +1053,8 @@ namespace OZE.Application.Services
             }
 
             var sessions = await _cashierRepository.GetSessionServicesByAppointmentAsync(new[] { appointmentId }, cancellationToken);
-            var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessions.GetValueOrDefault(appointmentId));
+            var examCode = await _cashierRepository.GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);
+            var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessions.GetValueOrDefault(appointmentId), examCode);
             if (missing.Count == 0)
             {
                 return;

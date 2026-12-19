@@ -159,6 +159,39 @@ namespace OZE.UnitTest.Services.Cashier
             saved.Should().NotBeNull();
             saved!.Items.Select(i => i.ServiceName).Should().Equal("Khám tổng quát & tư vấn", "Lấy cao răng");
             saved.Items.Select(i => i.Description).Should().Equal(null, "Nha khoa tổng quát");
+            // Two desks taking this money at once: the patient's account is locked before anything is read, so the
+            // later receipt sees this invoice (no second one) and what was paid on it
+            repo.Verify(r => r.LockPatientAccountAsync(PatientId, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // The lock comes before the account is read: reading first would let two receipts both see "no invoice yet"
+        [Fact]
+        public async Task CreateReceiptAsync_ShouldLockThePatientAccount_BeforeReadingIt()
+        {
+            var order = new List<string>();
+            var repo = new Mock<ICashierRepository>();
+            var sessions = new Mock<ICashSessionRepository>();
+            sessions.Setup(r => r.GetOpenByUserAsync(UserId, It.IsAny<CancellationToken>())).ReturnsAsync(new CashSession());
+            var patient = new CashierPatientInfo { Id = PatientId, Code = "BN900154", Name = "TEST Nguyễn Minh Anh" };
+            repo.Setup(r => r.GetPatientAsync(PatientId, It.IsAny<CancellationToken>())).ReturnsAsync(patient);
+            repo.Setup(r => r.ExecuteInTransactionAsync(It.IsAny<Func<Task<CashierReceiptData>>>(), It.IsAny<CancellationToken>()))
+                .Returns((Func<Task<CashierReceiptData>> action, CancellationToken _) => action());
+            repo.Setup(r => r.LockPatientAccountAsync(PatientId, It.IsAny<CancellationToken>())).Callback(() => order.Add("lock")).Returns(Task.CompletedTask);
+            // Nothing left to pay: the receipt is refused after the account was read
+            repo.Setup(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()))
+                .Callback(() => order.Add("read"))
+                .ReturnsAsync(new List<CashierAccountResponse> { new() { Patient = patient } });
+            var service = new CashierService(repo.Object, sessions.Object, new Mock<IAuditLogService>().Object);
+
+            var act = () => service.CreateReceiptAsync(new CreateReceiptRequest
+            {
+                PatientId = PatientId,
+                PaymentMethod = PaymentConstants.Cash,
+                Lines = new List<CreateReceiptLineRequest> { new() { Kind = CashierConstants.LineKind.VisitService, VisitId = VisitId, Amount = 150_000m } }
+            }, UserId);
+
+            await act.Should().ThrowAsync<Exception>();
+            order.Should().StartWith(new[] { "lock", "read" });
         }
     }
 }

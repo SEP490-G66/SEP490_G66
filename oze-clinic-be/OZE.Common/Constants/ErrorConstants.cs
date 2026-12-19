@@ -465,6 +465,9 @@ namespace OZE.Common.Constants
             public const string OnlyCheckedInCanBeStarted = "Only a checked-in appointment can be started";
             public const string NotAssignedDoctor = "You can only examine your own appointments";
             public const string ExtendOnlyInService = "Only a visit being examined today can be extended";
+            public const string ExamFeeOnlyPlanSession = "The exam fee can be chosen only for a visit booked for a treatment plan session";
+            public const string ExamFeeOnlyInService = "The exam fee can be chosen only while the visit is being examined";
+            public const string ExamFeeUpdated = "Exam fee updated";
             public const string ExtendNeedsBookedTime = "Only a visit with a booked time can be extended";
             public const string ExtendMinutesInvalid = "Extra minutes must be between 1 and 240";
             public const string ExtendReasonRequired = "A reason is required to extend the visit";

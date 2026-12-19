@@ -352,6 +352,11 @@ namespace OZE.Persistence.Migrations
                     b.Property<string>("CancelledByUserId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<bool>("ChargeExamFee")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<DateTimeOffset?>("CheckInAt")
                         .HasColumnType("datetimeoffset");
 

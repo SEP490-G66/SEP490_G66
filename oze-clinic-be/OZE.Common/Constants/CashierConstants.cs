@@ -97,6 +97,9 @@ namespace OZE.Common.Constants
         public const string SinglePaymentPrefix = "P";
         // sp_getapplock resource of one receipt (edit, confirm, SePay matcher)
         public const string ReceiptLockPrefix = "receipt:";
+        // sp_getapplock resource of one patient's account: receipts taken at the same time for one patient wait for each
+        // other, so the first collection of a visit or plan opens its invoice once (taken before any receipt lock)
+        public const string PatientLockPrefix = "cashier-patient:";
         public const int ReceiptLockTimeoutMilliseconds = 10000;
 
         public const int SearchMaxLength = 100;

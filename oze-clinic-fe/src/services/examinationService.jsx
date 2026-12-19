@@ -103,6 +103,9 @@ const MESSAGES = [
     [/no extension is needed/i, "Lượt khám vẫn kết thúc trong giờ, không cần gia hạn."],
     [/cannot be extended/i, "Không gia hạn được: thời gian thêm vượt ca hoặc đã có lịch khác."],
     [/reason is required to extend/i, "Nhập lý do gia hạn."],
+    // Phí khám of a plan session visit
+    [/exam fee can be chosen only for a visit booked for a treatment plan session/i, "Chỉ lượt đến làm buổi điều trị theo phương án mới chọn được thu phí khám."],
+    [/exam fee can be chosen only while the visit is being examined/i, "Lượt khám đã kết thúc, không đổi được phí khám."],
 ];
 
 const translate = (response) => {
@@ -141,7 +144,7 @@ const state = {
     planSaves: new Map(), // examinationId → the plan save on its way (saves of one plan run one after another)
     types: new Map(), // serviceId → [{ id, name, price }]: the service's variants ("Loại dịch vụ")
     catalog: [], // [{ serviceId, name }]: the services a doctor can add to a plan (all bookable ones but the check-up)
-    catalogFailed: false, // the service list could not be loaded (the picker says so; a reload tries again)
+    catalogFailed: false, // the service list could not be loaded (the picker says so; opening a visit tries again)
     names: new Map(), // serviceId → the service's own name ("Nha khoa tổng quát"), shown under the type's name
     prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
 };
@@ -242,13 +245,18 @@ const PLAN_REJECTED = "Rejected";
 const PLAN_COMPLETED = "Completed";
 const STAGE_OPEN_STATUSES = ["Scheduled", "InProgress"];
 
-// The variants of every bookable service (GET api/appointments/bookable-services), loaded once, and the services the
-// doctor can add to a plan: what the examination finds may need a service the patient did not book
+// The variants of every bookable service (GET api/appointments/bookable-services) and the services the doctor can add
+// to a plan: what the examination finds may need a service the patient did not book. Loaded again each time a visit is
+// opened, so a price the manager changed shows in the next visit without reloading the page (a saved plan keeps the
+// cost it was quoted at); when the list cannot be loaded the one loaded before stays.
 const loadPlanTypes = async () => {
-    if (state.types.size) return;
     const response = await call(() => api.get("/api/appointments/bookable-services"));
-    state.catalogFailed = !response.success;
+    state.catalogFailed = !response.success && state.types.size === 0;
     if (!response.success) return;
+    state.types.clear();
+    state.names.clear();
+    state.prices.clear();
+    state.catalog.length = 0;
     for (const service of response.data ?? []) {
         state.names.set(service.serviceId, service.serviceName);
         state.types.set(
@@ -580,6 +588,10 @@ export const checkExtension = async (id, extraMinutes) =>
     translate(await call(() => api.get(`/api/appointments/${id}/extension`, { params: { extraMinutes } })));
 
 // "Gia hạn": saves the new end of the visit, then reloads the room
+// A visit for a plan session: whether its exam fee is collected ({ success, data: AppointmentResponse })
+export const setSessionExamFee = async (appointmentId, charge) =>
+    translate(await call(() => api.put(`/api/appointments/${appointmentId}/exam-fee`, { charge })));
+
 export const extendVisit = async (id, { extraMinutes, reason }) =>
     thenReload(() => api.post(`/api/appointments/${id}/extend`, { extraMinutes, reason }), "Đã gia hạn lượt khám.");
 
@@ -688,6 +700,16 @@ const symptomsText = (symptoms, notes) => {
 };
 
 // Everything the exam screen shows about one patient in the queue, including the step 2 draft (record.exam).
+// A visit booked for a plan session: its exam fee (the first booked service), collected only when the doctor ticks it.
+// Null for any other visit (which always pays its exam fee) or an exam booked at 0 ₫.
+const sessionExamFeeOf = (appointment) => {
+    const data = appointment?.success ? appointment.data : null;
+    if (!data?.planSession) return null;
+    const exam = (data.services ?? []).find((service) => service.serviceId === data.serviceId);
+    const amount = Number(exam?.priceAtBooking) || 0;
+    return amount > 0 ? { appointmentId: data.id, amount, charge: Boolean(data.chargeExamFee) } : null;
+};
+
 export const getExamRecord = async (id) => {
     const item = itemOf(id);
     if (!item) return failure("Không tìm thấy hồ sơ của bệnh nhân này.");
@@ -794,6 +816,7 @@ export const getExamRecord = async (id) => {
             prescription: local.prescription,
             doctor: appointment?.success ? { id: appointment.data?.doctorId ?? null, name: appointment.data?.doctorName ?? "" } : { id: null, name: "" },
             followUp: liveFollowUp(data?.followUp),
+            examFee: sessionExamFeeOf(appointment),
         }),
     );
 };
