@@ -68,6 +68,7 @@ namespace OZE.Persistence.Configurations
                    .HasFilter("[Status] IN ('PENDING', 'CONFIRMED')");
             builder.HasIndex(x => x.ParentAppointmentId)
                    .HasDatabaseName("IX_Appointments_ParentAppointmentId");
+            builder.Property(x => x.ChargeExamFee).HasDefaultValue(false);
             builder.HasIndex(x => x.TreatmentPlanStageId)
                    .HasDatabaseName("IX_Appointments_TreatmentPlanStageId")
                    .HasFilter("[TreatmentPlanStageId] IS NOT NULL");

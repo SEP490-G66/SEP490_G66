@@ -1000,10 +1000,9 @@ namespace OZE.Application.Services
             var appointment = await _cashierRepository.GetVisitAsync(patientId, appointmentId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.CashierMessage.WrongPatient);
             var sessions = await _cashierRepository.GetSessionServicesByAppointmentAsync(new[] { appointmentId }, cancellationToken);
-            var done = sessions.GetValueOrDefault(appointmentId) ?? new HashSet<int>();
+            var examCode = await _cashierRepository.GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);
 
-            var items = appointment!.ServiceItems
-                .Where(s => !done.Contains(s.ServiceId))
+            var items = VisitCharges.ChargedBookedLines(appointment!, sessions.GetValueOrDefault(appointmentId), examCode)
                 .OrderBy(s => s.Id)
                 .Select((s, index) => _bookedItems[s.Id] = new InvoiceItem
                 {
@@ -1050,7 +1049,8 @@ namespace OZE.Application.Services
             }
 
             var sessions = await _cashierRepository.GetSessionServicesByAppointmentAsync(new[] { appointmentId }, cancellationToken);
-            var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessions.GetValueOrDefault(appointmentId));
+            var examCode = await _cashierRepository.GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);
+            var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessions.GetValueOrDefault(appointmentId), examCode);
             if (missing.Count == 0)
             {
                 return;

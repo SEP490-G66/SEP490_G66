@@ -93,6 +93,7 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
 
             var sessionServices = await GetSessionServicesByAppointmentAsync(appointmentIds, cancellationToken);
+            var examCode = await GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);
 
             var userIds = invoices
                 .SelectMany(i => i.Payments)
@@ -116,7 +117,7 @@ namespace OZE.Persistence.Repositories
 
                 var visits = appointments
                     .Where(a => a.PatientId == patient.Id)
-                    .Select(a => ToVisit(a, invoices.FirstOrDefault(i => i.TreatmentPlanId == null && i.AppointmentId == a.Id), sessionServices))
+                    .Select(a => ToVisit(a, invoices.FirstOrDefault(i => i.TreatmentPlanId == null && i.AppointmentId == a.Id), sessionServices, examCode))
                     .Where(v => v != null)
                     .Select(v => v!)
                     .OrderBy(v => v.StartAt)
@@ -209,7 +210,7 @@ namespace OZE.Persistence.Repositories
             return time?.ToString("HH:mm", CultureInfo.InvariantCulture);
         }
 
-        private static CashierVisitData? ToVisit(Appointment appointment, Invoice? invoice, Dictionary<long, HashSet<int>> sessionServices)
+        private static CashierVisitData? ToVisit(Appointment appointment, Invoice? invoice, Dictionary<long, HashSet<int>> sessionServices, string? examCode)
         {
             List<CashierVisitServiceData> services;
             decimal amount;
@@ -225,7 +226,7 @@ namespace OZE.Persistence.Repositories
                 // An invoice opened for imaging during the visit gets the booked services once the visit is over
                 if (finished)
                 {
-                    var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessionServices.GetValueOrDefault(appointment.Id));
+                    var missing = VisitCharges.MissingBookedLines(appointment, invoice, sessionServices.GetValueOrDefault(appointment.Id), examCode);
                     // Not on the invoice yet: -id of the booked service (its invoice line is made when the money is taken)
                     services.AddRange(missing.Select(s => new CashierVisitServiceData { Id = -s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking }));
                     amount += missing.Sum(s => s.PriceAtBooking);
@@ -233,9 +234,7 @@ namespace OZE.Persistence.Repositories
             }
             else
             {
-                var done = sessionServices.GetValueOrDefault(appointment.Id) ?? new HashSet<int>();
-                services = appointment.ServiceItems
-                    .Where(s => !done.Contains(s.ServiceId))
+                services = VisitCharges.ChargedBookedLines(appointment, sessionServices.GetValueOrDefault(appointment.Id), examCode)
                     .OrderBy(s => s.Id)
                     .Select(s => new CashierVisitServiceData { Id = -s.Id, Name = InvoiceLineName.Of(s), Amount = s.PriceAtBooking })
                     .ToList();

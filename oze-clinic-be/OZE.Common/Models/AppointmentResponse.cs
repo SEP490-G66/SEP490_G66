@@ -50,6 +50,8 @@ namespace OZE.Common.Models
         public bool BookedByPatient { get; set; }
         // Set when the visit is booked for a session of a treatment plan
         public AppointmentPlanSessionResponse? PlanSession { get; set; }
+        // A visit for a plan session: whether the doctor chose to collect its exam fee
+        public bool ChargeExamFee { get; set; }
         public long? ExaminationId { get; set; }
         public string? ExaminationStatus { get; set; }
         public FollowUpSummaryResponse? FollowUp { get; set; }

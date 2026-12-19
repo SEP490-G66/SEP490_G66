@@ -16,6 +16,7 @@ namespace OZE.Common.Constants
         public const string AppointmentPriorityChanged = "APPOINTMENT_PRIORITY_CHANGED";
         public const string AppointmentExaminationStarted = "APPOINTMENT_EXAMINATION_STARTED";
         public const string AppointmentCompleted = "APPOINTMENT_COMPLETED";
+        public const string AppointmentExamFeeChanged = "APPOINTMENT_EXAM_FEE_CHANGED";
         public const string AppointmentNoShow = "APPOINTMENT_NO_SHOW";
         public const string AppointmentDoctorReassigned = "APPOINTMENT_DOCTOR_REASSIGNED";
         // A booking made without an account was linked to an existing record, or its provisional record made real, at check-in

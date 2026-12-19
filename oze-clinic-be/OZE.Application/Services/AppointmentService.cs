@@ -1653,6 +1653,29 @@ namespace OZE.Application.Services
             return MapToResponse(appointment);
         }
 
+        // A visit for a plan session: the doctor of the visit, while examining it, chooses whether its exam fee is
+        // collected (a long gap means the patient is checked again; a short one does not). The desk reads it at the end.
+        public async Task<AppointmentResponse> SetExamFeeAsync(long id, bool charge, string doctorUserId, CancellationToken cancellationToken = default)
+        {
+            var doctorId = await _appointmentRepository.GetStaffProfileIdByUserIdAsync(doctorUserId);
+            ConditionGuard.Ensure<NotFoundException>(doctorId != null, ErrorConstants.AppointmentMessage.DoctorProfileNotFound);
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(id, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(appointment != null, ErrorConstants.AppointmentMessage.AppointmentNotFound);
+            ConditionGuard.Ensure<ForbiddenException>(appointment!.DoctorId == doctorId, ErrorConstants.AppointmentMessage.NotAssignedDoctor);
+            ConditionGuard.Ensure(appointment.TreatmentPlanStageId.HasValue, ErrorConstants.AppointmentMessage.ExamFeeOnlyPlanSession);
+            ConditionGuard.Ensure(appointment.Status == AppointmentConstants.InServiceStatus, ErrorConstants.AppointmentMessage.ExamFeeOnlyInService);
+
+            if (appointment.ChargeExamFee != charge)
+            {
+                appointment.ChargeExamFee = charge;
+                appointment.UpdatedAt = ClinicClock.UtcNow;
+                await _appointmentRepository.UpdateAsync(appointment);
+                await _auditLogService.LogAsync(AuditConstants.AppointmentExamFeeChanged, AuditConstants.AppointmentEntity, appointment.Id.ToString(),
+                    new { ChargeExamFee = !charge }, new { ChargeExamFee = charge });
+            }
+            return MapToResponse(appointment);
+        }
+
         // The visit the doctor is examining today, with a booked time
         private async Task<(Appointment Appointment, int DoctorId)> GetVisitToExtendAsync(long id, string doctorUserId, CancellationToken cancellationToken)
         {
@@ -2664,6 +2687,7 @@ namespace OZE.Application.Services
                 ParentAppointmentId = appointment.ParentAppointmentId,
                 BookedByPatient = AppointmentOwnershipHelper.IsBookedByPatient(appointment),
                 PlanSession = ToPlanSession(appointment.TreatmentPlanStage),
+                ChargeExamFee = appointment.ChargeExamFee,
                 ExaminationId = appointment.Examination?.Id,
                 ExaminationStatus = appointment.Examination?.ExaminationStatus,
                 FollowUp = appointment.Examination.ToFollowUpSummary()

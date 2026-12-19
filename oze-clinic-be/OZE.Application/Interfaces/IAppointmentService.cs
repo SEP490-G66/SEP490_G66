@@ -56,6 +56,7 @@ namespace OZE.Application.Interfaces
         // The doctor hands the visit being examined to a doctor on shift in the minor surgery room
         Task<ExtendAppointmentCheckResponse> CheckExtensionAsync(long id, int extraMinutes, string doctorUserId, CancellationToken cancellationToken = default);
         Task<AppointmentResponse> ExtendAppointmentAsync(long id, ExtendAppointmentRequest request, string doctorUserId, CancellationToken cancellationToken = default);
+        Task<AppointmentResponse> SetExamFeeAsync(long id, bool charge, string doctorUserId, CancellationToken cancellationToken = default);
         Task<AppointmentResponse> ReferToMinorSurgeryAsync(long id, ReferMinorSurgeryRequest request, string doctorUserId, CancellationToken cancellationToken = default);
 
         // A checked-in patient who left without being seen: NO_SHOW, out of the queue (any day, so an old one can be closed too)

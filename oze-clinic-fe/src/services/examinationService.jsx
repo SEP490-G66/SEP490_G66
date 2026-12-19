@@ -103,6 +103,9 @@ const MESSAGES = [
     [/no extension is needed/i, "Lượt khám vẫn kết thúc trong giờ, không cần gia hạn."],
     [/cannot be extended/i, "Không gia hạn được: thời gian thêm vượt ca hoặc đã có lịch khác."],
     [/reason is required to extend/i, "Nhập lý do gia hạn."],
+    // Phí khám of a plan session visit
+    [/exam fee can be chosen only for a visit booked for a treatment plan session/i, "Chỉ lượt đến làm buổi điều trị theo phương án mới chọn được thu phí khám."],
+    [/exam fee can be chosen only while the visit is being examined/i, "Lượt khám đã kết thúc, không đổi được phí khám."],
 ];
 
 const translate = (response) => {
@@ -577,6 +580,10 @@ export const checkExtension = async (id, extraMinutes) =>
     translate(await call(() => api.get(`/api/appointments/${id}/extension`, { params: { extraMinutes } })));
 
 // "Gia hạn": saves the new end of the visit, then reloads the room
+// A visit for a plan session: whether its exam fee is collected ({ success, data: AppointmentResponse })
+export const setSessionExamFee = async (appointmentId, charge) =>
+    translate(await call(() => api.put(`/api/appointments/${appointmentId}/exam-fee`, { charge })));
+
 export const extendVisit = async (id, { extraMinutes, reason }) =>
     thenReload(() => api.post(`/api/appointments/${id}/extend`, { extraMinutes, reason }), "Đã gia hạn lượt khám.");
 
@@ -685,6 +692,16 @@ const symptomsText = (symptoms, notes) => {
 };
 
 // Everything the exam screen shows about one patient in the queue, including the step 2 draft (record.exam).
+// A visit booked for a plan session: its exam fee (the first booked service), collected only when the doctor ticks it.
+// Null for any other visit (which always pays its exam fee) or an exam booked at 0 ₫.
+const sessionExamFeeOf = (appointment) => {
+    const data = appointment?.success ? appointment.data : null;
+    if (!data?.planSession) return null;
+    const exam = (data.services ?? []).find((service) => service.serviceId === data.serviceId);
+    const amount = Number(exam?.priceAtBooking) || 0;
+    return amount > 0 ? { appointmentId: data.id, amount, charge: Boolean(data.chargeExamFee) } : null;
+};
+
 export const getExamRecord = async (id) => {
     const item = itemOf(id);
     if (!item) return failure("Không tìm thấy hồ sơ của bệnh nhân này.");
@@ -791,6 +808,7 @@ export const getExamRecord = async (id) => {
             prescription: local.prescription,
             doctor: appointment?.success ? { id: appointment.data?.doctorId ?? null, name: appointment.data?.doctorName ?? "" } : { id: null, name: "" },
             followUp: liveFollowUp(data?.followUp),
+            examFee: sessionExamFeeOf(appointment),
         }),
     );
 };
