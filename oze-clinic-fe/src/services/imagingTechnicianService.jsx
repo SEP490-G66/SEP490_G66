@@ -52,6 +52,10 @@ const MESSAGES = [
     [/Birth date must be yyyy-mm-dd/i, "Birth Date phải có dạng yyyy-mm-dd."],
     [/no sample picture for imaging service/i, "Máy chụp không có kiểu chụp này."],
     [/Device .* cannot take/i, "Máy đang chọn không chụp được kiểu chụp này. Đổi máy chụp."],
+    [/Patient ID must be BN followed by 6 digits/i, "Patient ID có dạng BN và 6 chữ số, ví dụ BN000283."],
+    [/Patient name must be letters only/i, "Patient Name chỉ gồm chữ cái và khoảng trắng, tối đa 64 ký tự."],
+    [/Accession number must be IR- followed by/i, "Mã mục chụp có dạng IR- và số chỉ định, ví dụ IR-130."],
+    [/Area must be at most \d+ characters/i, "Vùng chụp tối đa 64 ký tự."],
     [/Image not found in imaging request/i, "Ảnh không còn trong kho. Tải lại hàng chờ."],
     [/has been sent to the doctor; its images can no longer be removed/i, "Chỉ định đã gửi bác sĩ, không xoá ảnh được nữa."],
     // "Gọi vào chụp" / "Có mặt" / "Vắng mặt" / "Tiếp nhận"

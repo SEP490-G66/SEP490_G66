@@ -4,6 +4,42 @@ import { exportDicomOnConsole, shootOnConsole } from "@/services/imagingTechnici
 import { cx } from "@/utils/cx";
 
 const STEPS = ["Bệnh nhân", "Chụp", "Xuất DICOM"];
+// Same rules as the backend (ImagingConsoleConstants): the OZE patient code, the request code and the name as letters only
+const PID_PATTERN = /^BN\d{6,}$/i;
+const ACC_PATTERN = /^IR-\d+$/i;
+const NAME_PATTERN = /^[\p{L}\p{M}\s.'-]+$/u;
+const MAX = { pid: 16, name: 64, acc: 16, area: 64 };
+
+const patientErrors = ({ pid, name }) => ({
+    pid: !pid.trim()
+        ? "Nhập Patient ID."
+        : pid.trim().length > MAX.pid || !PID_PATTERN.test(pid.trim())
+          ? "Patient ID có dạng BN và 6 chữ số, ví dụ BN000283."
+          : null,
+    name: !name.trim()
+        ? "Nhập Patient Name."
+        : name.trim().length > MAX.name
+          ? `Patient Name tối đa ${MAX.name} ký tự.`
+          : !NAME_PATTERN.test(name.trim())
+            ? "Patient Name chỉ gồm chữ cái và khoảng trắng."
+            : null,
+});
+
+const entryErrors = ({ acc, area }) => ({
+    acc: !acc.trim()
+        ? "Nhập mã mục chụp."
+        : acc.trim().length > MAX.acc || !ACC_PATTERN.test(acc.trim())
+          ? "Mã mục chụp có dạng IR- và số chỉ định, ví dụ IR-130."
+          : null,
+    area: area.trim().length > MAX.area ? `Vùng chụp tối đa ${MAX.area} ký tự.` : null,
+});
+
+const FieldError = ({ id, text }) =>
+    text ? (
+        <p id={id} className="mt-1 text-caption text-[#fca5a5]">
+            {text}
+        </p>
+    ) : null;
 const HISTORY_KEY = "oze-console-patients";
 const EMPTY_PATIENT = { pid: "", name: "" };
 
@@ -41,6 +77,9 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
     const [error, setError] = useState(null);
     // Files exported for the current item list: [{ name, text, file }]
     const [outputs, setOutputs] = useState([]);
+    // Errors of an empty field show once the technician tried to go on; a wrong format shows as soon as it is typed
+    const [triedPatient, setTriedPatient] = useState(false);
+    const [triedEntry, setTriedEntry] = useState(false);
 
     const kindOf = (code) => services.find((service) => service.serviceCode === code);
     const deviceOf = (code) => devices.find((device) => device.supportedModalities?.includes(kindOf(code)?.modality));
@@ -63,16 +102,36 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
 
     const setPatientField = (key) => (event) => setPatient((value) => ({ ...value, [key]: event.target.value }));
 
+    const pErrors = patientErrors(patient);
+    const eErrors = entryErrors(entry);
+    const shown = (text, value, tried) => (text && (tried || value.trim()) ? text : null);
+    const entryValid = !eErrors.acc && !eErrors.area;
+
     // A second item with the same Accession No. replaces the first
     const addItem = (list = items) => {
-        const acc = entry.acc.trim();
-        if (!acc) return list;
+        const acc = entry.acc.trim().toUpperCase();
+        if (!acc || !entryValid) return list;
         const item = { acc, kind, area: entry.area.trim(), shots: 0 };
         const at = list.findIndex((existing) => existing.acc === acc);
         const next = at >= 0 ? list.map((existing, index) => (index === at ? { ...item, shots: existing.shots } : existing)) : [...list, item];
         setItems(next);
         setEntry({ acc: "", kind, area: "" });
+        setTriedEntry(false);
         return next;
+    };
+
+    const tryAddItem = () => {
+        setTriedEntry(true);
+        if (entryValid) addItem();
+    };
+
+    // An item half typed must be right too; with no item at all the item fields are asked for
+    const tryShoot = () => {
+        setTriedPatient(true);
+        const typing = entry.acc.trim() || entry.area.trim();
+        if (typing || !items.length) setTriedEntry(true);
+        if (pErrors.pid || pErrors.name || ((typing || !items.length) && !entryValid)) return;
+        toShoot();
     };
 
     const fill = () => {
@@ -106,13 +165,13 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         const list = addItem();
         if (!list.length) return;
         const history = readHistory().filter((item) => item.pid !== patient.pid);
-        localStorage.setItem(HISTORY_KEY, JSON.stringify([patient, ...history].slice(0, 20)));
+        localStorage.setItem(HISTORY_KEY, JSON.stringify([{ pid: patient.pid.trim().toUpperCase(), name: patient.name.trim() }, ...history].slice(0, 20)));
         choose(Math.min(itemIndex, list.length - 1), list);
         setStep(2);
     };
 
     const body = (item) => ({
-        patientId: patient.pid.trim(),
+        patientId: patient.pid.trim().toUpperCase(),
         patientName: patient.name.trim(),
         accessionNumber: item.acc,
         serviceCode: item.kind,
@@ -169,7 +228,6 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
         setStep(1);
     };
 
-    const patientReady = patient.pid.trim() && patient.name.trim();
     const exported = outputs.length > 0 && current && outputs[0].text === itemText(current);
 
     const renderPatient = () => (
@@ -226,24 +284,51 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                         <label htmlFor="sim-pid" className={label}>
                             Patient ID (mã BN)
                         </label>
-                        <input id="sim-pid" className={field} value={patient.pid} onChange={setPatientField("pid")} />
+                        <input
+                            id="sim-pid"
+                            className={field}
+                            maxLength={MAX.pid}
+                            value={patient.pid}
+                            aria-invalid={Boolean(shown(pErrors.pid, patient.pid, triedPatient))}
+                            aria-describedby="sim-pid-error"
+                            onChange={setPatientField("pid")}
+                        />
+                        <FieldError id="sim-pid-error" text={shown(pErrors.pid, patient.pid, triedPatient)} />
                     </div>
                     <div>
                         <label htmlFor="sim-name" className={label}>
                             Patient Name
                         </label>
-                        <input id="sim-name" className={field} value={patient.name} onChange={setPatientField("name")} />
+                        <input
+                            id="sim-name"
+                            className={field}
+                            maxLength={MAX.name}
+                            value={patient.name}
+                            aria-invalid={Boolean(shown(pErrors.name, patient.name, triedPatient))}
+                            aria-describedby="sim-name-error"
+                            onChange={setPatientField("name")}
+                        />
+                        <FieldError id="sim-name-error" text={shown(pErrors.name, patient.name, triedPatient)} />
                     </div>
                 </div>
                 <div className="flex flex-col gap-3 rounded-lg border border-[#334155] p-3.5">
                     <b className="text-[#e2e8f0]">Mục chụp</b>
                     {/* items-end: the fields stay on one line when a label wraps */}
-                    <div className="grid items-end gap-4 sm:grid-cols-3">
+                    <div className="grid items-start gap-4 sm:grid-cols-3">
                         <div>
                             <label htmlFor="sim-acc" className={label}>
                                 Mã mục chụp
                             </label>
-                            <input id="sim-acc" className={field} value={entry.acc} onChange={(event) => setEntry({ ...entry, acc: event.target.value })} />
+                            <input
+                                id="sim-acc"
+                                className={field}
+                                maxLength={MAX.acc}
+                                value={entry.acc}
+                                aria-invalid={Boolean(shown(eErrors.acc, entry.acc, triedEntry))}
+                                aria-describedby="sim-acc-error"
+                                onChange={(event) => setEntry({ ...entry, acc: event.target.value })}
+                            />
+                            <FieldError id="sim-acc-error" text={shown(eErrors.acc, entry.acc, triedEntry)} />
                         </div>
                         <div>
                             <label htmlFor="sim-kind" className={label}>
@@ -261,11 +346,20 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                             <label htmlFor="sim-area" className={label}>
                                 Vùng chụp
                             </label>
-                            <input id="sim-area" className={field} value={entry.area} onChange={(event) => setEntry({ ...entry, area: event.target.value })} />
+                            <input
+                                id="sim-area"
+                                className={field}
+                                maxLength={MAX.area}
+                                value={entry.area}
+                                aria-invalid={Boolean(eErrors.area)}
+                                aria-describedby="sim-area-error"
+                                onChange={(event) => setEntry({ ...entry, area: event.target.value })}
+                            />
+                            <FieldError id="sim-area-error" text={eErrors.area} />
                         </div>
                     </div>
                     <div>
-                        <button type="button" className={secondary} disabled={!entry.acc.trim()} onClick={() => addItem()}>
+                        <button type="button" className={secondary} onClick={tryAddItem}>
                             Thêm mục
                         </button>
                     </div>
@@ -292,7 +386,7 @@ const CaptureSoftwarePanel = ({ devices, services, fillFrom, onExported, onBackT
                 <button type="button" className={secondary} disabled={!fillFrom} onClick={fill}>
                     Điền theo bệnh nhân đang chọn ở OZE
                 </button>
-                <button type="button" className={primary} disabled={!patientReady || !(items.length || entry.acc.trim())} onClick={toShoot}>
+                <button type="button" className={primary} onClick={tryShoot}>
                     Tiếp: Chụp
                 </button>
             </div>

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using FellowOakDicom;
 using FellowOakDicom.Imaging;
 using FellowOakDicom.IO.Buffer;
@@ -92,6 +93,25 @@ namespace OZE.Application.Services
                 shot != null && !string.IsNullOrWhiteSpace(shot.PatientId) && !string.IsNullOrWhiteSpace(shot.PatientName)
                 && !string.IsNullOrWhiteSpace(shot.AccessionNumber),
                 ErrorConstants.ImagingCaptureMessage.ConsoleFieldsRequired);
+
+            var patientId = shot!.PatientId!.Trim();
+            ConditionGuard.Ensure(
+                patientId.Length <= ImagingConsoleConstants.PatientIdMaxLength
+                && Regex.IsMatch(patientId, ImagingConsoleConstants.PatientIdPattern, RegexOptions.IgnoreCase),
+                ErrorConstants.ImagingCaptureMessage.ConsolePatientIdInvalid);
+            var patientName = shot.PatientName!.Trim();
+            ConditionGuard.Ensure(
+                patientName.Length <= ImagingConsoleConstants.PatientNameMaxLength
+                && Regex.IsMatch(patientName, ImagingConsoleConstants.PatientNamePattern),
+                string.Format(ErrorConstants.ImagingCaptureMessage.ConsolePatientNameInvalid, ImagingConsoleConstants.PatientNameMaxLength));
+            var accession = shot.AccessionNumber!.Trim();
+            ConditionGuard.Ensure(
+                accession.Length <= ImagingConsoleConstants.AccessionMaxLength
+                && Regex.IsMatch(accession, ImagingConsoleConstants.AccessionPattern, RegexOptions.IgnoreCase),
+                ErrorConstants.ImagingCaptureMessage.ConsoleAccessionInvalid);
+            ConditionGuard.Ensure(
+                (shot.Area?.Trim().Length ?? 0) <= ImagingConsoleConstants.AreaMaxLength,
+                string.Format(ErrorConstants.ImagingCaptureMessage.ConsoleAreaTooLong, ImagingConsoleConstants.AreaMaxLength));
 
             DateOnly? birthDate = null;
             if (!string.IsNullOrWhiteSpace(shot!.BirthDate))
