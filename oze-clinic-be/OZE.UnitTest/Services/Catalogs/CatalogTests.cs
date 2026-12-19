@@ -199,7 +199,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = 1, Name = "gõ tay", Unit = "Lần", Quantity = 2 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, ProcedureId = 1, Name = "gõ tay", Unit = "Lần", Quantity = 2 } }
             }, DoctorUserId);
 
             var procedure = _stage1.Procedures.Single();
@@ -212,7 +212,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = 2, Name = "Cạo vôi", Unit = "Lần", Quantity = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, ProcedureId = 2, Name = "Cạo vôi", Unit = "Lần", Quantity = 1 } }
             }, DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.CatalogMessage.ProcedureUnknown);
@@ -226,7 +226,7 @@ namespace OZE.UnitTest.Services.Catalogs
 
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Cạo vôi", Unit = "Lần", Quantity = 1, UnitPrice = 0 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = "Cạo vôi", Unit = "Lần", Quantity = 1, UnitPrice = 0 } }
             }, DoctorUserId);
 
             _stage1.Procedures.Single().Name.Should().Be("Cạo vôi");
@@ -238,7 +238,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = " Nắn chỉnh khớp cắn ", Quantity = 2, UnitPrice = 250000 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = " Nắn chỉnh khớp cắn ", Quantity = 2, UnitPrice = 250000 } }
             }, DoctorUserId);
 
             var saved = _stage1.Procedures.Single();
@@ -250,21 +250,22 @@ namespace OZE.UnitTest.Services.Catalogs
         }
 
         // UTCID05 (N): a typed name equal to an active entry (case and spaces ignored) is that entry, at the list's price
-        // whatever price was sent
+        // when no other price was sent (an extra at another price needs the reason)
         [Theory]
-        [InlineData("Lấy cao răng", 999999d)]
-        [InlineData("  lấy CAO răng ", 0d)]
+        [InlineData("Lấy cao răng", null)]
+        [InlineData("  lấy CAO răng ", 300000d)]
         [InlineData("LẤY CAO RĂNG", null)]
         public async Task UpdateStageAsync_ShouldUseCatalogPrice_WhenTypedNameMatches(string name, double? sentPrice)
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = name, Quantity = 1, UnitPrice = (decimal?)sentPrice } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = name, Quantity = 1, UnitPrice = (decimal?)sentPrice } }
             }, DoctorUserId);
 
             var saved = _stage1.Procedures.Single();
             (saved.ProcedureCatalogItemId, saved.Name, saved.UnitPrice).Should().Be((3, "Lấy cao răng", 300000m));
-            _stage1.ActualCost.Should().Be(300000);
+            // The session's share plus its extra
+            _stage1.ActualCost.Should().Be(_stage1.EstimatedCost + 300000);
         }
 
         // UTCID06 (N): one picked from the list by id is charged at the list's price too
@@ -273,7 +274,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { ProcedureId = 1, Name = "Trám composite", Quantity = 1, UnitPrice = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, ProcedureId = 1, Name = "Trám composite", Quantity = 1 } }
             }, DoctorUserId);
 
             _stage1.Procedures.Single().UnitPrice.Should().Be(400000);
@@ -285,7 +286,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lay cao rang", Quantity = 1, UnitPrice = 30000 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = "Lay cao rang", Quantity = 1, UnitPrice = 30000 } }
             }, DoctorUserId);
 
             var saved = _stage1.Procedures.Single();
@@ -298,7 +299,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Nắn chỉnh khớp cắn", Quantity = 1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = "Nắn chỉnh khớp cắn", Quantity = 1 } }
             }, DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.ProcedurePriceRequired);
@@ -310,7 +311,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             var act = () => _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Nắn chỉnh khớp cắn", Quantity = 1, UnitPrice = -1 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = "Nắn chỉnh khớp cắn", Quantity = 1, UnitPrice = -1 } }
             }, DoctorUserId);
 
             (await act.Should().ThrowAsync<BadRequestException>()).WithMessage(ErrorConstants.TreatmentPlanMessage.InvalidProcedure);
@@ -322,7 +323,7 @@ namespace OZE.UnitTest.Services.Catalogs
         {
             await _withCatalog.UpdateStageAsync(PlanId, 301, new UpdateTreatmentStageRequest
             {
-                Procedures = new List<TreatmentProcedureRequest> { new() { Name = "Lấy tủy", Quantity = 1, UnitPrice = 700000 } }
+                Procedures = new List<TreatmentProcedureRequest> { new() { IsExtra = true, Name = "Lấy tủy", Quantity = 1, UnitPrice = 700000 } }
             }, DoctorUserId);
 
             var saved = _stage1.Procedures.Single();
