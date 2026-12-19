@@ -2,7 +2,7 @@ import api from "./api";
 import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
-import { newPlanSession, priceSessions, serviceCost, validatePlan } from "../utils/examination";
+import { markEditedCosts, newPlanSession, priceSessions, serviceCost, validatePlan } from "../utils/examination";
 import { formatClock, formatNumber, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
@@ -343,8 +343,9 @@ const planFromApi = (plan, item, doctorName) => {
             doctorId: stage.assignedDoctorId && stage.assignedDoctorId !== plan.createdByDoctorId ? String(stage.assignedDoctorId) : "",
         });
     }
-    for (const service of services) {
+    for (const [index, service] of services.entries()) {
         service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
+        services[index] = markEditedCosts(service);
     }
     return {
         code: `KH${String(plan.treatmentPlanId).padStart(6, "0")}`,
@@ -1107,8 +1108,8 @@ const writePlan = async (item, plan) => {
 
     if (saved && !version && !PLAN_EDITABLE_STATUSES.includes(saved.status)) return failure("Phương án đã kết thúc, không sửa được nữa.");
 
-    // A new plan has no stage ids yet; an update sends the id of every stage it keeps. No cost: the backend prices each
-    // stage from the type (or service) price × quantity.
+    // A new plan has no stage ids yet; an update sends the id of every stage it keeps. The backend prices the service from
+    // the type (or service) price × quantity; a session's cost is sent only when the doctor typed it.
     const stages = sessions.map(({ service, session }) => {
         const typeId = service.typeId || session.typeId;
         return {
@@ -1119,6 +1120,7 @@ const writePlan = async (item, plan) => {
             serviceVariantId: typeId ? Number(typeId) : null,
             quantity: Number(service.quantity) || 1,
             scheduledDate: session.date || null,
+            cost: session.costEdited && Number.isFinite(session.cost) ? session.cost : null,
             // No length typed in the plan: the booking uses the service's estimate
             durationMinutes: null,
             // Left out, the backend gives the session to the doctor making the plan

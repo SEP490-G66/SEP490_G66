@@ -1568,6 +1568,8 @@ export const CHECK_IN_TEXT = {
     CHOICE_CANCEL_HINT: "Mở hộp thoại hủy lịch, phải nhập lý do.",
     CHECK_IN_WITH: (doctor) => (doctor ? `Check-in với ${doctor}` : "Check-in"),
     CONTINUE: "Tiếp tục",
+    CONFIRM_CHECK_IN: "Xác nhận check-in",
+    PRIORITY_REASON_REQUIRED: "Nhập lý do ưu tiên.",
     DOCTOR_OPTION: (name, room, n) => [name, room, n != null && `${n} đang chờ`].filter(Boolean).join(" · "),
     DOCTOR_OPTION_LATER: (name, room, start, n) => [name, room, start && `vào ca ${start}`, n != null && `${n} đang chờ`].filter(Boolean).join(" · "),
     GROUP_WORKING: "Đang làm việc",
@@ -1816,6 +1818,9 @@ export const QUEUE_TEXT = {
     EXAMINED_SO_FAR: (m) => `Đã khám ${m} phút`,
     // A patient called while others waited ahead of them
     CALLED_AHEAD: (numbers) => `Gọi vượt số ${numbers}`,
+    // "!" next to a priority patient: the reason set at check-in, opened on click
+    PRIORITY_REASON_OF: (level) => `Lý do ${level.toLowerCase()}`,
+    SHOW_PRIORITY_REASON: (level, name) => `Xem lý do ${level.toLowerCase()} của ${name}`,
     ROOM_WAITING_TOTAL: (n) => `Tổng đang chờ: ${n}`,
     ROOM_DOCTORS: (n) => `${n} bác sĩ cùng ca`,
 };

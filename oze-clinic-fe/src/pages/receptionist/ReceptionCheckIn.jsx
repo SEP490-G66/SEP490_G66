@@ -9,7 +9,7 @@ import CheckInDialog from "@/components/reception/CheckInDialog";
 import PatientLinkDialog from "@/components/reception/PatientLinkDialog";
 import ServiceCell from "@/components/reception/ServiceCell";
 import { Card, CancelDialog, RescheduleDialog, WalkInDialog } from "@/components/reception/shared";
-import { clinicClock, clockOf, phoneText, report, useDoctorsOnDuty, usePaging, weekdayDate } from "@/components/reception/receptionUtils";
+import { clinicClock, clockOf, phoneText, PRIORITY_BADGE, PRIORITY_LABEL, report, useDoctorsOnDuty, usePaging, weekdayDate } from "@/components/reception/receptionUtils";
 import useAppointmentLink from "@/hooks/useAppointmentLink";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import {
@@ -20,6 +20,7 @@ import {
     getDoctorOptions,
     getTodayAppointments,
     getWaitingList,
+    PRIORITY,
 } from "@/services/receptionService";
 import { hhmm } from "@/utils/calendar";
 import {
@@ -134,8 +135,7 @@ const ReceptionCheckIn = () => {
     // A booking without an account: the receptionist first says whose record it is, then the usual check-in follows
     const startCheckIn = (a, linkPatientId) => {
         if (a.patientProvisional && linkPatientId === undefined) setDialog({ type: "linkPatient", item: a });
-        else if (isDoctorAway(a, doctors, doctorsLoaded)) setDialog({ type: "checkIn", item: a, linkPatientId });
-        else act(() => checkInAppointment(a.id, { linkPatientId }), checkedInText(a), nextAfter(a.id));
+        else setDialog({ type: "checkIn", item: a, linkPatientId, away: isDoctorAway(a, doctors, doctorsLoaded) });
     };
     // The next patient still to check in after this one, in the order on screen
     const nextAfter = (id) => {
@@ -247,6 +247,9 @@ const ReceptionCheckIn = () => {
                                         <ServiceCell names={serviceNames(a)} />
                                     </td>
                                     <td data-label={TEXT.COLUMNS[6]}>
+                                        {IN_CLINIC.includes(state) && a.priority > PRIORITY.NORMAL && (
+                                            <span className={cx("badge mr-1.5", PRIORITY_BADGE[a.priority])}>{PRIORITY_LABEL[a.priority]}</span>
+                                        )}
                                         <span className={cx("badge", badge)}>{label}</span>
                                         {IN_CLINIC.includes(state) && (a.roomName || a.queueNumber != null) && (
                                             <small className="mt-1 block text-caption text-muted">{TEXT.QUEUE_PLACE(a.roomName, a.queueNumber)}</small>
@@ -354,6 +357,7 @@ const ReceptionCheckIn = () => {
             {dialog?.type === "checkIn" && (
                 <CheckInDialog
                     appointment={a}
+                    away={dialog.away}
                     doctors={doctors}
                     waiting={waiting}
                     onClose={() => setDialog(null)}

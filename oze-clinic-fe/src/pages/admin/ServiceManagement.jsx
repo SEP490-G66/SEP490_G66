@@ -26,11 +26,13 @@ const STATUS_OPTIONS = [
 const priceFormatter = new Intl.NumberFormat("vi-VN");
 
 const PriceCell = ({ service }) => {
-    if (service.price === 0) return <span className="font-bold text-ink">Miễn phí</span>;
+    if (service.price === 0) return <span className="font-semibold text-ink">Miễn phí</span>;
+    // Amount in tabular figures so the column lines up; "Từ" and the currency stay quiet beside it
     return (
-        <span className="font-bold text-ink">
-            {service.priceFrom && "Từ "}
-            {priceFormatter.format(service.price)} ₫
+        <span className="inline-flex items-baseline justify-end gap-1 whitespace-nowrap tabular-nums">
+            {service.priceFrom && <span className="text-caption text-muted">Từ</span>}
+            <span className="font-semibold text-ink">{priceFormatter.format(service.price)}</span>
+            <span className="text-caption text-muted">đ</span>
         </span>
     );
 };

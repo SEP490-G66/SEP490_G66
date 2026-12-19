@@ -208,7 +208,6 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, session = fal
                             {serviceOptions.map((entry) => (
                                 <option key={entry.id} value={String(entry.id)}>
                                     {entry.name}
-                                    {!entry.types.length && entry.price != null ? ` · ${formatNumber(entry.price)} ₫` : ""}
                                 </option>
                             ))}
                             <option value={OTHER}>Khác</option>
@@ -236,7 +235,6 @@ const TreatmentItemDialog = ({ item = null, patientName, subtitle, session = fal
                             {types.map((entry) => (
                                 <option key={entry.id} value={String(entry.id)}>
                                     {entry.name}
-                                    {entry.price != null ? ` · ${formatNumber(entry.price)} ₫` : ""}
                                 </option>
                             ))}
                         </select>

@@ -2633,6 +2633,7 @@ namespace OZE.Application.Services
                 RoomId = entry?.RoomId,
                 RoomName = entry?.Room?.RoomName,
                 QueueNumber = entry?.QueueNumber,
+                Priority = appointment.Priority,
                 PatientId = appointment.PatientId,
                 PatientCode = appointment.Patient?.PatientCode ?? string.Empty,
                 PatientName = appointment.Patient?.FullName ?? string.Empty,

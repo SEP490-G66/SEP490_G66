@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import ConfirmExamDialog from "@/components/examination/ConfirmExamDialog";
-import CalledAheadIcon from "@/components/examination/CalledAheadIcon";
+import PriorityReasonButton from "@/components/examination/PriorityReasonButton";
 import MinorSurgeryPanel from "@/components/examination/MinorSurgeryPanel";
 import QueueCurrentBanner from "@/components/examination/QueueCurrentBanner";
 import MyShiftBar from "@/components/staff/MyShiftBar";
@@ -75,7 +75,8 @@ const detailOf = (row) =>
         row.patientCode,
         row.surgery && "Tiểu phẫu",
         // "Chuyển từ Phòng khám · BS. Lê Thu Hà · Nhổ răng 38" for a patient referred to this room
-        row.note,
+        // The priority reason opens from the "!" next to the level, so it is not repeated here
+        row.note !== row.priorityReason && row.note,
         row.status === DONE && row.finishedAt && `Xong lúc ${row.finishedAt}`,
         row.skipCount > 0 && `Đã báo vắng ${row.skipCount} lần`,
     ]
@@ -235,10 +236,15 @@ const DoctorQueuePage = () => {
                 <div className="min-w-0">
                     <p className="flex flex-wrap items-center gap-2 font-semibold text-ink">
                         {row.patientName}
-                        <CalledAheadIcon numbers={row.calledAheadOf} />
                         {row.priority && (
-                            <span className={cx("badge", row.priorityLevel >= 2 ? "badge-danger" : "badge-warning")} title={row.priorityReason ? `Lý do: ${row.priorityReason}` : undefined}>
-                                {row.priorityLevel >= 2 ? "Khẩn cấp" : "Ưu tiên"}
+                            <span className="inline-flex items-center gap-1">
+                                <span className={cx("badge", row.priorityLevel >= 2 ? "badge-danger" : "badge-warning")}>{row.priorityLevel >= 2 ? "Khẩn cấp" : "Ưu tiên"}</span>
+                                <PriorityReasonButton
+                                    reason={row.priorityReason}
+                                    level={row.priorityLevel >= 2 ? "Khẩn cấp" : "Ưu tiên"}
+                                    urgent={row.priorityLevel >= 2}
+                                    patientName={row.patientName}
+                                />
                             </span>
                         )}
                     </p>

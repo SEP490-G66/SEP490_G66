@@ -309,6 +309,7 @@ namespace OZE.Common.Constants
         public static class TreatmentPlanMessage
         {
             public const string AssignedDoctorInvalid = "The doctor chosen for a session is not an active doctor";
+            public const string SessionsOverPrice = "The sessions of a service cost more than the service price";
             public const string NoAccess = "You do not have access to this patient's treatment plan";
             // MSG67
             public const string PlanNotFound = "Treatment plan not found.";

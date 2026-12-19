@@ -2,7 +2,7 @@ import { useId } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
-import { PLAN_QUANTITY, sessionsCost } from "@/utils/examination";
+import { PLAN_QUANTITY, sessionsCost, sessionsOverPrice } from "@/utils/examination";
 import { formatNumber } from "@/utils/format";
 import { PLAN_SERVICE_STATUS } from "@/utils/messages";
 import PlanSessionForm from "./PlanSessionForm";
@@ -66,6 +66,9 @@ const PlanServiceItem = ({
     const typeFixed = Boolean(type) && (service.typeLocked || service.sessions.some(isFixed));
     const title = type?.name ?? groupName;
     const subtitle = typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null;
+    // The sessions' costs together, against the service's price: a warning as soon as they go over it
+    const planned = sessionsCost(service.sessions);
+    const over = sessionsOverPrice(service, price);
 
     return (
         <li className={cx("overflow-hidden rounded-[10px] border", expanded ? "border-primary" : hasErrors ? "border-danger" : "border-border")}>
@@ -84,7 +87,8 @@ const PlanServiceItem = ({
                     </span>
                     {subtitle && <span className="num block text-caption text-body">{subtitle}</span>}
                     <span className="num block text-caption text-muted">
-                        {service.sessions.length} buổi · {money(sessionsCost(service.sessions))}
+                        {service.sessions.length} buổi · {money(planned)}
+                        {over > 0 && <span className="font-semibold text-danger"> · Vượt giá dịch vụ {money(over)}</span>}
                         {hasErrors && !expanded && <span className="text-danger"> · Còn thông tin chưa nhập</span>}
                     </span>
                 </button>
@@ -171,6 +175,18 @@ const PlanServiceItem = ({
                             </div>
                         </div>
                     </div>
+                    {price != null && service.sessions.length > 0 && (
+                        <div role={over > 0 ? "alert" : "status"} className={cx("alert", over > 0 ? "alert-danger" : "alert-info")}>
+                            <p className="num">
+                                Đã chia cho các buổi <b>{money(planned)}</b> / {money(price)}
+                                {over > 0 ? (
+                                    <span className="font-semibold"> · Vượt {money(over)}. Giảm chi phí của một buổi để tổng không quá giá dịch vụ.</span>
+                                ) : (
+                                    planned < price && <span> · Còn {money(price - planned)} chưa chia</span>
+                                )}
+                            </p>
+                        </div>
+                    )}
                     {service.sessions.map((session, sessionIndex) => {
                         // A session done, being done or cancelled stays in its place, and nothing moves past it
                         const canMove = (offset) => {
@@ -183,6 +199,7 @@ const PlanServiceItem = ({
                                 index={sessionIndex}
                                 session={session}
                                 errors={errors.sessions?.[session.id]}
+                                costOver={over > 0 && session.costEdited}
                                 onChange={(changes) => onChangeSession(session.id, changes)}
                                 onMoveUp={canMove(-1) ? () => onMoveSession(sessionIndex, -1) : undefined}
                                 onMoveDown={canMove(1) ? () => onMoveSession(sessionIndex, 1) : undefined}

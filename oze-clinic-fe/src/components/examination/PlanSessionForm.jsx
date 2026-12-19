@@ -27,15 +27,19 @@ const MoveButton = ({ icon: Icon, label, onClick }) => (
     </button>
 );
 
-// One treatment session of a planned service ("Buổi 1"): "Nội dung" (what is done), the planned date and the clinical note, all shown so they are quick to fill in. The cost is planned for the whole service (PlanServiceItem);
-// the session shows its share, which is what the session is billed by once done. The planned date is only part of the
+// One treatment session of a planned service ("Buổi 1"): "Nội dung" (what is done), the planned date, its cost and the clinical
+// note, all shown so they are quick to fill in. The cost is planned for the whole service (PlanServiceItem) and shared by its
+// sessions; the doctor may change a session's share (the others then share what is left), but the sessions together may not
+// cost more than the service. The share is what the session is billed by once done. The planned date is only part of the
 // plan: the front desk books the appointment later.
-// session: see utils/examination (newPlanSession). errors: { title?, date? } from validatePlan.
+// session: see utils/examination (newPlanSession). errors: { title?, date? } from validatePlan. costOver: the service's
+// sessions cost more than its price (this session's cost was typed), the cost box is marked.
 // onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
-const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMoveDown, onRemove }) => {
+const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChange, onMoveUp, onMoveDown, onRemove }) => {
     const ids = {
         title: useId(),
         date: useId(),
+        cost: useId(),
         note: useId(),
         titleError: useId(),
         dateError: useId(),
@@ -52,7 +56,6 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                 ) : (
                     <StatusBadge status={session.status} labels={PLAN_SESSION_STATUS} />
                 )}
-                {Number.isFinite(session.cost) && <span className="num text-caption text-muted">Chi phí phân bổ: {formatNumber(session.cost)} ₫</span>}
                 {!locked && (
                     <span className="ml-auto inline-flex items-center gap-1">
                         <MoveButton icon={ArrowUp} label={`Đưa buổi ${index + 1} lên trước`} onClick={onMoveUp} />
@@ -94,6 +97,27 @@ const PlanSessionForm = ({ index, session, errors = {}, onChange, onMoveUp, onMo
                         onChange={(event) => onChange({ date: event.target.value })}
                     />
                     <FieldError id={ids.dateError} message={errors.date} />
+                </div>
+                <div className="field">
+                    <label htmlFor={ids.cost} className="label">
+                        Chi phí buổi
+                    </label>
+                    <div className="relative">
+                        <input
+                            id={ids.cost}
+                            className="input num pr-8 text-right"
+                            inputMode="numeric"
+                            value={Number.isFinite(session.cost) ? formatNumber(session.cost) : ""}
+                            aria-invalid={costOver ? true : undefined}
+                            onChange={(event) => {
+                                const digits = event.target.value.replace(/\D/g, "").slice(0, 10);
+                                onChange({ cost: digits ? Number(digits) : 0, costEdited: true });
+                            }}
+                        />
+                        <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
+                            ₫
+                        </span>
+                    </div>
                 </div>
             </div>
             <div className="field">

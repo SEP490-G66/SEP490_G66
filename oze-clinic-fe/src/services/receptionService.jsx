@@ -70,8 +70,16 @@ export const confirmAppointment = async (id) => {
     return result.success ? result : { ...result, message: appointmentErrorText(result) };
 };
 
-export const checkInAppointment = async (id, { doctorId, linkPatientId } = {}) => {
-    const result = await call(() => api.post(`/api/appointments/${id}/check-in`, { doctorId: doctorId || null, linkPatientId: linkPatientId || null }));
+// priority: PRIORITY.NORMAL / HIGH / URGENT; reason required above normal
+export const checkInAppointment = async (id, { doctorId, linkPatientId, priority, reason } = {}) => {
+    const result = await call(() =>
+        api.post(`/api/appointments/${id}/check-in`, {
+            doctorId: doctorId || null,
+            linkPatientId: linkPatientId || null,
+            priority: priority ?? PRIORITY.NORMAL,
+            reason: reason?.trim() || null,
+        }),
+    );
     return result.success ? result : { ...result, message: appointmentErrorText(result) };
 };
 

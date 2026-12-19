@@ -41,6 +41,8 @@ namespace OZE.Common.Models
         public string? RoomName { get; set; }
         // Number of the open examination queue entry (checked in, not yet done); given at check-in and kept for the day
         public int? QueueNumber { get; set; }
+        // 0 normal, 1 high, 2 urgent; set at check-in (the reason stays with staff screens that need it)
+        public int Priority { get; set; }
         public string? CancellationReason { get; set; }
         public string? Notes { get; set; }
         public DateTimeOffset CreatedAt { get; set; }

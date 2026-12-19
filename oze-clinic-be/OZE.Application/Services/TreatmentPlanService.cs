@@ -1293,9 +1293,12 @@ namespace OZE.Application.Services
                 }
 
                 checkedStages.Add((service, variant, quantity));
-                slots.Add(new PlanCostCalculator.Slot(service.Id, variant?.Id, variant?.ReferencePrice ?? service.ReferencePrice, quantity));
+                slots.Add(new PlanCostCalculator.Slot(service.Id, variant?.Id, variant?.ReferencePrice ?? service.ReferencePrice, quantity,
+                    RequestedCost: stageRequest.Cost.HasValue ? decimal.Round(stageRequest.Cost.Value, 0) : null));
             }
 
+            // The doctor may move money between the sessions of a service, but not charge more than the service costs
+            ConditionGuard.Ensure(!PlanCostCalculator.OverPrice(slots), ErrorConstants.TreatmentPlanMessage.SessionsOverPrice);
             var costs = PlanCostCalculator.Split(slots);
             return checkedStages
                 .Select((c, i) => c == null ? null : new ValidStage(stageRequests[i], c.Value.Service, c.Value.Variant, c.Value.Quantity, costs[i]))

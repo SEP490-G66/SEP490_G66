@@ -78,9 +78,10 @@ export const CHART_TYPE = { ADULT: "adult", CHILD: "child" };
 // The same service, and the same type, can be in the plan more than once (e.g. two teeth).
 // A session: { id, title, typeId, date ("yyyy-mm-dd" or ""), cost (its share of the service's cost, VND; null = not known),
 // note, status (PLAN_SESSION_STATUS key), doctorId (the doctor who is to do it, as a string; "" = the doctor making the plan) }.
-// The cost is never typed: it comes from the price list, and the backend works it out again the same way on save.
+// The service's cost comes from the price list. Its sessions share it evenly, unless the doctor types a session's cost
+// (costEdited): that session keeps it and the others share what is left. The sessions may not cost more than the service.
 
-export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, duration: "", note: "", status: "pending", doctorId: "" });
+export const newPlanSession = (id) => ({ id, title: "", typeId: "", date: "", cost: null, costEdited: false, duration: "", note: "", status: "pending", doctorId: "" });
 
 // Quantity of a type with a unit (TreatmentPlanConstants.MinQuantity / MaxQuantity)
 export const PLAN_QUANTITY = { MIN: 1, MAX: 99 };
@@ -112,13 +113,29 @@ export const serviceCost = (service, typeOptions = [], basePrice = null) => {
 const isFixedSession = (session) => Boolean(session.lockReason) || session.status === "done";
 
 // The cost of a service is planned for the service as a whole (total, null = not known). Each stage keeps a share of it
-// (the backend bills by stage): the total less the fixed sessions' costs is split evenly over the other sessions.
+// (the backend bills by stage): the fixed sessions and the ones the doctor priced keep their cost, and what is left of
+// the total is split evenly over the other sessions (as PlanCostCalculator on the backend).
 export const priceSessions = (service, total) => {
-    const open = service.sessions.filter((session) => !isFixedSession(session));
-    if (!open.length) return service;
-    const costs = total == null ? [] : splitCost(Math.max(0, total - sessionsCost(service.sessions.filter(isFixedSession))), open.length);
+    const even = service.sessions.filter((session) => !isFixedSession(session) && !session.costEdited);
+    if (!even.length) return service;
+    const set = sessionsCost(service.sessions.filter((session) => isFixedSession(session) || session.costEdited));
+    const costs = total == null ? [] : splitCost(Math.max(0, total - set), even.length);
     let next = 0;
-    return { ...service, sessions: service.sessions.map((session) => (isFixedSession(session) ? session : { ...session, cost: costs[next++] ?? null })) };
+    return {
+        ...service,
+        sessions: service.sessions.map((session) => (isFixedSession(session) || session.costEdited ? session : { ...session, cost: costs[next++] ?? null })),
+    };
+};
+
+// How much the sessions of a service cost over its price (0 when within it or the price is not known)
+export const sessionsOverPrice = (service, total) => (total == null ? 0 : Math.max(0, sessionsCost(service.sessions) - total));
+
+// Sessions loaded from a saved plan: when their shares are not the even split, the doctor set them, so they are kept
+export const markEditedCosts = (service) => {
+    const open = service.sessions.filter((session) => !isFixedSession(session));
+    const even = splitCost(sessionsCost(open), open.length);
+    const edited = open.some((session, index) => session.cost !== even[index]);
+    return edited ? { ...service, sessions: service.sessions.map((session) => (isFixedSession(session) ? session : { ...session, costEdited: true })) } : service;
 };
 
 // Cost per service and in total, and the number of sessions, for "Tóm tắt phương án". Each cost is counted once: the
@@ -136,12 +153,18 @@ export const planSummary = (services) => {
 // and a quantity of 1–99; every session a content and a planned date that is not past and
 // not before an earlier session's date (the backend's rule, in treatment order across services). today: "yyyy-mm-dd".
 // Returns { services, types, quantities: { [id]: message }, sessions: { [sessionId]: { title?, date? } }, count }.
-export const validatePlan = (services, typeOptionsOf = () => [], today = "") => {
+// priceOf(service): the service's cost from the price list (null = not known); the sessions may not cost more than it.
+export const validatePlan = (services, typeOptionsOf = () => [], today = "", priceOf = () => null) => {
     const errors = { services: {}, types: {}, quantities: {}, sessions: {}, count: 0 };
     let previousDate = "";
     services.forEach((service) => {
         if (!service.sessions.length) {
             errors.services[service.id] = "Thêm ít nhất một buổi điều trị.";
+            errors.count += 1;
+        }
+        const over = sessionsOverPrice(service, priceOf(service));
+        if (over > 0) {
+            errors.services[service.id] = `Tổng chi phí các buổi vượt giá dịch vụ ${over.toLocaleString("vi-VN")} ₫. Giảm chi phí của một buổi.`;
             errors.count += 1;
         }
         if (typeOptionsOf(service).length > 0 && !service.typeId) {
