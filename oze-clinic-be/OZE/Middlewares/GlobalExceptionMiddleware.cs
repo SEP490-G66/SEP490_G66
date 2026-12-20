@@ -26,7 +26,17 @@ namespace OZE.ProjectBase.Middlewares
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "An unhandled exception occurred: {Message}", ex.Message);
+                // A refusal the app meant to give (not found, not allowed, invalid input) is one line; only a real fault gets
+                // the stack trace
+                if (ex is AppException { StatusCode: < HttpStatusCode.InternalServerError } refused)
+                {
+                    _logger.LogWarning("{Method} {Path} refused with {StatusCode}: {Message}",
+                        context.Request.Method, context.Request.Path, (int)refused.StatusCode, refused.Message);
+                }
+                else
+                {
+                    _logger.LogError(ex, "An unhandled exception occurred: {Message}", ex.Message);
+                }
                 await HandleExceptionAsync(context, ex);
             }
         }

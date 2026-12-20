@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace OZE.Common.Models
@@ -10,6 +10,8 @@ namespace OZE.Common.Models
         public long AppointmentId { get; set; }
         public int PatientId { get; set; }
         public string ExaminationStatus { get; set; } = string.Empty;
+        // The visit is for a session of a treatment plan: symptoms were taken when the plan was made, so none are required
+        public bool IsPlanSessionVisit { get; set; }
         public string? ChiefComplaint { get; set; }
         public string? ClinicalNotes { get; set; }
         public List<string> Symptoms { get; set; } = new();

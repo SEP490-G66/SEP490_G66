@@ -18,10 +18,21 @@ namespace OZE.Persistence.Repositories
             _context = context;
         }
 
-        public Task<List<CashierPatientInfo>> GetCandidatePatientsAsync(CancellationToken cancellationToken = default)
+        public Task<List<CashierPatientInfo>> GetCandidatePatientsAsync(CancellationToken cancellationToken = default, DateOnly? activeOn = null)
         {
-            return _context.Patients
-                .AsNoTracking()
+            var patients = _context.Patients.AsNoTracking();
+            if (activeOn is { } day)
+            {
+                // The day's list keeps patients with a visit that day or a plan session dated that day: load only those
+                patients = patients.Where(p =>
+                    _context.Appointments.Any(a => a.PatientId == p.Id && a.AppointmentDate == day)
+                    || _context.TreatmentPlanStages.Any(s => s.TreatmentPlan.PatientId == p.Id
+                        && CashierConstants.PlanStatuses.Contains(s.TreatmentPlan.Status)
+                        && s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled
+                        && (s.ActualDate ?? s.ScheduledDate) == day));
+            }
+
+            return patients
                 .Where(p => p.DeletedAt == null && !p.IsProvisional
                     && (_context.TreatmentPlans.Any(t => t.PatientId == p.Id && CashierConstants.PlanStatuses.Contains(t.Status))
                         || _context.Appointments.Any(a => a.PatientId == p.Id && a.Status == AppointmentConstants.CompletedStatus)
@@ -82,15 +93,23 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
             var appointmentIds = appointments.Select(a => a.Id).ToList();
 
-            var invoices = await _context.Invoices
-                .AsNoTracking()
-                .Include(i => i.Items)
-                .Include(i => i.Payments)
-                .Where(i => i.PaymentStatus != InvoiceConstants.Cancelled
-                    && ((i.TreatmentPlanId != null && planIds.Contains(i.TreatmentPlanId.Value))
-                        || (i.TreatmentPlanId == null && i.AppointmentId != null && appointmentIds.Contains(i.AppointmentId.Value))))
-                .AsSplitQuery()
-                .ToListAsync(cancellationToken);
+            // By patient (a few hundred ids at most), then kept to these plans and visits here. A filter on the plan and
+            // visit id lists (thousands) under an OR made SQL Server read the whole list again for every invoice
+            var planIdSet = planIds.ToHashSet();
+            var appointmentIdSet = appointmentIds.ToHashSet();
+            var invoices = (await _context.Invoices
+                    .AsNoTracking()
+                    .Include(i => i.Items)
+                    .Include(i => i.Payments)
+                    .Where(i => ids.Contains(i.PatientId) && i.PaymentStatus != InvoiceConstants.Cancelled
+                        && (i.TreatmentPlanId != null || i.AppointmentId != null))
+                    .AsSplitQuery()
+                    .ToListAsync(cancellationToken))
+                .Where(i => i.TreatmentPlanId.HasValue
+                    ? planIdSet.Contains(i.TreatmentPlanId.Value)
+                    : appointmentIdSet.Contains(i.AppointmentId!.Value))
+                .OrderBy(i => i.Id)
+                .ToList();
 
             var sessionServices = await GetSessionServicesByAppointmentAsync(appointmentIds, cancellationToken);
             var examCode = await GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, cancellationToken);

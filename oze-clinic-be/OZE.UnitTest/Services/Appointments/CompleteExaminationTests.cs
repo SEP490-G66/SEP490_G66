@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Threading;
@@ -41,7 +41,8 @@ namespace OZE.UnitTest.Services.Appointments
                 AppointmentId = 300,
                 PatientId = 66,
                 DoctorId = DoctorId,
-                ExaminationStatus = ExaminationConstants.InProgress
+                ExaminationStatus = ExaminationConstants.InProgress,
+                ClinicalNotes = "Ê buốt răng 36 khi ăn lạnh"
             };
 
             var appointment = new Appointment
@@ -77,18 +78,43 @@ namespace OZE.UnitTest.Services.Appointments
         // OZ-APPT-19 CompleteExamination UTC083
         [Fact]
         public Task CompleteExaminationAsync_ShouldReject_WhenNothingRecorded() =>
-            RejectWhenRecordIsNotReady(0, 0, ErrorConstants.ExaminationMessage.NothingRecorded);
+            RejectWhenRecordIsNotReady(0, 0, ErrorConstants.ExaminationMessage.SymptomsRequiredToFinish);
 
         // OZ-APPT-19 CompleteExamination UTC084
         [Fact]
         public Task CompleteExaminationAsync_ShouldReject_WhenPrescriptionIsDraft() =>
-            RejectWhenRecordIsNotReady(1, 1, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);
+            RejectWhenRecordIsNotReady(1, 1, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized, symptoms: "Đau răng 36");
 
-        private async Task RejectWhenRecordIsNotReady(int diagnoses, int draftPrescriptions, string expected)
+        // an examination with a diagnosis but no symptoms asked: the doctor asks the patient first
+        [Fact]
+        public Task CompleteExaminationAsync_ShouldReject_WhenSymptomsMissing() =>
+            RejectWhenRecordIsNotReady(1, 0, ErrorConstants.ExaminationMessage.SymptomsRequiredToFinish);
+
+        // a visit for a session of a plan needs no new symptoms, but still has to record something
+        [Fact]
+        public Task CompleteExaminationAsync_ShouldReject_WhenPlanSessionVisitRecordsNothing() =>
+            RejectWhenRecordIsNotReady(0, 0, ErrorConstants.ExaminationMessage.NothingRecorded, planStageId: 7);
+
+        // a visit for a session of a plan ends without symptoms
+        [Fact]
+        public async Task CompleteExaminationAsync_ShouldComplete_WhenPlanSessionVisitHasNoSymptoms()
+        {
+            var examination = new Examination { Id = 88, AppointmentId = 300, PatientId = 66, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress };
+            var appointment = new Appointment { Id = 300, PatientId = 66, DoctorId = DoctorId, Status = AppointmentConstants.InServiceStatus, AppointmentDate = Today, Examination = examination, TreatmentPlanStageId = 7 };
+            _appointmentRepoMock.Setup(r => r.GetByIdWithExaminationAsync(300, It.IsAny<CancellationToken>())).ReturnsAsync(appointment);
+            _appointmentRepoMock.Setup(r => r.GetExaminationCompletionCountsAsync(88, It.IsAny<CancellationToken>())).ReturnsAsync((1, 0));
+
+            var response = await _service.CompleteExaminationAsync(300, DoctorUserId);
+
+            response.Status.Should().Be(AppointmentConstants.CompletedStatus);
+            examination.ExaminationStatus.Should().Be("Locked");
+        }
+
+        private async Task RejectWhenRecordIsNotReady(int diagnoses, int draftPrescriptions, string expected, string? symptoms = null, long? planStageId = null)
         {
             // Arrange
-            var examination = new Examination { Id = 88, AppointmentId = 300, PatientId = 66, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress };
-            var appointment = new Appointment { Id = 300, PatientId = 66, DoctorId = DoctorId, Status = AppointmentConstants.InServiceStatus, AppointmentDate = Today, Examination = examination };
+            var examination = new Examination { Id = 88, AppointmentId = 300, PatientId = 66, DoctorId = DoctorId, ExaminationStatus = ExaminationConstants.InProgress, ClinicalNotes = symptoms };
+            var appointment = new Appointment { Id = 300, PatientId = 66, DoctorId = DoctorId, Status = AppointmentConstants.InServiceStatus, AppointmentDate = Today, Examination = examination, TreatmentPlanStageId = planStageId };
             _appointmentRepoMock
                 .Setup(r => r.GetByIdWithExaminationAsync(300, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(appointment);

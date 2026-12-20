@@ -157,7 +157,7 @@ namespace OZE.UnitTest.Services.Cashier
         [Fact]
         public async Task GetReceiptsAsync_AllDays_ShouldAskTheDatabase_ForTheMatchingPatientsOrReceiptCode()
         {
-            _repo.Setup(r => r.GetCandidatePatientsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new List<CashierPatientInfo> { _ha, _mai });
+            _repo.Setup(r => r.GetCandidatePatientsAsync(It.IsAny<CancellationToken>(), It.IsAny<DateOnly?>())).ReturnsAsync(new List<CashierPatientInfo> { _ha, _mai });
             _repo.Setup(r => r.GetRecentReceiptKeysAsync(It.IsAny<IReadOnlyCollection<int>>(), It.IsAny<string>(), It.IsAny<IReadOnlyCollection<string>>(),
                     It.IsAny<bool>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new CashierReceiptKeyPage { Keys = new() { new() { PatientId = _mai.Id, ReceiptId = "PT-261201-000130" } }, Total = 1 });

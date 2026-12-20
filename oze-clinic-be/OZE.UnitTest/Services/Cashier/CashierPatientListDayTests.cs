@@ -22,7 +22,7 @@ namespace OZE.UnitTest.Services.Cashier
         public CashierPatientListDayTests()
         {
             _service = new CashierService(_repo.Object, new Mock<ICashSessionRepository>().Object, new Mock<IAuditLogService>().Object);
-            _repo.Setup(r => r.GetCandidatePatientsAsync(It.IsAny<CancellationToken>()))
+            _repo.Setup(r => r.GetCandidatePatientsAsync(It.IsAny<CancellationToken>(), It.IsAny<DateOnly?>()))
                 .ReturnsAsync(new List<CashierPatientInfo> { _today, _yesterday });
             _repo.Setup(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((IReadOnlyCollection<CashierPatientInfo> patients, CancellationToken _) => patients.Select(AccountOf).ToList());

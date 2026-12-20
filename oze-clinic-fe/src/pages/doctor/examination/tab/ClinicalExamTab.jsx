@@ -37,6 +37,22 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
 
     const set = (key, value) => setExam({ ...exam, [key]: value });
     const recordedTeeth = [...new Set(exam.entries.map((entry) => Number(entry.tooth)))].sort((a, b) => a - b);
+    // The doctor asks about the symptoms, then records the teeth, then diagnoses (a visit for a planned session needs no
+    // new symptoms)
+    const needsSymptoms = !record.planSessionVisit;
+    const hasSymptoms = Boolean(exam.note?.trim()) || exam.symptoms.length > 0;
+    const diagnosisBlockedReason =
+        needsSymptoms && !hasSymptoms
+            ? "Ghi nhận triệu chứng của bệnh nhân trước khi thêm chẩn đoán."
+            : exam.entries.length === 0
+              ? "Ghi nhận tình trạng răng trên sơ đồ trước khi thêm chẩn đoán."
+              : null;
+    // A tooth a diagnosis rests on keeps at least one finding
+    const leavesDiagnosisWithoutTooth = (entries) => {
+        const teeth = new Set(entries.map((entry) => String(entry.tooth)));
+        return exam.diagnoses.some((diagnosis) => diagnosis.teeth.some((tooth) => !teeth.has(String(tooth))));
+    };
+    const TOOTH_IN_DIAGNOSIS = "Răng này đang có trong một chẩn đoán: sửa hoặc xoá chẩn đoán trước.";
 
     const changeChartType = (type) => {
         setChartType(type);
@@ -49,13 +65,23 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
     };
 
     const saveEntry = (entry) => {
-        set("entries", exam.entries.map((item) => (item.id === entry.id ? entry : item)));
+        const entries = exam.entries.map((item) => (item.id === entry.id ? entry : item));
+        if (leavesDiagnosisWithoutTooth(entries)) {
+            toast.error(TOOTH_IN_DIAGNOSIS);
+            return;
+        }
+        set("entries", entries);
         setEditingEntry(null);
         toast.success(`Đã cập nhật ghi nhận răng ${entry.tooth}.`);
     };
 
     const removeEntry = (entry) => {
-        set("entries", exam.entries.filter((item) => item.id !== entry.id));
+        const entries = exam.entries.filter((item) => item.id !== entry.id);
+        if (leavesDiagnosisWithoutTooth(entries)) {
+            toast.error(TOOTH_IN_DIAGNOSIS);
+            return;
+        }
+        set("entries", entries);
         toast.success(`Đã xoá "${entry.condition}" của răng ${entry.tooth}.`);
     };
 
@@ -91,7 +117,7 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
 
     return (
         <>
-            <SymptomSection value={exam.note} onChange={(note) => set("note", note)} />
+            <SymptomSection value={exam.note} required={needsSymptoms} onChange={(note) => set("note", note)} />
             <ExamDentalChart
                 entries={exam.entries}
                 chartType={chartType}
@@ -119,6 +145,7 @@ const ClinicalExamTab = ({ queueId, record, onExamChange, onXraySent, draft }) =
             />
             <DiagnosisSection
                 items={exam.diagnoses}
+                blockedReason={diagnosisBlockedReason}
                 onAdd={() => setDiagnosisDialog({ diagnosis: null })}
                 onEdit={(diagnosis) => setDiagnosisDialog({ diagnosis })}
                 onRemove={(diagnosis) => {

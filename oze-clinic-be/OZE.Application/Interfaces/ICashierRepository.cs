@@ -9,7 +9,8 @@ namespace OZE.Application.Interfaces
     public interface ICashierRepository
     {
         /// <summary>Lấy danh sách ứng viên bệnh nhân có kế hoạch điều trị hoặc buổi khám đã hoàn tất.</summary>
-        Task<List<CashierPatientInfo>> GetCandidatePatientsAsync(CancellationToken cancellationToken = default);
+        // activeOn: only patients with a visit or a plan session on that day (a superset of what the day's list shows)
+        Task<List<CashierPatientInfo>> GetCandidatePatientsAsync(CancellationToken cancellationToken = default, DateOnly? activeOn = null);
 
         /// <summary>Lấy thông tin thu ngân cơ bản của một bệnh nhân theo Id.</summary>
         Task<CashierPatientInfo?> GetPatientAsync(int patientId, CancellationToken cancellationToken = default);

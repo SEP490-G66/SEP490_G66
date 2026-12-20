@@ -43,7 +43,8 @@ namespace OZE.Application.Services
             var status = Clean(query.Status)?.ToUpperInvariant();
             ConditionGuard.ThrowIf(status != null && !CashierConstants.PatientStatus.All.Contains(status), ErrorConstants.CashierMessage.KindInvalid);
 
-            var patients = (await _cashierRepository.GetCandidatePatientsAsync(cancellationToken))
+            // A day picked: work out only the patients seen that day, not every account of the clinic
+            var patients = (await _cashierRepository.GetCandidatePatientsAsync(cancellationToken, query.Date))
                 .Where(p => MatchesSearch(p, search))
                 .ToList();
             var accounts = await _cashierRepository.GetAccountsAsync(patients, cancellationToken);
