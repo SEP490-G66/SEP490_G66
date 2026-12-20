@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
@@ -1874,7 +1874,7 @@ namespace OZE.Application.Services
             var room = shift.Room;
 
             // Same checks as "Kết thúc lượt khám": the examination is finished here, not in the surgery room
-            await EnsureExaminationCanBeLockedAsync(examination!, cancellationToken);
+            await EnsureExaminationCanBeLockedAsync(appointment, examination!, cancellationToken);
 
             // "Chuyển từ Phòng khám · BS. Lê Thu Hà · <ghi chú>" in the surgery doctor's queue
             var fromRoom = (await _appointmentRepository.GetDoctorShiftsInRangeAsync(today, today, doctorId) ?? new List<StaffSchedule>())
@@ -2395,7 +2395,7 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(examination!.ExaminationStatus != ExaminationConstants.InProgress,
                 ErrorConstants.AppointmentMessage.ExaminationAlreadyLocked);
 
-            await EnsureExaminationCanBeLockedAsync(examination, cancellationToken);
+            await EnsureExaminationCanBeLockedAsync(appointment, examination, cancellationToken);
 
             var now = ClinicClock.UtcNow;
             var oldStatus = appointment.Status;
@@ -2430,9 +2430,12 @@ namespace OZE.Application.Services
         // A locked record cannot be filled in later: it must say something, and a prescription with medications must be
         // final, otherwise it would stay a draft for ever. The patient agrees to the plan (and is treated or booked) or
         // rejects it before the examination ends. Empty draft prescriptions are dropped.
-        private async Task EnsureExaminationCanBeLockedAsync(Examination examination, CancellationToken cancellationToken)
+        private async Task EnsureExaminationCanBeLockedAsync(Appointment appointment, Examination examination, CancellationToken cancellationToken)
         {
             var (diagnoses, draftPrescriptions) = await _appointmentRepository.GetExaminationCompletionCountsAsync(examination.Id, cancellationToken);
+            // An examination (not a visit for a planned session) starts with asking the patient about the symptoms
+            ConditionGuard.Ensure(appointment.TreatmentPlanStageId != null || ExaminationService.HasSymptoms(examination),
+                ErrorConstants.ExaminationMessage.SymptomsRequiredToFinish);
             ConditionGuard.ThrowIf(diagnoses == 0 && string.IsNullOrWhiteSpace(examination.ClinicalNotes),
                 ErrorConstants.ExaminationMessage.NothingRecorded);
             ConditionGuard.ThrowIf(draftPrescriptions > 0, ErrorConstants.ExaminationMessage.PrescriptionNotFinalized);

@@ -4,18 +4,30 @@ import RowActions from "./RowActions";
 const linkButton = "cursor-pointer rounded text-caption font-semibold outline-none hover:underline focus-visible:shadow-focus";
 
 // "Chẩn đoán xác định": final diagnoses. items: [{ id, code (ICD-10), teeth: ["36"], note }].
-// onAdd / onEdit open the diagnosis dialog (owned by the parent).
-const DiagnosisSection = ({ items = [], onAdd, onEdit, onRemove }) => (
+// onAdd / onEdit open the diagnosis dialog (owned by the parent). blockedReason: why no diagnosis can be added yet
+// (symptoms or tooth conditions not recorded), shown instead of letting the doctor open the dialog.
+const DiagnosisSection = ({ items = [], blockedReason = null, onAdd, onEdit, onRemove }) => (
     <ClinicalExamSection
         title="Chẩn đoán xác định"
         action={
             onAdd && (
-                <button type="button" className={`${linkButton} text-body-sm text-primary`} onClick={onAdd}>
+                <button
+                    type="button"
+                    className={`${linkButton} text-body-sm text-primary disabled:cursor-not-allowed disabled:text-muted disabled:no-underline`}
+                    disabled={Boolean(blockedReason)}
+                    title={blockedReason ?? undefined}
+                    onClick={onAdd}
+                >
                     + Thêm chẩn đoán
                 </button>
             )
         }
     >
+        {blockedReason && (
+            <p role="status" className="mb-3 rounded-lg bg-warning-soft px-3 py-2 text-body-sm text-warning">
+                {blockedReason}
+            </p>
+        )}
         {items.length === 0 ? (
             <p className="py-2 text-center text-muted">Chưa có chẩn đoán. Cần ít nhất một chẩn đoán để chuyển sang lập phương án điều trị.</p>
         ) : (

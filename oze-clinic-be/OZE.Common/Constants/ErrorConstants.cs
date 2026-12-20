@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -552,6 +552,12 @@ namespace OZE.Common.Constants
             public const string AddendumOriginalRequired = "Please enter the original content being corrected";
             public const string AddendumOriginalTooLong = "Original content cannot exceed 2000 characters";
             public const string NothingRecorded = "Please record at least a diagnosis or clinical notes before completing the examination";
+            public const string SymptomsRequiredToFinish = "Please record the symptoms before completing the examination";
+            public const string SymptomsRequiredForDiagnosis = "Please record the symptoms before adding a diagnosis";
+            public const string ToothFindingRequiredForDiagnosis = "Please record the condition of the teeth before adding a diagnosis";
+            public const string DiagnosisTeethRequired = "Please choose the teeth this diagnosis is about";
+            public const string DiagnosisToothNotRecorded = "Each tooth of a diagnosis must have a recorded condition in this examination";
+            public const string ToothFindingUsedByDiagnosis = "This tooth is part of a diagnosis: change or remove the diagnosis first";
             public const string PrescriptionNotFinalized = "Please finalize the prescription, or delete it, before completing the examination";
             public const string PlanNotDecided = "The treatment plan of this examination is still a draft. Save the treatment plan or take every service out of it before completing the examination";
             public const string NotExaminingDoctor = "You can only work on the examinations you are performing";

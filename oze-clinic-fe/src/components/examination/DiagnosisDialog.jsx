@@ -8,7 +8,8 @@ import { cx } from "@/utils/cx";
 import { isValidToothCode } from "@/utils/examination";
 
 // "Thêm chẩn đoán" / "Sửa chẩn đoán". diagnosis: the one being edited, or null.
-// recordedTeeth: teeth with findings on the chart, offered as one-click picks. usedCodes: codes already in the list.
+// recordedTeeth: teeth with findings on the chart; a diagnosis needs at least one of them and only them.
+// usedCodes: codes already in the list.
 // The codes come from the clinic's ICD-10 list (admin "Mã ICD-10"), searched by code, name or group.
 // onSave receives { ...diagnosis, code, name, teeth, note }.
 const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [], onSave, onClose }) => {
@@ -36,6 +37,10 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
             setErrors((current) => ({ ...current, tooth: "Số răng không hợp lệ (11–48 hoặc 51–85)." }));
             return;
         }
+        if (!recordedTeeth.includes(tooth)) {
+            setErrors((current) => ({ ...current, tooth: `Răng ${tooth} chưa ghi nhận tình trạng. Ghi nhận trên sơ đồ răng trước.` }));
+            return;
+        }
         if (!form.teeth.includes(String(tooth))) update({ teeth: [...form.teeth, String(tooth)].sort((a, b) => Number(a) - Number(b)) });
         setToothDraft("");
         setErrors((current) => ({ ...current, tooth: null }));
@@ -47,8 +52,12 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
         if (!code) codeError = "Nhập mã ICD-10.";
         else if (!name) codeError = "Không có mã này trong danh mục ICD-10 của phòng khám.";
         else if (code !== diagnosis?.code && usedCodes.includes(code)) codeError = `Chẩn đoán ${code} đã có trong danh sách.`;
-        setErrors((current) => ({ ...current, code: codeError }));
-        if (codeError) return;
+        const unrecorded = form.teeth.filter((tooth) => !recordedTeeth.includes(Number(tooth)));
+        let toothError = null;
+        if (form.teeth.length === 0) toothError = "Chọn ít nhất một răng liên quan.";
+        else if (unrecorded.length) toothError = `Răng ${unrecorded.join(", ")} chưa ghi nhận tình trạng. Bỏ răng này hoặc ghi nhận trên sơ đồ răng trước.`;
+        setErrors((current) => ({ ...current, code: codeError, tooth: toothError }));
+        if (codeError || toothError) return;
         onSave({ ...diagnosis, code, name, teeth: form.teeth, note: form.note.trim() });
     };
 
@@ -84,7 +93,7 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
 
                 <div className="field">
                     <label htmlFor={toothId} className="label">
-                        Răng liên quan
+                        Răng liên quan <span className="text-danger-solid">*</span>
                     </label>
                     {form.teeth.length > 0 && (
                         <ul className="flex flex-wrap gap-1.5">

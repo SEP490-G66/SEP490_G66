@@ -38,6 +38,12 @@ const MESSAGES = [
     [/can only be changed while you are examining/i, "Chỉ sửa được phương án đã lưu khi đang khám bệnh nhân."],
     [/Only an approved or in-progress treatment plan can be changed with a new version/i, "Phương án đã kết thúc hoặc đã được thay bằng bản mới. Tải lại trang để xem."],
     [/stays in the old version and cannot be changed|already done, in progress, booked or invoiced cannot be removed/i, "Buổi đã làm hoặc đang làm không thay đổi được. Tải lại trang rồi thử lại."],
+    [/record the symptoms before completing/i, "Ghi nhận triệu chứng của bệnh nhân trước khi kết thúc lượt khám."],
+    [/record the symptoms before adding a diagnosis/i, "Ghi nhận triệu chứng của bệnh nhân trước khi thêm chẩn đoán."],
+    [/record the condition of the teeth before adding a diagnosis/i, "Ghi nhận tình trạng răng trên sơ đồ trước khi thêm chẩn đoán."],
+    [/choose the teeth this diagnosis is about/i, "Chọn ít nhất một răng liên quan cho chẩn đoán."],
+    [/Each tooth of a diagnosis must have a recorded condition/i, "Răng liên quan của chẩn đoán phải là răng đã ghi nhận tình trạng."],
+    [/This tooth is part of a diagnosis/i, "Răng này đang có trong một chẩn đoán: sửa hoặc xoá chẩn đoán trước."],
     [/at least one diagnosis|clinical notes/i, "Cần ít nhất một chẩn đoán hoặc ghi chú lâm sàng trước khi kết thúc lượt khám."],
     [/draft prescription|finalize the prescription, or delete it/i, "Đơn thuốc nháp còn thuốc: chốt hoặc xoá đơn trước khi kết thúc."],
     [/prescription is finalized/i, "Đơn thuốc đã được chốt. Mở lại đơn để sửa."],
@@ -806,6 +812,8 @@ export const getExamRecord = async (id) => {
             historySaved: local.historySaved ?? { allergies: [], conditions: [], dental: [] },
             visits: past.visits,
             exam,
+            // A visit to do a session of a plan: the symptoms were taken when the plan was made
+            planSessionVisit: Boolean(data?.isPlanSessionVisit),
             plan: local.plan,
             planTypes,
             planPrices,
@@ -981,27 +989,39 @@ export const saveExamDraft = async (id, exam) => {
         if (!response.success) return response;
     }
 
-    const findings = await syncList({
-        examinationId,
-        path: "tooth-findings",
-        current: exam.entries,
-        saved: saved.entries.map((entry) => ({ ...entry, id: serverId(entry.id) ?? entry.id })),
-        same: sameEntry,
-        body: findingBody,
-        newIdOf: (list, entry) =>
-            newestUnknown(list, (finding) => finding.toothNumber === String(entry.tooth) && finding.condition === entry.condition.trim()),
-    });
+    const syncFindings = () =>
+        syncList({
+            examinationId,
+            path: "tooth-findings",
+            current: exam.entries,
+            saved: saved.entries.map((entry) => ({ ...entry, id: serverId(entry.id) ?? entry.id })),
+            same: sameEntry,
+            body: findingBody,
+            newIdOf: (list, entry) =>
+                newestUnknown(list, (finding) => finding.toothNumber === String(entry.tooth) && finding.condition === entry.condition.trim()),
+        });
+    const syncDiagnoses = () =>
+        syncList({
+            examinationId,
+            path: "diagnoses",
+            current: exam.diagnoses,
+            saved: saved.diagnoses.map((diagnosis) => ({ ...diagnosis, id: serverId(diagnosis.id) ?? diagnosis.id })),
+            same: sameDiagnosis,
+            body: diagnosisBody,
+            newIdOf: (list, diagnosis) => newestUnknown(list, (item) => (item.diagnosisCode ?? "") === diagnosis.code.toUpperCase()),
+        });
+
+    // Teeth are saved before the diagnoses that name them. A tooth taken out of a diagnosis and removed in the same
+    // save is still part of the saved diagnosis: the diagnoses are saved first, then the tooth again.
+    let findings = await syncFindings();
+    if (!findings.success && /part of a diagnosis/i.test(findings.message ?? "")) {
+        const first = await syncDiagnoses();
+        if (!first.success) return translate(first);
+        findings = await syncFindings();
+    }
     if (!findings.success) return translate(findings);
 
-    const diagnoses = await syncList({
-        examinationId,
-        path: "diagnoses",
-        current: exam.diagnoses,
-        saved: saved.diagnoses.map((diagnosis) => ({ ...diagnosis, id: serverId(diagnosis.id) ?? diagnosis.id })),
-        same: sameDiagnosis,
-        body: diagnosisBody,
-        newIdOf: (list, diagnosis) => newestUnknown(list, (item) => (item.diagnosisCode ?? "") === diagnosis.code.toUpperCase()),
-    });
+    const diagnoses = await syncDiagnoses();
     if (!diagnoses.success) return translate(diagnoses);
 
     state.saved.set(examinationId, {

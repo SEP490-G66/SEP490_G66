@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Moq;
 using OZE.Common.Constants;
 using OZE.Common.Exceptions;
@@ -164,6 +164,13 @@ namespace OZE.UnitTest.Services.Examinations
     // A diagnosis already on the examination: caries (Id 21, primary)
     public abstract class DiagnosisTestBase : ExaminationWorkTestBase
     {
+        // The doctor asked about the symptoms and recorded tooth 36 before diagnosing
+        protected DiagnosisTestBase()
+        {
+            _exam.ClinicalNotes = "Ê buốt răng 36 khi ăn lạnh";
+            _exam.ToothFindings.Add(new ExaminationToothFinding { Id = 31, ExaminationId = ExaminationId, ToothNumber = "36", Condition = "Sâu răng" });
+        }
+
         protected ClinicalDiagnosis WithCaries()
         {
             var diagnosis = new ClinicalDiagnosis
@@ -179,12 +186,14 @@ namespace OZE.UnitTest.Services.Examinations
             return diagnosis;
         }
 
-        protected static SaveDiagnosisRequest Diagnosis(string? name = "Viem nuou", string? code = "k05.1", string? description = null, bool isPrimary = false) => new()
+        protected static SaveDiagnosisRequest Diagnosis(string? name = "Viem nuou", string? code = "k05.1", string? description = null, bool isPrimary = false,
+            List<string>? teeth = null) => new()
         {
             DiagnosisName = name,
             DiagnosisCode = code,
             Description = description,
-            IsPrimary = isPrimary
+            IsPrimary = isPrimary,
+            Teeth = teeth ?? new List<string> { "36" }
         };
     }
 

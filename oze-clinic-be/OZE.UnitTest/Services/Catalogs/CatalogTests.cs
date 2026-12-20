@@ -1,4 +1,4 @@
-using FluentAssertions;
+﻿using FluentAssertions;
 using Moq;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
@@ -155,7 +155,10 @@ namespace OZE.UnitTest.Services.Catalogs
         [Fact]
         public async Task AddDiagnosisAsync_ShouldTakeNameFromCatalog()
         {
-            await _withCatalog.AddDiagnosisAsync(DoctorUserId, ExaminationId, new SaveDiagnosisRequest { DiagnosisCode = "k05.1", DiagnosisName = "khác" });
+            _exam.ClinicalNotes = "Chảy máu chân răng";
+            _exam.ToothFindings.Add(new ExaminationToothFinding { Id = 31, ExaminationId = ExaminationId, ToothNumber = "36", Condition = "Viêm nướu" });
+            await _withCatalog.AddDiagnosisAsync(DoctorUserId, ExaminationId,
+                new SaveDiagnosisRequest { DiagnosisCode = "k05.1", DiagnosisName = "khác", Teeth = new List<string> { "36" } });
 
             _exam.Diagnoses.Single().DiagnosisName.Should().Be("Viêm lợi mạn");
         }

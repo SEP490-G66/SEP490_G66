@@ -1,5 +1,16 @@
 import axios from "axios";
-import { ERROR_PAGE_STATUSES, REQUEST_TIMEOUT_MS, getErrorStatus, showErrorPage, showSessionExpired } from "../utils/errorHandler";
+import { toast } from "react-toastify";
+import {
+    BACKGROUND_API_PATHS,
+    ERROR_PAGE_STATUSES,
+    REQUEST_TIMEOUT_MS,
+    RETRY_DELAYS_MS,
+    SOFT_ERROR_REPEAT_MS,
+    SOFT_ERROR_TEXT,
+    getErrorStatus,
+    showErrorPage,
+    showSessionExpired,
+} from "../utils/errorHandler";
 import { getSessionRefreshToken, getSessionToken, isSameSessionUser, saveSession, sessionFromAuthResult } from "./sessionStore";
 
 const api = axios.create({
@@ -19,6 +30,57 @@ api.interceptors.request.use((config) => {
 
     return config;
 });
+
+const isRead = (config) => !config?.method || config.method.toLowerCase() === "get";
+
+const isBackground = (config) => {
+    const url = String(config?.url ?? "");
+    return BACKGROUND_API_PATHS.some((path) => url === path || url.startsWith(`${path}/`) || url.startsWith(`${path}?`));
+};
+
+// The page the user is on has shown data already when a read of its own (not a background call) succeeded there
+let lastLoadedPath = null;
+const pageHasLoaded = () => lastLoadedPath === window.location.pathname;
+
+const lastSoftErrorAt = {};
+
+const showSoftError = (status) => {
+    const now = Date.now();
+    if (now - (lastSoftErrorAt[status] ?? 0) < SOFT_ERROR_REPEAT_MS) return;
+    lastSoftErrorAt[status] = now;
+    toast.error(SOFT_ERROR_TEXT[status] ?? SOFT_ERROR_TEXT[500], { toastId: `api-error-${status}` });
+};
+
+// Where a failed call is shown. The error page only when the page itself could not load: a read failing before
+// anything of the page has come back. A save or send stays on its screen, which shows its own message; a background
+// call is silent; a read failing on a page already shown gets a short notice and the page stays
+const reportFailure = (config, status) => {
+    if (config?.skipErrorPage || !ERROR_PAGE_STATUSES.includes(status)) return false;
+    if (!isRead(config)) return false;
+    if (isBackground(config)) return false;
+    if (pageHasLoaded()) {
+        showSoftError(status);
+        return false;
+    }
+    showErrorPage(status);
+    return true;
+};
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// A read sent again after a pause when it failed for a passing reason (timeout, server down or restarting)
+const retryRead = async (error, status) => {
+    const config = error.config;
+    const delays = RETRY_DELAYS_MS[status];
+    if (!config || !isRead(config) || !delays || config.noRetry) return null;
+    // The server itself answered with its reason (e.g. the X-ray device is offline): asking again changes nothing
+    if (error.response?.data?.message) return null;
+    const attempt = config.readRetries ?? 0;
+    if (attempt >= delays.length) return null;
+    config.readRetries = attempt + 1;
+    await wait(delays[attempt]);
+    return api.request(config);
+};
 
 const REFRESH_LOCK_NAME = "oze-auth-refresh";
 
@@ -89,20 +151,25 @@ const handleUnauthorized = async (error) => {
     if (result.outcome === REFRESH_OUTCOME.EXPIRED) return expireSession(error, result.code);
     if (result.outcome === REFRESH_OUTCOME.FAILED) {
         const status = getErrorStatus(result.error);
-        if (!config.skipErrorPage && !result.errorPageShown && ERROR_PAGE_STATUSES.includes(status)) {
+        if (!result.errorPageShown && reportFailure(config, status)) {
             result.errorPageShown = true;
-            showErrorPage(status);
         }
         return Promise.reject(result.error);
     }
     return Promise.reject(error);
 };
 
-// Page-level errors open the global error page; the error is still rejected so the caller can stop loading.
-// Pass { skipErrorPage: true } in the request config to handle every status in the screen instead.
+// A failed read is first sent again when the cause may pass; what is left is shown as reportFailure decides. The error
+// is still rejected so the caller can stop loading. Pass { skipErrorPage: true } in the request config to handle every
+// status in the screen instead, { noRetry: true } to send a read only once.
 api.interceptors.response.use(
-    (response) => response,
-    (error) => {
+    (response) => {
+        if (isRead(response.config) && !isBackground(response.config)) {
+            lastLoadedPath = window.location.pathname;
+        }
+        return response;
+    },
+    async (error) => {
         if (axios.isCancel(error)) return Promise.reject(error);
         if (error.config?.skipAuthRefresh) return Promise.reject(error);
 
@@ -111,10 +178,10 @@ api.interceptors.response.use(
         if (status === 401 && getSessionToken()) return handleUnauthorized(error);
         if (status === 401 && error.config?.headers?.Authorization) return Promise.reject(error);
 
-        if (!error.config?.skipErrorPage && ERROR_PAGE_STATUSES.includes(status)) {
-            showErrorPage(status);
-        }
+        const retried = await retryRead(error, status);
+        if (retried) return retried;
 
+        reportFailure(error.config, status);
         return Promise.reject(error);
     }
 );

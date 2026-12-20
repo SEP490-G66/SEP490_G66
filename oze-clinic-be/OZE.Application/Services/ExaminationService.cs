@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Logging;
+﻿using Microsoft.Extensions.Logging;
 using OZE.Application.Helpers;
 using OZE.Application.Interfaces;
 using OZE.Application.Middlewares;
@@ -339,6 +339,7 @@ namespace OZE.Application.Services
             EnsureOpen(examination);
             var (code, name, description) = await ValidateDiagnosisAsync(request, null, cancellationToken);
             var teeth = JoinTeeth(request.Teeth);
+            EnsureDiagnosisCanBeRecorded(examination, teeth);
 
             // The same add sent twice (an autosave and a retry, a double click) keeps one row: the visit already has it
             if (examination.Diagnoses.Any(x => IsSameDiagnosis(x, code, name, description, teeth)))
@@ -377,11 +378,13 @@ namespace OZE.Application.Services
             var diagnosis = examination.Diagnoses.FirstOrDefault(x => x.Id == diagnosisId);
             ConditionGuard.Ensure<NotFoundException>(diagnosis != null, ErrorConstants.ExaminationMessage.DiagnosisNotFound);
             var (code, name, description) = await ValidateDiagnosisAsync(request, diagnosis!.DiagnosisCode, cancellationToken);
+            var teeth = JoinTeeth(request.Teeth);
+            EnsureDiagnosisCanBeRecorded(examination, teeth);
 
             diagnosis!.DiagnosisCode = code;
             diagnosis.DiagnosisName = name;
             diagnosis.Description = description;
-            diagnosis.Teeth = JoinTeeth(request.Teeth);
+            diagnosis.Teeth = teeth;
             if (request.IsPrimary)
             {
                 foreach (var other in examination.Diagnoses) other.IsPrimary = false;
@@ -870,6 +873,35 @@ namespace OZE.Application.Services
             return (doctor, examination);
         }
 
+        // A visit to do a session of a treatment plan: the symptoms were taken at the examination that made the plan
+        private static bool IsPlanSessionVisit(Examination examination) => examination.Appointment?.TreatmentPlanStageId != null;
+
+        public static bool HasSymptoms(Examination examination) =>
+            !string.IsNullOrWhiteSpace(examination.ClinicalNotes) || ParseSymptoms(examination.Symptoms).Count > 0;
+
+        // The doctor asks about the symptoms, then looks at the teeth, then diagnoses: a diagnosis names the teeth it is
+        // about, each of them with a condition recorded in this examination
+        private static void EnsureDiagnosisCanBeRecorded(Examination examination, string? teeth)
+        {
+            ConditionGuard.Ensure(IsPlanSessionVisit(examination) || HasSymptoms(examination),
+                ErrorConstants.ExaminationMessage.SymptomsRequiredForDiagnosis);
+            ConditionGuard.Ensure(examination.ToothFindings.Count > 0, ErrorConstants.ExaminationMessage.ToothFindingRequiredForDiagnosis);
+            ConditionGuard.Ensure(teeth != null, ErrorConstants.ExaminationMessage.DiagnosisTeethRequired);
+            var recorded = examination.ToothFindings.Select(x => x.ToothNumber).ToHashSet();
+            ConditionGuard.Ensure(SplitTeeth(teeth).All(recorded.Contains), ErrorConstants.ExaminationMessage.DiagnosisToothNotRecorded);
+        }
+
+        // A tooth finding a diagnosis rests on cannot be removed or moved to another tooth
+        private static void EnsureDiagnosedTeethStayRecorded(IEnumerable<ClinicalDiagnosis> diagnoses, IEnumerable<ExaminationToothFinding> findings)
+        {
+            var recorded = findings.Select(x => x.ToothNumber).ToHashSet();
+            ConditionGuard.Ensure(diagnoses.SelectMany(x => SplitTeeth(x.Teeth)).All(recorded.Contains),
+                ErrorConstants.ExaminationMessage.ToothFindingUsedByDiagnosis);
+        }
+
+        private static IEnumerable<string> SplitTeeth(string? teeth) =>
+            (teeth ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
         private static void EnsureOpen(Examination examination)
         {
             ConditionGuard.Ensure(examination.ExaminationStatus == ExaminationConstants.InProgress, ErrorConstants.ExaminationMessage.AlreadyLocked);
@@ -948,6 +980,7 @@ namespace OZE.Application.Services
             AppointmentId = examination.AppointmentId,
             PatientId = examination.PatientId,
             ExaminationStatus = examination.ExaminationStatus,
+            IsPlanSessionVisit = IsPlanSessionVisit(examination),
             ChiefComplaint = examination.ChiefComplaint,
             ClinicalNotes = examination.ClinicalNotes,
             Symptoms = ParseSymptoms(examination.Symptoms),
@@ -1026,6 +1059,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<NotFoundException>(finding != null, ErrorConstants.ExaminationMessage.ToothFindingNotFound);
             ApplyToothFinding(finding!, request);
             finding!.UpdatedAt = ClinicClock.UtcNow;
+            EnsureDiagnosedTeethStayRecorded(examination.Diagnoses, examination.ToothFindings);
 
             await _examinationRepository.SaveChangesAsync(cancellationToken);
             return ToToothFindingResponses(examination.ToothFindings);
@@ -1038,8 +1072,9 @@ namespace OZE.Application.Services
             var finding = examination.ToothFindings.FirstOrDefault(x => x.Id == findingId);
             ConditionGuard.Ensure<NotFoundException>(finding != null, ErrorConstants.ExaminationMessage.ToothFindingNotFound);
 
-            _examinationRepository.RemoveToothFinding(finding!);
             var remaining = examination.ToothFindings.Where(x => x.Id != finding!.Id).ToList();
+            EnsureDiagnosedTeethStayRecorded(examination.Diagnoses, remaining);
+            _examinationRepository.RemoveToothFinding(finding!);
 
             await _examinationRepository.SaveChangesAsync(cancellationToken);
             return ToToothFindingResponses(remaining);
