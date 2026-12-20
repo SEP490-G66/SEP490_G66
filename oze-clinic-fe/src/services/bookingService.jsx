@@ -8,6 +8,11 @@ import { APPOINTMENT_STATUS, BOOKING_ERROR_CODE, BOOKING_TEXT, GUEST_BOOKING_TEX
 
 const READ = { skipErrorPage: true };
 
+// A booking carries the key of its attempt in the Idempotency-Key header: the server saves the same attempt once,
+// so a double click or a retry after a lost answer gets the booking already made instead of a second one
+const IDEMPOTENCY_HEADER = "Idempotency-Key";
+const splitKey = ({ idempotencyKey, ...body }) => [body, idempotencyKey ? { ...READ, headers: { [IDEMPOTENCY_HEADER]: idempotencyKey } } : READ];
+
 const LIST_PARAMS = { indexes: null };
 
 const PAGE_SIZE = 100;
@@ -191,7 +196,8 @@ export const getGuestBookingContext = async ({ signal } = {}) => {
 };
 
 export const createGuestBooking = async (payload) => {
-    const result = await call(() => api.post("/api/appointments/guest-booking", payload, READ));
+    const [body, options] = splitKey(payload);
+    const result = await call(() => api.post("/api/appointments/guest-booking", body, options));
     return result.success ? success(toBooked(result.data)) : toFailure(result, { texts: GUEST_ERRORS });
 };
 
@@ -261,8 +267,9 @@ export const getPatientBookingContext = async ({ signal, patientId = null } = {}
 };
 
 export const createPatientBooking = async (payload, patientId = null) => {
-    const body = patientId === null ? payload : { ...payload, PatientId: patientId };
-    const result = await call(() => api.post("/api/appointments", body, READ));
+    const [fields, options] = splitKey(payload);
+    const body = patientId === null ? fields : { ...fields, PatientId: patientId };
+    const result = await call(() => api.post("/api/appointments", body, options));
     return result.success ? success(toBooked(result.data)) : toFailure(result, { codes: PATIENT_ERRORS, texts: PATIENT_TEXTS });
 };
 
@@ -320,7 +327,8 @@ export const getReceptionBookingContext = async ({ signal } = {}) => {
 
 // Resolves with the appointment as the API returns it: every place that opens the dialog reads its fields
 export const createReceptionBooking = async (payload) => {
-    const result = await call(() => api.post("/api/appointments/reception-booking", payload, READ));
+    const [body, options] = splitKey(payload);
+    const result = await call(() => api.post("/api/appointments/reception-booking", body, options));
     if (result.success) return success(result.data);
     const message = String(result.message ?? "").toLowerCase();
     const known = RECEPTION_ERRORS.find(([text]) => message.includes(text));

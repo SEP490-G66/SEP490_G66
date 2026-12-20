@@ -26,6 +26,15 @@ namespace OZE.Common.Exceptions
         }
     }
 
+    // A booking with this idempotency key was saved by an earlier copy of the same request
+    public class DuplicateRequestException : AppException
+    {
+        public DuplicateRequestException(string message)
+            : base(message, HttpStatusCode.Conflict)
+        {
+        }
+    }
+
     public class NotFoundException : AppException
     {
         public NotFoundException(string message) 

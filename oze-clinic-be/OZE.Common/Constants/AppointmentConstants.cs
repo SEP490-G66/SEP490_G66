@@ -2,6 +2,14 @@ namespace OZE.Common.Constants
 {
     public static class AppointmentConstants
     {
+        // Unique indexes of Appointments; the repository tells the two apart when a save breaks one of them
+        public const string DoctorSlotIndex = "UX_Appointments_Doctor_Date_SlotStart";
+        public const string IdempotencyKeyIndex = "UX_Appointments_IdempotencyKey";
+        // Idempotency-Key header of a booking request: a client-made id (a UUID), letters, digits, '-' and '_'
+        public const string IdempotencyKeyHeader = "Idempotency-Key";
+        public const int IdempotencyKeyMinLength = 8;
+        public const int IdempotencyKeyMaxLength = 64;
+
         // Must match the check constraint CK_Appointments_Status in AppointmentConfiguration
         public const string CancelledStatus = "CANCELLED";
         public const string NoShowStatus = "NO_SHOW";
@@ -9,6 +17,8 @@ namespace OZE.Common.Constants
         public const string ConfirmedStatus = "CONFIRMED";
         public const string CheckedInStatus = "CHECKED_IN";
         public const string InServiceStatus = "IN_SERVICE";
+        // Today's bookings of a guest (provisional record) that keep the same phone from a walk-in
+        public static readonly string[] GuestBlockingStatuses = { PendingStatus, ConfirmedStatus, CheckedInStatus, InServiceStatus };
         public const string CompletedStatus = "COMPLETED";
 
         // A patient may have only one appointment that is not finished: it stays in the way until it is completed,

@@ -77,14 +77,48 @@ namespace OZE.Persistence.Repositories
                         return result;
                     });
                 }
-                catch (Exception ex) when (attempt < MaxDeadlockAttempts && IsDeadlockVictim(ex))
+                catch (Exception ex) when (BreaksIndex(ex, AppointmentConstants.IdempotencyKeyIndex))
                 {
+                    // Another copy of the same request saved the booking first
+                    _context.ChangeTracker.Clear();
+                    throw new DuplicateRequestException(ErrorConstants.AppointmentMessage.DuplicateBookingRequest);
+                }
+                catch (Exception ex) when (attempt < MaxDeadlockAttempts
+                    && (IsDeadlockVictim(ex) || BreaksIndex(ex, AppointmentConstants.DoctorSlotIndex)))
+                {
+                    // Another booking took the same doctor and start time first: the next try no longer sees that slot as free
+                    // and picks another doctor, or answers that the slot is gone
                     // Two requests asked for the same thing at once and this one had to give way. Forget what it read and
                     // try again: it now sees the result of the other one (for example the patient record just created).
                     _context.ChangeTracker.Clear();
                     await Task.Delay(Random.Shared.Next(DeadlockBackoffMilliseconds, DeadlockBackoffMilliseconds * 3) * attempt);
                 }
             }
+        }
+
+        // SQL Server unique index (2601) or unique constraint (2627) broken, told apart by the index name in the message
+        private static bool BreaksIndex(Exception exception, string indexName)
+        {
+            for (var current = exception; current != null; current = current.InnerException)
+            {
+                if (current is SqlException sql && (sql.Number == 2601 || sql.Number == 2627)
+                    && sql.Message.Contains(indexName, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public async Task<(long Id, string? CreatedByUserId)?> FindByIdempotencyKeyAsync(string key)
+        {
+            var found = await _context.Appointments
+                .AsNoTracking()
+                .Where(x => x.IdempotencyKey == key)
+                .Select(x => new { x.Id, x.CreatedByUserId })
+                .FirstOrDefaultAsync();
+            return found == null ? null : (found.Id, found.CreatedByUserId);
         }
 
         private static bool IsDeadlockVictim(Exception exception)

@@ -102,7 +102,7 @@ namespace OZE.Application.Services
             // Concurrent running shifts in a room are capped by Active unit count (0 units → capacity 1)
             if (shift.RoomId.HasValue)
             {
-                await EnsureRoomHasRunningCapacityAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
+                await EnsureRoomHasRunningCapacityAsync(shift);
             }
 
             shift.IsPresent = true;
@@ -223,7 +223,7 @@ namespace OZE.Application.Services
             // Concurrent running shifts in a room are capped by Active unit count; reopening never exceeds capacity
             if (shift.RoomId.HasValue)
             {
-                await EnsureRoomHasRunningCapacityAsync(shift.RoomId.Value, shift.ScheduleDate, shift.Id);
+                await EnsureRoomHasRunningCapacityAsync(shift);
             }
 
             var response = new ReopenShiftResponse { ShiftId = shift.Id };
@@ -391,11 +391,12 @@ namespace OZE.Application.Services
             };
         }
 
-        private async Task EnsureRoomHasRunningCapacityAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
+        // A room with two seats (two dental chairs) takes two doctors at the same time, one per seat
+        private async Task EnsureRoomHasRunningCapacityAsync(StaffSchedule shift)
         {
-            var room = await _roomRepository.GetByIdAsync(roomId);
+            var room = await _roomRepository.GetByIdAsync(shift.RoomId!.Value);
             var capacity = Math.Max(RoomConstants.DefaultSlotCount, room?.SlotCount ?? RoomConstants.DefaultSlotCount);
-            var running = await _workShiftRepository.CountRunningShiftsInRoomAsync(roomId, scheduleDate, excludeShiftId);
+            var running = await _workShiftRepository.CountRunningShiftsInRoomAsync(shift, TimeOnly.FromDateTime(ClinicClock.Now));
             ConditionGuard.ThrowIf(running >= capacity, ErrorConstants.DoctorScheduleMessage.RoomInUse);
         }
     }

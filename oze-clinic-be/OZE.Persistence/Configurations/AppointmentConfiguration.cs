@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using OZE.Common.Constants;
 using OZE.Domain.Entities;
 
 namespace OZE.Persistence.Configurations
@@ -69,6 +70,18 @@ namespace OZE.Persistence.Configurations
             builder.HasIndex(x => x.ParentAppointmentId)
                    .HasDatabaseName("IX_Appointments_ParentAppointmentId");
             builder.Property(x => x.ChargeExamFee).HasDefaultValue(false);
+            // Last guard against a double booking: one doctor cannot hold two bookings starting at the same time
+            // (only the bookings that still hold their slot; past days and walk-ins keep their own history)
+            builder.HasIndex(x => new { x.DoctorId, x.AppointmentDate, x.TimeSlotStart })
+                   .IsUnique()
+                   .HasDatabaseName(AppointmentConstants.DoctorSlotIndex)
+                   .HasFilter("[Status] IN ('PENDING', 'CONFIRMED') AND [DoctorId] IS NOT NULL AND [TimeSlotStart] IS NOT NULL");
+            builder.Property(x => x.IdempotencyKey).HasMaxLength(AppointmentConstants.IdempotencyKeyMaxLength);
+            // The same booking request sent twice (a double click, a retry) is saved once
+            builder.HasIndex(x => x.IdempotencyKey)
+                   .IsUnique()
+                   .HasDatabaseName(AppointmentConstants.IdempotencyKeyIndex)
+                   .HasFilter("[IdempotencyKey] IS NOT NULL");
             builder.HasIndex(x => x.TreatmentPlanStageId)
                    .HasDatabaseName("IX_Appointments_TreatmentPlanStageId")
                    .HasFilter("[TreatmentPlanStageId] IS NOT NULL");

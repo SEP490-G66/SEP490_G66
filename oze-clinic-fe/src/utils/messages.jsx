@@ -1393,6 +1393,7 @@ export const APPOINTMENT_ERROR_TEXT = [
     ["pending or confirmed can be rescheduled", "Lịch này không còn đổi được. Vui lòng tải lại danh sách."],
     ["already being seen today", "Bệnh nhân đang trong lượt khám hôm nay."],
     ["confirmed appointment today", "Bệnh nhân có lịch đã xác nhận hôm nay. Hãy check-in lịch đó thay vì tiếp nhận vãng lai."],
+    ["booking made without an account today", "Số điện thoại này đã có lịch hẹn hôm nay (đặt không cần tài khoản). Hãy check-in lịch đó thay vì tiếp nhận vãng lai."],
     ["reminder has already been sent recently", "Vừa nhắc bệnh nhân này. Nhắc lại được sau 4 giờ kể từ lần nhắc trước."],
     ["no follow-up date has been set", "Lượt khám này chưa có ngày tái khám."],
     ["no doctor profile", "Tài khoản chưa được gắn hồ sơ bác sĩ."],

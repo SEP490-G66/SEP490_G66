@@ -407,10 +407,16 @@ namespace OZE.Common.Constants
             public const string DateRangeInvalid = "From date must be on or before To date.";
             public const string DateRangeTooLong = "The date range must be at most 62 days.";
             public const string SlotNotAvailable = "This time slot is no longer available. Please choose another time";
+            public const string IdempotencyKeyInvalid = "The Idempotency-Key header must be 8 to 64 letters, digits, '-' or '_'";
+            // The key of an earlier booking sent again by another account
+            public const string IdempotencyKeyReused = "This Idempotency-Key was already used for another booking";
+            // Two copies of the same booking request arrived together; the first one saves it
+            public const string DuplicateBookingRequest = "This booking request was already received";
             public const string DependentLinkInvalid = "A family member can only be linked to a record without an account";
             public const string VisitReasonRequired = "Please enter the reason for the visit";
             public const string WalkInPatientInClinic = "The patient is already being seen today";
             public const string WalkInPatientHasConfirmedToday = "The patient has a confirmed appointment today. Check in that appointment instead";
+            public const string WalkInGuestHasBookingToday = "This phone number already has a booking made without an account today. Check in that booking instead";
             public const string PatientNotProvisional = "This appointment already belongs to a patient record and cannot be linked to another";
             public const string PatientHasUnfinishedAppointment = "You already have an appointment that is not finished. Please finish or cancel it before booking a new one";
             // The patient has an approved or running treatment plan: only its sessions (and follow-ups) can be booked until it is cancelled

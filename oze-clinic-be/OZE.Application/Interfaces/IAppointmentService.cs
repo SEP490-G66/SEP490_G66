@@ -23,13 +23,13 @@ namespace OZE.Application.Interfaces
         Task<List<AvailableDayResponse>> GetAvailableDaysAsync(AvailableDaysRequest request);
 
         /// <summary>Đặt lịch khám dành cho khách vãng lai (chưa có tài khoản).</summary>
-        Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request);
+        Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request, string? idempotencyKey = null);
 
         /// <summary>Đặt lịch khám dành cho bệnh nhân đã đăng nhập hệ thống.</summary>
-        Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId);
+        Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId, string? idempotencyKey = null);
 
         /// <summary>Lễ tân đặt lịch khám thay cho bệnh nhân tại quầy tiếp đón.</summary>
-        Task<AppointmentResponse> BookByReceptionistAsync(ReceptionBookingRequest request, string receptionistUserId);
+        Task<AppointmentResponse> BookByReceptionistAsync(ReceptionBookingRequest request, string receptionistUserId, string? idempotencyKey = null);
         Task<PagedResult<AppointmentResponse>> GetAppointmentsAsync(AppointmentQueryParameters query, CancellationToken cancellationToken = default);
         // doctorUserId: null for staff (any doctor, or all); for a doctor, their own account id, which limits the list to their own patients
         Task<List<WaitingListItemResponse>> GetWaitingListAsync(int? doctorId, string? doctorUserId, CancellationToken cancellationToken = default);

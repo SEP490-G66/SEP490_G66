@@ -166,7 +166,38 @@ namespace OZE.UnitTest.Services.Schedules
             Shift();
             _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
-            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(RoomId, Today, ShiftId)).ReturnsAsync(1);
+            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(It.Is<StaffSchedule>(s => s.Id == ShiftId), It.IsAny<TimeOnly>())).ReturnsAsync(1);
+
+            var act = () => _service.StartShiftAsync(DoctorUserId, ShiftId);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.DoctorScheduleMessage.RoomInUse);
+        }
+
+        // a room with two seats takes a second doctor while one doctor already works there
+        // OZ-DS-03 StartShift UTC018
+        [Fact]
+        public async Task StartShiftAsync_ShouldStart_WhenRoomHasAFreeSeat()
+        {
+            var shift = Shift();
+            _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 2, Status = RoomConstants.ActiveStatus });
+            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(It.Is<StaffSchedule>(s => s.Id == ShiftId), It.IsAny<TimeOnly>())).ReturnsAsync(1);
+
+            var result = await _service.StartShiftAsync(DoctorUserId, ShiftId);
+
+            result.ActualStartTime.Should().NotBeNull();
+            shift.IsPresent.Should().BeTrue();
+        }
+
+        // both seats are taken by two other doctors
+        // OZ-DS-03 StartShift UTC019
+        [Fact]
+        public async Task StartShiftAsync_ShouldThrow_WhenEverySeatIsTaken()
+        {
+            Shift();
+            _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 2, Status = RoomConstants.ActiveStatus });
+            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(It.Is<StaffSchedule>(s => s.Id == ShiftId), It.IsAny<TimeOnly>())).ReturnsAsync(2);
 
             var act = () => _service.StartShiftAsync(DoctorUserId, ShiftId);
 

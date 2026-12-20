@@ -371,6 +371,10 @@ namespace OZE.Persistence.Migrations
                     b.Property<int?>("DoctorId")
                         .HasColumnType("int");
 
+                    b.Property<string>("IdempotencyKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
@@ -416,6 +420,11 @@ namespace OZE.Persistence.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdempotencyKey")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Appointments_IdempotencyKey")
+                        .HasFilter("[IdempotencyKey] IS NOT NULL");
+
                     b.HasIndex("ParentAppointmentId")
                         .HasDatabaseName("IX_Appointments_ParentAppointmentId");
 
@@ -435,6 +444,11 @@ namespace OZE.Persistence.Migrations
                     b.HasIndex("Status", "AppointmentDate")
                         .HasDatabaseName("IX_Appointments_Status_Date")
                         .HasFilter("[Status] IN ('PENDING', 'CONFIRMED')");
+
+                    b.HasIndex("DoctorId", "AppointmentDate", "TimeSlotStart")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Appointments_Doctor_Date_SlotStart")
+                        .HasFilter("[Status] IN ('PENDING', 'CONFIRMED') AND [DoctorId] IS NOT NULL AND [TimeSlotStart] IS NOT NULL");
 
                     b.ToTable("Appointments", null, t =>
                         {

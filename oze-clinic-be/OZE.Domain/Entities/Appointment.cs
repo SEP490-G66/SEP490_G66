@@ -33,6 +33,8 @@ namespace OZE.Domain.Entities
         // A visit for a plan session: whether the exam fee is collected (the doctor ticks it when the patient was
         // checked again). False by default; any other visit always charges its exam fee and ignores this.
         public bool ChargeExamFee { get; set; }
+        // Key the client sends with a booking (Idempotency-Key header): the same booking sent twice is saved once
+        public string? IdempotencyKey { get; set; }
 
         public virtual Patient Patient { get; set; } = null!;
         public virtual StaffProfile? Doctor { get; set; }

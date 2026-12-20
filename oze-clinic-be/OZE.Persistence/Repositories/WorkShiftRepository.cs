@@ -64,14 +64,21 @@ namespace OZE.Persistence.Repositories
                 .FirstOrDefaultAsync(x => x.Id == id);
         }
             
-        public async Task<int> CountRunningShiftsInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId)
+        public async Task<int> CountRunningShiftsInRoomAsync(StaffSchedule shift, TimeOnly now)
         {
-            return await context.StaffSchedules.CountAsync(x =>
-                x.RoomId == roomId
-                && x.ScheduleDate == scheduleDate
-                && x.Id != excludeShiftId
-                && x.ActualStartTime != null
-                && x.ActualEndTime == null);
+            return await context.StaffSchedules
+                .Where(x => x.RoomId == shift.RoomId
+                    && x.ScheduleDate == shift.ScheduleDate
+                    && x.Id != shift.Id
+                    && x.StaffProfileId != shift.StaffProfileId
+                    && x.ActualStartTime != null
+                    && x.ActualEndTime == null
+                    && x.ShiftStart < shift.ShiftEnd
+                    && x.ShiftEnd > shift.ShiftStart
+                    && x.ShiftEnd > now)
+                .Select(x => x.StaffProfileId)
+                .Distinct()
+                .CountAsync();
         }
 
         public async Task<int> CountRoomOverlapsAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null)
