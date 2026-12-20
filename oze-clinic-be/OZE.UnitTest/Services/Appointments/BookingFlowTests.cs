@@ -385,6 +385,37 @@ namespace OZE.UnitTest.Services.Appointments
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Once);
         }
 
+        // a guest who booked without an account today comes to the desk: that booking is checked in, no second visit
+        // OZ-APPT-05 CreateWalkIn UTC047
+        [Fact]
+        public async Task CreateWalkInAsync_ShouldThrow_WhenGuestOfThePhoneHasBookingToday()
+        {
+            var guest = new Patient { Id = 77, FullName = "Khach", PhoneNumber = "0901234567", IsProvisional = true };
+            _registrationRepoMock.Setup(r => r.FindProvisionalPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { guest });
+            _appointmentRepoMock.Setup(r => r.GetPatientAppointmentsOnDateAsync(guest.Id, Today))
+                .ReturnsAsync(new List<Appointment> { new() { Id = 5, PatientId = guest.Id, AppointmentDate = Today, Status = AppointmentConstants.PendingStatus } });
+
+            var act = () => _service.CreateWalkInAsync(WalkIn(), "receptionist-1");
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.WalkInGuestHasBookingToday);
+            _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
+        }
+
+        // the guest's booking today was cancelled: the walk-in goes ahead
+        // OZ-APPT-05 CreateWalkIn UTC048
+        [Fact]
+        public async Task CreateWalkInAsync_ShouldSucceed_WhenGuestBookingTodayWasCancelled()
+        {
+            var guest = new Patient { Id = 77, FullName = "Khach", PhoneNumber = "0901234567", IsProvisional = true };
+            _registrationRepoMock.Setup(r => r.FindProvisionalPatientsByPhoneAsync(It.IsAny<IReadOnlyCollection<string>>())).ReturnsAsync(new List<Patient> { guest });
+            _appointmentRepoMock.Setup(r => r.GetPatientAppointmentsOnDateAsync(guest.Id, Today))
+                .ReturnsAsync(new List<Appointment> { new() { Id = 5, PatientId = guest.Id, AppointmentDate = Today, Status = AppointmentConstants.CancelledStatus } });
+
+            var result = await _service.CreateWalkInAsync(WalkIn(), "receptionist-1");
+
+            result.Should().NotBeNull();
+        }
+
         // a phone that already has a record uses that record
         // OZ-APPT-05 CreateWalkIn UTC024
         [Fact]
@@ -531,6 +562,145 @@ namespace OZE.UnitTest.Services.Appointments
 
             result.Items.Should().BeEmpty();
             result.TotalCount.Should().Be(0);
+        }
+    }
+
+    // Idempotency-Key: the same booking request sent twice is saved once
+    [Trait("Tab", "OZ-APPT-04")]
+    public class BookingIdempotencyTests : BookingFlowTestBase
+    {
+        private const string UserId = "user-patient-15";
+        private const string Key = "0b6f3c1e-7a42-4d55-9a1d-3f2c8e4b9d10";
+
+        public BookingIdempotencyTests()
+        {
+            _appointmentRepoMock.Setup(r => r.GetAccessiblePatientAsync(UserId, null)).ReturnsAsync(_patient);
+            _appointmentRepoMock.Setup(r => r.HasUnfinishedAppointmentAsync(_patient.Id, null)).ReturnsAsync(false);
+        }
+
+        private void SetupEarlierBooking(string? createdBy)
+        {
+            _appointmentRepoMock.Setup(r => r.FindByIdempotencyKeyAsync(Key)).ReturnsAsync((700L, createdBy));
+            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(700, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Appointment { Id = 700, PatientId = _patient.Id, Patient = _patient, Status = AppointmentConstants.PendingStatus, CreatedByUserId = createdBy });
+        }
+
+        // a new key is saved with the booking
+        // OZ-APPT-04 BookAsPatient UTC039
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldSaveKey_WhenKeyIsNew()
+        {
+            Appointment? saved = null;
+            _appointmentRepoMock.Setup(r => r.AddAsync(It.IsAny<Appointment>())).Callback<Appointment>(a => { a.Id = 500; saved = a; }).Returns(Task.CompletedTask);
+
+            var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            result.Id.Should().Be(500);
+            saved!.IdempotencyKey.Should().Be(Key);
+        }
+
+        // the second click of the same booking answers with the booking already made and saves nothing
+        // OZ-APPT-04 BookAsPatient UTC040
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldReturnEarlierBooking_WhenKeyWasUsed()
+        {
+            SetupEarlierBooking(UserId);
+
+            var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            result.Id.Should().Be(700);
+            _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
+        }
+
+        // two copies sent together: the unique index stops the second one, which then answers with the first one's booking
+        // OZ-APPT-04 BookAsPatient UTC041
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldReturnEarlierBooking_WhenCopySavedFirst()
+        {
+            _appointmentRepoMock.SetupSequence(r => r.FindByIdempotencyKeyAsync(Key))
+                .ReturnsAsync(((long, string?)?)null)
+                .ReturnsAsync((700L, UserId));
+            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(700, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Appointment { Id = 700, PatientId = _patient.Id, Patient = _patient, Status = AppointmentConstants.PendingStatus });
+            _appointmentRepoMock
+                .Setup(r => r.ExecuteSerializableAsync(It.IsAny<Func<Task<(Appointment, Patient, AvailableSlotResponse)>>>()))
+                .ThrowsAsync(new DuplicateRequestException(ErrorConstants.AppointmentMessage.DuplicateBookingRequest));
+
+            var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            result.Id.Should().Be(700);
+        }
+
+        // a copy that waited for the first one's transaction finds the slot taken by that very booking: it gets the booking
+        // OZ-APPT-04 BookAsPatient UTC045
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldReturnEarlierBooking_WhenCopyFindsSlotTakenByItsTwin()
+        {
+            _appointmentRepoMock.SetupSequence(r => r.FindByIdempotencyKeyAsync(Key))
+                .ReturnsAsync(((long, string?)?)null)
+                .ReturnsAsync((700L, UserId));
+            _appointmentRepoMock.Setup(r => r.GetByIdWithDetailsAsync(700, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Appointment { Id = 700, PatientId = _patient.Id, Patient = _patient, Status = AppointmentConstants.PendingStatus });
+            _appointmentRepoMock
+                .Setup(r => r.ExecuteSerializableAsync(It.IsAny<Func<Task<(Appointment, Patient, AvailableSlotResponse)>>>()))
+                .ThrowsAsync(new BadRequestException(ErrorConstants.AppointmentMessage.SlotNotAvailable));
+
+            var result = await _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            result.Id.Should().Be(700);
+        }
+
+        // the slot is taken by someone else's booking (no booking with this key): the refusal stands
+        // OZ-APPT-04 BookAsPatient UTC046
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldKeepRefusal_WhenSlotTakenBySomeoneElse()
+        {
+            _appointmentRepoMock.Setup(r => r.FindByIdempotencyKeyAsync(Key)).ReturnsAsync(((long, string?)?)null);
+            _appointmentRepoMock
+                .Setup(r => r.ExecuteSerializableAsync(It.IsAny<Func<Task<(Appointment, Patient, AvailableSlotResponse)>>>()))
+                .ThrowsAsync(new BadRequestException(ErrorConstants.AppointmentMessage.SlotNotAvailable));
+
+            var act = () => _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.SlotNotAvailable);
+        }
+
+        // a key another account used is refused
+        // OZ-APPT-04 BookAsPatient UTC042
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldThrow_WhenKeyBelongsToAnotherAccount()
+        {
+            SetupEarlierBooking("someone-else");
+
+            var act = () => _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, Key);
+
+            (await act.Should().ThrowAsync<ConflictException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.IdempotencyKeyReused);
+        }
+
+        // a key that is too short or has other characters is refused before anything is read
+        // OZ-APPT-04 BookAsPatient UTC043
+        [Theory]
+        [InlineData("abc")]
+        [InlineData("key with spaces 123")]
+        public async Task BookAsPatientAsync_ShouldThrow_WhenKeyInvalid(string key)
+        {
+            var act = () => _service.BookAsPatientAsync(Booking(new BookingRequest()), UserId, key);
+
+            (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AppointmentMessage.IdempotencyKeyInvalid);
+            _appointmentRepoMock.Verify(r => r.FindByIdempotencyKeyAsync(It.IsAny<string>()), Times.Never);
+        }
+
+        // a guest's second click is answered the same way (no account on either copy)
+        // OZ-APPT-04 BookAsGuest UTC044
+        [Fact]
+        public async Task BookAsGuestAsync_ShouldReturnEarlierBooking_WhenKeyWasUsed()
+        {
+            SetupEarlierBooking(null);
+
+            var result = await _service.BookAsGuestAsync(Booking(new GuestBookingRequest { FullName = "Nguyen Van A", PhoneNumber = Phone }), Key);
+
+            result.Id.Should().Be(700);
+            _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
         }
     }
 }

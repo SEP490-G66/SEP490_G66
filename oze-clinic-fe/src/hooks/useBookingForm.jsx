@@ -4,6 +4,10 @@ import { getClinicToday } from "@/utils/format";
 import { BOOKING_ERROR_CODE, BOOKING_TEXT } from "@/utils/messages";
 import { bookingReducer, createInitialState, rangeKeyOf, serviceKeyOf, slotsKeyOf } from "./bookingReducer";
 
+// A random id for one booking attempt (randomUUID needs a secure page: localhost or https)
+const newAttemptKey = () =>
+    globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+
 const ABORT = "AbortError";
 
 const failedResult = { success: false, code: null, data: null };
@@ -19,6 +23,9 @@ const useBookingForm = ({ api, guest = null, initial = null, embedded = null }) 
     const handledFocus = useRef(0);
     const interimFocus = useRef({ seq: 0, element: null });
     const sending = useRef(false);
+    // Key of the booking attempt: the same details sent again (a retry after a lost answer) keep the key, so the server
+    // answers with the booking it already made; other details, or a booking made, start a new attempt
+    const attempt = useRef({ details: null, key: null });
     const calls = useRef(api);
 
     const rangeKey = rangeKeyOf(state);
@@ -126,7 +133,11 @@ const useBookingForm = ({ api, guest = null, initial = null, embedded = null }) 
         sending.current = true;
         dispatch({ type: "SUBMIT_START" });
         const payload = buildBookingPayload({ items: state.items, services, date: state.day, slotStart: state.slot, doctorId: state.doctorId, note: state.note });
-        const result = await calls.current.create(guest ? { ...payload, ...guest.payload() } : payload).catch(() => failedResult);
+        const body = guest ? { ...payload, ...guest.payload() } : payload;
+        const details = JSON.stringify(body);
+        if (attempt.current.details !== details) attempt.current = { details, key: newAttemptKey() };
+        const result = await calls.current.create({ ...body, idempotencyKey: attempt.current.key }).catch(() => failedResult);
+        if (result.success) attempt.current = { details: null, key: null };
         sending.current = false;
         dispatch({ type: "SUBMIT_DONE", result, today: getClinicToday(), snapshot });
         if (result.success) {

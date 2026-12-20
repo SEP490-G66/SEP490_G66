@@ -64,29 +64,33 @@ namespace OZE.Controllers
         // POST api/appointments/guest-booking
         [HttpPost("guest-booking")]
         [AllowAnonymous]
-        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsGuestAsync([FromBody] GuestBookingRequest request)
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsGuestAsync([FromBody] GuestBookingRequest request,
+            [FromHeader(Name = AppointmentConstants.IdempotencyKeyHeader)] string? idempotencyKey = null)
         {
-            var appointment = await _appointmentService.BookAsGuestAsync(request);
+            var appointment = await _appointmentService.BookAsGuestAsync(request, idempotencyKey);
             return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment request received. The receptionist will call to confirm."));
         }
 
         // POST api/appointments/reception-booking (F-APT-09): booked by the receptionist, confirmed at once
         [HttpPost("reception-booking")]
         [Authorize(Roles = RoleConstants.ReceptionistRole)]
-        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookByReceptionistAsync([FromBody] ReceptionBookingRequest request)
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookByReceptionistAsync([FromBody] ReceptionBookingRequest request,
+            [FromHeader(Name = AppointmentConstants.IdempotencyKeyHeader)] string? idempotencyKey = null)
         {
-            var appointment = await _appointmentService.BookByReceptionistAsync(request, CurrentUserId ?? string.Empty);
+            var appointment = await _appointmentService.BookByReceptionistAsync(request, CurrentUserId ?? string.Empty, idempotencyKey);
             return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment has been booked and confirmed."));
         }
 
         // POST api/appointments
         [HttpPost]
         [Authorize(Roles = RoleConstants.PatientRole)]
-        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsPatientAsync([FromBody] BookingRequest request)
+        public async Task<ActionResult<ApiResponse<AppointmentResponse>>> BookAsPatientAsync([FromBody] BookingRequest request,
+            [FromHeader(Name = AppointmentConstants.IdempotencyKeyHeader)] string? idempotencyKey = null)
         {
             // The empty fallback matches no patient, so a missing user id never books for someone else
             // An online booking waits for the receptionist to call and confirm it
-            var appointment = await _appointmentService.BookAsPatientAsync(request, CurrentUserId ?? string.Empty);
+            // The same Idempotency-Key sent again (a double click, a retry) answers with the booking already made
+            var appointment = await _appointmentService.BookAsPatientAsync(request, CurrentUserId ?? string.Empty, idempotencyKey);
             return Ok(ApiResponse<AppointmentResponse>.SuccessResult(appointment, "Appointment request received. The receptionist will call to confirm."));
         }
 

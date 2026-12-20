@@ -147,7 +147,7 @@ namespace OZE.UnitTest.Services.WorkShifts
             var shift = EndedShift();
             _roomRepo.Setup(r => r.GetByIdAsync(RoomId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Room { Id = RoomId, RoomName = "Room", SlotCount = 1, Status = RoomConstants.ActiveStatus });
-            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(RoomId, shift.ScheduleDate, ShiftId)).ReturnsAsync(1);
+            _shiftRepo.Setup(r => r.CountRunningShiftsInRoomAsync(It.Is<StaffSchedule>(s => s.Id == ShiftId), It.IsAny<TimeOnly>())).ReturnsAsync(1);
 
             var act = () => _service.ReopenShiftAsync(ShiftId);
 

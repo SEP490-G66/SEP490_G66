@@ -134,7 +134,80 @@ namespace OZE.Application.Services
             return (lines, session, appointment?.Id);
         }
 
-        public async Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request)
+        // The same booking sent twice with one Idempotency-Key (a double click, a retry after a lost answer) is saved once:
+        // the second copy gets the booking the first one made, without a second email or notification
+        public Task<AppointmentResponse> BookAsGuestAsync(GuestBookingRequest request, string? idempotencyKey = null) =>
+            BookOnceAsync(idempotencyKey, null, key => BookAsGuestOnceAsync(request, key));
+
+        public Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId, string? idempotencyKey = null) =>
+            BookOnceAsync(idempotencyKey, userId, key => BookAsPatientOnceAsync(request, userId, key));
+
+        public Task<AppointmentResponse> BookByReceptionistAsync(ReceptionBookingRequest request, string receptionistUserId, string? idempotencyKey = null) =>
+            BookOnceAsync(idempotencyKey, receptionistUserId, key => BookByReceptionistOnceAsync(request, receptionistUserId, key));
+
+        private async Task<AppointmentResponse> BookOnceAsync(string? idempotencyKey, string? userId, Func<string?, Task<AppointmentResponse>> book)
+        {
+            var key = string.IsNullOrWhiteSpace(idempotencyKey) ? null : idempotencyKey.Trim();
+            if (key == null)
+            {
+                return await book(null);
+            }
+
+            ConditionGuard.Ensure(key.Length >= AppointmentConstants.IdempotencyKeyMinLength
+                && key.Length <= AppointmentConstants.IdempotencyKeyMaxLength
+                && key.All(c => char.IsAsciiLetterOrDigit(c) || c == '-' || c == '_'),
+                ErrorConstants.AppointmentMessage.IdempotencyKeyInvalid);
+
+            // Layer 0: this request was already handled, answer with the booking it made
+            var earlier = await ReplayBookingAsync(key, userId);
+            if (earlier != null)
+            {
+                return earlier;
+            }
+
+            try
+            {
+                return await book(key);
+            }
+            catch (DuplicateRequestException)
+            {
+                // A copy sent at the same moment saved it first (the unique index on the key stopped this one)
+                return await ReplayBookingAsync(key, userId)
+                    ?? throw new ConflictException(ErrorConstants.AppointmentMessage.DuplicateBookingRequest);
+            }
+            catch (AppException)
+            {
+                // A copy sent at the same moment waited for the first one's transaction, then found the slot (or the
+                // patient) taken by that very booking: answer with it. Any other refusal stands
+                var made = await ReplayBookingAsync(key, userId);
+                if (made == null)
+                {
+                    throw;
+                }
+
+                return made;
+            }
+        }
+
+        private async Task<AppointmentResponse?> ReplayBookingAsync(string key, string? userId)
+        {
+            var found = await _appointmentRepository.FindByIdempotencyKeyAsync(key);
+            if (found == null)
+            {
+                return null;
+            }
+
+            // A key belongs to the account (or the guest) that sent it first
+            if (found.Value.CreatedByUserId != userId)
+            {
+                throw new ConflictException(ErrorConstants.AppointmentMessage.IdempotencyKeyReused);
+            }
+
+            var appointment = await _appointmentRepository.GetByIdWithDetailsAsync(found.Value.Id);
+            return appointment == null ? null : MapToResponse(appointment);
+        }
+
+        private async Task<AppointmentResponse> BookAsGuestOnceAsync(GuestBookingRequest request, string? idempotencyKey)
         {
             // An online booking must say why the patient is coming (the front desk reads it when it calls to confirm)
             ConditionGuard.ThrowIf(string.IsNullOrWhiteSpace(request.Note), ErrorConstants.AppointmentMessage.VisitReasonRequired);
@@ -167,7 +240,7 @@ namespace OZE.Application.Services
                         DateOfBirth = request.DateOfBirth,
                         Address = address
                     });
-                }, initialStatus: AppointmentConstants.PendingStatus);
+                }, initialStatus: AppointmentConstants.PendingStatus, idempotencyKey: idempotencyKey);
 
             await SendBookingEmailAsync(appointment, email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: false);
             await NotifyNewOnlineBookingAsync(appointment);
@@ -175,7 +248,7 @@ namespace OZE.Application.Services
             return ToResponse(appointment, patient, slot, lines);
         }
 
-        public async Task<AppointmentResponse> BookAsPatientAsync(BookingRequest request, string userId)
+        private async Task<AppointmentResponse> BookAsPatientOnceAsync(BookingRequest request, string userId, string? idempotencyKey)
         {
             ConditionGuard.ThrowIf(string.IsNullOrWhiteSpace(request.Note), ErrorConstants.AppointmentMessage.VisitReasonRequired);
             // The account's phone must be verified (OTP) to book online
@@ -189,8 +262,11 @@ namespace OZE.Application.Services
 
             // Booked for the account holder or a family member, it is PENDING until the receptionist calls and confirms it
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
-                request.DoctorId, request.Note, userId, () => Task.FromResult(existing!),
-                initialStatus: AppointmentConstants.PendingStatus);
+                // Read again inside the transaction: a try that starts over (deadlock) works on fresh entities, and a
+                // record read before it would be saved again with its account
+                request.DoctorId, request.Note, userId, async () => (await _appointmentRepository.GetAccessiblePatientAsync(userId, request.PatientId))
+                    ?? throw new NotFoundException(ErrorConstants.AppointmentMessage.PatientProfileNotFound),
+                initialStatus: AppointmentConstants.PendingStatus, idempotencyKey: idempotencyKey);
 
             // A family member has no email of its own: the account holder gets it
             var email = patient.Email ?? (patient.ManagedByUserId != null ? (await _userManager.FindByIdAsync(userId))?.Email : null);
@@ -202,7 +278,7 @@ namespace OZE.Application.Services
 
         // F-APT-09: the receptionist books for a known patient, or for a new one by phone, and the booking is CONFIRMED at once
         // (the receptionist is already talking to the patient, so there is nobody to call back)
-        public async Task<AppointmentResponse> BookByReceptionistAsync(ReceptionBookingRequest request, string receptionistUserId)
+        private async Task<AppointmentResponse> BookByReceptionistOnceAsync(ReceptionBookingRequest request, string receptionistUserId, string? idempotencyKey)
         {
             Patient? known = null;
             string? phone = null;
@@ -249,7 +325,9 @@ namespace OZE.Application.Services
                 {
                     if (known != null)
                     {
-                        return known;
+                        // Read again inside the transaction, like the patient's own booking
+                        return await _appointmentRepository.GetPatientByIdAsync(known.Id)
+                            ?? throw new NotFoundException(ErrorConstants.AppointmentMessage.PatientProfileNotFound);
                     }
 
                     // The phone of an account: book for the patient of that account
@@ -273,7 +351,7 @@ namespace OZE.Application.Services
                         DateOfBirth = request.DateOfBirth,
                         Address = address
                     });
-                }, initialStatus: AppointmentConstants.ConfirmedStatus, treatmentPlanStageId: stage?.Id);
+                }, initialStatus: AppointmentConstants.ConfirmedStatus, treatmentPlanStageId: stage?.Id, idempotencyKey: idempotencyKey);
 
             await SendBookingEmailAsync(appointment, patient.Email, patient.FullName, lines.Select(l => l.DisplayName), confirmed: true);
             await NotifyAsync(n => n.NotifyPatientAsync(patient.Id, Content(NotificationConstants.Text.AppointmentBookedByClinicTitle, NotificationConstants.Text.AppointmentBookedByClinicMessage, appointment)));
@@ -390,7 +468,7 @@ namespace OZE.Application.Services
         private async Task<(Appointment Appointment, Patient Patient, AvailableSlotResponse Slot)> CreateBookingAsync(
             List<BookingLine> lines, DateOnly date, TimeOnly slotStart, int? doctorId, string? note,
             string? createdByUserId, Func<Task<Patient>> getPatientAsync, long? excludeAppointmentId = null, long? parentAppointmentId = null,
-            string initialStatus = AppointmentConstants.PendingStatus, long? treatmentPlanStageId = null)
+            string initialStatus = AppointmentConstants.PendingStatus, long? treatmentPlanStageId = null, string? idempotencyKey = null)
         {
             var slotMinutes = await GetIntConfigAsync(ConfigKeyConstants.SlotDurationMinutes);
 
@@ -454,6 +532,7 @@ namespace OZE.Application.Services
                     TreatmentPlanStageId = treatmentPlanStageId,
                     CreatedAt = ClinicClock.UtcNow,
                     CreatedByUserId = createdByUserId,
+                    IdempotencyKey = idempotencyKey,
                     // Saved together with the appointment in the same transaction
                     ServiceItems = lines.Select(l => new AppointmentServiceItem
                     {
@@ -1919,6 +1998,15 @@ namespace OZE.Application.Services
                 // A phone that already has a record (with or without an account) is the same person: the record is used as it is
                 var patients = await _registrationRepository.FindPatientsByPhoneAsync(phoneVariants);
                 ConditionGuard.ThrowIf(patients.Count > 1, ErrorConstants.AuthMessage.MultiplePatientRecords);
+
+                // A booking made without an account today (a provisional record of the phone) is the same person: that
+                // booking is checked in, a walk-in would give them a second visit
+                foreach (var guest in await _registrationRepository.FindProvisionalPatientsByPhoneAsync(phoneVariants) ?? new List<Patient>())
+                {
+                    var guestToday = await _appointmentRepository.GetPatientAppointmentsOnDateAsync(guest.Id, today) ?? new List<Appointment>();
+                    ConditionGuard.ThrowIf(guestToday.Any(x => AppointmentConstants.GuestBlockingStatuses.Contains(x.Status)),
+                        ErrorConstants.AppointmentMessage.WalkInGuestHasBookingToday);
+                }
 
                 var patient = patients.FirstOrDefault();
                 if (patient == null)

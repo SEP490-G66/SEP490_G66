@@ -87,5 +87,30 @@ namespace OZE.UnitTest.Services.PayAfter
 
             missing.Should().ContainSingle().Which.ServiceId.Should().Be(ExamServiceId);
         }
+
+        // OZ-PAY-08 SessionExamFee UTC006: a service picked when booking online is not charged for being booked; only the
+        // exam fee is, what is done is charged through the treatment plan
+        [Fact]
+        public void BookedServiceNotDone_IsNotCharged()
+        {
+            var visit = Visit(null, false, Exam, (20, "DV030", 400000m));
+
+            var charged = VisitCharges.ChargedBookedLines(visit, null, ExamCode).ToList();
+
+            charged.Should().ContainSingle().Which.ServiceId.Should().Be(ExamServiceId);
+        }
+
+        // OZ-PAY-08 SessionExamFee UTC007: an imaging invoice opened during the visit gets the exam line only, not the
+        // other booked service
+        [Fact]
+        public void BookedServiceNotDone_DoesNotJoinTheImagingInvoice()
+        {
+            var visit = Visit(null, false, Exam, (20, "DV030", 400000m));
+            var invoice = new Invoice { Items = new List<InvoiceItem> { new() { ImagingRequestId = 9, Amount = 200000m } } };
+
+            var missing = VisitCharges.MissingBookedLines(visit, invoice, null, ExamCode);
+
+            missing.Should().ContainSingle().Which.ServiceId.Should().Be(ExamServiceId);
+        }
     }
 }

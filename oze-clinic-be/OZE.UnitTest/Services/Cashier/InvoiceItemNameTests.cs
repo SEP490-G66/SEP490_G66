@@ -19,7 +19,7 @@ namespace OZE.UnitTest.Services.Cashier
         private const long VisitId = 50;
         private const string UserId = "desk-1";
 
-        private static readonly Service Exam = new() { Id = 1, ServiceName = "Khám tổng quát & tư vấn" };
+        private static readonly Service Exam = new() { Id = 1, ServiceCode = "DV001", ServiceName = "Khám tổng quát & tư vấn" };
         private static readonly Service General = new() { Id = 13, ServiceName = "Nha khoa tổng quát" };
 
         private static AppointmentServiceItem Booked(long id, Service service, decimal price, string? variant = null) => new()
@@ -108,9 +108,10 @@ namespace OZE.UnitTest.Services.Cashier
             result.Items.Should().ContainSingle().Which.Items.Should().Equal("Khám tổng quát & tư vấn, Lấy cao răng +1");
         }
 
-        // Taking the money of a finished walk-in visit with no invoice yet: the invoice is made with the variant names
+        // Taking the money of a finished walk-in visit with no invoice yet: the invoice has the exam fee only; the service
+        // picked when booking (Lấy cao răng) is charged through the treatment plan when it is done, never as booked
         [Fact]
-        public async Task CreateReceiptAsync_ShouldNameTheVisitInvoiceLinesAfterTheVariant()
+        public async Task CreateReceiptAsync_ShouldInvoiceOnlyTheExamFee_OfTheBookedServices()
         {
             var repo = new Mock<ICashierRepository>();
             var sessions = new Mock<ICashSessionRepository>();
@@ -122,6 +123,7 @@ namespace OZE.UnitTest.Services.Cashier
             repo.Setup(r => r.GetTrackedVisitInvoiceAsync(VisitId, It.IsAny<CancellationToken>())).ReturnsAsync((Invoice?)null);
             repo.Setup(r => r.GetSessionServicesByAppointmentAsync(It.IsAny<IReadOnlyCollection<long>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new Dictionary<long, HashSet<int>>());
+            repo.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.GeneralExamServiceCode, It.IsAny<CancellationToken>())).ReturnsAsync("DV001");
             repo.Setup(r => r.GetVisitAsync(PatientId, VisitId, It.IsAny<CancellationToken>())).ReturnsAsync(new Appointment
             {
                 Id = VisitId,
@@ -131,7 +133,7 @@ namespace OZE.UnitTest.Services.Cashier
             });
             Invoice? saved = null;
             repo.Setup(r => r.AddInvoiceAsync(It.IsAny<Invoice>(), It.IsAny<CancellationToken>())).Callback((Invoice i, CancellationToken _) => saved = i);
-            // The account before the money (a finished visit of 450.000 ₫) and after it (the receipt just saved)
+            // The account before the money (a finished visit of 150.000 ₫, the exam) and after it (the receipt just saved)
             repo.Setup(r => r.GetAccountsAsync(It.IsAny<IReadOnlyCollection<CashierPatientInfo>>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(() => new List<CashierAccountResponse>
                 {
@@ -140,7 +142,7 @@ namespace OZE.UnitTest.Services.Cashier
                         Patient = patient,
                         Visits = new List<CashierVisitData>
                         {
-                            new() { Id = VisitId, PatientId = PatientId, AppointmentId = VisitId, StartAt = "2026-12-13T09:00", Amount = 450_000m, Finished = true }
+                            new() { Id = VisitId, PatientId = PatientId, AppointmentId = VisitId, StartAt = "2026-12-13T09:00", Amount = 150_000m, Finished = true }
                         },
                         Receipts = saved == null
                             ? new List<CashierReceiptData>()
@@ -153,12 +155,12 @@ namespace OZE.UnitTest.Services.Cashier
             {
                 PatientId = PatientId,
                 PaymentMethod = PaymentConstants.Cash,
-                Lines = new List<CreateReceiptLineRequest> { new() { Kind = CashierConstants.LineKind.VisitService, VisitId = VisitId, Amount = 450_000m } }
+                Lines = new List<CreateReceiptLineRequest> { new() { Kind = CashierConstants.LineKind.VisitService, VisitId = VisitId, Amount = 150_000m } }
             }, UserId);
 
             saved.Should().NotBeNull();
-            saved!.Items.Select(i => i.ServiceName).Should().Equal("Khám tổng quát & tư vấn", "Lấy cao răng");
-            saved.Items.Select(i => i.Description).Should().Equal(null, "Nha khoa tổng quát");
+            saved!.Items.Select(i => i.ServiceName).Should().Equal("Khám tổng quát & tư vấn");
+            saved.FinalAmount.Should().Be(150_000m);
             // Two desks taking this money at once: the patient's account is locked before anything is read, so the
             // later receipt sees this invoice (no second one) and what was paid on it
             repo.Verify(r => r.LockPatientAccountAsync(PatientId, It.IsAny<CancellationToken>()), Times.Once);

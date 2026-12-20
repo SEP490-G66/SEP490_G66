@@ -23,7 +23,12 @@ namespace OZE.Application.Interfaces
         Task<Patient?> GetAccessiblePatientAsync(string userId, int? patientId);
         Task<Patient?> GetPatientByIdAsync(int patientId);        Task AddAsync(Appointment appointment);
         Task SaveChangesAsync();
+        // Runs the action in one serializable transaction. Tries again when the database gives it up for another booking
+        // (a deadlock, or another booking that took the same doctor and start time first); throws DuplicateRequestException
+        // when a booking with the same idempotency key was saved first
         Task<T> ExecuteSerializableAsync<T>(Func<Task<T>> action);
+        // Id and creator of the booking saved with this idempotency key, null when there is none
+        Task<(long Id, string? CreatedByUserId)?> FindByIdempotencyKeyAsync(string key);
 
         Task<List<Appointment>> GetDoctorAppointmentsAsync(int doctorId, DateOnly fromDate, DateOnly toDate);
 

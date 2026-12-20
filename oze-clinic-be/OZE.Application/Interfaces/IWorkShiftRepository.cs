@@ -20,8 +20,10 @@ namespace OZE.Application.Interfaces
         Task<List<StaffSchedule>> GetAllAsync(DateOnly fromDate, DateOnly toDate, string? staffUserId, int? roomId);
         Task<StaffSchedule?> GetByIdAsync(long id);
         Task<bool> HasBookedAppointmentsAsync(int staffProfileId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd);
-        // How many other shifts of that day in the same room have been started and not ended
-        Task<int> CountRunningShiftsInRoomAsync(int roomId, DateOnly scheduleDate, long excludeShiftId);
+        // How many other doctors hold a seat of the room during the shift: their shift has been started, not ended, and its
+        // time overlaps this one. A shift whose time is over (the doctor forgot to end it) and the doctor's own other
+        // shifts hold no seat
+        Task<int> CountRunningShiftsInRoomAsync(StaffSchedule shift, TimeOnly now);
         // Shifts of active doctors on that day, with staff profile and room
         Task<List<StaffSchedule>> GetDoctorShiftsOnDateAsync(DateOnly date);
         // Doctor (StaffProfile id) -> patients checked in on that day and not examined yet
