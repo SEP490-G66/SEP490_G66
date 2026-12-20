@@ -83,6 +83,9 @@ namespace OZE.Persistence.Seed
 
             // 5. Demo data for the patient account set in DemoPatient:Email (any environment; nothing when it is empty)
             await PatientAccountDemoSeeder.SeedAsync(serviceProvider);
+
+            // 6. 30 made-up patients with their visit history (any environment; only when DemoPatients:Enabled is true, once)
+            await DemoPatientSeeder.SeedAsync(serviceProvider);
         }
     }
 }
