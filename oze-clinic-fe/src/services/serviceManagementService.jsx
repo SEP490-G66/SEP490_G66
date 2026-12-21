@@ -35,6 +35,10 @@ const MESSAGES = {
     "The web address may only contain lowercase letters a-z, digits and dashes.": ["websiteSlug", "Đường dẫn chỉ gồm chữ thường a-z, số và dấu -."],
     "Another service already uses this web address.": ["websiteSlug", "Đường dẫn đã được dịch vụ khác dùng."],
     "Each benefit and step needs a title.": ["websiteContent", "Mỗi lợi ích và mỗi bước cần có tiêu đề."],
+    "A treatment template can have at most 20 sessions.": "Template có tối đa 20 buổi.",
+    "Each session of the template needs a content of at most 200 characters.": "Mỗi buổi cần có nội dung, tối đa 200 ký tự.",
+    "The sessions' percentages must be whole numbers from 0 to 100 that add up to 100%.": "Phần trăm các buổi phải là số nguyên từ 0 đến 100 và cộng lại đúng 100%.",
+    "Treatment template saved.": "Đã lưu template buổi điều trị.",
     "Service created successfully": "Đã thêm dịch vụ.",
     "Service updated successfully": "Đã cập nhật dịch vụ.",
     "Service activated successfully": "Đã kích hoạt lại dịch vụ.",
@@ -93,6 +97,8 @@ const toService = (item, types = []) => {
             benefits: (item.website?.benefits ?? []).map((benefit) => ({ icon: benefit.icon ?? "", title: benefit.title, description: benefit.description ?? "" })),
             steps: (item.website?.steps ?? []).map((step) => ({ icon: step.icon ?? "", title: step.title })),
         },
+        // The sessions filled in when the doctor plans the service: [{ content, percent }]; empty = no template
+        sessionTemplate: (item.sessionTemplate ?? []).map((session) => ({ content: session.content, percent: Number(session.percent) || 0 })),
         typeCount: types.length,
         // The types the booking form offers: the active ones, in display order
         activeTypeNames: types
@@ -215,6 +221,10 @@ export const updateService = async (service, request) => {
 const setServiceStatus = async (id, isActive) => translate(await call(() => api.patch(`/api/Services/${id}/status`, { isActive })));
 
 export const activateService = (id) => setServiceStatus(id, true);
+
+// PUT api/Services/{id}/session-template: sessions [{ content, percent }] adding up to 100%; [] removes the template
+export const saveSessionTemplate = async (id, sessions) =>
+    translate(await call(() => api.put(`/api/Services/${id}/session-template`, { sessions: sessions.map(({ content, percent }) => ({ content: content.trim(), percent })) })));
 
 // Immediate. Booked appointments that use the service stay as they are; the desk and those patients are notified.
 export const deactivateService = (id) => setServiceStatus(id, false);

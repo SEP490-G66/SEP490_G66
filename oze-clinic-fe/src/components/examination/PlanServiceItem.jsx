@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
 import { PLAN_QUANTITY, sessionsCost, sessionsOverPrice } from "@/utils/examination";
@@ -32,12 +32,15 @@ const isFixed = (session) => session.status === "done" || Boolean(session.lockRe
 // price: the service's cost from the price list (null = not known / no type yet); groupName: the service's own name.
 // errors: { service?, type?, quantity?: message, sessions: { [sessionId]: {...} } } from validatePlan.
 // onRemove: takes the service out of the plan (not given once a session is done or started).
+// template: the service's treatment template [{ content, percent }]; onRefill: fills the sessions in again from it (not
+// given once a session is done or started, or when the service has no template).
 const PlanServiceItem = ({
     index,
     service,
     typeOptions,
     price,
     groupName,
+    template = [],
     expanded = false,
     errors = {},
     canMoveUp,
@@ -46,6 +49,7 @@ const PlanServiceItem = ({
     onMoveUp,
     onMoveDown,
     onRemove,
+    onRefill,
     onChangeType,
     onChangeQuantity,
     onAddSession,
@@ -69,6 +73,9 @@ const PlanServiceItem = ({
     // The sessions' costs together, against the service's price: a warning as soon as they go over it
     const planned = sessionsCost(service.sessions);
     const over = sessionsOverPrice(service, price);
+    // Every open session still has the template's share: the split shown is the template's
+    const open = service.sessions.filter((session) => !isFixed(session));
+    const fromTemplate = template.length > 0 && open.length > 0 && open.every((session) => session.percent != null && !session.costEdited);
 
     return (
         <li className={cx("overflow-hidden rounded-[10px] border", expanded ? "border-primary" : hasErrors ? "border-danger" : "border-border")}>
@@ -176,7 +183,7 @@ const PlanServiceItem = ({
                         </div>
                     </div>
                     {price != null && service.sessions.length > 0 && (
-                        <div role={over > 0 ? "alert" : "status"} className={cx("alert", over > 0 ? "alert-danger" : "alert-info")}>
+                        <div role={over > 0 ? "alert" : "status"} className={cx("alert flex-col gap-1", over > 0 ? "alert-danger" : "alert-info")}>
                             <p className="num">
                                 Đã chia cho các buổi <b>{money(planned)}</b> / {money(price)}
                                 {over > 0 ? (
@@ -185,7 +192,20 @@ const PlanServiceItem = ({
                                     planned < price && <span> · Còn {money(price - planned)} chưa chia</span>
                                 )}
                             </p>
+                            {template.length > 0 && (
+                                <p className="num text-caption">
+                                    {fromTemplate
+                                        ? `Điền theo template: ${open.map((session) => `${session.percent}%`).join(" / ")}`
+                                        : "Đã chỉnh so với template của dịch vụ"}
+                                </p>
+                            )}
                         </div>
+                    )}
+                    {onRefill && !fromTemplate && (
+                        <button type="button" className="btn btn-secondary self-end" onClick={onRefill}>
+                            <RotateCcw className="size-4" aria-hidden="true" />
+                            Điền lại theo template
+                        </button>
                     )}
                     {service.sessions.map((session, sessionIndex) => {
                         // A session done, being done or cancelled stays in its place, and nothing moves past it

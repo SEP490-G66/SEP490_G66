@@ -100,6 +100,7 @@ namespace OZE.Common.Constants
         public const string ServiceEntity = "Service";
         public const string ServiceCreated = "SERVICE_CREATED";
         public const string ServiceUpdated = "SERVICE_UPDATED";
+        public const string ServiceSessionTemplateUpdated = "SERVICE_SESSION_TEMPLATE_UPDATED";
         public const string ServiceActivated = "SERVICE_ACTIVATED";
         public const string ServiceDeactivated = "SERVICE_DEACTIVATED";
         public const string ServiceVariantCreated = "SERVICE_VARIANT_CREATED";

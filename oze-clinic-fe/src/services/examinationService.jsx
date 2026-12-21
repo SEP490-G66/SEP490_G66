@@ -2,7 +2,7 @@ import api from "./api";
 import { call } from "./receptionService";
 import { getMyShifts } from "./myScheduleService";
 import { EMPTY_PRESCRIPTION_DRAFT, EMPTY_TREATMENT_DRAFT } from "../utils/data/mockExamination";
-import { markEditedCosts, newPlanSession, priceSessions, serviceCost, validatePlan } from "../utils/examination";
+import { markEditedCosts, newPlanSession, priceSessions, serviceCost, templateSessions, validatePlan } from "../utils/examination";
 import { formatClock, formatNumber, getClinicDateTimeParts, getClinicToday } from "../utils/format";
 import { AFTERNOON_STARTS_AT } from "../utils/constants/shift";
 import { imagingTypeLabel } from "../utils/imagingRequest";
@@ -153,6 +153,7 @@ const state = {
     catalogFailed: false, // the service list could not be loaded (the picker says so; opening a visit tries again)
     names: new Map(), // serviceId → the service's own name ("Nha khoa tổng quát"), shown under the type's name
     prices: new Map(), // serviceId → price list price of the service itself (used when it has no types)
+    templates: new Map(), // serviceId → [{ content, percent }]: the sessions filled in when the service is planned
 };
 
 const CLOSED_FOLLOW_UP = ["CANCELLED", "NO_SHOW"];
@@ -219,7 +220,8 @@ const planFromServices = (item, doctorName) => ({
                 quantity: 1,
                 sessions: [{ ...newPlanSession(`session-${service.serviceId}-${index}-1`), typeId }],
             };
-            return priceSessions(planned, priceOf(planned));
+            const filled = withTemplate(planned);
+            return priceSessions(filled, priceOf(filled));
         }),
 });
 
@@ -262,6 +264,7 @@ const loadPlanTypes = async () => {
     state.types.clear();
     state.names.clear();
     state.prices.clear();
+    state.templates.clear();
     state.catalog.length = 0;
     for (const service of response.data ?? []) {
         state.names.set(service.serviceId, service.serviceName);
@@ -274,11 +277,24 @@ const loadPlanTypes = async () => {
             })),
         );
         state.prices.set(service.serviceId, Number(service.referencePrice) || 0);
+        state.templates.set(
+            service.serviceId,
+            (service.sessionTemplate ?? []).map((session) => ({ content: session.content, percent: Number(session.percent) || 0 })),
+        );
         if (!service.isMandatory && !isCheckup({ name: service.serviceName })) state.catalog.push({ serviceId: service.serviceId, name: service.serviceName });
     }
 };
 
 const typesOf = (serviceId) => state.types.get(serviceId) ?? [];
+const templateOf = (serviceId) => state.templates.get(serviceId) ?? [];
+
+// A service still with only the empty first session it was suggested with: filled in from its template, if it has one
+const withTemplate = (service) => {
+    const template = templateOf(service.serviceId);
+    const [only, ...rest] = service.sessions;
+    const untouched = only && !rest.length && only.cost == null && !only.title.trim() && !only.note.trim() && !only.date;
+    return template.length && untouched ? { ...service, sessions: templateSessions(template, only.id, service.typeId) } : service;
+};
 
 const readDescription = (serviceId, description) => {
     const [first = "", ...rest] = String(description ?? "").split("\n");
@@ -744,11 +760,13 @@ export const getExamRecord = async (id) => {
     const local = localOf(item);
     // The plan saved in this visit; until there is one, the draft made from the registered services
     if (savedPlan) local.plan = planFromApi(savedPlan, item, local.plan.doctorName);
-    // The draft may have been made before the prices were in: the costs not set yet are split from the price list now
+    // The draft may have been made before the prices and templates were in: a service not touched yet is filled in from
+    // its template, and the costs not set yet are split from the price list now
     else
-        local.plan.services = local.plan.services.map((service) =>
-            service.sessions.every((session) => session.cost == null) ? priceSessions(service, priceOf(service)) : service,
-        );
+        local.plan.services = local.plan.services.map((service) => {
+            const filled = withTemplate(service);
+            return filled.sessions.every((session) => session.cost == null) || filled !== service ? priceSessions(filled, priceOf(filled)) : filled;
+        });
     // Every service can be added to the plan, so the types and prices of all of them
     const planTypes = Object.fromEntries(state.types);
     const planPrices = Object.fromEntries(state.prices);
@@ -817,6 +835,7 @@ export const getExamRecord = async (id) => {
             plan: local.plan,
             planTypes,
             planPrices,
+            planTemplates: Object.fromEntries(state.templates),
             planCatalog: state.catalog,
             planCatalogFailed: state.catalogFailed,
             planNames: Object.fromEntries(state.names),
@@ -1163,7 +1182,8 @@ const writePlan = async (item, plan) => {
             serviceVariantId: typeId ? Number(typeId) : null,
             quantity: Number(service.quantity) || 1,
             scheduledDate: session.date || null,
-            cost: session.costEdited && Number.isFinite(session.cost) ? session.cost : null,
+            // A session filled in from the template is sent with its share, so the backend keeps the template's split
+            cost: (session.costEdited || session.percent != null) && Number.isFinite(session.cost) ? session.cost : null,
             // No length typed in the plan: the booking uses the service's estimate
             durationMinutes: null,
             // Left out, the backend gives the session to the doctor making the plan

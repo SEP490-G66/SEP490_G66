@@ -56,6 +56,8 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChan
                 ) : (
                     <StatusBadge status={session.status} labels={PLAN_SESSION_STATUS} />
                 )}
+                {/* Filled in from the service's template: its share of the cost until the doctor types one */}
+                {session.percent != null && !session.costEdited && <span className="num badge badge-warning">Thu {session.percent}% theo template</span>}
                 {!locked && (
                     <span className="ml-auto inline-flex items-center gap-1">
                         <MoveButton icon={ArrowUp} label={`Đưa buổi ${index + 1} lên trước`} onClick={onMoveUp} />

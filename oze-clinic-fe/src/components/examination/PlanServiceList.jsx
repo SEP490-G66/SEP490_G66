@@ -1,12 +1,13 @@
 import { useState } from "react";
 import ConfirmActionDialog from "@/components/billing/ConfirmActionDialog";
-import { newPlanSession, priceSessions } from "@/utils/examination";
+import { newPlanSession, priceSessions, templateSessions } from "@/utils/examination";
 import ClinicalExamSection from "./ClinicalExamSection";
 import PlanServiceItem from "./PlanServiceItem";
 import PlanServicePicker from "./PlanServicePicker";
 
-// A catalog service (and type) put in the plan by the doctor, with one empty session to fill in
-const newPlanService = (entry) => {
+// A catalog service (and type) put in the plan by the doctor: the sessions of its template (template: [{ content,
+// percent }]), or one empty session to fill in
+const newPlanService = (entry, template = []) => {
     const stamp = Date.now();
     return {
         id: `plan-${entry.serviceId}-${stamp}`,
@@ -16,7 +17,9 @@ const newPlanService = (entry) => {
         added: true,
         typeId: entry.typeId ?? "",
         quantity: 1,
-        sessions: [newPlanSession(`session-${entry.serviceId}-${stamp}`)],
+        sessions: template.length
+            ? templateSessions(template, `session-${entry.serviceId}-${stamp}`, entry.typeId ?? "")
+            : [newPlanSession(`session-${entry.serviceId}-${stamp}`)],
     };
 };
 
@@ -30,11 +33,12 @@ const hasContent = (service) => service.sessions.some((session) => session.title
 // services: see utils/examination; typeOptionsOf(service) -> [{ id, name, price, unit }]; priceOf(service) -> its cost
 // from the price list (type price × quantity, null = unknown); groupNameOf(service) -> the service's own name. The cost
 // is planned per service and split over its sessions (see priceSessions); the doctor does not type it.
+// templateOf(service) -> [{ content, percent }]: the service's treatment template (sessions and share of the cost), [] = none.
 // catalog / catalogFailed: the services that can be added, or the catalog could not be loaded.
 // expandedIds: the services shown open (each opens and closes on its own; onToggle(serviceId) flips one).
 // errors: result of validatePlan (shown after a submit attempt).
 // onChange receives the whole updated services list; onAdd(service) after a service is added, so the page can open it.
-const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, typeOptionsOf, priceOf, groupNameOf, expandedIds = [], errors, onToggle, onChange, onAdd }) => {
+const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, typeOptionsOf, priceOf, groupNameOf, templateOf = () => [], expandedIds = [], errors, onToggle, onChange, onAdd }) => {
     const [removing, setRemoving] = useState(null);
 
     const move = (index, offset) => {
@@ -71,13 +75,21 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
         });
 
     const addService = (entry) => {
-        const service = newPlanService(entry);
+        const service = newPlanService(entry, templateOf(entry));
         const priced = priceSessions(service, priceOf(service));
         onChange([...services, priced]);
         onAdd?.(priced);
     };
 
     const removeService = (service) => onChange(services.filter((item) => item.id !== service.id));
+
+    // "Điền lại theo template": the sessions not done or started are filled in again from the template (the type and
+    // the quantity stay); the done and started ones stay as they are, before them
+    const refill = (serviceId) =>
+        updateService(serviceId, (service) => ({
+            ...service,
+            sessions: [...service.sessions.filter(isFixed), ...templateSessions(templateOf(service), `session-${service.serviceId}-${Date.now()}`, service.typeId ?? "")],
+        }));
 
     return (
         <ClinicalExamSection
@@ -97,6 +109,7 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
                             typeOptions={typeOptionsOf(service)}
                             price={priceOf(service)}
                             groupName={groupNameOf(service)}
+                            template={templateOf(service)}
                             expanded={expandedIds.includes(service.id)}
                             errors={{
                                 service: errors?.services?.[service.id],
@@ -115,6 +128,8 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
                             }
                             onChangeType={(typeId) => changeType(service.id, typeId)}
                             onChangeQuantity={(quantity) => changeQuantity(service.id, quantity)}
+                            // Only before a session is done or started: the template is for planning the service from the start
+                            onRefill={templateOf(service).length && !service.sessions.some(isFixed) ? () => refill(service.id) : undefined}
                             onAddSession={() =>
                                 updateService(service.id, (current) => ({
                                     ...current,

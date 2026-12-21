@@ -13,6 +13,8 @@ namespace OZE.Common.Models
         public string? RequiredRoomType { get; set; }
         // The general exam is added to every booking, so the screen shows it ticked and locked
         public bool IsMandatory { get; set; }
+        // The sessions filled in when the doctor plans this service; empty = no template
+        public List<ServiceSessionTemplateItemDto> SessionTemplate { get; set; } = new();
         public List<BookableVariantResponse> Variants { get; set; } = new();
     }
 }

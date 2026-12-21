@@ -89,6 +89,7 @@ namespace OZE.Application.Services
                     EstimatedMinutes = s.EstimatedMinutes,
                     RequiredRoomType = s.RequiredRoomType,
                     IsMandatory = s.ServiceCode == examServiceCode,
+                    SessionTemplate = ServiceSessionTemplate.Read(s.SessionTemplate),
                     Variants = s.Variants.Select(v => new BookableVariantResponse
                     {
                         VariantId = v.Id,

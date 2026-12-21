@@ -20,6 +20,8 @@ namespace OZE.Application.Interfaces
         Task<ApiResponse<ServiceDeactivationImpactDto>> GetDeactivationImpactAsync(int id, CancellationToken cancellationToken = default);
         Task<ApiResponse<ServiceDto>> ActivateServiceAsync(int id, CancellationToken cancellationToken = default);
         Task<ApiResponse<bool>> DeleteServiceAsync(int id, CancellationToken cancellationToken = default);
+        // Sets the sessions filled in when the doctor plans the service (an empty list removes the template)
+        Task<ApiResponse<ServiceDto>> SaveSessionTemplateAsync(int id, SaveServiceSessionTemplateRequest request, CancellationToken cancellationToken = default);
 
         // Service variants (clinic manager)
         Task<ApiResponse<IReadOnlyList<ServiceVariantDto>>> GetVariantsAsync(int serviceId, CancellationToken cancellationToken = default);

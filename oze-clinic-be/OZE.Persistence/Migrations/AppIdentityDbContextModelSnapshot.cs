@@ -2758,6 +2758,9 @@ namespace OZE.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<string>("SessionTemplate")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("ShowOnWebsite")
                         .HasColumnType("bit");
 

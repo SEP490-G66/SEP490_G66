@@ -14,8 +14,10 @@ namespace OZE.Application.MappingProfiles
             CreateMap<Service, ServiceDto>()
                 .ForMember(dest => dest.Variants, opt => opt.Ignore())
                 .ForMember(dest => dest.Website, opt => opt.MapFrom(src => ServiceWebsite.ToDto(src)))
+                .ForMember(dest => dest.SessionTemplate, opt => opt.MapFrom(src => ServiceSessionTemplate.Read(src.SessionTemplate)))
                 .ReverseMap()
-                .ForMember(dest => dest.Variants, opt => opt.Ignore());
+                .ForMember(dest => dest.Variants, opt => opt.Ignore())
+                .ForMember(dest => dest.SessionTemplate, opt => opt.Ignore());
             CreateMap<CreateServiceRequest, Service>();
             CreateMap<UpdateServiceRequest, Service>();
             CreateMap<ServiceVariant, ServiceVariantDto>();

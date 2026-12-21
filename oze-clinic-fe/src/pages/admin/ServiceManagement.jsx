@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Pencil, Stethoscope } from "lucide-react";
+import { ListOrdered, Pencil, Stethoscope } from "lucide-react";
 import { toast } from "react-toastify";
 import DeactivateServicePopup from "@/components/popup/service/DeactivateServicePopup";
 import ServiceFormPopup from "@/components/popup/service/ServiceFormPopup";
 import ServiceTypesPopup from "@/components/popup/service/ServiceTypesPopup";
+import SessionTemplatePopup from "@/components/popup/service/SessionTemplatePopup";
 import FilterBar, { FILTER_SEARCH_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/FilterBar";
 import FilterSelect from "@/components/ui/FilterSelect";
 import Pagination from "@/components/ui/Pagination";
@@ -12,7 +13,7 @@ import Toggle from "@/components/ui/Toggle";
 import useAsync from "@/hooks/useAsync";
 import { activateService, getServices } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
-import { ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/utils/constants/room";
+import { ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeLabel } from "@/utils/constants/room";
 
 const SEARCH_DELAY_MS = 300;
 const SKELETON_ROW_COUNT = 5;
@@ -37,8 +38,9 @@ const PriceCell = ({ service }) => {
     );
 };
 
-const ServiceRow = ({ service, index, selected, onOpen, onEdit, onToggleActive }) => {
+const ServiceRow = ({ service, index, selected, onOpen, onEdit, onEditTemplate, onToggleActive }) => {
     const dimmed = !service.isActive;
+    const hasTemplate = service.sessionTemplate.length > 0;
 
     return (
         <tr
@@ -66,6 +68,21 @@ const ServiceRow = ({ service, index, selected, onOpen, onEdit, onToggleActive }
             </td>
             <td data-actions>
                 <div className="flex items-center justify-end gap-3">
+                    {/* X-ray services are ordered during a visit, never planned in sessions */}
+                    {service.roomType !== ROOM_TYPES.XRAY && (
+                        <button
+                            type="button"
+                            className={cx("btn btn-icon size-8", hasTemplate ? "btn-secondary border-primary text-primary" : "btn-secondary")}
+                            aria-label={`Template buổi điều trị ${service.code}${hasTemplate ? ` (${service.sessionTemplate.length} buổi)` : ""}`}
+                            title={hasTemplate ? `Template buổi điều trị · ${service.sessionTemplate.length} buổi` : "Template buổi điều trị"}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                onEditTemplate(service);
+                            }}
+                        >
+                            <ListOrdered className="size-4" aria-hidden="true" />
+                        </button>
+                    )}
                     <button
                         type="button"
                         className="btn btn-secondary btn-icon size-8"
@@ -100,6 +117,8 @@ const ServiceManagement = () => {
     // null = closed; { service: null } = add; { service } = update.
     const [editor, setEditor] = useState(null);
     const [deactivating, setDeactivating] = useState(null);
+    // The service whose treatment template is open ("Template buổi điều trị"), or null
+    const [templating, setTemplating] = useState(null);
     // Service whose types are shown in the types popup.
     const [viewing, setViewing] = useState(null);
 
@@ -269,6 +288,7 @@ const ServiceManagement = () => {
                                         selected={viewing?.id === service.id}
                                         onOpen={openDetail}
                                         onEdit={openEdit}
+                                        onEditTemplate={setTemplating}
                                         onToggleActive={handleToggleActive}
                                     />
                                 ))}
@@ -296,6 +316,18 @@ const ServiceManagement = () => {
                     service={viewing}
                     onClose={() => setViewing(null)}
                     onChanged={() => setReloadKey((current) => current + 1)}
+                />
+            )}
+            {templating && (
+                <SessionTemplatePopup
+                    key={templating.id}
+                    service={templating}
+                    onClose={() => setTemplating(null)}
+                    onSaved={(message) => {
+                        setTemplating(null);
+                        toast.success(message);
+                        setReloadKey((current) => current + 1);
+                    }}
                 />
             )}
             {deactivating && (

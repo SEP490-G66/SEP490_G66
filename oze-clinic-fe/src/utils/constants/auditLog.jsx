@@ -61,6 +61,7 @@ export const AUDIT_ACTION_LABELS = {
     SYSTEM_CONFIG_UPDATED: { label: "Sửa cấu hình hệ thống", variant: "warning" },
     SERVICE_CREATED: { label: "Thêm dịch vụ", variant: "success" },
     SERVICE_UPDATED: { label: "Sửa dịch vụ", variant: "warning" },
+    SERVICE_SESSION_TEMPLATE_UPDATED: { label: "Sửa template buổi điều trị", variant: "warning" },
     SERVICE_ACTIVATED: { label: "Kích hoạt dịch vụ", variant: "success" },
     SERVICE_DEACTIVATED: { label: "Ngưng hoạt động dịch vụ", variant: "danger" },
     SERVICE_PAYMENT_TIMING_CHANGED: { label: "Đổi kiểu thu tiền dịch vụ", variant: "warning" },
