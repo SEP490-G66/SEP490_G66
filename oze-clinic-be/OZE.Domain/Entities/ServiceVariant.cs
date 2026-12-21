@@ -12,6 +12,8 @@ namespace OZE.Domain.Entities
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         public int DisplayOrder { get; set; }
+        // Treatment template of this variant (JSON list of { content, amount }), used when the doctor plans it
+        public string? SessionTemplate { get; set; }
         public bool IsActive { get; set; } = true;
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

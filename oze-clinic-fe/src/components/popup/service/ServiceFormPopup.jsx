@@ -5,10 +5,8 @@ import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopu
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import ImagingServiceFields from "@/components/popup/service/ImagingServiceFields";
-import ServiceWebsiteFields from "@/components/popup/service/ServiceWebsiteFields";
 import { createService, getNextServiceCode, updateService } from "@/services/serviceManagementService";
-import { cx } from "@/utils/cx";
-import { ROOM_TYPES, ROOM_TYPE_OPTIONS } from "@/utils/constants/room";
+import { ROOM_TYPES } from "@/utils/constants/room";
 import { AREA_OPTION_SEPARATOR, IMAGING_AREA_MODES, JAWS, splitAreaOptions } from "@/utils/imagingRequest";
 import { isRequiredEmpty, requiredMessage } from "@/utils/validation";
 
@@ -17,7 +15,14 @@ const SERVICE_LIMITS = { CODE_MAX: 20, NAME_MAX: 200, DESCRIPTION_MAX: 500, PRIC
 const ALL_JAWS = [JAWS.UPPER, JAWS.LOWER];
 const EMPTY_IMAGING = { imagingModality: "", imagingAreaMode: "", imagingDefaultArea: "", imagingAreaOptions: "", imagingJaws: ALL_JAWS };
 const EMPTY_WEBSITE = { show: false, slug: "", order: "", imageUrl: "", details: "", benefits: [], steps: [] };
-const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: "", description: "", ...EMPTY_IMAGING, website: EMPTY_WEBSITE };
+// A service is done either in a treatment room (examination, treatment and minor surgery alike) or in the imaging room
+const SERVICE_ROOM_OPTIONS = [
+    { value: ROOM_TYPES.GENERAL_TREATMENT, label: "Phòng khám – điều trị" },
+    { value: ROOM_TYPES.XRAY, label: "Phòng chụp chiếu" },
+];
+// Services saved before as "no room needed" or "minor surgery room" are shown (and saved) as a treatment room
+const serviceRoomType = (roomType) => (roomType === ROOM_TYPES.XRAY ? ROOM_TYPES.XRAY : ROOM_TYPES.GENERAL_TREATMENT);
+const EMPTY_SERVICE_FORM = { code: "", name: "", price: "", durationMinutes: "", recallIntervalMonths: "", roomType: ROOM_TYPES.GENERAL_TREATMENT, description: "", hasVariants: false, ...EMPTY_IMAGING, website: EMPTY_WEBSITE };
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 // Imaging settings count only for an X-ray room service with a device
@@ -86,6 +91,7 @@ const toServiceRequest = (form, hasTypes) => ({
     recallIntervalMonths: toNumberOrNull(form.recallIntervalMonths),
     roomType: form.roomType,
     description: form.description.trim(),
+    hasVariants: form.hasVariants,
     ...toImagingRequest(form),
     website: {
         show: form.website.show,
@@ -105,8 +111,9 @@ const toServiceForm = (service) => ({
     price: String(service.basePrice),
     durationMinutes: service.durationMinutes ? String(service.durationMinutes) : "",
     recallIntervalMonths: service.recallIntervalMonths ? String(service.recallIntervalMonths) : "",
-    roomType: service.roomType ?? "",
+    roomType: serviceRoomType(service.roomType),
     description: service.description ?? "",
+    hasVariants: service.hasVariants,
     imagingModality: service.imagingModality ?? "",
     imagingAreaMode: service.imagingAreaMode ?? "",
     imagingDefaultArea: service.imagingDefaultArea ?? "",
@@ -261,17 +268,37 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
                         />
                     </FormField>
                 </div>
+                <div className="flex flex-col gap-1">
+                    <label className="flex items-center gap-2 text-body-md text-ink">
+                        <input
+                            {...fieldProps("hasVariants")}
+                            type="checkbox"
+                            className="size-4 accent-primary"
+                            checked={form.hasVariants}
+                            onChange={(event) => {
+                                setField("hasVariants", event.target.checked);
+                                if (!event.target.checked) setTypes([]);
+                            }}
+                        />
+                        Dịch vụ có nhiều loại
+                    </label>
+                    {errors.hasVariants && (
+                        <p id="service-form-hasVariants-error" className="error-text">
+                            {errors.hasVariants}
+                        </p>
+                    )}
+                </div>
+
                 <div className="grid gap-4 sm:grid-cols-2">
                     <FormField id="service-form-roomType" label="Loại phòng yêu cầu" error={errors.roomType}>
                         <select
                             {...fieldProps("roomType")}
-                            className={cx("input", !form.roomType && "text-placeholder")}
+                            className="input"
                             value={form.roomType}
                             onChange={(event) => setField("roomType", event.target.value)}
                         >
-                            <option value="">Không yêu cầu</option>
-                            {ROOM_TYPE_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value} className="text-ink">
+                            {SERVICE_ROOM_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
                                     {option.label}
                                 </option>
                             ))}
@@ -302,26 +329,13 @@ const ServiceFormPopup = ({ service, onClose, onSaved }) => {
 
                 {form.roomType === ROOM_TYPES.XRAY && <ImagingServiceFields idPrefix="service-form" form={form} errors={errors} onChange={setField} />}
 
-                <ServiceWebsiteFields
-                    idPrefix="service-form"
-                    website={form.website}
-                    errors={errors}
-                    onChange={(website) => {
-                        setForm((current) => ({ ...current, website }));
-                        setErrors((current) => ({ ...current, websiteSlug: undefined, websiteContent: undefined }));
-                    }}
-                />
-
-                {!editing && (
+                {!editing && form.hasVariants && (
                     <section aria-labelledby="service-form-types-title" className="flex flex-col gap-3">
                         <div className="flex items-start justify-between gap-3">
                             <div>
                                 <h3 id="service-form-types-title" className="font-heading text-title text-ink">
                                     Các loại dịch vụ
                                 </h3>
-                                <p className="text-caption font-normal text-muted">
-                                    Không bắt buộc. Có loại thì giá dịch vụ lấy theo loại rẻ nhất.
-                                </p>
                             </div>
                             <button
                                 type="button"

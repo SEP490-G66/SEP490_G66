@@ -185,6 +185,7 @@ namespace OZE.Application.Services
             service.ImagingAreaMode = imaging.AreaMode;
             service.ImagingDefaultArea = imaging.DefaultArea;
             service.ImagingAreaOptions = imaging.AreaOptions;
+            service.HasVariants = request.HasVariants;
             service.CreatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.AddAsync(service, cancellationToken);
@@ -251,6 +252,23 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(websiteError);
             }
 
+            // Turning "several variants" off turns all its variants off (the sessions are then set on the service);
+            // refused while a variant is still in an appointment not done yet, as when turning one variant off
+            var hasVariants = request.HasVariants ?? service.HasVariants;
+            var variantsTurnedOff = new List<ServiceVariant>();
+            if (service.HasVariants && !hasVariants)
+            {
+                var today = DateOnly.FromDateTime(ClinicClock.Today);
+                foreach (var variant in (await _serviceRepository.GetTrackedVariantsByServiceIdAsync(id, cancellationToken)).Where(v => v.IsActive))
+                {
+                    if (await _serviceRepository.VariantHasOpenAppointmentsAsync(variant.Id, today, cancellationToken))
+                    {
+                        return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.HasVariantsInUse);
+                    }
+                    variantsTurnedOff.Add(variant);
+                }
+            }
+
             var before = ServiceSnapshot(service);
             var wasActive = service.IsActive;
             if (request.Website != null) ServiceWebsite.Apply(service, request.Website);
@@ -259,6 +277,13 @@ namespace OZE.Application.Services
             service.ServiceName = request.ServiceName.Trim();
             service.Description = request.Description?.Trim();
             service.ReferencePrice = request.ReferencePrice;
+            service.SessionTemplate = ServiceSessionTemplate.Reprice(service.SessionTemplate, request.ReferencePrice);
+            service.HasVariants = hasVariants;
+            foreach (var variant in variantsTurnedOff)
+            {
+                variant.IsActive = false;
+                variant.UpdatedAt = ClinicClock.UtcNow;
+            }
             service.EstimatedMinutes = request.EstimatedMinutes;
             service.RecallIntervalMonths = request.RecallIntervalMonths;
             service.RequiredRoomType = normalizedRoomType;
@@ -281,6 +306,10 @@ namespace OZE.Application.Services
 
             _logger.LogInformation("Clinic service {ServiceId} updated: {ServiceName} (Code: {ServiceCode})", id, service.ServiceName, service.ServiceCode);
             await AuditAsync(AuditConstants.ServiceUpdated, service.Id.ToString(), before, ServiceSnapshot(service));
+            foreach (var variant in variantsTurnedOff)
+            {
+                await AuditAsync(AuditConstants.ServiceVariantDeactivated, VariantEntityId(variant), new { IsActive = true }, new { IsActive = false });
+            }
             if (wasActive != service.IsActive)
             {
                 await AuditAsync(service.IsActive ? AuditConstants.ServiceActivated : AuditConstants.ServiceDeactivated, service.Id.ToString(),
@@ -306,7 +335,18 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNotFound);
             }
 
-            var error = ServiceSessionTemplate.Validate(request.Sessions);
+            if (service.HasVariants)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.SessionTemplateByVariant);
+            }
+
+            // X-ray services are ordered during a visit, never planned in sessions
+            if (service.RequiredRoomType == RoomTypeConstants.XRay)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.SessionTemplateNotForImaging);
+            }
+
+            var error = ServiceSessionTemplate.Validate(request.Sessions, service.ReferencePrice);
             if (error != null)
             {
                 return ApiResponse<ServiceDto>.FailureResult(error);
@@ -328,6 +368,40 @@ namespace OZE.Application.Services
 
             var dto = _mapper.Map<ServiceDto>(service);
             return ApiResponse<ServiceDto>.SuccessResult(dto, ErrorConstants.ServiceMessage.SessionTemplateSaved);
+        }
+
+        public async Task<ApiResponse<ServiceVariantDto>> SaveVariantSessionTemplateAsync(
+            int serviceId,
+            int variantId,
+            SaveServiceSessionTemplateRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var variant = await _serviceRepository.GetVariantByIdAsync(serviceId, variantId, cancellationToken);
+            if (variant == null)
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceVariantMessage.VariantNotFound);
+            }
+
+            var error = ServiceSessionTemplate.Validate(request.Sessions, variant.ReferencePrice);
+            if (error != null)
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(error);
+            }
+
+            // Plans already made keep their sessions and costs: the template is only read when a variant is planned
+            var before = ServiceSessionTemplate.Read(variant.SessionTemplate);
+            variant.SessionTemplate = ServiceSessionTemplate.Write(request.Sessions);
+            variant.UpdatedAt = ClinicClock.UtcNow;
+
+            await _serviceRepository.SaveChangesAsync(cancellationToken);
+
+            InvalidateActiveServicesCache();
+
+            _logger.LogInformation("Treatment template of variant {VariantId} (service {ServiceId}) saved: {SessionCount} sessions", variantId, serviceId, request.Sessions.Count);
+            await AuditAsync(AuditConstants.ServiceSessionTemplateUpdated, VariantEntityId(variant),
+                new { Sessions = before }, new { Sessions = ServiceSessionTemplate.Read(variant.SessionTemplate) });
+
+            return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), ErrorConstants.ServiceMessage.SessionTemplateSaved);
         }
 
         public async Task<ApiResponse<ServiceDto>> ToggleServiceStatusAsync(
@@ -469,6 +543,11 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNotFound);
             }
 
+            if (!service.HasVariants)
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.VariantsNotEnabled);
+            }
+
             var error = ValidateVariant(request);
             if (error != null)
             {
@@ -528,6 +607,10 @@ namespace OZE.Application.Services
             }
 
             var newIsActive = request.IsActive ?? variant.IsActive;
+            if (!variant.IsActive && newIsActive && !await HasVariantsAsync(serviceId, cancellationToken))
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.VariantsNotEnabled);
+            }
             if (variant.IsActive && !newIsActive
                 && await _serviceRepository.VariantHasOpenAppointmentsAsync(variantId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken))
             {
@@ -542,6 +625,7 @@ namespace OZE.Application.Services
             variant.VariantName = request.VariantName.Trim();
             variant.Description = string.IsNullOrWhiteSpace(request.Description) ? null : request.Description.Trim();
             variant.ReferencePrice = request.ReferencePrice;
+            variant.SessionTemplate = ServiceSessionTemplate.Reprice(variant.SessionTemplate, request.ReferencePrice);
             variant.EstimatedMinutes = request.EstimatedMinutes;
             variant.DisplayOrder = request.DisplayOrder;
             variant.IsActive = newIsActive;
@@ -578,6 +662,12 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), $"Variant {statusText} successfully");
             }
 
+            // A variant is turned on only while the service has "several variants"
+            if (isActive && !await HasVariantsAsync(serviceId, cancellationToken))
+            {
+                return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.VariantsNotEnabled);
+            }
+
             // Same rule as the service: unfinished appointments must not point at a variant nobody can book
             if (!isActive && await _serviceRepository.VariantHasOpenAppointmentsAsync(variantId, DateOnly.FromDateTime(ClinicClock.Today), cancellationToken))
             {
@@ -594,6 +684,9 @@ namespace OZE.Application.Services
 
             return ApiResponse<ServiceVariantDto>.SuccessResult(_mapper.Map<ServiceVariantDto>(variant), $"Variant {statusText} successfully");
         }
+
+        private async Task<bool> HasVariantsAsync(int serviceId, CancellationToken cancellationToken) =>
+            (await _serviceRepository.GetByIdAsync(serviceId, asNoTracking: true, cancellationToken))?.HasVariants == true;
 
         public async Task<ApiResponse<bool>> DeleteVariantAsync(
             int serviceId,

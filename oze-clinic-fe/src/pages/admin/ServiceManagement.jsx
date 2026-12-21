@@ -11,7 +11,7 @@ import Pagination from "@/components/ui/Pagination";
 import SearchInput from "@/components/ui/SearchInput";
 import Toggle from "@/components/ui/Toggle";
 import useAsync from "@/hooks/useAsync";
-import { activateService, getServices } from "@/services/serviceManagementService";
+import { activateService, getServices, saveSessionTemplate } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
 import { ROOM_TYPE_OPTIONS, ROOM_TYPES, roomTypeLabel } from "@/utils/constants/room";
 
@@ -68,13 +68,14 @@ const ServiceRow = ({ service, index, selected, onOpen, onEdit, onEditTemplate, 
             </td>
             <td data-actions>
                 <div className="flex items-center justify-end gap-3">
-                    {/* X-ray services are ordered during a visit, never planned in sessions */}
-                    {service.roomType !== ROOM_TYPES.XRAY && (
+                    {/* X-ray services are ordered during a visit, never planned in sessions; a service with several types
+                        sets its sessions on each type (in the types popup opened by clicking the row) */}
+                    {service.roomType !== ROOM_TYPES.XRAY && !service.hasVariants && (
                         <button
                             type="button"
                             className={cx("btn btn-icon size-8", hasTemplate ? "btn-secondary border-primary text-primary" : "btn-secondary")}
-                            aria-label={`Template buổi điều trị ${service.code}${hasTemplate ? ` (${service.sessionTemplate.length} buổi)` : ""}`}
-                            title={hasTemplate ? `Template buổi điều trị · ${service.sessionTemplate.length} buổi` : "Template buổi điều trị"}
+                            aria-label={`Các bước điều trị ${service.code}${hasTemplate ? ` (${service.sessionTemplate.length} buổi)` : ""}`}
+                            title={hasTemplate ? `Các bước điều trị · ${service.sessionTemplate.length} buổi` : "Các bước điều trị"}
                             onClick={(event) => {
                                 event.stopPropagation();
                                 onEditTemplate(service);
@@ -321,7 +322,8 @@ const ServiceManagement = () => {
             {templating && (
                 <SessionTemplatePopup
                     key={templating.id}
-                    service={templating}
+                    item={{ code: templating.code, name: templating.name, price: templating.basePrice, sessionTemplate: templating.sessionTemplate }}
+                    save={(sessions) => saveSessionTemplate(templating.id, sessions)}
                     onClose={() => setTemplating(null)}
                     onSaved={(message) => {
                         setTemplating(null);

@@ -96,7 +96,8 @@ namespace OZE.Application.Services
                         VariantName = v.VariantName,
                         Description = v.Description,
                         ReferencePrice = v.ReferencePrice,
-                        EstimatedMinutes = v.EstimatedMinutes
+                        EstimatedMinutes = v.EstimatedMinutes,
+                        SessionTemplate = ServiceSessionTemplate.Read(v.SessionTemplate)
                     }).ToList()
                 })
                 .ToList();

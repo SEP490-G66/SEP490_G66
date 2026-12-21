@@ -277,20 +277,23 @@ const loadPlanTypes = async () => {
             })),
         );
         state.prices.set(service.serviceId, Number(service.referencePrice) || 0);
-        state.templates.set(
-            service.serviceId,
-            (service.sessionTemplate ?? []).map((session) => ({ content: session.content, percent: Number(session.percent) || 0 })),
-        );
+        // The amounts are kept as the sessions' weights ("percent"): split by priceSessions over the cost of the line,
+        // so a template set for one item gives the same amounts when the quantity is 1. A type's template is kept as
+        // "serviceId:typeId" (a service with several types sets its sessions on each type).
+        const weights = (template) => (template ?? []).map((session) => ({ content: session.content, percent: Number(session.amount) || 0 }));
+        state.templates.set(service.serviceId, weights(service.sessionTemplate));
+        for (const variant of service.variants ?? []) state.templates.set(`${service.serviceId}:${variant.variantId}`, weights(variant.sessionTemplate));
         if (!service.isMandatory && !isCheckup({ name: service.serviceName })) state.catalog.push({ serviceId: service.serviceId, name: service.serviceName });
     }
 };
 
 const typesOf = (serviceId) => state.types.get(serviceId) ?? [];
-const templateOf = (serviceId) => state.templates.get(serviceId) ?? [];
+// The template of the service's type if it has one, else the service's own
+const templateOf = (service) => (service.typeId && state.templates.get(`${service.serviceId}:${service.typeId}`)?.length ? state.templates.get(`${service.serviceId}:${service.typeId}`) : state.templates.get(service.serviceId) ?? []);
 
 // A service still with only the empty first session it was suggested with: filled in from its template, if it has one
 const withTemplate = (service) => {
-    const template = templateOf(service.serviceId);
+    const template = templateOf(service);
     const [only, ...rest] = service.sessions;
     const untouched = only && !rest.length && only.cost == null && !only.title.trim() && !only.note.trim() && !only.date;
     return template.length && untouched ? { ...service, sessions: templateSessions(template, only.id, service.typeId) } : service;

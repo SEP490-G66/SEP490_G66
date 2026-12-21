@@ -30,6 +30,9 @@ namespace OZE.Domain.Entities
         public int? RecallIntervalMonths { get; set; }
         // Treatment template (JSON list of { content, percent }): the sessions filled in when the doctor plans this service
         public string? SessionTemplate { get; set; }
+        // "Dịch vụ có nhiều loại": the service is booked and planned by variant, and each variant has its own treatment
+        // template; off = no variant, and the template is set on the service itself
+        public bool HasVariants { get; set; }
         public bool IsActive { get; set; } = true;
         // Kept only for past visits and invoices: off the admin list and never bookable
         public bool IsArchived { get; set; }

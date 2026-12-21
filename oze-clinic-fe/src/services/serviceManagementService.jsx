@@ -37,8 +37,12 @@ const MESSAGES = {
     "Each benefit and step needs a title.": ["websiteContent", "Mỗi lợi ích và mỗi bước cần có tiêu đề."],
     "A treatment template can have at most 20 sessions.": "Template có tối đa 20 buổi.",
     "Each session of the template needs a content of at most 200 characters.": "Mỗi buổi cần có nội dung, tối đa 200 ký tự.",
-    "The sessions' percentages must be whole numbers from 0 to 100 that add up to 100%.": "Phần trăm các buổi phải là số nguyên từ 0 đến 100 và cộng lại đúng 100%.",
-    "Treatment template saved.": "Đã lưu template buổi điều trị.",
+    "The sessions' amounts must be whole đồng from 0 that add up to the price.": "Số tiền các buổi phải cộng lại đúng bằng giá.",
+    "An X-ray service has no treatment sessions.": "Dịch vụ chụp chiếu không có các bước điều trị.",
+    "This service has several variants: set the treatment template on each variant.": "Dịch vụ có nhiều loại: đặt các bước điều trị ở từng loại.",
+    "A variant of the service is still in an appointment not done yet, so \"several variants\" cannot be turned off.": ["hasVariants", "Có loại đang nằm trong lịch hẹn chưa xong nên chưa bỏ chọn được."],
+    "Turn on \"several variants\" for the service before adding variants.": "Tích \"Dịch vụ có nhiều loại\" ở form sửa dịch vụ trước khi thêm hoặc bật loại.",
+    "Treatment template saved.": "Đã lưu các bước điều trị.",
     "Service created successfully": "Đã thêm dịch vụ.",
     "Service updated successfully": "Đã cập nhật dịch vụ.",
     "Service activated successfully": "Đã kích hoạt lại dịch vụ.",
@@ -65,6 +69,8 @@ const toType = (item) => ({
     durationMinutes: item.estimatedMinutes,
     sortOrder: item.displayOrder,
     isActive: item.isActive,
+    // The sessions filled in when the doctor plans this type: [{ content, amount }]; empty = no template
+    sessionTemplate: (item.sessionTemplate ?? []).map((session) => ({ content: session.content, amount: Number(session.amount) || 0 })),
 });
 
 // basePrice: the service's own price, used when it is booked without a variant.
@@ -97,8 +103,10 @@ const toService = (item, types = []) => {
             benefits: (item.website?.benefits ?? []).map((benefit) => ({ icon: benefit.icon ?? "", title: benefit.title, description: benefit.description ?? "" })),
             steps: (item.website?.steps ?? []).map((step) => ({ icon: step.icon ?? "", title: step.title })),
         },
-        // The sessions filled in when the doctor plans the service: [{ content, percent }]; empty = no template
-        sessionTemplate: (item.sessionTemplate ?? []).map((session) => ({ content: session.content, percent: Number(session.percent) || 0 })),
+        // "Dịch vụ có nhiều loại": the sessions are set on each type instead of on the service
+        hasVariants: Boolean(item.hasVariants),
+        // The sessions filled in when the doctor plans the service: [{ content, amount }]; empty = no template
+        sessionTemplate: (item.sessionTemplate ?? []).map((session) => ({ content: session.content, amount: Number(session.amount) || 0 })),
         typeCount: types.length,
         // The types the booking form offers: the active ones, in display order
         activeTypeNames: types
@@ -164,6 +172,7 @@ const toServiceBody = (request, isActive) => ({
     imagingAreaMode: request.imagingAreaMode || null,
     imagingDefaultArea: request.imagingDefaultArea || null,
     imagingAreaOptions: request.imagingAreaOptions || null,
+    hasVariants: Boolean(request.hasVariants),
     website: request.website
         ? {
               show: request.website.show,
@@ -222,9 +231,14 @@ const setServiceStatus = async (id, isActive) => translate(await call(() => api.
 
 export const activateService = (id) => setServiceStatus(id, true);
 
-// PUT api/Services/{id}/session-template: sessions [{ content, percent }] adding up to 100%; [] removes the template
-export const saveSessionTemplate = async (id, sessions) =>
-    translate(await call(() => api.put(`/api/Services/${id}/session-template`, { sessions: sessions.map(({ content, percent }) => ({ content: content.trim(), percent })) })));
+const toTemplateBody = (sessions) => ({ sessions: sessions.map(({ content, amount }) => ({ content: content.trim(), amount })) });
+
+// PUT api/Services/{id}/session-template: sessions [{ content, amount }] adding up to the price; [] removes the template
+export const saveSessionTemplate = async (id, sessions) => translate(await call(() => api.put(`/api/Services/${id}/session-template`, toTemplateBody(sessions))));
+
+// Same for one type: PUT api/Services/{serviceId}/variants/{id}/session-template
+export const saveTypeSessionTemplate = async (type, sessions) =>
+    translate(await call(() => api.put(`/api/Services/${type.serviceId}/variants/${type.id}/session-template`, toTemplateBody(sessions))));
 
 // Immediate. Booked appointments that use the service stay as they are; the desk and those patients are notified.
 export const deactivateService = (id) => setServiceStatus(id, false);

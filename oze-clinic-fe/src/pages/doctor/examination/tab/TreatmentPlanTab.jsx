@@ -44,8 +44,12 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
     const priceOf = (service) => serviceCost(service, typeOptionsOf(service), record.planPrices?.[service.serviceId]);
     const groupNameOf = (service) => record.planNames?.[service.serviceId] ?? service.name;
-    // record.planTemplates: { [serviceId]: [{ content, percent }] } the sessions the service is filled in with
-    const templateOf = (service) => record.planTemplates?.[service.serviceId] ?? [];
+    // record.planTemplates: { [serviceId]: …, ["serviceId:typeId"]: … } [{ content, percent }]: the sessions a service, or
+    // one of its types, is filled in with; the type's own template first
+    const templateOf = (service) => {
+        const ofType = service.typeId ? record.planTemplates?.[`${service.serviceId}:${service.typeId}`] : null;
+        return ofType?.length ? ofType : (record.planTemplates?.[service.serviceId] ?? []);
+    };
     // The type's name ("Điều trị tủy răng"), else the service's
     const titleOf = (service) => typeOptionsOf(service).find((option) => option.id === service.typeId)?.name ?? groupNameOf(service);
     // Services shown open; each one opens and closes independently of the others. A saved plan shows them all.

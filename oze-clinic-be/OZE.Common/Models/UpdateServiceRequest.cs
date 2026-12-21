@@ -29,6 +29,9 @@ namespace OZE.Common.Models
         [MaxLength(20, ErrorMessage = "RequiredRoomType cannot exceed 20 characters")]
         public string? RequiredRoomType { get; set; }
 
+        // "Dịch vụ có nhiều loại"; null keeps the current value
+        public bool? HasVariants { get; set; }
+
         // Imaging service the doctor orders (X-ray room only; ignored for other rooms). No modality = not orderable.
         // Area mode: TEETH / SIDES / FIXED; default area: needed by FIXED; options separated by ';': the choices of
         // SIDES (at least one), the jaws of TEETH (UPPER / LOWER, empty = both)

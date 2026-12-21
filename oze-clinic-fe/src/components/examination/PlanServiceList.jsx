@@ -57,12 +57,15 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
             }),
         );
 
+    // Choosing a type of a service planned from scratch (nothing done, dated or noted yet) fills its sessions in from
+    // that type's template, when it has one
     const changeType = (serviceId, typeId) =>
-        updateService(serviceId, (service) => ({
-            ...service,
-            typeId,
-            sessions: service.sessions.map((session) => (session.lockReason ? session : { ...session, typeId })),
-        }));
+        updateService(serviceId, (service) => {
+            const next = { ...service, typeId, sessions: service.sessions.map((session) => (session.lockReason ? session : { ...session, typeId })) };
+            const template = templateOf(next);
+            const untouched = !service.sessions.some((session) => isFixed(session) || session.date || session.note?.trim());
+            return template.length && untouched ? { ...next, sessions: templateSessions(template, `session-${service.serviceId}-${Date.now()}`, typeId) } : next;
+        });
 
     // quantity: the digits typed ("" while the field is emptied); checked by validatePlan
     const changeQuantity = (serviceId, quantity) => updateService(serviceId, (service) => ({ ...service, quantity }));

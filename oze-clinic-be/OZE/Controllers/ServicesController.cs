@@ -320,6 +320,21 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Sets the treatment template of one variant (the sessions and the amount collected in each). Requires ClinicManager role.
+        /// </summary>
+        [HttpPut("{serviceId:int}/variants/{variantId:int}/session-template")]
+        [Authorize(Roles = RoleConstants.ClinicManagerRole)]
+        public async Task<ActionResult<ApiResponse<ServiceVariantDto>>> SaveVariantSessionTemplateAsync(
+            [FromRoute] int serviceId,
+            [FromRoute] int variantId,
+            [FromBody] SaveServiceSessionTemplateRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _clinicService.SaveVariantSessionTemplateAsync(serviceId, variantId, request, cancellationToken);
+            return result.Success ? Ok(result) : VariantFailure(result);
+        }
+
+        /// <summary>
         /// Turns a variant on or off. Requires ClinicManager role.
         /// </summary>
         [HttpPatch("{serviceId:int}/variants/{variantId:int}/status")]

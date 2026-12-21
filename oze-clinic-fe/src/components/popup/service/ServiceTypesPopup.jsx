@@ -1,14 +1,15 @@
 import { useRef, useState } from "react";
-import { Layers, Pencil } from "lucide-react";
+import { Layers, ListOrdered, Pencil } from "lucide-react";
 import { toast } from "react-toastify";
 import DeactivateServicePopup from "@/components/popup/service/DeactivateServicePopup";
 import ServiceTypeFormPopup from "@/components/popup/service/ServiceTypeFormPopup";
+import SessionTemplatePopup from "@/components/popup/service/SessionTemplatePopup";
 import Modal from "@/components/ui/Modal";
 import Toggle from "@/components/ui/Toggle";
 import useAsync from "@/hooks/useAsync";
-import { activateServiceType, getServiceTypes } from "@/services/serviceManagementService";
+import { activateServiceType, getServiceTypes, saveTypeSessionTemplate } from "@/services/serviceManagementService";
 import { cx } from "@/utils/cx";
-import { roomTypeLabel } from "@/utils/constants/room";
+import { ROOM_TYPES, roomTypeLabel } from "@/utils/constants/room";
 
 const SKELETON_ROW_COUNT = 3;
 const COLUMN_COUNT = 6;
@@ -45,6 +46,11 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
     // null = closed; { type: null } = add; { type } = update.
     const [editor, setEditor] = useState(null);
     const [deactivating, setDeactivating] = useState(null);
+    // The type whose "Các bước điều trị" is open, or null
+    const [templating, setTemplating] = useState(null);
+    // Only a service with several types takes types, and sets its sessions on each of them (never an X-ray service)
+    const canAddTypes = service.hasVariants;
+    const hasSessions = service.hasVariants && service.roomType !== ROOM_TYPES.XRAY;
 
     const { loading, value: result } = useAsync(() => getServiceTypes(service.id), [service.id, reloadKey]);
     const types = result?.success ? result.data : [];
@@ -88,9 +94,11 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
 
             <div className="mb-3 mt-6 flex items-center justify-between gap-3">
                 <h3 className="text-title text-ink">Danh sách loại</h3>
-                <button type="button" className="btn btn-primary" onClick={() => setEditor({ type: null })}>
-                    Thêm loại
-                </button>
+                {canAddTypes && (
+                    <button type="button" className="btn btn-primary" onClick={() => setEditor({ type: null })}>
+                        Thêm loại
+                    </button>
+                )}
             </div>
 
             <div className="table-wrap">
@@ -126,7 +134,7 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
                                     <div className="empty-state">
                                         <Layers className="empty-state-icon" aria-hidden="true" />
                                         <p className="empty-state-title">Chưa có loại dịch vụ nào</p>
-                                        <p className="empty-state-text">Bấm “Thêm loại” để tạo loại đầu tiên.</p>
+                                        {canAddTypes && <p className="empty-state-text">Bấm “Thêm loại” để tạo loại đầu tiên.</p>}
                                     </div>
                                 </td>
                             </tr>
@@ -146,6 +154,17 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
                                     </td>
                                     <td>
                                         <div className="flex items-center justify-end gap-2">
+                                            {hasSessions && (
+                                                <button
+                                                    type="button"
+                                                    className={cx("btn btn-icon size-8", type.sessionTemplate.length ? "btn-secondary border-primary text-primary" : "btn-secondary")}
+                                                    aria-label={`Các bước điều trị ${type.name}${type.sessionTemplate.length ? ` (${type.sessionTemplate.length} buổi)` : ""}`}
+                                                    title={type.sessionTemplate.length ? `Các bước điều trị · ${type.sessionTemplate.length} buổi` : "Các bước điều trị"}
+                                                    onClick={() => setTemplating(type)}
+                                                >
+                                                    <ListOrdered className="size-4" aria-hidden="true" />
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 className="btn btn-secondary btn-icon size-8"
@@ -158,6 +177,7 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
                                             <Toggle
                                                 key={`${type.id}-${type.isActive}`}
                                                 checked={type.isActive}
+                                                disabled={!canAddTypes && !type.isActive}
                                                 label={type.isActive ? `Ngừng hoạt động ${type.name}` : `Kích hoạt ${type.name}`}
                                                 onChange={(next) => handleToggleActive(type, next)}
                                             />
@@ -186,6 +206,18 @@ const ServiceTypesPopup = ({ service, onClose, onChanged }) => {
                     onClose={() => setEditor(null)}
                     onSaved={(message) => {
                         setEditor(null);
+                        reload(message);
+                    }}
+                />
+            )}
+            {templating && (
+                <SessionTemplatePopup
+                    key={templating.id}
+                    item={templating}
+                    save={(sessions) => saveTypeSessionTemplate(templating, sessions)}
+                    onClose={() => setTemplating(null)}
+                    onSaved={(message) => {
+                        setTemplating(null);
                         reload(message);
                     }}
                 />

@@ -22,6 +22,8 @@ namespace OZE.Common.Models
         public ServiceWebsiteDto Website { get; set; } = new();
         // The sessions filled in when the doctor plans this service; empty = no template
         public List<ServiceSessionTemplateItemDto> SessionTemplate { get; set; } = new();
+        // "Dịch vụ có nhiều loại": planned by variant, each variant with its own template
+        public bool HasVariants { get; set; }
         // Filled only when the list is asked with IncludeVariants; null otherwise
         public List<ServiceVariantDto>? Variants { get; set; }
     }

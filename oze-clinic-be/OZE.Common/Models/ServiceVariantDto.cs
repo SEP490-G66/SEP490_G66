@@ -11,6 +11,8 @@ namespace OZE.Common.Models
         public decimal ReferencePrice { get; set; }
         public int? EstimatedMinutes { get; set; }
         public int DisplayOrder { get; set; }
+        // The sessions filled in when the doctor plans this variant; empty = no template
+        public List<ServiceSessionTemplateItemDto> SessionTemplate { get; set; } = new();
         public bool IsActive { get; set; }
         public DateTimeOffset CreatedAt { get; set; }
         public DateTimeOffset? UpdatedAt { get; set; }

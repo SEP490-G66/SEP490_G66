@@ -20,7 +20,8 @@ namespace OZE.Application.MappingProfiles
                 .ForMember(dest => dest.SessionTemplate, opt => opt.Ignore());
             CreateMap<CreateServiceRequest, Service>();
             CreateMap<UpdateServiceRequest, Service>();
-            CreateMap<ServiceVariant, ServiceVariantDto>();
+            CreateMap<ServiceVariant, ServiceVariantDto>()
+                .ForMember(dest => dest.SessionTemplate, opt => opt.MapFrom(src => ServiceSessionTemplate.Read(src.SessionTemplate)));
             CreateMap<Patient, PatientDto>();
             CreateMap<Patient, PatientDetailDto>()
                 .ForMember(dest => dest.TotalAppointments, opt => opt.MapFrom(src => src.Appointments.Count));

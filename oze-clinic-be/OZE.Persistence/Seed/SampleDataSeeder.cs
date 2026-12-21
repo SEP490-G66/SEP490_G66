@@ -682,7 +682,14 @@ namespace OZE.Persistence.Seed
                     var service = existingServices.FirstOrDefault(s => s.ServiceCode == row.Code);
                     if (service == null)
                     {
-                        service = new Service { ServiceCode = row.Code, CreatedAt = now };
+                        // A new service starts with "several variants" when it has active variants, and with its sample template
+                        service = new Service
+                        {
+                            ServiceCode = row.Code,
+                            CreatedAt = now,
+                            HasVariants = VariantRows.Any(v => v.Service == row.Code && v.Active),
+                            SessionTemplate = ServiceSessionTemplateSeed.For(row.Code),
+                        };
                         _db.Services.Add(service);
                     }
                     else
@@ -726,7 +733,7 @@ namespace OZE.Persistence.Seed
                     var variant = service.Variants.FirstOrDefault(v => v.VariantCode == row.Code);
                     if (variant == null)
                     {
-                        variant = new ServiceVariant { Service = service, VariantCode = row.Code, CreatedAt = now };
+                        variant = new ServiceVariant { Service = service, VariantCode = row.Code, CreatedAt = now, SessionTemplate = ServiceSessionTemplateSeed.For(row.Code) };
                         service.Variants.Add(variant);
                     }
                     else
