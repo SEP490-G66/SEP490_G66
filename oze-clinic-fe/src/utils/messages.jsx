@@ -1824,6 +1824,7 @@ export const QUEUE_TEXT = {
     SHOW_PRIORITY_REASON: (level, name) => `Xem lý do ${level.toLowerCase()} của ${name}`,
     ROOM_WAITING_TOTAL: (n) => `Tổng đang chờ: ${n}`,
     ROOM_DOCTORS: (n) => `${n} bác sĩ cùng ca`,
+    SUBSTITUTE_FOR: (name) => `Thay ${name} (nghỉ phép)`,
 };
 
 export const HANDOVER_TEXT = {

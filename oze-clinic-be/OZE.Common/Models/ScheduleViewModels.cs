@@ -29,6 +29,9 @@ namespace OZE.Common.Models
 
         // Why the doctor is away (leave, or the reason given when ending the shift)
         public string? AbsenceReason { get; set; }
+
+        // The doctor on approved leave whose shift this doctor took over, if any
+        public string? SubstituteFor { get; set; }
     }
 
     public class MyShiftsQuery

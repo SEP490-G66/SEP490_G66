@@ -136,7 +136,8 @@ const LeaveRequestManagement = () => {
         setVersion((current) => current + 1);
     };
 
-    const handleApprove = async (substituteId) => handleDecision(await approveLeaveRequest({ id: viewing.request.id, substituteId }));
+    const handleApprove = async (substituteId, substituteContacted) =>
+        handleDecision(await approveLeaveRequest({ id: viewing.request.id, substituteId, substituteContacted }));
 
     const handleReject = async (reason) => handleDecision(await rejectLeaveRequest({ id: viewing.request.id, reason }));
 
@@ -145,7 +146,6 @@ const LeaveRequestManagement = () => {
             <div className="page-header mb-0">
                 <div>
                     <h1 className="page-title">Đơn xin nghỉ</h1>
-                    <p className="page-description">Nhân viên gửi đơn trước ngày nghỉ ít nhất 24 giờ</p>
                 </div>
             </div>
 

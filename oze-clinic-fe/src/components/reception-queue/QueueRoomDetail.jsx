@@ -213,6 +213,7 @@ const SingleRoomDetail = ({ room, rows, footer, ...rest }) => (
                 {room.name ?? TEXT.NO_ROOM}
             </h2>
             {room.staff && <span className="font-semibold text-ink">{room.staff}</span>}
+            {room.substituteFor && <span className="text-body-sm text-muted">{TEXT.SUBSTITUTE_FOR(room.substituteFor)}</span>}
             <DutyBadge duty={room.duty} />
             <span className="num font-semibold text-ink">{TEXT.ROOM_WAITING_TOTAL(waitingCount(rows))}</span>
         </div>
@@ -278,6 +279,7 @@ const DoctorTabsDetail = ({ room, rows, footer, ...rest }) => {
                         >
                             {warn && <span role="img" aria-label={TEXT.TAB_ATTENTION} className="size-2 rounded-full bg-danger-solid" />}
                             {m.staff}
+                            {m.substituteFor && <span className="font-normal text-muted">{TEXT.SUBSTITUTE_FOR(m.substituteFor)}</span>}
                             <DutyBadge duty={m.duty} />
                             <span className={cx("num rounded-full px-2 py-0.5 text-caption", selected ? "bg-primary-soft text-primary" : "bg-surface-muted text-body")} aria-label={TEXT.CHAIR_WAITING(waiting)}>
                                 {waiting}
