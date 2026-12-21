@@ -16,6 +16,7 @@ const MESSAGES = {
     "Please enter a value.": "Vui lòng nhập giá trị.",
     "Value cannot exceed 500 characters.": "Giá trị không được quá 500 ký tự.",
     "Value must be a whole number greater than or equal to 0.": "Vui lòng nhập số nguyên lớn hơn hoặc bằng 0.",
+    "Value is outside the allowed range.": "Giá trị nằm ngoài khoảng cho phép.",
     "Value must be greater than 0.": "Giá trị phải lớn hơn 0.",
     "Value must be true or false.": "Giá trị phải là true hoặc false.",
     "Value must be a number.": "Vui lòng nhập số.",

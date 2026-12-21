@@ -19,6 +19,19 @@ namespace OZE.Application.Services
         private static readonly Regex PhonePattern = new(@"^\+?\d(?:[ .-]?\d){7,14}$", RegexOptions.Compiled);
 
         // Values the booking and slot logic divides or counts with, so 0 would break it
+        // Allowed range of the whole-number settings on the settings page (same limits as the page)
+        private static readonly Dictionary<string, (int Min, int Max)> IntRanges = new()
+        {
+            [ConfigKeyConstants.BookingMaxDaysAhead] = (1, 365),
+            [ConfigKeyConstants.BookingMinHoursAhead] = (0, 72),
+            [ConfigKeyConstants.BookingCancelCutoffHours] = (0, 168),
+            [ConfigKeyConstants.BookingPendingConfirmHours] = (0, 168),
+            [ConfigKeyConstants.BookingConfirmCutoffHours] = (0, 24),
+            [ConfigKeyConstants.BookingPendingVisitSoonHours] = (0, 168),
+            [ConfigKeyConstants.CheckInLateMinutes] = (0, 240),
+            [ConfigKeyConstants.SlotDurationMinutes] = (5, 240)
+        };
+
         private static readonly string[] PositiveIntKeys =
         {
             ConfigKeyConstants.SlotDurationMinutes,
@@ -107,6 +120,10 @@ namespace OZE.Application.Services
                         ErrorConstants.SystemConfigMessage.InvalidInt);
                     ConditionGuard.ThrowIf(PositiveIntKeys.Contains(config.ConfigKey) && number == 0,
                         ErrorConstants.SystemConfigMessage.MustBePositive);
+                    if (IntRanges.TryGetValue(config.ConfigKey, out var range))
+                    {
+                        ConditionGuard.Ensure(number >= range.Min && number <= range.Max, ErrorConstants.SystemConfigMessage.OutOfRange);
+                    }
                     return number.ToString(CultureInfo.InvariantCulture);
 
                 case "Bool":
@@ -116,6 +133,7 @@ namespace OZE.Application.Services
                 case "Decimal":
                     ConditionGuard.Ensure(decimal.TryParse(trimmed, NumberStyles.Number, CultureInfo.InvariantCulture, out var amount),
                         ErrorConstants.SystemConfigMessage.InvalidDecimal);
+                    ConditionGuard.Ensure(amount >= 0, ErrorConstants.SystemConfigMessage.InvalidDecimal);
                     return amount.ToString(CultureInfo.InvariantCulture);
 
                 case "Json":

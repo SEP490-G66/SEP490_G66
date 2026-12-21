@@ -31,6 +31,8 @@ namespace OZE.Common.Constants
         public const int ProcedureMaxQuantity = 1000;
         public const int ProcedureDescriptionMaxLength = 500;
         public const decimal ProcedureMaxUnitPrice = 1_000_000_000m;
+        // Highest actual cost a doctor can record for a session or stage
+        public const decimal MaxActualCost = 1_000_000_000m;
         public const int StageResultMaxLength = 2000;
 
         // A plan in one of these is still being worked on; an examination holds at most one

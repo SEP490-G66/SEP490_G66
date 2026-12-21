@@ -223,7 +223,9 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth!.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
-            ConditionGuard.Ensure(PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value >= PatientConstants.EarliestDateOfBirth,
+                ErrorConstants.PatientMessage.DateOfBirthTooEarly);
+            ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
                 ErrorConstants.PatientMessage.TooYoungToBook);
             var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
@@ -312,6 +314,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value >= PatientConstants.EarliestDateOfBirth,
+                ErrorConstants.PatientMessage.DateOfBirthTooEarly);
             ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
                 ErrorConstants.PatientMessage.TooYoungToBook);
             var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
@@ -1960,6 +1964,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value >= PatientConstants.EarliestDateOfBirth,
+                ErrorConstants.PatientMessage.DateOfBirthTooEarly);
             ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
                 ErrorConstants.PatientMessage.TooYoungToBook);
             // Normal unless the desk says otherwise; above normal needs a reason, like at check-in

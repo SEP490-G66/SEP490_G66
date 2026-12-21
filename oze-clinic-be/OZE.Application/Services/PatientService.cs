@@ -144,7 +144,7 @@ namespace OZE.Application.Services
             }
 
             var personError = CheckPersonDetails(request.FullName, request.Gender, request.DateOfBirth, request.Email,
-                request.EmergencyContactPhone, out var normalizedGender, out var emergencyPhone, patient.Gender);
+                request.EmergencyContactPhone, out var normalizedGender, out var emergencyPhone, patient);
             if (personError != null)
             {
                 return ApiResponse<PatientDto>.FailureResult(personError);
@@ -216,9 +216,10 @@ namespace OZE.Application.Services
         // The rules every form with a person's details follows (register, profile, booking, walk-in, family member):
         // name required, Male/Female, date of birth required, not in the future and at least 3 years ago,
         // a valid email and a valid Vietnamese mobile for the emergency contact when they are given
-        // currentGender: an older record saved as "Other" keeps it when the edit leaves the gender as it is
+        // current: the record being edited. An older record keeps a gender saved as "Other" and an emergency phone
+        // saved before the phone rule while the edit leaves them as they are
         private static string? CheckPersonDetails(string? fullName, string? gender, DateOnly? dateOfBirth, string? email,
-            string? emergencyContactPhone, out string? normalizedGender, out string? normalizedEmergencyPhone, string? currentGender = null)
+            string? emergencyContactPhone, out string? normalizedGender, out string? normalizedEmergencyPhone, Patient? current = null)
         {
             normalizedEmergencyPhone = null;
             normalizedGender = null;
@@ -226,7 +227,7 @@ namespace OZE.Application.Services
             {
                 return ErrorConstants.AuthMessage.FullNameRequired;
             }
-            var keepsOther = currentGender == PatientConstants.Gender.Other
+            var keepsOther = current?.Gender == PatientConstants.Gender.Other
                 && string.Equals(gender?.Trim(), PatientConstants.Gender.Other, StringComparison.OrdinalIgnoreCase);
             if (keepsOther)
             {
@@ -249,6 +250,10 @@ namespace OZE.Application.Services
             {
                 return ErrorConstants.PatientMessage.InvalidDateOfBirth;
             }
+            if (dateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
+            {
+                return ErrorConstants.PatientMessage.DateOfBirthTooEarly;
+            }
             if (!PatientConstants.IsOldEnoughToBook(dateOfBirth.Value, today))
             {
                 return ErrorConstants.PatientMessage.TooYoungToBook;
@@ -258,7 +263,12 @@ namespace OZE.Application.Services
             {
                 return ErrorConstants.AuthMessage.EmailInvalid;
             }
-            if (!string.IsNullOrWhiteSpace(emergencyContactPhone))
+            var keptPhone = current != null && emergencyContactPhone?.Trim() == current.EmergencyContactPhone;
+            if (keptPhone)
+            {
+                normalizedEmergencyPhone = current!.EmergencyContactPhone;
+            }
+            else if (!string.IsNullOrWhiteSpace(emergencyContactPhone))
             {
                 if (!PhoneNumberHelper.TryNormalize(emergencyContactPhone, out var phone))
                 {
@@ -326,6 +336,11 @@ namespace OZE.Application.Services
             if (!PatientConstants.MedicalProfile.TryNormalizeStatus(request.Status, out var normalizedStatus))
             {
                 return ApiResponse<PatientMedicalProfileDto>.FailureResult(ErrorConstants.PatientMessage.InvalidStatus);
+            }
+
+            if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
+            {
+                return ApiResponse<PatientMedicalProfileDto>.FailureResult(ErrorConstants.PatientMessage.MedicalProfileDateRange);
             }
 
             var profile = _mapper.Map<PatientMedicalProfile>(request);

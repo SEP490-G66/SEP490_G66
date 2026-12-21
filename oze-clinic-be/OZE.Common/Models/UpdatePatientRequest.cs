@@ -1,3 +1,4 @@
+using OZE.Common.Constants;
 using System.ComponentModel.DataAnnotations;
 using OZE.Common.Constants;
 
@@ -36,6 +37,7 @@ namespace OZE.Common.Models
         [MaxLength(5, ErrorMessage = "BloodType cannot exceed 5 characters")]
         public string? BloodType { get; set; }
 
+        [MaxLength(TextLimits.LongText, ErrorMessage = TextLimits.LongTextMessage)]
         public string? Notes { get; set; }
     }
 }

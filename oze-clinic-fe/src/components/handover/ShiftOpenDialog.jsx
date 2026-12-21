@@ -4,7 +4,7 @@ import { DialogActions } from "@/components/reception/shared";
 import { money, useSubmit } from "@/components/reception/receptionUtils";
 import MoneyField from "./MoneyField";
 import MoneyLine from "./MoneyLine";
-import { parseMoney } from "@/utils/cashShift";
+import { MAX_CASH, parseMoney } from "@/utils/cashShift";
 import { HANDOVER_TEXT as TEXT } from "@/utils/messages";
 
 // plan: { label, staff, from, to, now, amount, source }
@@ -19,8 +19,8 @@ const ShiftOpenDialog = ({ plan, onClose, onSubmit }) => {
         event.preventDefault();
         if (same) return submit({ openingCash: plan.amount, expectedOpeningCash: plan.amount, notes: "" });
         const got = parseMoney(amount);
-        if (got == null) {
-            setError(["os-amount", TEXT.ERR_RECEIVED]);
+        if (got == null || got > MAX_CASH) {
+            setError(["os-amount", got == null ? TEXT.ERR_RECEIVED : TEXT.ERR_TOO_LARGE]);
             document.getElementById("os-amount")?.focus();
             return;
         }

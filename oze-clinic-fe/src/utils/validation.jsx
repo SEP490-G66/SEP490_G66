@@ -83,11 +83,16 @@ export const latestBookableBirthdate = (today) => {
 
 export const isOldEnoughToBook = (birthdate, today) => birthdate <= latestBookableBirthdate(today);
 
+// No date of birth before this one is accepted (same as the backend)
+export const EARLIEST_BIRTHDATE = "1900-01-01";
+export const isTooEarlyBirthdate = (birthdate) => Boolean(birthdate) && birthdate < EARLIEST_BIRTHDATE;
 // The one date-of-birth rule (account, profile, patient record, family member, booking, walk-in): required,
-// not after today and at least MIN_BOOKING_AGE_YEARS years ago. `value` and `today` are "YYYY-MM-DD".
+// not after today, not before EARLIEST_BIRTHDATE and at least MIN_BOOKING_AGE_YEARS years ago.
+// `value` and `today` are "YYYY-MM-DD".
 export const validateBirthdate = (value, today) => {
     if (!value) return VALIDATION_MESSAGES.BIRTHDATE_REQUIRED;
     if (value > today) return VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
+    if (isTooEarlyBirthdate(value)) return VALIDATION_MESSAGES.BIRTHDATE_INVALID;
     if (!isOldEnoughToBook(value, today)) return VALIDATION_MESSAGES.BIRTHDATE_TOO_YOUNG;
     return undefined;
 };

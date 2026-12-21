@@ -1,3 +1,4 @@
+using OZE.Common.Constants;
 using System.ComponentModel.DataAnnotations;
 
 namespace OZE.Common.Models
@@ -17,10 +18,10 @@ namespace OZE.Common.Models
         public string? Description { get; set; }
 
         // A variant is priced on its own and never falls back to the service's price
-        [Range(0, double.MaxValue, ErrorMessage = "ReferencePrice must be greater than or equal to 0")]
+        [Range(0, InvoiceConstants.MaxUnitPrice, ErrorMessage = ErrorConstants.InvoiceMessage.AmountTooLarge)]
         public decimal ReferencePrice { get; set; }
 
-        [Range(1, int.MaxValue, ErrorMessage = "EstimatedMinutes must be greater than 0")]
+        [Range(1, ServiceLimits.MaxEstimatedMinutes, ErrorMessage = ServiceLimits.EstimatedMinutesMessage)]
         public int? EstimatedMinutes { get; set; }
 
         [Range(0, int.MaxValue, ErrorMessage = "DisplayOrder must be greater than or equal to 0")]

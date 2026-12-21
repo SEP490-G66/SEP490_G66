@@ -50,6 +50,7 @@ const validateService = (form, hasTypes) => {
     }
     if (!hasTypes && form.price === "") errors.price = requiredMessage("giá tham khảo");
     if (form.durationMinutes !== "" && Number(form.durationMinutes) === 0) errors.durationMinutes = "Thời gian phải lớn hơn 0.";
+    else if (Number(form.durationMinutes) > 480) errors.durationMinutes = "Thời gian tối đa 480 phút.";
     const slug = form.website.slug.trim();
     if (form.website.show && !slug) errors.websiteSlug = requiredMessage("đường dẫn");
     else if (slug && !SLUG_PATTERN.test(slug)) errors.websiteSlug = "Đường dẫn chỉ gồm chữ thường a-z, số và dấu -.";

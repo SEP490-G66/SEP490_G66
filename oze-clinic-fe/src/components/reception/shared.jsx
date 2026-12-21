@@ -10,7 +10,7 @@ import { addItem, canAddSelection, findService, isServiceFull, itemLabel, toServ
 import { cx } from "@/utils/cx";
 import { PATIENT_RECORD_TEXT, PROFILE_LIMITS, RESCHEDULE_TEXT, VALIDATION_MESSAGES, WALK_IN_TEXT } from "@/utils/messages";
 import { genderOf, phoneDisplay, walkInName } from "@/utils/patientRecord";
-import { PHONE_PATTERN, isOldEnoughToBook, latestBookableBirthdate, normalizePhone, validateBirthdate, validatePhone } from "@/utils/validation";
+import { EARLIEST_BIRTHDATE, PHONE_PATTERN, isOldEnoughToBook, latestBookableBirthdate, normalizePhone, validateBirthdate, validatePhone } from "@/utils/validation";
 import { ROOM_TYPES, fitsRoomTypes } from "@/utils/constants/room";
 
 // Appointment lines the catalog still offers (same rule as patient reschedule)
@@ -555,7 +555,7 @@ export const CancelDialog = ({ appointment, onClose, onSubmit }) => {
                     <label className="label label-required" htmlFor="cancel-reason">
                         Lý do hủy
                     </label>
-                    <textarea
+                    <textarea maxLength={500}
                         id="cancel-reason"
                         className="input h-24 py-2"
                         value={reason}
@@ -1009,6 +1009,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                     className="input"
                                                     type="date"
                                                     value={dateOfBirth}
+                                                    min={EARLIEST_BIRTHDATE}
                                                     max={latestBookableBirthdate(clinicToday())}
                                                     aria-invalid={show("dob") ? "true" : undefined}
                                                     aria-describedby={show("dob") ? `${ids}-dob-error` : undefined}
@@ -1058,6 +1059,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                             id={`${ids}-g-phone`}
                                             className="input"
                                             inputMode="tel"
+                                            maxLength={20}
                                             value={guardianPhone}
                                             aria-invalid={show("guardianPhone") ? "true" : undefined}
                                             aria-describedby={show("guardianPhone") ? `${ids}-g-phone-error` : undefined}

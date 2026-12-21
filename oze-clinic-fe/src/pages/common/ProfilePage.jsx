@@ -19,6 +19,7 @@ import {
 import { GENDER_LABELS, PROFILE_LIMITS, PROFILE_MESSAGES, ROLE_LABELS, USER_ROLES, VALIDATION_MESSAGES } from "@/utils/messages";
 import { ROUTES, getErrorRoute } from "@/utils/routes";
 import {
+    EARLIEST_BIRTHDATE,
     isRequiredEmpty,
     normalizePhone,
     requiredMessage,
@@ -157,6 +158,7 @@ const IdentitySection = ({ profile, onChange }) => {
                             id="identity-birthdate"
                             type="date"
                             className="input"
+                            min={EARLIEST_BIRTHDATE}
                             max={latestBookableBirthdate(today())}
                             aria-invalid={Boolean(errors.birthdate)}
                             aria-describedby={errors.birthdate ? "identity-birthdate-error" : undefined}

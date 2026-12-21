@@ -82,6 +82,7 @@ const WorkSchedule = () => {
     const today = clinicToday();
     const [weekStart, setWeekStart] = useState(() => mondayOf(today));
     const [state, setState] = useState({ loading: true, shifts: [], leaves: [], error: null });
+    const [withdrawingId, setWithdrawingId] = useState(null);
     const [version, setVersion] = useState(0);
     const [opened, setOpened] = useState(null);
     const [asking, setAsking] = useState(null);
@@ -262,7 +263,19 @@ const WorkSchedule = () => {
                                 </span>
                                 <span className={cx("badge", LEAVE_STATUS[leave.status]?.badge)}>{LEAVE_STATUS[leave.status]?.label ?? leave.status}</span>
                                 {leave.status === "Pending" && (
-                                    <button type="button" className="btn btn-secondary" onClick={async () => report(await cancelLeaveRequest(leave.id), "Đã rút đơn xin nghỉ.") && reload()}>
+                                    <button
+                                        type="button"
+                                        className="btn btn-secondary"
+                                        disabled={withdrawingId !== null}
+                                        onClick={async () => {
+                                            setWithdrawingId(leave.id);
+                                            try {
+                                                if (report(await cancelLeaveRequest(leave.id), "Đã rút đơn xin nghỉ.")) await reload();
+                                            } finally {
+                                                setWithdrawingId(null);
+                                            }
+                                        }}
+                                    >
                                         Rút đơn
                                     </button>
                                 )}

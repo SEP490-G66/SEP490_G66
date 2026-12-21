@@ -5,6 +5,7 @@ import { BLOOD_UNKNOWN, FORM_LIMITS, needsPhoneFix, showBloodType } from "@/util
 import { getReceptionPatientRoute } from "@/utils/routes";
 import { latestBookableBirthdate } from "@/utils/validation";
 import { cx } from "@/utils/cx";
+import { EARLIEST_BIRTHDATE } from "@/utils/validation";
 
 const F = TEXT.FIELDS;
 
@@ -67,7 +68,7 @@ const PatientAdminFields = ({ values, errors, onChange, onBlur, mode, patient, t
                 <label className="label label-required" htmlFor={ids("dateOfBirth").id}>
                     {F.DOB}
                 </label>
-                <input type="date" className="input" max={latestBookableBirthdate(today)} aria-describedby={describedBy("dateOfBirth", errors.dateOfBirth, dobNote)} {...input("dateOfBirth")} />
+                <input type="date" className="input" min={EARLIEST_BIRTHDATE} max={latestBookableBirthdate(today)} aria-describedby={describedBy("dateOfBirth", errors.dateOfBirth, dobNote)} {...input("dateOfBirth")} />
                 {dobNote && (
                     <p id={ids("dateOfBirth").noteId} className="help-text">
                         {dobNote}

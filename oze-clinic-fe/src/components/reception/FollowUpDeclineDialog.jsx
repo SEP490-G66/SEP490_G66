@@ -66,7 +66,7 @@ const FollowUpDeclineDialog = ({ item, state, onClose, onSaved }) => {
                     <label className="label label-required" htmlFor="fu-decline-reason">
                         {TEXT.REASON}
                     </label>
-                    <textarea
+                    <textarea maxLength={500}
                         id="fu-decline-reason"
                         rows={3}
                         className="input"

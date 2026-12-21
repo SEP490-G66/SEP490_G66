@@ -2,6 +2,9 @@ namespace OZE.Common.Constants
 {
     public static class AppointmentConstants
     {
+        // Services (and variants) one booking may list
+        public const int MaxServicesPerBooking = 10;
+        public const string TooManyServicesMessage = "A booking can have at most 10 services.";
         // Unique indexes of Appointments; the repository tells the two apart when a save breaks one of them
         public const string DoctorSlotIndex = "UX_Appointments_Doctor_Date_SlotStart";
         public const string IdempotencyKeyIndex = "UX_Appointments_IdempotencyKey";
