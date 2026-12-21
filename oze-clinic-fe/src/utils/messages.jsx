@@ -35,7 +35,7 @@ export const NOTIFICATION_TEXT = {
 export const PASSWORD_LENGTH = { MIN: 8, MAX: 32 };
 
 // Same limits as UpdateProfileRequest in the backend.
-export const PROFILE_LIMITS = { FULL_NAME_MAX: 100, ADDRESS_MAX: 500 };
+export const PROFILE_LIMITS = { FULL_NAME_MAX: 100, ADDRESS_MAX: 500, EMAIL_MAX: 256 };
 
 // TODO(spec): not in the SRS System Messages table yet; replace with the MSG codes once added.
 export const VALIDATION_MESSAGES = {
@@ -45,7 +45,12 @@ export const VALIDATION_MESSAGES = {
     PASSWORD_DIGIT: "Mật khẩu phải có ít nhất một chữ số.",
     EMAIL_INVALID: "Email không hợp lệ.",
     FULL_NAME_TOO_LONG: `Họ và tên không được vượt quá ${PROFILE_LIMITS.FULL_NAME_MAX} ký tự.`,
-    BIRTHDATE_IN_FUTURE: "Ngày sinh không được lớn hơn ngày hiện tại.",
+    BIRTHDATE_REQUIRED: "Vui lòng nhập ngày sinh.",
+    BIRTHDATE_IN_FUTURE: "Ngày sinh không được sau ngày hôm nay.",
+    BIRTHDATE_TOO_YOUNG: "Phòng khám chỉ nhận người từ đủ 3 tuổi trở lên.",
+    GENDER_REQUIRED: "Vui lòng chọn giới tính.",
+    GENDER_INVALID: "Giới tính chỉ có Nam hoặc Nữ.",
+    PASSWORD_MISMATCH: "Mật khẩu xác nhận không khớp.",
     ADDRESS_TOO_LONG: `Địa chỉ không được vượt quá ${PROFILE_LIMITS.ADDRESS_MAX} ký tự.`,
     PHONE_IN_USE: "Số điện thoại đã được sử dụng bởi tài khoản khác.",
     EMAIL_IN_USE: "Email đã được sử dụng bởi tài khoản khác.",
@@ -71,7 +76,7 @@ export const PROFILE_MESSAGES = {
 
 export const CHANGE_PASSWORD_TEXT = {
     INCORRECT_CURRENT: "Mật khẩu hiện tại không đúng.",
-    CONFIRM_MISMATCH: "Mật khẩu xác nhận không khớp với mật khẩu mới.",
+    CONFIRM_MISMATCH: "Mật khẩu xác nhận không khớp.",
     FAILED: "Không đổi được mật khẩu. Vui lòng thử lại.",
     SIGN_IN_AGAIN: "Mật khẩu đã được đổi. Vui lòng đăng nhập lại.",
 };
@@ -727,6 +732,7 @@ export const PAYMENT_HISTORY_STATUS_GUIDE = [
 export const BOOKING_ERROR_CODE = {
     PROFILE_NOT_FOUND: "PATIENT_PROFILE_NOT_FOUND",
     PHONE_NOT_VERIFIED: "PHONE_NOT_VERIFIED",
+    BIRTHDATE_MISSING: "BIRTHDATE_MISSING",
     SLOT_NOT_AVAILABLE: "SLOT_NOT_AVAILABLE",
     PAST_DATE: "PAST_DATE",
     TOO_FAR_AHEAD: "TOO_FAR_AHEAD",
@@ -775,6 +781,7 @@ export const RECEPTION_BOOKING_TEXT = {
     ERROR_GENDER: "Giới tính không hợp lệ.",
     ERROR_BIRTHDATE: "Ngày sinh không được sau ngày hôm nay.",
     ERROR_TOO_YOUNG: "Bệnh nhân phải từ đủ 3 tuổi trở lên mới đặt lịch được.",
+    ERROR_NO_BIRTHDATE: "Hồ sơ bệnh nhân chưa có ngày sinh. Cập nhật ngày sinh trong Hồ sơ bệnh nhân trước khi đặt lịch.",
     PLAN_SECTION: "Buổi điều trị theo kế hoạch",
     PLAN_HELP: "Chọn buổi nếu lịch này để làm buổi tiếp theo của kế hoạch. Bệnh nhân sẽ thấy lịch là buổi đó.",
     PLAN_NONE: "Không thuộc kế hoạch (khám lẻ)",
@@ -886,6 +893,8 @@ export const BOOKING_TEXT = {
     PHONE_UNVERIFIED_TITLE: "Cần xác thực số điện thoại trước khi đặt lịch",
     PHONE_UNVERIFIED_TEXT: "Vui lòng bổ sung và xác thực số điện thoại trong hồ sơ để đặt lịch khám trực tuyến.",
     PHONE_UNVERIFIED_ACTION: "Cập nhật hồ sơ",
+    BIRTHDATE_MISSING_TITLE: "Cần bổ sung ngày sinh trước khi đặt lịch",
+    BIRTHDATE_MISSING_TEXT: "Hồ sơ của bạn chưa có ngày sinh. Vui lòng bổ sung ngày sinh và giới tính trong hồ sơ để đặt lịch khám trực tuyến.",
     BLOCKED_TITLE: "Bạn đang có một lịch hẹn chưa khám xong",
     BLOCKED_APPOINTMENT: (day, time, code) => `Lịch hẹn ${day} lúc ${time} (mã ${code})`,
     BLOCKED_TEXT: "Mỗi lần chỉ đặt được một lịch hẹn. Muốn đặt lịch mới, vui lòng đến khám theo lịch này hoặc hủy lịch trước.",
@@ -1190,11 +1199,11 @@ export const PATIENT_RECORD_TEXT = {
     WAITING_PREVIOUS_SAVE: "Đang lưu lần trước…",
     ERR_FULL_NAME: "Vui lòng nhập họ và tên.",
     ERR_DOB: "Vui lòng nhập ngày sinh.",
-    ERR_DOB_FUTURE: "Ngày sinh không được sau hôm nay.",
+    ERR_DOB_FUTURE: "Ngày sinh không được sau ngày hôm nay.",
     ERR_GENDER: "Vui lòng chọn giới tính.",
     ERR_PHONE: "Vui lòng nhập số điện thoại.",
     ERR_PHONE_INVALID: "Số điện thoại không hợp lệ (ví dụ 0912 345 678).",
-    ERR_EMERGENCY_PHONE: "SĐT người thân chỉ gồm chữ số, khoảng trắng và dấu + . -",
+    ERR_EMERGENCY_PHONE: "Số điện thoại không hợp lệ.",
     ERR_EMAIL: "Email không hợp lệ.",
     ERR_CANNOT_CLEAR: "Không thể xóa trường này; liên hệ quản lý nếu cần xóa.",
     ERR_BLOOD_TYPE: "Vui lòng chọn nhóm máu.",
@@ -1239,8 +1248,12 @@ export const PATIENT_RECORD_ERRORS = {
     "Patient not found": "Không tìm thấy hồ sơ bệnh nhân này.",
     "Phone number already exists in system": "Số điện thoại này đã thuộc hồ sơ khác.",
     "Email already belongs to another patient record": "Email này đã thuộc hồ sơ khác.",
-    "Gender must be one of: Male, Female, Other": "Giới tính không hợp lệ. Vui lòng chọn lại.",
-    "Date of birth cannot be in the future": "Ngày sinh không được sau hôm nay.",
+    "Gender must be Male or Female": "Giới tính chỉ có Nam hoặc Nữ.",
+    "Please enter gender.": "Vui lòng chọn giới tính.",
+    "Date of birth cannot be in the future": "Ngày sinh không được sau ngày hôm nay.",
+    "Please enter date of birth.": "Vui lòng nhập ngày sinh.",
+    "The patient must be at least 3 years old to book an appointment": "Phòng khám chỉ nhận người từ đủ 3 tuổi trở lên.",
+    "Emergency contact phone number is invalid": "Số điện thoại người liên hệ khẩn cấp không hợp lệ.",
     "This patient has an account; only the patient can change the phone number or email in the app": "Bệnh nhân có tài khoản: số điện thoại và email do bệnh nhân tự đổi trong ứng dụng.",
     "Phone number is invalid. Please check again.": "Số điện thoại không hợp lệ.",
     "Email is invalid. Please check again.": "Email không hợp lệ.",
@@ -1380,6 +1393,7 @@ export const FOLLOW_UP_TEXT = {
 
 export const APPOINTMENT_ERROR_TEXT = [
     ["at least 3 years old", "Bệnh nhân phải từ đủ 3 tuổi trở lên mới đặt lịch hoặc tiếp nhận được."],
+    ["has no date of birth", "Hồ sơ bệnh nhân chưa có ngày sinh. Cập nhật ngày sinh trong Hồ sơ bệnh nhân trước khi đặt lịch hoặc tiếp nhận."],
     ["email already belongs to another patient record", "Email này đã thuộc hồ sơ khác. Liên kết lịch với hồ sơ đó, hoặc bỏ email trước khi tạo hồ sơ mới."],
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
@@ -1689,6 +1703,7 @@ export const WALK_IN_TEXT = {
     ERR_NAME: "Nhập họ và tên.",
     ERR_TOO_YOUNG: "Phòng khám chỉ tiếp nhận người từ đủ 3 tuổi trở lên.",
     ERR_TOO_YOUNG_FOUND: "Hồ sơ này chưa đủ 3 tuổi nên không tiếp nhận được. Nếu ngày sinh trong hồ sơ bị sai, sửa trong Hồ sơ bệnh nhân trước.",
+    ERR_NO_BIRTHDATE_FOUND: "Hồ sơ này chưa có ngày sinh nên chưa tiếp nhận được. Bổ sung ngày sinh trong Hồ sơ bệnh nhân trước.",
     ERR_DOCTOR: "Chọn bác sĩ khám.",
     ERR_PRIORITY_REASON: "Chọn hoặc ghi rõ lý do ưu tiên.",
     ERR_OTHER: "Ghi rõ mục Khác hoặc bỏ tích.",

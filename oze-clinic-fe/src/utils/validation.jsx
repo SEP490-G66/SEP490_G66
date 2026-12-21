@@ -15,19 +15,22 @@ export const validateFullName = (value) => {
     return undefined;
 };
 
+// One email rule for every form (the server also checks it): optional unless the form says otherwise, trimmed
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export const validateEmail = (value) => {
-    if (!value) return undefined;
-    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!regex.test(value)) return VALIDATION_MESSAGES.EMAIL_INVALID;
+    const trimmed = (value ?? "").trim();
+    if (!trimmed) return undefined;
+    if (trimmed.length > PROFILE_LIMITS.EMAIL_MAX || !EMAIL_PATTERN.test(trimmed)) return VALIDATION_MESSAGES.EMAIL_INVALID;
     return undefined;
 };
 
-// Vietnamese mobile number: 10 digits, starting with 03, 05, 07, 08 or 09. Agreed by the team on 07/10/2026.
-// TODO(spec): the SRS does not define the format yet.
-export const PHONE_PATTERN = /^0[35789]\d{8}$/;
+// Vietnamese mobile number, the same rule as the server (PhoneNumberHelper): 0, 84 or +84, then 3, 5, 7, 8 or 9 and 8 digits.
+export const PHONE_PATTERN = /^(0|\+84|84)[35789]\d{8}$/;
 
-// People often type the number in groups ("0912 345 678"); spaces are dropped before checking and sending.
-export const normalizePhone = (value) => value.replace(/\s/g, "");
+// People often type the number in groups ("0912 345 678", "0912.345.678"); those separators are dropped before
+// checking and sending, as the server does.
+export const normalizePhone = (value) => (value ?? "").replace(/[\s.-]/g, "");
 
 export const isPhoneEmpty = (value) => normalizePhone(value) === "";
 
@@ -79,3 +82,21 @@ export const latestBookableBirthdate = (today) => {
 };
 
 export const isOldEnoughToBook = (birthdate, today) => birthdate <= latestBookableBirthdate(today);
+
+// The one date-of-birth rule (account, profile, patient record, family member, booking, walk-in): required,
+// not after today and at least MIN_BOOKING_AGE_YEARS years ago. `value` and `today` are "YYYY-MM-DD".
+export const validateBirthdate = (value, today) => {
+    if (!value) return VALIDATION_MESSAGES.BIRTHDATE_REQUIRED;
+    if (value > today) return VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
+    if (!isOldEnoughToBook(value, today)) return VALIDATION_MESSAGES.BIRTHDATE_TOO_YOUNG;
+    return undefined;
+};
+
+// New input is Male or Female; an older record may still hold "Other" and keeps it until it is changed
+export const GENDER_VALUES = ["Male", "Female"];
+
+export const validateGender = (value) => {
+    if (!value) return VALIDATION_MESSAGES.GENDER_REQUIRED;
+    if (!GENDER_VALUES.includes(value)) return VALIDATION_MESSAGES.GENDER_INVALID;
+    return undefined;
+};

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using OZE.Common.Constants;
 
 namespace OZE.Common.Models
 {
@@ -21,7 +22,7 @@ namespace OZE.Common.Models
 
         public DateOnly? DateOfBirth { get; set; }
 
-        [MaxLength(255)]
+        [MaxLength(PatientConstants.Person.AddressMaxLength)]
         public string? Address { get; set; }
 
         // Optional: the treatment plan session this visit is for. Needs PatientId; when no service is picked the

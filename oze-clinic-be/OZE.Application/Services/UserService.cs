@@ -109,22 +109,25 @@ namespace OZE.Application.Services
             }
 
             // BR-055: the date of birth cannot be in the future. The clinic works in Vietnam time (UTC+7).
-            if (request.DateOfBirth is DateOnly dateOfBirth
-                && dateOfBirth > ClinicClock.TodayDate)
+            if (request.DateOfBirth is DateOnly dateOfBirth)
             {
-                return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.DateOfBirthInvalid);
+                if (dateOfBirth > ClinicClock.TodayDate)
+                {
+                    return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.DateOfBirthInvalid);
+                }
+                if (!PatientConstants.IsOldEnoughToBook(dateOfBirth, ClinicClock.TodayDate))
+                {
+                    return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.PatientMessage.TooYoungToBook);
+                }
             }
 
-            var gender = string.IsNullOrWhiteSpace(request.Gender) ? null : request.Gender.Trim();
-            if (gender != null
-                && !string.Equals(gender, "Male", StringComparison.Ordinal)
-                && !string.Equals(gender, "Female", StringComparison.Ordinal))
+            if (!PatientConstants.Gender.TryNormalize(request.Gender, out var gender))
             {
                 return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.GenderInvalid);
             }
 
             var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-            if (email != null && (email.Length > 256 || !new EmailAddressAttribute().IsValid(email)))
+            if (email != null && (email.Length > PatientConstants.Person.EmailMaxLength || !new EmailAddressAttribute().IsValid(email)))
             {
                 return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.EmailInvalid);
             }
@@ -142,6 +145,17 @@ namespace OZE.Application.Services
             }
 
             var phoneNumber = requestedPhone ?? user.PhoneNumber;
+
+            // Date of birth and gender are required on every profile: a value left out keeps the one on record,
+            // but an account without one (signed in with Google) must give it here
+            if ((request.DateOfBirth ?? patient.DateOfBirth) == null)
+            {
+                return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.DateOfBirthRequired);
+            }
+            if ((gender ?? patient.Gender) == null)
+            {
+                return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.GenderRequired);
+            }
 
             // Null DOB/gender in the request keep the values already on the patient (e.g. phone-only OTP).
             var update = new PendingProfileUpdate

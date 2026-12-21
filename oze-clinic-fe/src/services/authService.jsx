@@ -86,7 +86,10 @@ const RESET_SESSION_INVALID = "Password reset session is invalid or expired, ple
 // The texts of ErrorConstants.AuthMessage that Register and Forgot Password can show. TODO(be): match stable codes once these responses have them.
 const AUTH_MESSAGES = {
     "Full name is invalid. Please check again.": invalidMessage("Họ và tên"),
-    "Date of birth is invalid. Please check again.": invalidMessage("Ngày sinh"),
+    "Date of birth is invalid. Please check again.": VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE,
+    "The patient must be at least 3 years old to book an appointment": VALIDATION_MESSAGES.BIRTHDATE_TOO_YOUNG,
+    "Gender is invalid. Please check again.": VALIDATION_MESSAGES.GENDER_INVALID,
+    "Password is invalid. Please check again.": `${VALIDATION_MESSAGES.PASSWORD_LENGTH} ${VALIDATION_MESSAGES.PASSWORD_LOWERCASE} ${VALIDATION_MESSAGES.PASSWORD_DIGIT}`,
     "Phone number is invalid. Please check again.": VALIDATION_MESSAGES.PHONE_INVALID,
     "Email is invalid. Please check again.": VALIDATION_MESSAGES.EMAIL_INVALID,
     "Email already exists in the system.": VALIDATION_MESSAGES.EMAIL_IN_USE,

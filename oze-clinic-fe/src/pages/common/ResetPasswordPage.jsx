@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import Card from "@/components/ui/Card";
 import { resetPassword } from "../../services/authService";
-import { MESSAGES, PASSWORD_LENGTH, RESET_PASSWORD_REDIRECT_MS } from "../../utils/messages";
+import { MESSAGES, PASSWORD_LENGTH, RESET_PASSWORD_REDIRECT_MS, VALIDATION_MESSAGES } from "../../utils/messages";
 import { ROUTES } from "../../utils/routes";
-import { invalidMessage, isPasswordEmpty, requiredMessage, validatePassword } from "../../utils/validation";
+import { isPasswordEmpty, requiredMessage, validatePassword } from "../../utils/validation";
 
 const validateNewPassword = (password) =>
     isPasswordEmpty(password) ? requiredMessage("mật khẩu mới") : validatePassword(password);
 
 const validateConfirmPassword = (confirmPassword, password) => {
     if (isPasswordEmpty(confirmPassword)) return requiredMessage("xác nhận mật khẩu");
-    if (!isPasswordEmpty(password) && confirmPassword !== password) return invalidMessage("Mật khẩu xác nhận");
+    if (!isPasswordEmpty(password) && confirmPassword !== password) return VALIDATION_MESSAGES.PASSWORD_MISMATCH;
     return undefined;
 };
 
@@ -125,6 +125,7 @@ const ResetPasswordPage = () => {
                             id="password"
                             name="password"
                             type="password"
+                            maxLength={PASSWORD_LENGTH.MAX}
                             autoComplete="new-password"
                             placeholder={`${PASSWORD_LENGTH.MIN}–${PASSWORD_LENGTH.MAX} ký tự, có chữ thường và chữ số`}
                             className="input"
@@ -150,6 +151,7 @@ const ResetPasswordPage = () => {
                             id="confirmPassword"
                             name="confirmPassword"
                             type="password"
+                            maxLength={PASSWORD_LENGTH.MAX}
                             autoComplete="new-password"
                             placeholder="Nhập lại mật khẩu mới"
                             className="input"

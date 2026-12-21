@@ -6,6 +6,7 @@ using OZE.Application.Interfaces;
 using OZE.Application.MappingProfiles;
 using OZE.Application.Services;
 using OZE.Common.Constants;
+using OZE.Common.Helpers;
 using OZE.Common.Models.Base;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
@@ -26,6 +27,7 @@ namespace OZE.UnitTest.Services.Patients
                 FullName = "Tran Thi C",
                 PhoneNumber = "0912345678",
                 Gender = "female",
+                DateOfBirth = new DateOnly(1995, 5, 5),
                 BloodType = "o+"
             };
 
@@ -86,6 +88,7 @@ namespace OZE.UnitTest.Services.Patients
             var request = new CreatePatientRequest
             {
                 FullName = "Tran Thi C",
+                Gender = "Female",
                 DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
             };
 
@@ -95,6 +98,59 @@ namespace OZE.UnitTest.Services.Patients
             // Assert
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidDateOfBirth);
+        }
+
+        // the same date of birth and gender rules as every other form
+        [Theory]
+        [InlineData(null, "1990-01-01", ErrorConstants.AuthMessage.GenderRequired)]
+        [InlineData("Other", "1990-01-01", ErrorConstants.PatientMessage.InvalidGender)]
+        [InlineData("Male", null, ErrorConstants.AuthMessage.DateOfBirthRequired)]
+        public async Task CreatePatientAsync_ShouldFail_WhenGenderOrDateOfBirthNotAllowed(string? gender, string? dateOfBirth, string message)
+        {
+            var request = new CreatePatientRequest
+            {
+                FullName = "Tran Thi C",
+                Gender = gender,
+                DateOfBirth = dateOfBirth == null ? null : DateOnly.Parse(dateOfBirth)
+            };
+
+            var result = await _patientService.CreatePatientAsync(request);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(message);
+        }
+
+        [Fact]
+        public async Task CreatePatientAsync_ShouldFail_WhenUnderThree()
+        {
+            var request = new CreatePatientRequest
+            {
+                FullName = "Tran Thi C",
+                Gender = "Female",
+                DateOfBirth = DateOnly.FromDateTime(ClinicClock.Today).AddYears(-3).AddDays(1)
+            };
+
+            var result = await _patientService.CreatePatientAsync(request);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.TooYoungToBook);
+        }
+
+        [Fact]
+        public async Task CreatePatientAsync_ShouldFail_WhenEmergencyPhoneInvalid()
+        {
+            var request = new CreatePatientRequest
+            {
+                FullName = "Tran Thi C",
+                Gender = "Female",
+                DateOfBirth = new DateOnly(1995, 5, 5),
+                EmergencyContactPhone = "12345"
+            };
+
+            var result = await _patientService.CreatePatientAsync(request);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.InvalidEmergencyPhone);
         }
     }
 }

@@ -43,6 +43,7 @@ const PATIENT_ERRORS = [
     ["not finished", BOOKING_ERROR_CODE.HAS_UNFINISHED],
     [NO_PROFILE, BOOKING_ERROR_CODE.PROFILE_NOT_FOUND],
     ["verify your phone number", BOOKING_ERROR_CODE.PHONE_NOT_VERIFIED],
+    ["has no date of birth", BOOKING_ERROR_CODE.BIRTHDATE_MISSING],
 ];
 
 // The patient is in the middle of a treatment plan: only its sessions can be booked (by the clinic)
@@ -270,6 +271,8 @@ export const getPatientBookingContext = async ({ signal, patientId = null } = {}
     if (patientId !== null && !dependent) return failure(BOOKING_ERROR_CODE.PROFILE_NOT_FOUND);
     if (me.data.phoneNumberConfirmed !== true) return failure(BOOKING_ERROR_CODE.PHONE_NOT_VERIFIED);
     const patient = dependent ? toDependentPatient(dependent) : toPatient(me.data);
+    // Every booking needs the date of birth (3-year minimum): an account made with Google adds it in the profile first
+    if (!dependent && !patient.birthdate) return failure(BOOKING_ERROR_CODE.BIRTHDATE_MISSING);
     return success({ ...shared, patient, unfinished: toUnfinished(listOf(mine.data), today) });
 };
 
@@ -319,6 +322,7 @@ const RECEPTION_TEXTS = [
     ["email is invalid", RECEPTION_BOOKING_TEXT.ERROR_EMAIL],
     ["gender", RECEPTION_BOOKING_TEXT.ERROR_GENDER],
     [TOO_YOUNG, RECEPTION_BOOKING_TEXT.ERROR_TOO_YOUNG],
+    ["has no date of birth", RECEPTION_BOOKING_TEXT.ERROR_NO_BIRTHDATE],
     ["date of birth", RECEPTION_BOOKING_TEXT.ERROR_BIRTHDATE],
     ["session was not found", RECEPTION_BOOKING_TEXT.ERROR_STAGE_NOT_FOUND],
     ["session is already done", RECEPTION_BOOKING_TEXT.ERROR_STAGE_NOT_OPEN],

@@ -3,23 +3,21 @@ import { toast } from "react-toastify";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import { createDependent, updateDependent } from "@/services/dependentService";
-import { isOldEnoughToBook, latestBookableBirthdate, validatePhone } from "@/utils/validation";
+import { latestBookableBirthdate, validateBirthdate, validateFullName, validatePhone } from "@/utils/validation";
 import { getClinicToday } from "@/utils/format";
-import { DEPENDENT_TEXT as TEXT, GENERIC_ERROR_MESSAGE, GUEST_BOOKING_TEXT } from "@/utils/messages";
+import { DEPENDENT_TEXT as TEXT, GENERIC_ERROR_MESSAGE, PROFILE_LIMITS, VALIDATION_MESSAGES } from "@/utils/messages";
 
 const IDS = { NAME: "dependent-full-name", GENDER: "dependent-gender-male", BIRTHDATE: "dependent-birthdate", RELATIONSHIP: "dependent-relationship", PHONE: "dependent-phone" };
 const errorId = (id) => `${id}-error`;
-const NAME_MAX_LENGTH = 100;
+const NAME_MAX_LENGTH = PROFILE_LIMITS.FULL_NAME_MAX;
 
 const validate = (values, today) => {
     const errors = {};
-    const name = values.fullName.trim();
-    if (!name) errors.fullName = GUEST_BOOKING_TEXT.ERR_FULL_NAME;
-    else if (name.length > NAME_MAX_LENGTH) errors.fullName = GUEST_BOOKING_TEXT.ERR_FULL_NAME_LONG;
-    if (!values.gender) errors.gender = GUEST_BOOKING_TEXT.ERR_GENDER;
-    if (!values.birthdate) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE;
-    else if (values.birthdate > today) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE_FUTURE;
-    else if (!isOldEnoughToBook(values.birthdate, today)) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE_TOO_YOUNG;
+    const name = validateFullName(values.fullName);
+    if (name) errors.fullName = name;
+    if (!values.gender) errors.gender = VALIDATION_MESSAGES.GENDER_REQUIRED;
+    const birthdate = validateBirthdate(values.birthdate, today);
+    if (birthdate) errors.birthdate = birthdate;
     if (!values.relationship) errors.relationship = TEXT.ERR_RELATIONSHIP;
     // The phone is optional: checked only when given
     if (values.phone.trim()) errors.phone = validatePhone(values.phone);

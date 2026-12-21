@@ -2,8 +2,17 @@ namespace OZE.Common.Constants
 {
     public static class PatientConstants
     {
-        // A booking (online, at the front desk, for a family member, or a walk-in) is only for someone at least this old
+        // The clinic sees patients from this age: every date of birth entered (account, profile, patient record,
+        // family member, booking, walk-in) must be at least this many years ago
         public const int MinBookingAgeYears = 3;
+
+        // Limits shared by every form that takes a person's details, so the same value passes or fails everywhere
+        public static class Person
+        {
+            public const int FullNameMaxLength = 100;
+            public const int AddressMaxLength = 500;
+            public const int EmailMaxLength = 256;
+        }
 
         // Born on or before the same day MinBookingAgeYears years ago (a 29 Feb birthday counts from 28 Feb)
         public static bool IsOldEnoughToBook(DateOnly dateOfBirth, DateOnly today) =>
@@ -13,9 +22,10 @@ namespace OZE.Common.Constants
         {
             public const string Male = "Male";
             public const string Female = "Female";
+            // Kept only to read older records: new input is Male or Female
             public const string Other = "Other";
 
-            public static readonly string[] AllowedGenders = { Male, Female, Other };
+            public static readonly string[] AllowedGenders = { Male, Female };
 
             public static bool TryNormalize(string? gender, out string? normalized)
             {

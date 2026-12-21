@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Moq;
 using OZE.Common.Constants;
+using OZE.Common.Helpers;
 using OZE.Common.Exceptions;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
@@ -27,6 +28,8 @@ namespace OZE.UnitTest.Services.Appointments
         {
             FullName = name,
             PhoneNumber = phone,
+            Gender = "Male",
+            DateOfBirth = new DateOnly(1990, 1, 1),
             Date = Tomorrow,
             SlotStart = new TimeOnly(8, 0),
             DoctorId = DoctorId,
@@ -67,6 +70,43 @@ namespace OZE.UnitTest.Services.Appointments
             added!.FullName.Should().Be("Nguyen Van A");
             added.PhoneNumber.Should().Be("+84912345678");
             result.Status.Should().Be(AppointmentConstants.ConfirmedStatus);
+        }
+
+        // an existing record whose date of birth is under 3 years cannot be booked
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldThrow_WhenExistingPatientUnderThree()
+        {
+            _patient.DateOfBirth = DateOnly.FromDateTime(ClinicClock.Today).AddYears(-2);
+
+            var act = () => _service.BookByReceptionistAsync(ExistingPatientRequest(), "lt");
+
+            (await act.Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.PatientMessage.TooYoungToBook);
+        }
+
+        // an existing record without a date of birth must be completed first
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldThrow_WhenExistingPatientHasNoDateOfBirth()
+        {
+            _patient.DateOfBirth = null;
+
+            var act = () => _service.BookByReceptionistAsync(ExistingPatientRequest(), "lt");
+
+            (await act.Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.PatientMessage.DateOfBirthMissing);
+        }
+
+        // a new record needs gender and date of birth, as every other form
+        [Fact]
+        public async Task BookByReceptionistAsync_ShouldThrow_WhenNewPatientMissesGenderOrDateOfBirth()
+        {
+            var noGender = NewPatientRequest(); noGender.Gender = null;
+            var noBirth = NewPatientRequest(); noBirth.DateOfBirth = null;
+
+            (await FluentActions.Invoking(() => _service.BookByReceptionistAsync(noGender, "lt")).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.GenderRequired);
+            (await FluentActions.Invoking(() => _service.BookByReceptionistAsync(noBirth, "lt")).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.DateOfBirthRequired);
         }
 
         // patient id does not exist

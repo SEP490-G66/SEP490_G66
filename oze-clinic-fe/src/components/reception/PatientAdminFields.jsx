@@ -3,6 +3,7 @@ import { PATIENT_RECORD_TEXT as TEXT } from "@/utils/messages";
 import { BLOOD_TYPES, GENDER_OPTIONS } from "@/utils/patientRecord";
 import { BLOOD_UNKNOWN, FORM_LIMITS, needsPhoneFix, showBloodType } from "@/utils/patientRecordForm";
 import { getReceptionPatientRoute } from "@/utils/routes";
+import { latestBookableBirthdate } from "@/utils/validation";
 import { cx } from "@/utils/cx";
 
 const F = TEXT.FIELDS;
@@ -63,10 +64,10 @@ const PatientAdminFields = ({ values, errors, onChange, onBlur, mode, patient, t
                 <FieldError field="fullName" error={errors.fullName} />
             </div>
             <div className="field">
-                <label className={cx("label", (!editing || patient?.dateOfBirth) && "label-required")} htmlFor={ids("dateOfBirth").id}>
+                <label className="label label-required" htmlFor={ids("dateOfBirth").id}>
                     {F.DOB}
                 </label>
-                <input type="date" className="input" max={today} aria-describedby={describedBy("dateOfBirth", errors.dateOfBirth, dobNote)} {...input("dateOfBirth")} />
+                <input type="date" className="input" max={latestBookableBirthdate(today)} aria-describedby={describedBy("dateOfBirth", errors.dateOfBirth, dobNote)} {...input("dateOfBirth")} />
                 {dobNote && (
                     <p id={ids("dateOfBirth").noteId} className="help-text">
                         {dobNote}
@@ -75,7 +76,7 @@ const PatientAdminFields = ({ values, errors, onChange, onBlur, mode, patient, t
                 <FieldError field="dateOfBirth" error={errors.dateOfBirth} />
             </div>
             <fieldset className="field" aria-describedby={describedBy("gender", errors.gender)}>
-                <legend className={cx("label", (!editing || patient?.gender) && "label-required")}>{F.GENDER}</legend>
+                <legend className="label label-required">{F.GENDER}</legend>
                 <div className="flex h-10 w-full items-center gap-1 rounded-lg bg-surface-muted p-1">
                     {genders.map((code, index) => (
                         <label

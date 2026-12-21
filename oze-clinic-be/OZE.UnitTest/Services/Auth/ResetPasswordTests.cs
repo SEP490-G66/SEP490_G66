@@ -129,15 +129,11 @@ namespace OZE.UnitTest.Services.Auth
         [Fact]
         public async Task ResetPasswordAsync_WhenPasswordBreaksPolicy_ShouldKeepSessionForRetry()
         {
-            // Arrange: Identity rejects a password shorter than 8 characters
+            // Arrange: a password shorter than 8 characters breaks the shared password rule
             const string shortPassword = "Abc@12";
             var user = ActiveUser();
             SetupResetSession(VerifiedResetSession());
             SetupFindById(user);
-            _userManagerMock
-                .Setup(m => m.ResetPasswordAsync(user, IdentityResetToken, shortPassword))
-                .ReturnsAsync(IdentityResult.Failed(
-                    new IdentityError { Code = "PasswordTooShort", Description = "Passwords must be at least 8 characters." }));
 
             // Act
             var result = await _authService.ResetPasswordAsync(new ResetPasswordRequest
@@ -149,8 +145,8 @@ namespace OZE.UnitTest.Services.Auth
 
             // Assert: the user can try again without a new code
             result.Success.Should().BeFalse();
-            result.Message.Should().Be("Reset password failed");
-            result.Errors.Should().Contain("Passwords must be at least 8 characters.");
+            result.Message.Should().Be(ErrorConstants.AuthMessage.PasswordInvalid);
+            VerifyPasswordNeverReset();
             _passwordResetStoreMock.Verify(s => s.Remove(It.IsAny<string>()), Times.Never);
             _refreshTokenRepositoryMock.Verify(r => r.RevokeUserTokensAsync(It.IsAny<string>()), Times.Never);
         }

@@ -54,13 +54,14 @@ const BookAppointmentForm = ({ patientId }) => {
                 </section>
             );
         }
-        if (page.status === "phone-unverified") {
+        if (page.status === "phone-unverified" || page.status === "birthdate-missing") {
+            const phone = page.status === "phone-unverified";
             return (
                 <section className="card-app">
                     <BookingStateBox
                         tone="warning"
                         icon={CircleAlert}
-                        title={BOOKING_TEXT.PHONE_UNVERIFIED_TITLE}
+                        title={phone ? BOOKING_TEXT.PHONE_UNVERIFIED_TITLE : BOOKING_TEXT.BIRTHDATE_MISSING_TITLE}
                         headingLevel={2}
                         headingId={BOOKING_IDS.STATE_TITLE}
                         action={
@@ -69,7 +70,7 @@ const BookAppointmentForm = ({ patientId }) => {
                             </Link>
                         }
                     >
-                        {BOOKING_TEXT.PHONE_UNVERIFIED_TEXT}
+                        {phone ? BOOKING_TEXT.PHONE_UNVERIFIED_TEXT : BOOKING_TEXT.BIRTHDATE_MISSING_TEXT}
                     </BookingStateBox>
                 </section>
             );

@@ -113,15 +113,28 @@ namespace OZE.UnitTest.Services.Patients
         // a date of birth equal to today (Vietnam time) is accepted
         // OZ-PAT-07 UpdatePatient UTC024
         [Fact]
-        public async Task UpdatePatientAsync_ShouldAccept_WhenDateOfBirthIsToday()
+        public async Task UpdatePatientAsync_ShouldFail_WhenDateOfBirthIsToday()
         {
-            var patient = ArrangeWalkInPatient();
+            ArrangeWalkInPatient();
             var today = DateOnly.FromDateTime(ClinicClock.Today);
 
             var result = await _patientService.UpdatePatientAsync(WalkInId, Request(dateOfBirth: today));
 
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.TooYoungToBook);
+            VerifyNothingSaved();
+        }
+
+        [Fact]
+        public async Task UpdatePatientAsync_ShouldAccept_WhenDateOfBirthIsExactlyThreeYearsAgo()
+        {
+            var patient = ArrangeWalkInPatient();
+            var threeYearsAgo = DateOnly.FromDateTime(ClinicClock.Today).AddYears(-3);
+
+            var result = await _patientService.UpdatePatientAsync(WalkInId, Request(dateOfBirth: threeYearsAgo));
+
             result.Success.Should().BeTrue();
-            patient.DateOfBirth.Should().Be(today);
+            patient.DateOfBirth.Should().Be(threeYearsAgo);
         }
 
         // ===== Shared test data =====
@@ -154,7 +167,7 @@ namespace OZE.UnitTest.Services.Patients
             FullName = fullName,
             Gender = gender,
             BloodType = bloodType,
-            DateOfBirth = dateOfBirth,
+            DateOfBirth = dateOfBirth ?? new DateOnly(1990, 1, 1),
             PhoneNumber = phone,
             Email = email
         };

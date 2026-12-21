@@ -44,11 +44,22 @@ namespace OZE.UnitTest.Services.Me
         // a date of birth equal to today (clinic time) is still accepted
         // OZ-ME-02 UpdateProfile UTC006
         [Fact]
-        public async Task UpdateProfileAsync_DateOfBirthToday_SavesProfile()
+        public async Task UpdateProfileAsync_DateOfBirthToday_ReturnsTooYoung()
         {
             ArrangeUserAndPatient();
 
             var result = await _userService.UpdateProfileAsync(UserId, ValidUpdateRequest(dateOfBirth: ClinicToday()), BaseUrl);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.TooYoungToBook);
+        }
+
+        [Fact]
+        public async Task UpdateProfileAsync_DateOfBirthExactlyThreeYearsAgo_SavesProfile()
+        {
+            ArrangeUserAndPatient();
+
+            var result = await _userService.UpdateProfileAsync(UserId, ValidUpdateRequest(dateOfBirth: ClinicToday().AddYears(-3)), BaseUrl);
 
             result.Success.Should().BeTrue();
             result.Message.Should().Be(ErrorConstants.ProfileMessage.ProfileUpdated);

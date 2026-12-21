@@ -8,9 +8,9 @@ import { PRIORITY, appointmentErrorText, clinicToday, findPatientsByKeyword, get
 import { PRIORITY_LABEL, STATUS_LABEL, dmy, hhmm, slotText, useSubmit } from "./receptionUtils";
 import { addItem, canAddSelection, findService, isServiceFull, itemLabel, toServiceParams } from "@/utils/booking";
 import { cx } from "@/utils/cx";
-import { PATIENT_RECORD_TEXT, RESCHEDULE_TEXT, WALK_IN_TEXT } from "@/utils/messages";
+import { PATIENT_RECORD_TEXT, PROFILE_LIMITS, RESCHEDULE_TEXT, VALIDATION_MESSAGES, WALK_IN_TEXT } from "@/utils/messages";
 import { genderOf, phoneDisplay, walkInName } from "@/utils/patientRecord";
-import { isOldEnoughToBook, latestBookableBirthdate } from "@/utils/validation";
+import { PHONE_PATTERN, isOldEnoughToBook, latestBookableBirthdate, normalizePhone, validateBirthdate, validatePhone } from "@/utils/validation";
 import { ROOM_TYPES, fitsRoomTypes } from "@/utils/constants/room";
 
 // Appointment lines the catalog still offers (same rule as patient reschedule)
@@ -865,7 +865,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
     const waitingOf = (id) => (counted ? waiting.filter((w) => w.doctorId === id).length : null);
 
     const lookUp = async () => {
-        const digits = phone.replace(/\s/g, "");
+        const digits = normalizePhone(phone);
         if (digits.length < 10) return;
         const ticket = ++lookupRef.current;
         const result = await findPatientsByKeyword(digits);
@@ -879,11 +879,15 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
         setRecord(detail.success ? detail.data : { failed: true });
     };
 
+    // The same rules as every other form: a valid mobile number, a name, a gender and a date of birth at least 3 years ago
     const errors = {
-        phone: !phone.trim(),
+        phone: validatePhone(phone),
         name: !found && !fullName.trim(),
-        // The date of birth is optional; when known, the patient must be old enough, like for any booking
-        dob: !found && !!dateOfBirth && !isOldEnoughToBook(dateOfBirth, clinicToday()),
+        dob: !found && validateBirthdate(dateOfBirth, clinicToday()),
+        gender: !found && !gender,
+        guardianPhone: !found && !!guardianPhone.trim() && !PHONE_PATTERN.test(normalizePhone(guardianPhone)),
+        // A record found by phone must have a date of birth at least 3 years ago, as for any booking
+        foundNoBirthdate: !!found && !found.dateOfBirth,
         foundTooYoung: !!found?.dateOfBirth && !isOldEnoughToBook(String(found.dateOfBirth).slice(0, 10), clinicToday()),
         doctor: !doctorId,
         priority: priority > PRIORITY.NORMAL && (!reasonPick || (reasonPick === T.PRIORITY_OTHER && !reasonOther.trim())),
@@ -909,7 +913,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
         if (Object.values(errors).some(Boolean) || notices.blocked) return;
         submit({
             fullName: found ? found.fullName : fullName.trim(),
-            phoneNumber: phone.replace(/\s/g, ""),
+            phoneNumber: normalizePhone(phone),
             dateOfBirth: found ? null : dateOfBirth || null,
             gender: found ? null : gender || null,
             email: null,
@@ -920,7 +924,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
             reason: priority > PRIORITY.NORMAL ? (reasonPick === T.PRIORITY_OTHER ? reasonOther.trim() : reasonPick) : null,
             note: visit.trim() || null,
             emergencyContactName: found ? null : guardianName.trim() || null,
-            emergencyContactPhone: found ? null : guardianPhone.replace(/\s/g, "") || null,
+            emergencyContactPhone: found ? null : normalizePhone(guardianPhone) || null,
             medicalHistory: history(),
         });
     };
@@ -954,10 +958,11 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                         onBlur={lookUp}
                                     />
                                     <p id={`${ids}-phone-help`} className={cx("help-text", found && "text-success", show("phone") && "text-danger")}>
-                                        {show("phone") ? T.ERR_PHONE : found ? T.PHONE_FOUND(found.fullName, found.patientCode) : found === false ? T.PHONE_NEW : T.PHONE_HINT}
+                                        {show("phone") ? errors.phone : found ? T.PHONE_FOUND(found.fullName, found.patientCode) : found === false ? T.PHONE_NEW : T.PHONE_HINT}
                                     </p>
                                 </div>
                                 {found && <WalkInNotices notices={notices} />}
+                                {errors.foundNoBirthdate && <p role="alert" className="alert alert-danger">{T.ERR_NO_BIRTHDATE_FOUND}</p>}
                                 {errors.foundTooYoung && <p role="alert" className="alert alert-danger">{T.ERR_TOO_YOUNG_FOUND}</p>}
                                 {found ? (
                                     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-lg bg-surface-muted px-3 py-2 text-body-sm">
@@ -981,7 +986,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                             <input
                                                 id={`${ids}-name`}
                                                 className="input"
-                                                maxLength={100}
+                                                maxLength={PROFILE_LIMITS.FULL_NAME_MAX}
                                                 placeholder={T.NAME_PLACEHOLDER}
                                                 value={fullName}
                                                 aria-invalid={show("name") ? "true" : undefined}
@@ -996,7 +1001,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                         </div>
                                         <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="field">
-                                                <label className="label" htmlFor={`${ids}-dob`}>
+                                                <label className="label label-required" htmlFor={`${ids}-dob`}>
                                                     {T.DOB}
                                                 </label>
                                                 <input
@@ -1011,12 +1016,12 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                 />
                                                 {show("dob") && (
                                                     <p id={`${ids}-dob-error`} className="error-text">
-                                                        {T.ERR_TOO_YOUNG}
+                                                        {errors.dob}
                                                     </p>
                                                 )}
                                             </div>
-                                            <fieldset className="field">
-                                                <legend className="label">{T.GENDER}</legend>
+                                            <fieldset className="field" aria-describedby={show("gender") ? `${ids}-gender-error` : undefined}>
+                                                <legend className="label label-required">{T.GENDER}</legend>
                                                 <div className="flex gap-4 pt-2">
                                                     {T.GENDERS().map(([value, label]) => (
                                                         <label key={value} className="flex items-center gap-2 text-body-sm">
@@ -1025,6 +1030,11 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                         </label>
                                                     ))}
                                                 </div>
+                                                {show("gender") && (
+                                                    <p id={`${ids}-gender-error`} className="error-text">
+                                                        {VALIDATION_MESSAGES.GENDER_REQUIRED}
+                                                    </p>
+                                                )}
                                             </fieldset>
                                         </div>
                                     </>
@@ -1038,13 +1048,26 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                         <label className="label" htmlFor={`${ids}-g-name`}>
                                             {T.GUARDIAN_NAME}
                                         </label>
-                                        <input id={`${ids}-g-name`} className="input" maxLength={100} value={guardianName} onChange={(e) => setGuardianName(e.target.value)} />
+                                        <input id={`${ids}-g-name`} className="input" maxLength={PROFILE_LIMITS.FULL_NAME_MAX} value={guardianName} onChange={(e) => setGuardianName(e.target.value)} />
                                     </div>
                                     <div className="field">
                                         <label className="label" htmlFor={`${ids}-g-phone`}>
                                             {T.GUARDIAN_PHONE}
                                         </label>
-                                        <input id={`${ids}-g-phone`} className="input" inputMode="tel" value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} />
+                                        <input
+                                            id={`${ids}-g-phone`}
+                                            className="input"
+                                            inputMode="tel"
+                                            value={guardianPhone}
+                                            aria-invalid={show("guardianPhone") ? "true" : undefined}
+                                            aria-describedby={show("guardianPhone") ? `${ids}-g-phone-error` : undefined}
+                                            onChange={(e) => setGuardianPhone(e.target.value)}
+                                        />
+                                        {show("guardianPhone") && (
+                                            <p id={`${ids}-g-phone-error`} className="error-text">
+                                                {VALIDATION_MESSAGES.PHONE_INVALID}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                             </Section>
