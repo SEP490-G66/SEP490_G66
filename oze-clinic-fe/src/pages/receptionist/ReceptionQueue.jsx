@@ -107,9 +107,8 @@ const ReceptionQueue = () => {
 
     const waiting = data?.waiting ?? [];
     const serving = (data?.today ?? []).filter((a) => a.status === "IN_SERVICE");
-    // A doctor on approved leave today has no room; patients still assigned to them keep a room of their own (examRooms)
-    const onDuty = doctors.filter((d) => d.status !== "OnLeave");
-    const { examDoctors, surgeons } = splitDoctors(onDuty);
+    // A doctor on leave keeps the room card with the "Nghỉ phép" badge; it is never a move target (examRooms: active only while working)
+    const { examDoctors, surgeons } = splitDoctors(doctors);
     const allRooms = [...examRooms(examDoctors, waiting, serving), ...otherRooms(data?.entries ?? [], surgeons)];
     const allRows = orderRows([...examRows(waiting, serving, data?.entries ?? []), ...entryRows(data?.entries ?? [])], allRooms);
     const roomOf = new Map(allRooms.map((r) => [r.key, r]));

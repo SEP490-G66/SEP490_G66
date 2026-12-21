@@ -20,6 +20,8 @@ namespace OZE.Common.Models
     {
         // Who takes over the shifts. Required when the shifts already have booked appointments.
         public string? SubstituteStaffUserId { get; set; }
+        // The manager confirms a substitute with no shift that day was contacted and can come in
+        public bool SubstituteContacted { get; set; }
     }
 
     public class RejectLeaveRequestRequest
@@ -55,6 +57,8 @@ namespace OZE.Common.Models
         public string PatientName { get; set; } = string.Empty;
         public string? ServiceName { get; set; }
         public string Status { get; set; } = string.Empty;
+        // A step of a treatment plan: the substitute has to suit the booked service
+        public bool IsTreatment { get; set; }
     }
 
     public class LeaveRequestResponse
@@ -80,6 +84,8 @@ namespace OZE.Common.Models
     {
         public string StaffUserId { get; set; } = string.Empty;
         public string FullName { get; set; } = string.Empty;
+        // Already works that day (outside the leave time); listed first
+        public bool HasShiftOnDate { get; set; }
     }
 
     public class LeaveRequestDetailResponse

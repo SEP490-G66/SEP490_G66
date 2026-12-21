@@ -19,19 +19,22 @@ namespace OZE.Application.Services
         private readonly IStaffRepository _staffRepository;
         private readonly IAuditLogService _auditLogService;
         private readonly INotificationService? _notifications;
+        private readonly IQueueService? _queueService;
 
         public LeaveRequestService(
             ILeaveRequestRepository leaveRequestRepository,
             IWorkShiftRepository workShiftRepository,
             IStaffRepository staffRepository,
             IAuditLogService auditLogService,
-            INotificationService? notifications = null)
+            INotificationService? notifications = null,
+            IQueueService? queueService = null)
         {
             _leaveRequestRepository = leaveRequestRepository;
             _workShiftRepository = workShiftRepository;
             _staffRepository = staffRepository;
             _auditLogService = auditLogService;
             _notifications = notifications;
+            _queueService = queueService;
         }
 
         public async Task<LeaveRequestResponse> CreateAsync(
@@ -52,9 +55,6 @@ namespace OZE.Application.Services
             var shifts = InSlot(await _leaveRequestRepository.GetShiftsOnDateAsync(staff!.Id, date, cancellationToken), slot);
             ConditionGuard.Ensure(shifts.Count > 0, ErrorConstants.LeaveRequestMessage.NoShiftToLeave);
             ConditionGuard.ThrowIf(shifts.Any(HasStarted), ErrorConstants.LeaveRequestMessage.ShiftAlreadyStarted);
-            var noticeEnds = ClinicClock.Now.AddHours(LeaveRequestConstants.NoticeHours);
-            ConditionGuard.ThrowIf(shifts.Any(s => s.ScheduleDate.ToDateTime(s.ShiftStart) < noticeEnds),
-                ErrorConstants.LeaveRequestMessage.NoticeTooShort);
 
             var duplicated = await _leaveRequestRepository.HasActiveOverlapAsync(staff.Id, date, slot, null, cancellationToken);
             ConditionGuard.ThrowIf(duplicated, ErrorConstants.LeaveRequestMessage.AlreadyRequested);
@@ -153,7 +153,7 @@ namespace OZE.Application.Services
                 var now = ClinicClock.UtcNow;
                 if (!string.IsNullOrWhiteSpace(request.SubstituteStaffUserId))
                 {
-                    var substitute = await ValidateSubstituteAsync(leave, request.SubstituteStaffUserId.Trim(), shifts, cancellationToken);
+                    var substitute = await ValidateSubstituteAsync(leave, request.SubstituteStaffUserId.Trim(), shifts, request.SubstituteContacted, cancellationToken);
 
                     // The substitute takes the shifts and the patients booked in them
                     foreach (var shift in shifts)
@@ -167,6 +167,14 @@ namespace OZE.Application.Services
                     {
                         appointment.DoctorId = substitute.Id;
                         appointment.UpdatedAt = now;
+
+                        // Already checked in: the queue ticket goes to the substitute too, keeping its number and priority,
+                        // so the substitute's "call next" finds the patient
+                        if (_queueService != null && appointment.Status == AppointmentConstants.CheckedInStatus)
+                        {
+                            var roomId = shifts.FirstOrDefault(s => appointment.TimeSlotStart < s.ShiftEnd && s.ShiftStart < appointment.TimeSlotEnd)?.RoomId;
+                            await _queueService.ReassignAsync(appointment.Id, QueueConstants.ExaminationType, roomId, substitute.Id, cancellationToken);
+                        }
                     }
 
                     leave.SubstituteStaffProfileId = substitute.Id;
@@ -244,6 +252,7 @@ namespace OZE.Application.Services
             LeaveRequest leave,
             string substituteUserId,
             List<StaffSchedule> shifts,
+            bool contacted,
             CancellationToken cancellationToken)
         {
             var substitute = await _staffRepository.GetByUserIdAsync(substituteUserId);
@@ -258,6 +267,11 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 await IsFreeAsync(substitute.Id, leave, shifts, cancellationToken),
                 ErrorConstants.LeaveRequestMessage.SubstituteBusy);
+
+            // Someone with no shift that day is called in on a day off: the manager must have checked with them
+            ConditionGuard.Ensure(
+                contacted || await HasShiftOnDateAsync(substitute.Id, leave.LeaveDate, cancellationToken),
+                ErrorConstants.LeaveRequestMessage.SubstituteNotContacted);
             return substitute;
         }
 
@@ -277,12 +291,21 @@ namespace OZE.Application.Services
             {
                 if (await IsFreeAsync(candidate.Id, leave, shifts, cancellationToken))
                 {
-                    options.Add(new SubstituteOption { StaffUserId = candidate.UserId, FullName = candidate.FullName });
+                    options.Add(new SubstituteOption
+                    {
+                        StaffUserId = candidate.UserId,
+                        FullName = candidate.FullName,
+                        HasShiftOnDate = await HasShiftOnDateAsync(candidate.Id, leave.LeaveDate, cancellationToken)
+                    });
                 }
             }
 
-            return options;
+            // Those already working that day come first
+            return options.OrderByDescending(x => x.HasShiftOnDate).ThenBy(x => x.FullName).ToList();
         }
+
+        private async Task<bool> HasShiftOnDateAsync(int staffProfileId, DateOnly date, CancellationToken cancellationToken) =>
+            (await _leaveRequestRepository.GetShiftsOnDateAsync(staffProfileId, date, cancellationToken)).Any(x => x.IsPresent != false);
 
         // Free = no own shift overlapping any of the shifts to take over, and no leave in that time
         private async Task<bool> IsFreeAsync(int staffProfileId, LeaveRequest leave, List<StaffSchedule> shifts, CancellationToken cancellationToken)
@@ -344,7 +367,8 @@ namespace OZE.Application.Services
                 Time = x.TimeSlotStart,
                 PatientName = x.Patient.FullName,
                 ServiceName = string.Join(", ", x.ServiceItems.Select(s => s.Service.ServiceName)),
-                Status = x.Status
+                Status = x.Status,
+                IsTreatment = x.TreatmentPlanStageId != null
             }).ToList();
             return response;
         }

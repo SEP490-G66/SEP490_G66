@@ -52,7 +52,8 @@ namespace OZE.Application.Services
                 ActualStartTime = shift.ActualStartTime,
                 ActualEndTime = shift.ActualEndTime,
                 Status = DutyStatusOf(shift, leaves),
-                AbsenceReason = shift.AbsenceReason
+                AbsenceReason = shift.AbsenceReason,
+                SubstituteFor = SubstituteForOf(shift, leaves)
             }).ToList();
         }
 
@@ -95,6 +96,12 @@ namespace OZE.Application.Services
             shiftStart < LeaveRequestConstants.AfternoonStartsAt
                 ? LeaveRequestConstants.SlotMorning
                 : LeaveRequestConstants.SlotAfternoon;
+
+        // The doctor on leave this shift was handed over from: approving the leave noted "(đơn nghỉ #id)" on the shifts it moved,
+        // so the substitute's own shifts that day are not mistaken for taken-over ones
+        private static string? SubstituteForOf(StaffSchedule shift, IEnumerable<LeaveRequest> approvedLeaves) =>
+            approvedLeaves.FirstOrDefault(x => x.SubstituteStaffProfileId == shift.StaffProfileId
+                && shift.Notes != null && shift.Notes.Contains($"(đơn nghỉ #{x.Id})"))?.StaffProfile?.FullName;
 
         private static string DutyStatusOf(StaffSchedule shift, IEnumerable<LeaveRequest> approvedLeaves)
         {

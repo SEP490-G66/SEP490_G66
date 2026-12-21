@@ -49,6 +49,7 @@ const toRequest = (item) => {
             time: appointment.time?.slice(0, 5) ?? "",
             patientName: appointment.patientName,
             serviceName: appointment.serviceName,
+            isTreatment: Boolean(appointment.isTreatment),
         })),
         // Shifts of the person in the leave time, with the room (none = reception desk)
         affectedShifts: (item.affectedShifts ?? []).map((shift) => ({
@@ -105,7 +106,12 @@ export const getLeaveRequest = async (id) => {
     const result = await call(() => api.get(`/api/leave-requests/${id}`));
     return mapResult(result, (data) => ({
         request: toRequest(data.request),
-        substituteOptions: data.substituteOptions.map((option) => ({ value: option.staffUserId, label: option.fullName })),
+        // Those already working that day come first (the backend orders them)
+        substituteOptions: data.substituteOptions.map((option) => ({
+            value: option.staffUserId,
+            label: option.fullName,
+            hasShiftOnDate: Boolean(option.hasShiftOnDate),
+        })),
     }));
 };
 
@@ -119,8 +125,11 @@ const notifyChanged = () => window.dispatchEvent(new CustomEvent(LEAVE_REQUESTS_
 
 // substituteId: a value from substituteOptions (the substitute's user id). Empty is allowed when no patient is booked;
 // with a substitute the backend moves the shifts and the booked appointments to that person.
-export const approveLeaveRequest = async ({ id, substituteId }) => {
-    const result = await call(() => api.post(`/api/leave-requests/${id}/approve`, { substituteStaffUserId: substituteId || null }));
+// substituteContacted: the manager checked with a substitute who has no shift that day.
+export const approveLeaveRequest = async ({ id, substituteId, substituteContacted = false }) => {
+    const result = await call(() =>
+        api.post(`/api/leave-requests/${id}/approve`, { substituteStaffUserId: substituteId || null, substituteContacted }),
+    );
     if (result.success) notifyChanged();
     return mapResult(result, toRequest);
 };

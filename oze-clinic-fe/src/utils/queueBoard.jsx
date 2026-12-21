@@ -78,6 +78,7 @@ export const examRooms = (doctors, waiting, serving) => {
             off: d.status === "NotStarted",
             // Working | NotStarted | Ended | OnLeave, shown as the room's shift badge
             duty: d.status,
+            substituteFor: d.substituteFor ?? null,
             // Morning, afternoon or whole day, so two doctors sharing a room on different shifts are not read as working together
             session: d.session,
             startAt: d.start,
@@ -112,7 +113,7 @@ export const otherRooms = (entries, surgeons = []) => {
     surgeons.forEach((d) => {
         if (d.roomId == null) return;
         const key = `MinorSurgery-${d.roomId}-${d.id}`;
-        map.set(key, { key, tab: "tp", roomId: d.roomId, doctorId: d.id, name: d.room, staff: d.name, duty: d.status, session: d.session, ended: ENDED.includes(d.status), active: d.status === "Working" });
+        map.set(key, { key, tab: "tp", roomId: d.roomId, doctorId: d.id, name: d.room, staff: d.name, duty: d.status, substituteFor: d.substituteFor ?? null, session: d.session, ended: ENDED.includes(d.status), active: d.status === "Working" });
     });
     // The staff member with a patient now is the one working the room; else anyone assigned to its entries
     const busyFirst = [...entries].sort((a, b) => Number(BUSY_STATUSES.includes(b.status)) - Number(BUSY_STATUSES.includes(a.status)));
@@ -279,6 +280,7 @@ export const groupRooms = (rooms) => {
             staff: chairs.map((m) => m.staff).filter(Boolean).join(", "),
             session: sessions.size === 1 ? [...sessions][0] : sessions.size ? "day" : undefined,
             duty,
+            substituteFor: chairs.length === 1 ? first.substituteFor : null,
             ended: chairs.every((m) => m.ended),
             active: chairs.some((m) => m.active),
             members: chairs,
