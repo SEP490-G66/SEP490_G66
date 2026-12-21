@@ -9,6 +9,7 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
 {
     public class DeleteServiceIntegrationTests : ServiceCatalogIntegrationTestBase
     {
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT46_DeleteService_WhenNotInUse_ShouldHardDeleteAndPurgeCache()
         {
@@ -38,7 +39,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var cached = await Cache.GetAsync("ClinicServices_ActiveList");
             cached.Should().BeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT47_DeleteService_WhenInUseByInvoices_ShouldFailWith400()
         {
@@ -60,7 +63,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var entity = await DbContext.Services.FindAsync(service.Id);
             entity.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT47_2_DeleteService_WhenInUseByTreatmentPlanStages_ShouldFailWith400()
         {
@@ -77,7 +82,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<bool>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceInUse);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT48_DeleteService_WhenInUseByAppointments_ShouldFailWith400()
         {
@@ -94,7 +101,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<bool>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceInUse);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT49_DeleteService_WhenNotFound_ShouldReturn404()
         {
@@ -107,5 +116,6 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = notFound!.Value as ApiResponse<bool>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
     }
 }

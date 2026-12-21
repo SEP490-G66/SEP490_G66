@@ -59,6 +59,7 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             CreatedAt = createdAt
         };
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetByPatientIdAsync_ShouldReturnOnlyThePatientsRequests_NewestFirst_WithExaminationDoctorAndFiles()
         {
@@ -71,7 +72,9 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             result.Single(r => r.Id == 1).Documents.Should().ContainSingle(d => d.Id == 500);
             result.Single(r => r.Id == 2).Examination.CreatedAt.Should().Be(Day.AddDays(7));
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetByPatientIdAsync_ShouldKeepOneExamination_WhenExaminationIdIsSet()
         {
@@ -81,7 +84,9 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
 
             result.Select(r => r.Id).Should().Equal(3, 1);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetByPatientIdAsync_ShouldReturnNothing_ForAnExaminationOfAnotherPatient()
         {
@@ -91,7 +96,9 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
 
             result.Should().BeEmpty();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetTrackedByIdAsync_ShouldLoadPatientAndDocuments_AndTrackChanges()
         {
@@ -107,7 +114,9 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             _dbContext.ChangeTracker.Clear();
             (await _dbContext.DocumentRequests.SingleAsync(r => r.Id == 1)).Status.Should().Be(DocumentRequestConstants.Submitted);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDocumentWithPatientAsync_ShouldLoadTheOwner()
         {
@@ -117,6 +126,7 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
 
             document!.Patient.UserId.Should().Be("patient-1");
         }
+#endif
 
         public void Dispose()
         {

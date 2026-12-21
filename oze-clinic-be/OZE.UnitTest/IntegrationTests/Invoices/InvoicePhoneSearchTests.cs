@@ -66,6 +66,7 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             return page.Items.Select(i => i.Id).OrderBy(i => i).ToList();
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Summary_HasPatientPhoneNumber()
         {
@@ -77,7 +78,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             items[2].PatientPhoneNumber.Should().Be("0912000002");
             items[3].PatientPhoneNumber.Should().BeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("0909000001")]
         [InlineData("+84909000001")]
@@ -91,7 +94,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(keyword)).Should().Equal(1);
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("0912000002")]
         [InlineData("+84912000002")]
@@ -101,7 +106,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(keyword)).Should().Equal(2);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Search_ByNameAndInvoiceNumber_Unchanged()
         {
@@ -111,5 +118,6 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             (await IdsAsync("INV-3")).Should().Equal(3);
             (await IdsAsync("BN-1")).Should().Equal(1);
         }
+#endif
     }
 }

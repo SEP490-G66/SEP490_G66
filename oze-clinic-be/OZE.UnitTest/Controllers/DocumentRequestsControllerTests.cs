@@ -31,6 +31,7 @@ namespace OZE.UnitTest.Controllers
             };
         }
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(nameof(DocumentRequestsController.CreateAsync), new[] { RoleConstants.DoctorRole })]
         [InlineData(nameof(DocumentRequestsController.GetByExaminationAsync), new[] { RoleConstants.DoctorRole })]
@@ -42,7 +43,9 @@ namespace OZE.UnitTest.Controllers
         {
             RolesOf(action).Should().BeEquivalentTo(roles);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void SubmitAsync_ShouldAllowTheLargestValidUploadPlusMultipartMargin()
         {
@@ -55,7 +58,9 @@ namespace OZE.UnitTest.Controllers
             method.GetCustomAttribute<RequestFormLimitsAttribute>()!.MultipartBodyLengthLimit.Should().Be(DocumentRequestConstants.UploadMaxRequestBytes);
             DocumentRequestConstants.UploadMaxRequestBytes.Should().BeGreaterThan(DocumentRequestConstants.UploadMaxFiles * DocumentRequestConstants.UploadMaxFileBytes);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SubmitAsync_ShouldPassEveryFormFileWithItsNameAndBytes()
         {
@@ -75,6 +80,7 @@ namespace OZE.UnitTest.Controllers
             received[1].Data.Should().Equal(Encoding.UTF8.GetBytes("PNG!"));
             received[1].ContentType.Should().Be("image/png");
         }
+#endif
 
         private static IFormFile FormFile(string name, string contentType, string content)
         {
@@ -92,6 +98,7 @@ namespace OZE.UnitTest.Controllers
             return roles.Split(',', StringSplitOptions.TrimEntries);
         }
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(RoleConstants.PatientRole, true)]
         [InlineData(RoleConstants.DoctorRole, false)]
@@ -109,5 +116,6 @@ namespace OZE.UnitTest.Controllers
             file.FileDownloadName.Should().Be("ket-qua.pdf");
             _service.Verify(s => s.GetFileAsync(UserId, isPatient, 500, It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
     }
 }

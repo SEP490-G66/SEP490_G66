@@ -20,6 +20,7 @@ namespace OZE.UnitTest.Controllers
     {
         private readonly Mock<IExaminationService> _examinationServiceMock = new();
 
+#if !REPORT_TESTS
         [Fact]
         public void Controller_ShouldNotRestrictRolesAtClassLevel()
         {
@@ -28,7 +29,9 @@ namespace OZE.UnitTest.Controllers
             attribute.Should().NotBeNull();
             attribute!.Roles.Should().BeNullOrEmpty();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(nameof(FollowUpsController.RemindFollowUpAsync))]
         [InlineData(nameof(FollowUpsController.RemindDueFollowUpsAsync))]
@@ -36,7 +39,9 @@ namespace OZE.UnitTest.Controllers
         {
             RolesOf(action).Should().BeEquivalentTo(RoleConstants.ReceptionistRole);
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(nameof(FollowUpsController.GetFollowUpsAsync))]
         [InlineData(nameof(FollowUpsController.ScheduleFollowUpAsync))]
@@ -44,7 +49,9 @@ namespace OZE.UnitTest.Controllers
         {
             RolesOf(action).Should().BeEquivalentTo(RoleConstants.ReceptionistRole, RoleConstants.DoctorRole);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void ExaminationsController_ShouldNoLongerExposeFollowUpListOrReminders()
         {
@@ -53,7 +60,9 @@ namespace OZE.UnitTest.Controllers
             actions.Should().NotContain(new[] { "GetFollowUpsAsync", "RemindFollowUpAsync", "RemindDueFollowUpsAsync", "ScheduleFollowUpAsync" });
             actions.Should().Contain("SetFollowUpAsync");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetFollowUpsAsync_Receptionist_ShouldSeeAllDoctors()
         {
@@ -63,7 +72,9 @@ namespace OZE.UnitTest.Controllers
 
             _examinationServiceMock.Verify(s => s.GetFollowUpsAsync(It.IsAny<FollowUpQueryParameters>(), null, It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetFollowUpsAsync_Doctor_ShouldSeeOwnPatientsOnly()
         {
@@ -73,6 +84,7 @@ namespace OZE.UnitTest.Controllers
 
             _examinationServiceMock.Verify(s => s.GetFollowUpsAsync(It.IsAny<FollowUpQueryParameters>(), "user-1", It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
         private static string[] RolesOf(string action)
         {

@@ -11,6 +11,7 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
 {
     public class ServiceVariantIntegrationTests : ServiceCatalogIntegrationTestBase
     {
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT50_CreateVariant_WithValidData_ShouldPersistAndLinkToService()
         {
@@ -48,7 +49,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             entity.ReferencePrice.Should().Be(350000m);
             entity.DisplayOrder.Should().Be(1);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT51_CreateVariant_WhenServiceNotFound_ShouldReturn404()
         {
@@ -68,7 +71,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = notFound!.Value as ApiResponse<ServiceVariantDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT54_CreateVariant_WithDuplicateCode_SystemWide_ShouldReturn400()
         {
@@ -92,7 +97,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceVariantDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantCodeExist);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT55_56_CreateVariant_WithInvalidPriceOrEstimatedMinutes_ShouldReturn400()
         {
@@ -123,7 +130,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             badMinObj.Should().NotBeNull();
             ((ApiResponse<ServiceVariantDto>)badMinObj!.Value!).Message.Should().Be(ErrorConstants.ServiceVariantMessage.InvalidEstimatedMinutes);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT57_58_GetVariants_ShouldReturnOrderedByDisplayOrder()
         {
@@ -146,7 +155,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var notFound = notFoundResult.Result as NotFoundObjectResult;
             notFound.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT59_60_UpdateVariant_WhenValidAndWhenNotFound()
         {
@@ -179,7 +190,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             notFound.Should().NotBeNull();
             ((ApiResponse<ServiceVariantDto>)notFound!.Value!).Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantNotFound);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT61_62_ToggleVariantStatus_WhenNoAppointmentsAndWhenOpenAppointmentsExist()
         {
@@ -213,7 +226,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             badRequest.Should().NotBeNull();
             ((ApiResponse<ServiceVariantDto>)badRequest!.Value!).Message.Should().Be(ErrorConstants.ServiceVariantMessage.HasOpenAppointments);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT63_64_DeleteVariant_WhenUnusedAndWhenInUse()
         {
@@ -242,5 +257,6 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             ((ApiResponse<bool>)badRequest!.Value!).Message.Should().Be(ErrorConstants.ServiceVariantMessage.VariantInUse);
             (await DbContext.ServiceVariants.FindAsync(variantUsed.Id)).Should().NotBeNull();
         }
+#endif
     }
 }

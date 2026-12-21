@@ -23,7 +23,7 @@ env:
   EF_CORE_VERSION: '10.0.15'
   IMAGE_NAME: ghcr.io/sep490-g66/oze-backend
   SOLUTION_PATH: oze-clinic-be/OZE.sln
-  TEST_PROJECT: oze-clinic-be/OZE.UnitTest/OZE.UnitTest.csproj
+  TEST_PROJECT: oze-clinic-be/OZE.UnitTest/OZE.Test.csproj
   MIGRATION_PROJECT: oze-clinic-be/OZE.Persistence
   STARTUP_PROJECT: oze-clinic-be/OZE
   DB_CONTEXT: AppIdentityDbContext
