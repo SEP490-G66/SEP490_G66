@@ -423,6 +423,16 @@ const ExaminationPage = () => {
     };
 
     const data = recordReady ? record.data : null;
+    // An agreed plan with a session still to do: its earliest session is the patient's next visit (no follow-up asked)
+    const nextSession = (() => {
+        const plan = data?.plan;
+        if (!plan || (plan.status !== "Approved" && plan.status !== "InProgress")) return null;
+        const pending = (plan.services ?? []).flatMap((service) =>
+            service.sessions.filter((session) => session.status !== "done").map((session) => ({ service: service.name, title: session.title, date: session.date })),
+        );
+        if (!pending.length) return null;
+        return pending.sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))[0];
+    })();
 
     return (
         <section className="flex min-w-0 flex-col gap-5" aria-label="Khám bệnh">
@@ -439,6 +449,7 @@ const ExaminationPage = () => {
                     }}
                     followUp={data.treatment.followUp ?? null}
                     booked={data.followUp ?? null}
+                    nextSession={nextSession}
                     today={getClinicToday()}
                     busy={busy}
                     onConfirm={endVisit}

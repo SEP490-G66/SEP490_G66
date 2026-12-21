@@ -16,6 +16,8 @@ namespace OZE.Common.Models
         public int TotalStages { get; set; }
         public string? StageName { get; set; }
         public int? ServiceId { get; set; }
+        // The kind of the service chosen in the plan (a service with kinds is booked with one)
+        public int? ServiceVariantId { get; set; }
         public string? ServiceName { get; set; }
         public string RequiredRoomType { get; set; } = string.Empty;
         // The doctor who is to do the session: the front desk books with this doctor only

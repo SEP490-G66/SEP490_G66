@@ -52,13 +52,22 @@ const FollowUpChoice = ({ booked, need, setNeed, date, setDate, today }) => {
     );
 };
 
-// "Kết thúc lượt khám": what the visit recorded, then "Có cần tái khám không?", then where the patient goes. A prescription
+// A patient in an agreed treatment plan comes back for its next session (already dated), so no follow-up is asked
+const NextPlanSession = ({ session }) => (
+    <div className="rounded-lg border border-border px-4 py-3 text-body-sm">
+        <p className="font-semibold text-ink">Buổi tiếp theo</p>
+        <p className="num mt-1 text-body">{[session.service, session.title, session.date && dayText(session.date, true)].filter(Boolean).join(" · ")}</p>
+    </div>
+);
+
+// "Kết thúc lượt khám": what the visit recorded, then "Có cần tái khám không?" (or the plan's next session), then where the patient goes. A prescription
 // with medicines is finalized on confirm. summary: { diagnoses, treatments, medicines }; followUp: { date } already
 // picked or null; booked: the follow-up appointment already booked or null; today: yyyy-mm-dd.
 // onConfirm(followUpDate): yyyy-mm-dd, or null for no follow-up (undefined when the appointment is already booked).
-const EndVisitDialog = ({ patientName, queueNumber, summary, followUp = null, booked = null, today, busy = false, onConfirm, onClose }) => {
+const EndVisitDialog = ({ patientName, queueNumber, summary, followUp = null, booked = null, nextSession = null, today, busy = false, onConfirm, onClose }) => {
     const cancelRef = useRef(null);
-    const [need, setNeed] = useState(Boolean(followUp?.date));
+    const inPlan = !booked && Boolean(nextSession);
+    const [need, setNeed] = useState(!inPlan && Boolean(followUp?.date));
     const [date, setDate] = useState(followUp?.date ?? "");
     const [tried, setTried] = useState(false);
     const missingDate = !booked && need && !date;
@@ -67,7 +76,7 @@ const EndVisitDialog = ({ patientName, queueNumber, summary, followUp = null, bo
     const confirm = () => {
         setTried(true);
         if (missingDate || pastDate) return;
-        onConfirm(booked ? undefined : need ? date : null);
+        onConfirm(booked ? undefined : need && !inPlan ? date : null);
     };
 
     return (
@@ -78,7 +87,11 @@ const EndVisitDialog = ({ patientName, queueNumber, summary, followUp = null, bo
                 <Count label="Đơn thuốc" value={summary.medicines ? `${summary.medicines} thuốc` : "Không"} />
             </dl>
             <div className="mt-4">
-                <FollowUpChoice booked={booked} need={need} setNeed={setNeed} date={date} setDate={setDate} today={today} />
+                {inPlan ? (
+                    <NextPlanSession session={nextSession} />
+                ) : (
+                    <FollowUpChoice booked={booked} need={need} setNeed={setNeed} date={date} setDate={setDate} today={today} />
+                )}
                 {tried && (missingDate || pastDate) && (
                     <p role="alert" className="mt-2 text-caption text-danger">
                         {missingDate ? FU.ERR_DATE : FU.ERR_FUTURE}

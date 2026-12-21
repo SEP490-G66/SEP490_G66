@@ -1297,6 +1297,7 @@ export const SLOT_PICKER_TEXT = {
     DAY_OFF: "Không có ca",
     DAY_PAST: "Đã qua",
     DAY_CLOSED: "Chưa mở lịch",
+    DAY_FIRST_DOCTOR: "Có BS chính",
     EARLIEST: "Ca trống sớm nhất:",
     NO_EARLIEST: "Không còn ca trống trong thời gian mở lịch.",
     PICK_EARLIEST: "Chọn ca này",
@@ -1496,6 +1497,11 @@ export const SCHEDULE_TEXT = {
     PENDING_DUE: (date) => `dự kiến ${date}`,
     PICK_BAR: (name, session, service, doctor) => `Chọn giờ cho ${name} · ${session}${service ? ` · ${service}` : ""}${doctor ? ` · ${doctor}` : ""}`,
     PICK_NONE: "Bác sĩ thực hiện không có giờ phù hợp trong ngày này. Chọn ngày khác.",
+    PICK_FINDING: "Đang tìm ngày trống gần nhất…",
+    PICK_NEAREST: (day, time) => `Ngày trống gần nhất: ${day}${time ? `, từ ${time}` : ""}`,
+    PICK_GO_NEAREST: "Đến ngày này",
+    PICK_NO_FREE_AHEAD: (doctor) =>
+        `${doctor || "Bác sĩ thực hiện"} chưa có giờ phù hợp trong thời gian cho phép đặt lịch. Cần xếp ca cho bác sĩ ở phòng phù hợp, hoặc báo bác sĩ lập kế hoạch đổi bác sĩ thực hiện.`,
     PICK_NO_ROOM_WEEK: (doctor) =>
         `${doctor || "Bác sĩ thực hiện"} không có ca ở phòng phù hợp dịch vụ này trong tuần. Chọn tuần khác, hoặc báo bác sĩ lập kế hoạch đổi bác sĩ thực hiện nếu bác sĩ này không làm dịch vụ này.`,
     PICK_LABEL: (room, day, time) => `Đặt giờ cho buổi điều trị: ${room}, ${day} ${time}`,

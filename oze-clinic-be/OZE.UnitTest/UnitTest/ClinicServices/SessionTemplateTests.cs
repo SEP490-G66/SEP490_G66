@@ -23,6 +23,7 @@ namespace OZE.UnitTest.Services.ClinicServices
             return service;
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Saves_the_sessions_trimmed_and_returns_them()
         {
@@ -35,7 +36,9 @@ namespace OZE.UnitTest.Services.ClinicServices
             service.SessionTemplate.Should().NotBeNull();
             _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task An_empty_list_removes_the_template()
         {
@@ -48,7 +51,9 @@ namespace OZE.UnitTest.Services.ClinicServices
             service.SessionTemplate.Should().BeNull();
             result.Data!.SessionTemplate.Should().BeEmpty();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(30, 30, 30)]
         [InlineData(60, 30, 20)]
@@ -63,7 +68,9 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Message.Should().Be(ErrorConstants.ServiceMessage.SessionTemplatePercentInvalid);
             _serviceRepositoryMock.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task A_session_may_collect_nothing()
         {
@@ -73,7 +80,9 @@ namespace OZE.UnitTest.Services.ClinicServices
 
             result.Success.Should().BeTrue();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("   ")]
         [InlineData(null)]
@@ -86,7 +95,9 @@ namespace OZE.UnitTest.Services.ClinicServices
             result.Success.Should().BeFalse();
             result.Message.Should().Be(ErrorConstants.ServiceMessage.SessionTemplateContentInvalid);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Refuses_a_content_over_200_characters()
         {
@@ -96,7 +107,9 @@ namespace OZE.UnitTest.Services.ClinicServices
 
             result.Message.Should().Be(ErrorConstants.ServiceMessage.SessionTemplateContentInvalid);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Refuses_more_than_20_sessions()
         {
@@ -107,7 +120,9 @@ namespace OZE.UnitTest.Services.ClinicServices
 
             result.Message.Should().Be(ErrorConstants.ServiceMessage.SessionTemplateTooManySessions);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Says_when_the_service_does_not_exist()
         {
@@ -117,5 +132,6 @@ namespace OZE.UnitTest.Services.ClinicServices
 
             result.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
     }
 }

@@ -19,8 +19,16 @@ const toSlots = (rows) => {
     return [...byStart.values()].sort((a, b) => a.slotStart.localeCompare(b.slotStart));
 };
 
-const loadDay = async (date, doctorId, config) => {
-    const free = await getAvailableSlots({ date, doctorId: doctorId || undefined }, config);
+// lookup: what the time is for when not a plain visit (a plan session: { serviceIds, variantIds, treatmentPlanStageId }).
+// lookup.onlyIfNotFree: a doctor whose own free time comes first: a day that doctor still has time is not offered.
+const loadDay = async (date, doctorId, config, lookup) => {
+    const { onlyIfNotFree, ...query } = lookup ?? {};
+    if (onlyIfNotFree) {
+        const first = await getAvailableSlots({ ...query, date, doctorId: onlyIfNotFree }, config);
+        if (first.aborted) return null;
+        if (first.success && Array.isArray(first.data) && first.data.length) return { kind: "taken", slots: [] };
+    }
+    const free = await getAvailableSlots({ ...query, date, doctorId: doctorId || undefined }, config);
     if (free.aborted) return null;
     if (!free.success) return { kind: String(free.message ?? "").toLowerCase().includes(TOO_FAR) ? "closed" : "error", slots: [] };
     const slots = toSlots(Array.isArray(free.data) ? free.data : []);
@@ -38,7 +46,7 @@ const datesFrom = (start, end) => {
 };
 
 // dayOnly: only a day is picked ({ date }); the strip still shows each day's free slots, the slot grid is not shown
-const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest = false, dayOnly = false, value, onChange, slotError }) => {
+const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest = false, dayOnly = false, lookup, value, onChange, slotError }) => {
     const maxDate = getRange(today).to;
     const startDate = initialDate && initialDate >= minDate && initialDate <= maxDate ? initialDate : minDate;
     const [pickedWeek, setWeekStart] = useState(undefined);
@@ -52,7 +60,7 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
     const fetchDay = useCallback(
         (date) => {
             if (!cache.current.has(date)) {
-                const request = loadDay(date, doctorId, { ...READ, signal: controller.current.signal }).then((status) => {
+                const request = loadDay(date, doctorId, { ...READ, signal: controller.current.signal }, lookup).then((status) => {
                     if (status) setDays((prev) => ({ ...prev, [date]: status }));
                     if ((!status || status.kind === "error") && cache.current.get(date) === request) cache.current.delete(date);
                     return status;
@@ -61,6 +69,8 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
             }
             return cache.current.get(date);
         },
+        // lookup is fixed for a picker (remounted by key when it changes)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
         [doctorId],
     );
 
@@ -114,6 +124,7 @@ const CompactSlotPicker = ({ today, minDate, doctorId, initialDate, showEarliest
         if (status.kind === "full") return { kind: "full", text: TEXT.DAY_FULL };
         if (status.kind === "off") return { kind: "off", text: TEXT.DAY_OFF };
         if (status.kind === "closed") return { kind: "closed", text: TEXT.DAY_CLOSED };
+        if (status.kind === "taken") return { kind: "off", text: TEXT.DAY_FIRST_DOCTOR };
         return { kind: "error", text: "" };
     };
 

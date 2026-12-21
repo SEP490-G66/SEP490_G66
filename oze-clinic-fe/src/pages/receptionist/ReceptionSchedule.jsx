@@ -9,8 +9,10 @@ import { PendingSessionsButton, PendingSessionsList, PickBar } from "@/component
 import RoomDayGrid from "@/components/schedule/RoomDayGrid";
 import ScheduleToolbar from "@/components/schedule/ScheduleToolbar";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
+import { getBookingDays } from "@/services/bookingService";
 import { clinicToday, getAppointmentsInRange, getAvailableSlots, getDoctorsOnDuty, getPendingPlanSessions } from "@/services/receptionService";
 import { addDays, ddmm, hhmm, mondayOf, weekdayIndex } from "@/utils/calendar";
+import { dayText } from "@/utils/booking";
 import { SCHEDULE_TEXT as TEXT } from "@/utils/messages";
 import {
     dayRows,
@@ -44,6 +46,33 @@ const freeOf = (response) => {
     if (!response.success) return { state: String(response.message ?? "").toLowerCase().includes(TOO_FAR) ? "notOpen" : "error" };
     const slots = Array.isArray(response.data) ? response.data : [];
     return { state: "ok", keys: freeKeysOf(slots), starts: slots.map((s) => s.slotStart) };
+};
+
+// Free times of a plan session on one day, as the booking will check them: its service (a minor surgery service needs that
+// kind of room) and the session itself (its length). A service with kinds answers only once a kind is chosen: then the
+// session alone, as a general treatment slot.
+const sessionSlots = async (session, date, config) => {
+    const args = { date, doctorId: session.doctorId, treatmentPlanStageId: session.stageId };
+    if (!session.serviceId) return getAvailableSlots(args, config);
+    const withService = await getAvailableSlots({ ...args, serviceIds: [session.serviceId] }, config);
+    return withService.success || withService.aborted ? withService : getAvailableSlots(args, config);
+};
+
+// The longest range the free-days lookup answers in one request (AppointmentConstants.AvailableDaysMaxRange)
+const NEAREST_SEARCH_DAYS = 62;
+
+// The first day a plan session can be booked, as the booking will check it (its doctor, service, length, kind of room):
+// on or after its planned day when there is one, else the soonest from today. null: none in the bookable window.
+const nearestFreeDay = async (session, today, signal) => {
+    const range = { from: today, to: addDays(today, NEAREST_SEARCH_DAYS - 1), doctorId: session.doctorId, signal };
+    const asSession = { TreatmentPlanStageId: session.stageId };
+    let result = session.serviceId ? await getBookingDays({ ...range, services: { ...asSession, ServiceId: [session.serviceId] } }) : null;
+    // A service with kinds answers only once a kind is chosen: then the session alone
+    if (!result?.success) result = await getBookingDays({ ...range, services: asSession });
+    if (!result.success) return { status: "error" };
+    const free = result.data.filter((d) => d.freeSlotCount > 0);
+    const found = (session.scheduledDate && free.find((d) => d.date >= session.scheduledDate)) || free[0] || null;
+    return { status: "ready", date: found?.date ?? null, time: found?.firstSlotStart ?? null };
 };
 
 // The whole week of the picked day: appointments, the shift plan of each day, and free general slots of each open day
@@ -110,18 +139,55 @@ const ReceptionSchedule = () => {
         return () => controller.abort();
     }, [pendingReload]);
 
-    // The picked session's free slots that day, with its own service and doctor. A service with kinds (variants) needs one
-    // chosen before the API can answer: then keys is null and the grid works the fit out from the shifts.
+    // The picked session's free slots that day, with its own doctor, service and length
     useEffect(() => {
         if (!picked || day < clinicToday()) return undefined;
         const controller = new AbortController();
-        const serviceIds = picked.serviceId ? [picked.serviceId] : [];
-        getAvailableSlots({ date: day, doctorId: picked.doctorId, serviceIds }, { ...READ, signal: controller.signal }).then((response) => {
+        sessionSlots(picked, day, { ...READ, signal: controller.signal }).then((response) => {
             if (response.aborted || controller.signal.aborted) return;
             setPickFree({ key: `${picked.stageId}|${day}|${reload}`, keys: response.success ? freeKeysOf(Array.isArray(response.data) ? response.data : []) : null });
         });
         return () => controller.abort();
     }, [picked, day, reload]);
+
+    // The picked session's doctor, each day of the week: how many times fit its service (the day strip shows these instead)
+    const [pickWeek, setPickWeek] = useState(null);
+    useEffect(() => {
+        if (!picked) return undefined;
+        const controller = new AbortController();
+        const weekDays = Array.from({ length: 7 }, (_, i) => addDays(week, i));
+        Promise.all(
+            weekDays.map((d) => (d >= clinicToday() ? sessionSlots(picked, d, { ...READ, signal: controller.signal }) : null)),
+        ).then((responses) => {
+            if (controller.signal.aborted || responses.some((x) => x?.aborted)) return;
+            setPickWeek({
+                key: `${picked.stageId}|${week}|${reload}`,
+                counts: Object.fromEntries(weekDays.map((d, i) => [d, responses[i] ? (responses[i].success ? (Array.isArray(responses[i].data) ? responses[i].data.length : 0) : null) : undefined])),
+            });
+        });
+        return () => controller.abort();
+    }, [picked, week, reload]);
+
+    // The picked session's nearest free day: the grid opens there, and the bar offers it while another day is shown
+    const [nearest, setNearest] = useState(null);
+    useEffect(() => {
+        if (!picked) return undefined;
+        const controller = new AbortController();
+        const key = `${picked.stageId}|${reload}`;
+        nearestFreeDay(picked, clinicToday(), controller.signal)
+            .then((found) => {
+                if (controller.signal.aborted) return;
+                setNearest({ key, ...found });
+                if (found.date && !nearestShown.current.has(picked.stageId)) {
+                    nearestShown.current.add(picked.stageId);
+                    setDay(found.date);
+                }
+            })
+            .catch(() => {});
+        return () => controller.abort();
+    }, [picked, reload]);
+    // Each picked session jumps to its nearest free day once; after that the desk moves around freely
+    const nearestShown = useRef(new Set());
 
     // The appointment just booked or moved flashes once it is on the grid
     useEffect(() => {
@@ -159,6 +225,10 @@ const ReceptionSchedule = () => {
             if (f?.state !== "ok") return [d, { text: TEXT.UNKNOWN }];
             const dayDuty = shown.duty[d];
             if (!rooms.some((r) => hasWorkingShift(shiftsOfRoom(dayDuty, r.id)))) return [d, { text: TEXT.NO_SHIFT }];
+            // A session picked: the free times of its doctor that day, not of the whole clinic
+            const mine = picked && pickWeek?.key === `${picked.stageId}|${week}|${reload}` ? pickWeek.counts[d] : undefined;
+            if (mine === 0) return [d, { text: TEXT.DAY_FULL, full: true }];
+            if (typeof mine === "number") return [d, { text: TEXT.DAY_FREE(mine) }];
             const n = freeCountOfDay(rooms, dayDuty, f.keys);
             return [d, n ? { text: TEXT.DAY_FREE(n) } : { text: TEXT.DAY_FULL, full: true }];
         }),
@@ -223,20 +293,45 @@ const ReceptionSchedule = () => {
     // which only the planning doctor can change (the front desk cannot give the session to someone else)
     const pickNoRoomThisWeek =
         picked && shown && !Object.values(shown.duty).some((list) => list.some((d) => d.doctorId === picked.doctorId && d.roomType === picked.requiredRoomType && d.status !== "OnLeave"));
+    const nearestNow = picked && nearest?.key === `${picked.stageId}|${reload}` ? nearest : null;
     const pickMessage = !picked
         ? null
-        : pickNoRoomThisWeek
+        : !nearestNow
+          ? TEXT.PICK_FINDING
+          : nearestNow.status === "ready" && !nearestNow.date
+            ? TEXT.PICK_NO_FREE_AHEAD(picked.doctorName)
+            : nearestNow.date && nearestNow.date !== day
+              ? TEXT.PICK_NEAREST(dayText(nearestNow.date, true), nearestNow.time ? hhmm(nearestNow.time) : null)
+              : pickNoRoomThisWeek
           ? TEXT.PICK_NO_ROOM_WEEK(picked.doctorName)
           : day < today || (pickLoaded && pickFree.keys?.size === 0)
             ? TEXT.PICK_NONE
             : null;
 
+    const pickAction = nearestNow?.date && nearestNow.date !== day ? { label: TEXT.PICK_GO_NEAREST, onClick: () => setDay(nearestNow.date) } : null;
+
     const pickSession = (session) => {
         setDetail(null);
+        // Picked again: it jumps to its nearest free day again
+        if (session) nearestShown.current.delete(session.stageId);
         setPicked(session);
+        // The list folds away so the day strip and the grid are in view
+        if (session) setPendingOpen(false);
         // Open the planned day when it is ahead, otherwise today
         if (session) setDay(session.scheduledDate && session.scheduledDate >= today ? session.scheduledDate : today);
     };
+
+    // From "Xếp lịch" on the follow-ups page (?session=stageId): that session starts picked, the list open
+    const sessionFromUrl = useRef(new URLSearchParams(window.location.search).get("session"));
+    useEffect(() => {
+        if (!sessionFromUrl.current || pending.status !== "ready") return;
+        const session = pending.sessions.find((item) => String(item.stageId) === sessionFromUrl.current);
+        sessionFromUrl.current = null;
+        if (!session) return;
+        setPendingOpen(true);
+        pickSession(session);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [pending]);
 
     return (
         <div className="app-content min-h-full space-y-4">
@@ -279,7 +374,7 @@ const ReceptionSchedule = () => {
                 )}
             </ScheduleToolbar>
 
-            {picked && <PickBar session={picked} message={pickMessage} onClear={() => setPicked(null)} />}
+            {picked && <PickBar session={picked} message={pickMessage} action={pickAction} onClear={() => setPicked(null)} />}
 
             {current && !current.ok && (
                 <div role="alert" className="alert alert-danger flex flex-wrap items-center gap-3">

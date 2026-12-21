@@ -8,11 +8,13 @@ import RowMenu from "@/components/ui/RowMenu";
 import FollowUpConfirmDialog from "@/components/reception/FollowUpConfirmDialog";
 import FollowUpDeclineDialog from "@/components/reception/FollowUpDeclineDialog";
 import FollowUpScheduleDialog from "@/components/reception/FollowUpScheduleDialog";
+import PlanSessionBookDialog from "@/components/reception/PlanSessionBookDialog";
+import PlanSessionsToBook from "@/components/reception/PlanSessionsToBook";
 import { Card } from "@/components/reception/shared";
 import { phoneText } from "@/components/reception/receptionUtils";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
-import { appointmentErrorText, clinicToday, getDoctorOptions, getFollowUpList, remindFollowUp } from "@/services/receptionService";
-import { FOLLOW_UP_TEXT as TEXT } from "@/utils/messages";
+import { appointmentErrorText, clinicToday, getDoctorOptions, getFollowUpList, getPendingPlanSessions, remindFollowUp } from "@/services/receptionService";
+import { FOLLOW_UP_TEXT as TEXT, SCHEDULE_TEXT } from "@/utils/messages";
 import { slotRange } from "@/utils/booking";
 import { dmy } from "@/utils/calendar";
 import { formatClock, getClinicDateTimeParts } from "@/utils/format";
@@ -104,6 +106,20 @@ const ReceptionFollowUps = () => {
         return () => controller.abort();
     }, [q, from, to, state, page, requestKey]);
 
+    // The plans' next sessions with no appointment yet: booked here too, like a follow-up
+    const [planSessions, setPlanSessions] = useState({ status: "loading", sessions: [] });
+    const [planReload, setPlanReload] = useState(0);
+    // The plan session being given its time here: only a free time of its doctor is picked, then confirmed
+    const [booking, setBooking] = useState(null);
+    useEffect(() => {
+        const controller = new AbortController();
+        getPendingPlanSessions({ ...READ, signal: controller.signal }).then((response) => {
+            if (response.aborted || controller.signal.aborted) return;
+            setPlanSessions(response.success ? { status: "ready", sessions: Array.isArray(response.data) ? response.data : [] } : { status: "error", sessions: [] });
+        });
+        return () => controller.abort();
+    }, [planReload]);
+
     useEffect(() => {
         const tick = setInterval(() => setNow(serverNowMs()), CLOCK_TICK_MS);
         return () => clearInterval(tick);
@@ -159,6 +175,14 @@ const ReceptionFollowUps = () => {
 
     const filtered = Boolean(q || from || to || state !== DEFAULT_STATE);
     const firstNo = (page - 1) * FOLLOW_UP_PAGE_SIZE + 1;
+    // The same search and dates as the follow-ups
+    const keyword = q.trim().toLowerCase();
+    const shownPlanSessions = planSessions.sessions.filter(
+        (session) =>
+            (!keyword || [session.patientName, session.patientCode, session.patientPhoneNumber].some((value) => String(value ?? "").toLowerCase().includes(keyword))) &&
+            (!from || (session.scheduledDate && session.scheduledDate >= from)) &&
+            (!to || (session.scheduledDate && session.scheduledDate <= to)),
+    );
 
     return (
         <div className="app-content min-h-full space-y-5">
@@ -167,6 +191,20 @@ const ReceptionFollowUps = () => {
                 <h1 className="page-title">{TEXT.TITLE}</h1>
                 <p className="mt-1 text-body-sm text-muted">{TEXT.DESCRIPTION}</p>
             </div>
+            <PlanSessionsToBook status={planSessions.status} sessions={shownPlanSessions} today={today} onRetry={() => setPlanReload((n) => n + 1)} onBook={setBooking} />
+            {booking && (
+                <PlanSessionBookDialog
+                    key={booking.stageId}
+                    session={booking}
+                    onClose={() => setBooking(null)}
+                    onBooked={(a) => {
+                        toast.success(SCHEDULE_TEXT.BOOKED(a.patientName, dmy(a.appointmentDate), String(a.timeSlotStart ?? "").slice(0, 5)), { role: "status" });
+                        setBooking(null);
+                        // The session now has its time: it leaves the list
+                        setPlanReload((n) => n + 1);
+                    }}
+                />
+            )}
             <Card className="overflow-hidden">
                 <div className="flex flex-wrap items-end gap-4 p-4 sm:p-6">
                     <div className="field w-full sm:w-80">

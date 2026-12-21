@@ -131,8 +131,9 @@ namespace OZE.Application.Services
             var newServices = serviceIds.Count > 0 || variantIds.Count > 0;
             var lines = appointment != null && !newServices
                 ? appointment.ServiceItems.Select(i => new BookingLine(i.Service, i.Variant)).ToList()
-                : await ResolveBookingLinesAsync(serviceIds, variantIds);
+                : null;
             var session = stageId.HasValue ? await FindSessionAsync(stageId) : appointment?.TreatmentPlanStage;
+            lines ??= await ResolveBookingLinesAsync(serviceIds, variantIds, SessionServiceWithoutVariant(session));
             return (lines, session, appointment?.Id);
         }
 
@@ -332,13 +333,12 @@ namespace OZE.Application.Services
                     ErrorConstants.AppointmentMessage.TreatmentStageNotFound);
                 ConditionGuard.Ensure(IsOpenSession(stage!), ErrorConstants.AppointmentMessage.TreatmentStageNotOpen);
             }
-            var doctorId = SessionDoctorOrRequested(stage, request.DoctorId);
-
             // No service picked: book the service of the session
             var serviceIds = stage?.ServiceId != null && request.ServiceId.Count == 0 && request.VariantId.Count == 0
                 ? new List<int> { stage.ServiceId.Value }
                 : request.ServiceId;
-            var lines = await ResolveBookingLinesAsync(serviceIds, request.VariantId);
+            var lines = await ResolveBookingLinesAsync(serviceIds, request.VariantId, SessionServiceWithoutVariant(stage));
+            var doctorId = await SessionDoctorOrRequestedAsync(stage, request.DoctorId, lines, request.Date!.Value);
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
                 doctorId, request.Note, receptionistUserId, async () =>
                 {
@@ -402,9 +402,14 @@ namespace OZE.Application.Services
             return details;
         }
 
-        // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen);
-        // the front desk cannot give it to another doctor. Any other booking keeps the doctor that was asked for.
-        private static int? SessionDoctorOrRequested(TreatmentPlanStage? stage, int? requestedDoctorId)
+        // A plan session is booked with the doctor chosen for it in the plan (the planning doctor when none was chosen).
+        // The front desk may give it to another doctor only on a day the session's doctor has no free time for it
+        // (no shift, on leave or fully booked). Any other booking keeps the doctor that was asked for.
+        private static int? SessionServiceWithoutVariant(TreatmentPlanStage? stage) =>
+            stage != null && stage.ServiceVariantId == null ? stage.ServiceId : null;
+
+        private async Task<int?> SessionDoctorOrRequestedAsync(TreatmentPlanStage? stage, int? requestedDoctorId, List<BookingLine> lines,
+            DateOnly date, long? excludeAppointmentId = null)
         {
             var sessionDoctorId = stage == null ? null : stage.AssignedDoctorId ?? stage.TreatmentPlan?.CreatedByDoctorId;
             if (sessionDoctorId == null)
@@ -412,8 +417,14 @@ namespace OZE.Application.Services
                 return requestedDoctorId;
             }
 
-            ConditionGuard.Ensure(requestedDoctorId == null || requestedDoctorId == sessionDoctorId, ErrorConstants.AppointmentMessage.TreatmentStageDoctorMismatch);
-            return sessionDoctorId;
+            if (requestedDoctorId == null || requestedDoctorId == sessionDoctorId)
+            {
+                return sessionDoctorId;
+            }
+
+            var sessionDoctorFree = await FindSlotsAsync(lines, date, sessionDoctorId, excludeAppointmentId, stage);
+            ConditionGuard.Ensure(sessionDoctorFree.Count == 0, ErrorConstants.AppointmentMessage.TreatmentStageDoctorMismatch);
+            return requestedDoctorId;
         }
 
         // A session can be booked while its plan is being carried out and the session is not done or cancelled
@@ -796,9 +807,11 @@ namespace OZE.Application.Services
         private static List<string> DescribeServices(IEnumerable<AppointmentServiceItem> items) =>
             items.Select(i => i.Variant == null ? i.Service?.ServiceName ?? i.ServiceId.ToString() : $"{i.Service?.ServiceName} - {i.Variant.VariantName}").ToList();
 
-        // The general exam comes first, then the services and variants the patient picked, without duplicates
+        // The general exam comes first, then the services and variants the patient picked, without duplicates.
+        // sessionServiceWithoutVariant: the service of a plan session saved without a kind (a plan made before the service
+        // had kinds): booking that session does not ask for a kind the plan never chose.
         private async Task<List<BookingLine>> ResolveBookingLinesAsync(
-            IReadOnlyCollection<int> pickedServiceIds, IReadOnlyCollection<int> pickedVariantIds)
+            IReadOnlyCollection<int> pickedServiceIds, IReadOnlyCollection<int> pickedVariantIds, int? sessionServiceWithoutVariant = null)
         {
             var examServiceCode = await GetStringConfigAsync(ConfigKeyConstants.GeneralExamServiceCode);
             var exam = await _serviceRepository.GetByCodeAsync(examServiceCode);
@@ -832,7 +845,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(picked.All(s => s.IsActive), ErrorConstants.AppointmentMessage.ServiceInactive);
 
             // A service that has active variants is booked through exactly one of them, never on its own
-            var serviceNeedingVariant = picked.FirstOrDefault(s => s.Variants.Any(v => v.IsActive));
+            var serviceNeedingVariant = picked.FirstOrDefault(s => s.Id != sessionServiceWithoutVariant && s.Variants.Any(v => v.IsActive));
             ConditionGuard.Ensure(serviceNeedingVariant == null,
                 string.Format(ErrorConstants.AppointmentMessage.VariantRequired, serviceNeedingVariant?.ServiceName));
             var serviceWithManyVariants = variants.GroupBy(v => v.ServiceId).FirstOrDefault(g => g.Count() > 1);
@@ -1130,8 +1143,8 @@ namespace OZE.Application.Services
             var slotStart = request.SlotStart!.Value;
             var before = new { appointment.Status, appointment.AppointmentDate, appointment.TimeSlotStart, appointment.TimeSlotEnd, appointment.DoctorId };
 
-            // A plan session stays with the doctor chosen for it
-            var doctorId = SessionDoctorOrRequested(appointment.TreatmentPlanStage, request.DoctorId);
+            // A plan session stays with the doctor chosen for it, unless that doctor has no free time that day
+            var doctorId = await SessionDoctorOrRequestedAsync(appointment.TreatmentPlanStage, request.DoctorId, lines, date, appointment.Id);
 
             var chosen = await _appointmentRepository.ExecuteSerializableAsync(async () =>
             {

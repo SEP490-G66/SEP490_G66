@@ -106,15 +106,14 @@ export const PosVisitGroup = ({ group, isPicked, onPick, disabled = false, compa
     );
 };
 
-// Khoản cần thu (each visit or session done with something still to pay) or Thu trước (sessions not done yet, the
-// hint said once for the section): one framed section, a row per visit or session, like Phiếu thu của bệnh nhân
+// Khoản cần thu (each visit or session done with something still to pay) or Thu trước (sessions not done yet): one
+// framed section, a row per visit or session, like Phiếu thu của bệnh nhân
 const PosDueList = ({ ahead = false, groups, isPicked, onPick }) => (
     <section className="rounded-lg border border-border bg-canvas p-5" aria-labelledby={ahead ? "pos-ahead-title" : "pos-due-title"}>
         <div className="mb-2">
             <h2 id={ahead ? "pos-ahead-title" : "pos-due-title"} className="font-heading text-heading-3 text-ink">
                 {ahead ? T.AHEAD_TITLE : T.DUE_TITLE} <span className="num text-muted">({groups.length})</span>
             </h2>
-            {ahead && <p className="mt-0.5 text-caption text-muted">{T.AHEAD_HINT}</p>}
         </div>
         <ul className="-mx-3 divide-y divide-border">
             {groups.map((group) => (
