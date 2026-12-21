@@ -82,9 +82,9 @@ const CashierPos = () => {
     const dueGroups = groups.filter((g) => g.due > 0 && !g.ahead);
     // Sessions not done yet: paid ahead only when the patient asks, so they start unticked
     const aheadGroups = groups.filter((g) => g.due > 0 && g.ahead);
-    // Visits paid or waiting for a transfer, newest first
+    // Visits waiting for a transfer, newest first. Visits paid in full are in the patient's receipts below, not here.
     const otherRows = groups
-        .filter((g) => g.due <= 0 && !g.ahead)
+        .filter((g) => g.due <= 0 && !g.ahead && g.status !== "PAID")
         .slice(0, 10)
         .map((g) => ({ key: g.key, name: g.name, sub: [], items: g.items, value: g.value, status: g.status }));
     // From a "Cần thu ngay" row (?add=visit:12,period:5): only those visits start ticked, older debts stay unticked
