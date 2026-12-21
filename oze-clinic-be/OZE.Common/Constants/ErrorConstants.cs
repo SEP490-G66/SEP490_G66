@@ -252,6 +252,7 @@ namespace OZE.Common.Constants
             public const string WebsiteContentInvalid = "Each benefit and step needs a title.";
             public const string SessionTemplateTooManySessions = "A treatment template can have at most 20 sessions.";
             public const string SessionTemplateContentInvalid = "Each session of the template needs a content of at most 200 characters.";
+            public const string SessionTemplatePercentInvalid = "The sessions' percentages must be whole numbers from 0 to 100 that add up to 100%.";
             public const string SessionTemplateAmountInvalid = "The sessions' amounts must be whole đồng from 0 that add up to the price.";
             public const string SessionTemplateNotForImaging = "An X-ray service has no treatment sessions.";
             public const string SessionTemplateByVariant = "This service has several variants: set the treatment template on each variant.";

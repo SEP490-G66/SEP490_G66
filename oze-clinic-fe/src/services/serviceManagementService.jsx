@@ -37,6 +37,7 @@ const MESSAGES = {
     "Each benefit and step needs a title.": ["websiteContent", "Mỗi lợi ích và mỗi bước cần có tiêu đề."],
     "A treatment template can have at most 20 sessions.": "Template có tối đa 20 buổi.",
     "Each session of the template needs a content of at most 200 characters.": "Mỗi buổi cần có nội dung, tối đa 200 ký tự.",
+    "The sessions' percentages must be whole numbers from 0 to 100 that add up to 100%.": "Phần trăm các buổi phải là số nguyên từ 0 đến 100 và cộng lại đúng 100%.",
     "The sessions' amounts must be whole đồng from 0 that add up to the price.": "Số tiền các buổi phải cộng lại đúng bằng giá.",
     "An X-ray service has no treatment sessions.": "Dịch vụ chụp chiếu không có các bước điều trị.",
     "This service has several variants: set the treatment template on each variant.": "Dịch vụ có nhiều loại: đặt các bước điều trị ở từng loại.",

@@ -354,7 +354,7 @@ namespace OZE.Application.Services
 
             // Plans already made keep their sessions and costs: the template is only read when a service is planned
             var before = ServiceSessionTemplate.Read(service.SessionTemplate);
-            service.SessionTemplate = ServiceSessionTemplate.Write(request.Sessions);
+            service.SessionTemplate = ServiceSessionTemplate.Write(ServiceSessionTemplate.FromPercent(request.Sessions, service.ReferencePrice));
             service.UpdatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.UpdateAsync(service, cancellationToken);
@@ -390,7 +390,7 @@ namespace OZE.Application.Services
 
             // Plans already made keep their sessions and costs: the template is only read when a variant is planned
             var before = ServiceSessionTemplate.Read(variant.SessionTemplate);
-            variant.SessionTemplate = ServiceSessionTemplate.Write(request.Sessions);
+            variant.SessionTemplate = ServiceSessionTemplate.Write(ServiceSessionTemplate.FromPercent(request.Sessions, variant.ReferencePrice));
             variant.UpdatedAt = ClinicClock.UtcNow;
 
             await _serviceRepository.SaveChangesAsync(cancellationToken);
@@ -543,11 +543,6 @@ namespace OZE.Application.Services
                 return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNotFound);
             }
 
-            if (!service.HasVariants)
-            {
-                return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceMessage.VariantsNotEnabled);
-            }
-
             var error = ValidateVariant(request);
             if (error != null)
             {
@@ -558,6 +553,13 @@ namespace OZE.Application.Services
             if (await _serviceRepository.VariantCodeExistsAsync(normalizedCode, null, cancellationToken))
             {
                 return ApiResponse<ServiceVariantDto>.FailureResult(ErrorConstants.ServiceVariantMessage.VariantCodeExist);
+            }
+
+            // Adding a variant makes it a service with several variants (its sessions are then set on each variant)
+            if (!service.HasVariants && await _serviceRepository.GetByIdAsync(serviceId, cancellationToken) is { } tracked)
+            {
+                tracked.HasVariants = true;
+                tracked.UpdatedAt = ClinicClock.UtcNow;
             }
 
             var variant = new ServiceVariant

@@ -35,9 +35,29 @@ namespace OZE.Application.Helpers
             if (sessions.Count > MaxSessions) return ErrorConstants.ServiceMessage.SessionTemplateTooManySessions;
             if (sessions.Any(s => string.IsNullOrWhiteSpace(s.Content) || s.Content.Trim().Length > MaxContentLength))
                 return ErrorConstants.ServiceMessage.SessionTemplateContentInvalid;
+            if (InPercent(sessions))
+                return sessions.Any(s => s.Percent < 0 || s.Percent > 100) || sessions.Sum(s => s.Percent) != 100
+                    ? ErrorConstants.ServiceMessage.SessionTemplatePercentInvalid
+                    : null;
             if (sessions.Any(s => s.Amount < 0 || s.Amount != decimal.Truncate(s.Amount)) || sessions.Sum(s => s.Amount) != price)
                 return ErrorConstants.ServiceMessage.SessionTemplateAmountInvalid;
             return null;
+        }
+
+        // Sent the way templates were before amounts: percents and no amount
+        private static bool InPercent(IReadOnlyList<ServiceSessionTemplateItemDto> sessions) =>
+            sessions.All(s => s.Amount == 0) && sessions.Any(s => s.Percent != 0);
+
+        // The sessions with their amounts: a template sent in percent gets the amounts worked out from the price (rounded
+        // down to thousands, the last session that collects anything takes the rest); one sent in amounts is kept as is
+        public static List<ServiceSessionTemplateItemDto> FromPercent(IReadOnlyList<ServiceSessionTemplateItemDto> sessions, decimal price)
+        {
+            var result = sessions.Select(s => new ServiceSessionTemplateItemDto { Content = s.Content, Amount = s.Amount, Percent = s.Percent }).ToList();
+            if (!InPercent(sessions)) return result;
+            foreach (var session in result) session.Amount = Math.Floor(price * session.Percent / 100 / 1000) * 1000;
+            var last = result.FindLastIndex(s => s.Percent > 0);
+            result[last].Amount += price - result.Sum(s => s.Amount);
+            return result;
         }
 
         // After a price change: the last session takes the difference, so the sessions still add up to the new price;
@@ -55,6 +75,6 @@ namespace OZE.Application.Helpers
         public static string? Write(IReadOnlyList<ServiceSessionTemplateItemDto>? sessions) =>
             sessions == null || sessions.Count == 0
                 ? null
-                : JsonSerializer.Serialize(sessions.Select(s => new ServiceSessionTemplateItemDto { Content = s.Content.Trim(), Amount = s.Amount }).ToList(), Json);
+                : JsonSerializer.Serialize(sessions.Select(s => new ServiceSessionTemplateItemDto { Content = s.Content.Trim(), Amount = s.Amount, Percent = s.Percent }).ToList(), Json);
     }
 }
