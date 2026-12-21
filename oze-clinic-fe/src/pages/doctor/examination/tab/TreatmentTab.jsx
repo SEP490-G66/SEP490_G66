@@ -7,6 +7,7 @@ import { EMPTY_TREATMENT_DRAFT } from "@/utils/data/mockExamination";
 import { currentTreatmentSessionId, planSessionList, todayTreatmentSessions } from "@/utils/examination";
 import { formatCurrency, getClinicToday } from "@/utils/format";
 import { GENERIC_ERROR_MESSAGE } from "@/utils/messages";
+import NextSessionDateDialog from "@/components/examination/NextSessionDateDialog";
 import SessionExamFeeOption from "@/components/examination/SessionExamFeeOption";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
 import TreatmentItemDeleteDialog from "@/components/examination/TreatmentItemDeleteDialog";
@@ -55,6 +56,7 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
     const [dialog, setDialog] = useState(null); // { type: "add" | "edit" | "delete", item? }
     const [working, setWorking] = useState(false); // while "Hoàn thành buổi điều trị" runs
     const [itemsError, setItemsError] = useState(null);
+    const [askNextDate, setAskNextDate] = useState(null); // the service's next session, while its date is asked for
     const [confirmed, setConfirmed] = useState(() => isTodaySessionStarted(queueId, initialDraft.sessionId));
     // Phí khám of a visit booked for a plan session (null otherwise): shown ticked as soon as it is clicked, back on failure
     const [examFee, setExamFee] = useState(record.examFee ?? null);
@@ -129,6 +131,12 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
         setDialog(null);
     };
 
+    // The service's session after today's (null when today's is its last): its planned date is set when today's is done
+    const nextOfService = (current) => {
+        const sessions = planSessionList(record.plan.services).filter((entry) => entry.service.id === current.service.id);
+        return sessions.find((entry) => entry.number > current.number && entry.status !== "done") ?? null;
+    };
+
     // A failed save keeps everything on screen to try again
     const completeSession = async () => {
         if (!draft.items.length) {
@@ -136,9 +144,18 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
             toast.error("Thêm ít nhất một thủ thuật đã thực hiện.");
             return;
         }
+        // The service has a session after today's with no planned date yet: today's is not completed, the doctor adds the
+        // date in the plan first (NextSessionDateDialog)
+        const current = planSessionList(record.plan.services).find((entry) => entry.id === draft.sessionId);
+        const following = current ? nextOfService(current) : null;
+        if (following && !(following.date && following.date >= getClinicToday())) {
+            setAskNextDate(following);
+            return;
+        }
         setWorking(true);
         const response = await completeTreatmentSession(queueId, draft);
         setWorking(false);
+        setAskNextDate(null);
         if (!response.success) {
             toast.error(response.message ?? GENERIC_ERROR_MESSAGE);
             return;
@@ -285,6 +302,16 @@ const TreatmentTab = ({ queueId, record, busy = false, onTreatmentChange, onPlan
                     services={procedureServices}
                     onSave={saveItem}
                     onClose={() => setDialog(null)}
+                />
+            )}
+            {askNextDate && (
+                <NextSessionDateDialog
+                    next={askNextDate}
+                    onEditPlan={() => {
+                        setAskNextDate(null);
+                        onEditPlan();
+                    }}
+                    onClose={() => setAskNextDate(null)}
                 />
             )}
             {dialog?.type === "delete" && <TreatmentItemDeleteDialog item={dialog.item} onConfirm={removeItem} onClose={() => setDialog(null)} />}

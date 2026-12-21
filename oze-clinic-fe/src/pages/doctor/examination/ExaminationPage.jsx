@@ -10,8 +10,9 @@ import VisitTime from "@/components/examination/VisitTime";
 import NoExamView from "@/components/examination/NoExamView";
 import ReferRoomDialog from "@/components/examination/ReferRoomDialog";
 import XrayRequestDialog from "@/components/examination/XrayRequestDialog";
+import { LIVE_NOTIFICATION_EVENT } from "@/hooks/useLiveNotifications";
 import useSession from "@/hooks/useSession";
-import { createDocumentRequest } from "@/services/documentRequestService";
+import { createDocumentRequest, getDocumentRequests } from "@/services/documentRequestService";
 import {
     QUEUE_TYPE,
     attendPatient,
@@ -161,6 +162,21 @@ const InExamView = ({ shown, item, record, busy, handlers, onEnd, onReload }) =>
         toast.success(`${response.message} Theo dõi ở mục Hồ sơ bệnh án.`);
         setAskingDocument(false);
     };
+
+    // The patient of this visit uploaded a document the doctor asked for: a small notice while the visit is open
+    // (the notification is for a request; only one of this patient's is shown here)
+    const queueId = item.id;
+    useEffect(() => {
+        const onNotification = async (event) => {
+            const notification = event.detail;
+            if (notification?.referenceType !== "DocumentRequest" || notification.title !== "Bệnh nhân đã nộp tài liệu") return;
+            const response = await getDocumentRequests(queueId);
+            const request = response.success ? response.data.requests.find((entry) => String(entry.id) === String(notification.referenceId)) : null;
+            if (request) toast.info("Bệnh nhân đã gửi tài liệu.");
+        };
+        window.addEventListener(LIVE_NOTIFICATION_EVENT, onNotification);
+        return () => window.removeEventListener(LIVE_NOTIFICATION_EVENT, onNotification);
+    }, [queueId]);
 
     // "Gia hạn" (BR-SCH-10): only a booked visit has a time to extend
     const [extending, setExtending] = useState(false);

@@ -35,7 +35,8 @@ const MoveButton = ({ icon: Icon, label, onClick }) => (
 // session: see utils/examination (newPlanSession). errors: { title?, date? } from validatePlan. costOver: the service's
 // sessions cost more than its price (this session's cost was typed), the cost box is marked.
 // onChange receives the changed fields; onMoveUp / onMoveDown are missing when the session cannot move that way.
-const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChange, onMoveUp, onMoveDown, onRemove }) => {
+// notice: a short message under the session's header (why it was not removed), shown for a moment
+const PlanSessionForm = ({ index, session, errors = {}, costOver = false, notice = "", onChange, onMoveUp, onMoveDown, onRemove }) => {
     const ids = {
         title: useId(),
         date: useId(),
@@ -56,8 +57,6 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChan
                 ) : (
                     <StatusBadge status={session.status} labels={PLAN_SESSION_STATUS} />
                 )}
-                {/* Filled in from the service's template: its share of the cost until the doctor types one */}
-                {session.percent != null && !session.costEdited && <span className="num badge badge-warning">Thu {session.percent}% theo template</span>}
                 {!locked && (
                     <span className="ml-auto inline-flex items-center gap-1">
                         <MoveButton icon={ArrowUp} label={`Đưa buổi ${index + 1} lên trước`} onClick={onMoveUp} />
@@ -66,6 +65,11 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChan
                     </span>
                 )}
             </div>
+            {notice && (
+                <p role="alert" className="num -mt-1 text-right text-caption text-danger">
+                    {notice}
+                </p>
+            )}
 
             <div className="field">
                 <label htmlFor={ids.title} className="label">

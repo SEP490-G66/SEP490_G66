@@ -355,6 +355,23 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<List<TreatmentPlanStartedServiceResponse>> GetStartedInOtherVersionsAsync(long examinationId, int patientId,
+            long treatmentPlanId, CancellationToken cancellationToken = default)
+        {
+            return await _context.TreatmentPlanStages
+                .AsNoTracking()
+                .Where(s => s.TreatmentPlanId != treatmentPlanId
+                    && s.TreatmentPlan.ExaminationId == examinationId
+                    && s.TreatmentPlan.PatientId == patientId
+                    && (s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
+                        || s.StageStatus == TreatmentPlanConstants.StageStatus.InProgress
+                        || _context.InvoiceItems.Any(i => i.TreatmentPlanStageId == s.Id)))
+                .Select(s => new { s.ServiceId, s.ServiceVariantId })
+                .Distinct()
+                .Select(s => new TreatmentPlanStartedServiceResponse { ServiceId = s.ServiceId, ServiceVariantId = s.ServiceVariantId })
+                .ToListAsync(cancellationToken);
+        }
+
         public Task<List<Invoice>> GetTrackedPlanInvoicesAsync(long treatmentPlanId, CancellationToken cancellationToken = default)
         {
             return _context.Invoices.Where(x => x.TreatmentPlanId == treatmentPlanId).ToListAsync(cancellationToken);

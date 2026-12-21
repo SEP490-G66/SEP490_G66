@@ -38,6 +38,7 @@ const MESSAGES = [
     [/can only be changed while you are examining/i, "Chỉ sửa được phương án đã lưu khi đang khám bệnh nhân."],
     [/Only an approved or in-progress treatment plan can be changed with a new version/i, "Phương án đã kết thúc hoặc đã được thay bằng bản mới. Tải lại trang để xem."],
     [/stays in the old version and cannot be changed|already done, in progress, booked or invoiced cannot be removed/i, "Buổi đã làm hoặc đang làm không thay đổi được. Tải lại trang rồi thử lại."],
+    [/still has money to collect: its last session cannot be removed/i, "Dịch vụ đã làm hoặc đã lên hoá đơn còn tiền chưa thu nên không xóa được buổi cuối."],
     [/record the symptoms before completing/i, "Ghi nhận triệu chứng của bệnh nhân trước khi kết thúc lượt khám."],
     [/record the symptoms before adding a diagnosis/i, "Ghi nhận triệu chứng của bệnh nhân trước khi thêm chẩn đoán."],
     [/record the condition of the teeth before adding a diagnosis/i, "Ghi nhận tình trạng răng trên sơ đồ trước khi thêm chẩn đoán."],
@@ -323,6 +324,8 @@ const planFromApi = (plan, item, doctorName) => {
     const stagesOf = new Map();
     // A session the patient refused when the plan was saved is not part of the plan shown (the record keeps it)
     const stages = plan.stages.filter((stage) => !(stage.stageStatus === "Cancelled" && stage.notes === DECLINED_NOTE));
+    // Services already started in an earlier version of the plan (their done sessions stay there)
+    const startedBefore = new Set((plan.startedInOtherVersions ?? []).map((entry) => `${entry.serviceId}:${entry.serviceVariantId ?? ""}`));
     for (const stage of [...stages].sort((a, b) => a.stageNumber - b.stageNumber)) {
         const described = readDescription(stage.serviceId, stage.description);
         const booked = base.services.find((entry) => entry.serviceId === stage.serviceId);
@@ -342,6 +345,8 @@ const planFromApi = (plan, item, doctorName) => {
                 typeLocked: isBooked && booked.typeLocked,
                 quantity: stage.quantity ?? 1,
                 sessions: [],
+                // Started in an earlier version: its last session still to do carries the money left, it is not removed
+                startedBefore: startedBefore.has(`${stage.serviceId}:${stage.serviceVariantId ?? ""}`),
                 ...(!isBooked && { added: true }),
             };
             services.push(service);
@@ -371,13 +376,26 @@ const planFromApi = (plan, item, doctorName) => {
                       ? "Đang làm"
                       : stage.stageStatus === "Cancelled"
                         ? "Đã huỷ"
-                        : null,
+                        : // Billed (a deposit taken before it is done): kept as it is, and its service stays in the plan
+                          stage.invoiced
+                          ? "Đã lên hoá đơn"
+                          : null,
             // "" = the planning doctor; a session given to another doctor keeps that doctor's id
             doctorId: stage.assignedDoctorId && stage.assignedDoctorId !== plan.createdByDoctorId ? String(stage.assignedDoctorId) : "",
         });
     }
+    // An agreed plan keeps the money agreed: each service costs what its sessions in this version cost (a new version holds
+    // only the sessions still to do, at the price agreed then), not the price list's price now. Its type changed: the price list.
+    const agreed = plan.status === "Approved" || plan.status === "InProgress";
     for (const [index, service] of services.entries()) {
         service.status = serviceStatusOf(service.sessions, stagesOf.get(service.id));
+        if (agreed) {
+            service.agreedPrice = stagesOf
+                .get(service.id)
+                .filter((stage) => stage.stageStatus !== "Cancelled")
+                .reduce((total, stage) => total + (Number(stage.estimatedCost) || 0), 0);
+            service.agreedTypeId = service.typeId;
+        }
         services[index] = markEditedCosts(service);
     }
     return {

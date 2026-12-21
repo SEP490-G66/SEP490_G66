@@ -49,6 +49,21 @@ namespace OZE.Application.Helpers
             return false;
         }
 
+        // True when, in some line, every session has its cost (kept or typed by the doctor) and they add up to less than the
+        // line price: the sessions of a service must cost the whole service, however many there are
+        public static bool UnderPrice(IReadOnlyList<Slot> slots)
+        {
+            foreach (var (start, end) in Lines(slots))
+            {
+                var line = Enumerable.Range(start, end - start + 1).ToList();
+                var priced = line.Where(i => slots[i].FixedCost == null).ToList();
+                if (priced.Count == 0 || priced.Any(i => slots[i].RequestedCost == null) || priced.All(i => slots[i].KeptShare)) continue;
+                var set = line.Sum(i => slots[i].FixedCost ?? slots[i].RequestedCost ?? 0m);
+                if (set < PriceOf(slots[priced[0]])) return true;
+            }
+            return false;
+        }
+
         public static List<decimal> Split(IReadOnlyList<Slot> slots)
         {
             var costs = new decimal[slots.Count];

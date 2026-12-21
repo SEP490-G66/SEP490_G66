@@ -67,9 +67,6 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
             return template.length && untouched ? { ...next, sessions: templateSessions(template, `session-${service.serviceId}-${Date.now()}`, typeId) } : next;
         });
 
-    // quantity: the digits typed ("" while the field is emptied); checked by validatePlan
-    const changeQuantity = (serviceId, quantity) => updateService(serviceId, (service) => ({ ...service, quantity }));
-
     const moveSession = (serviceId, index, offset) =>
         updateService(serviceId, (service) => {
             const sessions = [...service.sessions];
@@ -86,8 +83,8 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
 
     const removeService = (service) => onChange(services.filter((item) => item.id !== service.id));
 
-    // "Điền lại theo template": the sessions not done or started are filled in again from the template (the type and
-    // the quantity stay); the done and started ones stay as they are, before them
+    // "Điền lại": the sessions not done or started are filled in again from the template (the type stays); the done
+    // and started ones stay as they are, before them
     const refill = (serviceId) =>
         updateService(serviceId, (service) => ({
             ...service,
@@ -127,10 +124,11 @@ const PlanServiceList = ({ services = [], catalog = [], catalogFailed = false, t
                             onMoveDown={() => move(index, 1)}
                             // Booked or added, a service is taken out only before any of its sessions is done or started
                             onRemove={
-                                service.sessions.some(isFixed) ? undefined : () => (hasContent(service) ? setRemoving(service) : removeService(service))
+                                service.sessions.some(isFixed) || service.startedBefore
+                                    ? undefined
+                                    : () => (hasContent(service) ? setRemoving(service) : removeService(service))
                             }
                             onChangeType={(typeId) => changeType(service.id, typeId)}
-                            onChangeQuantity={(quantity) => changeQuantity(service.id, quantity)}
                             // Only before a session is done or started: the template is for planning the service from the start
                             onRefill={templateOf(service).length && !service.sessions.some(isFixed) ? () => refill(service.id) : undefined}
                             onAddSession={() =>

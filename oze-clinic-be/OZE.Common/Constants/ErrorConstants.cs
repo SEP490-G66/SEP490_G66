@@ -332,6 +332,7 @@ namespace OZE.Common.Constants
         {
             public const string AssignedDoctorInvalid = "The doctor chosen for a session is not an active doctor";
             public const string SessionsOverPrice = "The sessions of a service cost more than the service price";
+            public const string SessionsUnderPrice = "The sessions of a service cost less than the service price";
             public const string NoAccess = "You do not have access to this patient's treatment plan";
             // MSG67
             public const string PlanNotFound = "Treatment plan not found.";
@@ -363,6 +364,7 @@ namespace OZE.Common.Constants
             public const string PlanNotEditable = "Only a draft or proposed treatment plan can be edited. A plan the patient agreed to is changed with a new version.";
             public const string PlanEditOnlyInExamination = "A plan the patient agreed to can only be changed while you are examining the patient.";
             public const string LockedStageChanged = "A session already done, in progress, booked or invoiced cannot be removed.";
+            public const string UnpaidRestRemoved = "A service already started or invoiced still has money to collect: its last session cannot be removed.";
             public const string OnlyDraftCanBeDeleted = "Only a draft treatment plan can be deleted.";
             public const string PlanInvoiced = "This treatment plan already has an invoice, so it can no longer be changed.";
             public const string DuplicateStage = "A treatment stage is listed more than once.";

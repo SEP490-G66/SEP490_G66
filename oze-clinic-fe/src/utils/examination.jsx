@@ -158,6 +158,11 @@ export const priceSessions = (service, total) => {
 // How much the sessions of a service cost over its price (0 when within it or the price is not known)
 export const sessionsOverPrice = (service, total) => (total == null ? 0 : Math.max(0, sessionsCost(service.sessions) - total));
 
+// How much the sessions of a service cost under its price (0 when they make it up, or the price is not known): however many
+// sessions there are, they must cost the whole service
+export const sessionsUnderPrice = (service, total) =>
+    total == null || !service.sessions.length ? 0 : Math.max(0, total - sessionsCost(service.sessions));
+
 // Sessions loaded from a saved plan: when their shares are not the even split, the doctor set them, so they are kept
 export const markEditedCosts = (service) => {
     const open = service.sessions.filter((session) => !isFixedSession(session));
@@ -195,6 +200,11 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "", pri
             errors.services[service.id] = `Tổng chi phí các buổi vượt giá dịch vụ ${over.toLocaleString("vi-VN")} ₫. Giảm chi phí của một buổi.`;
             errors.count += 1;
         }
+        const under = sessionsUnderPrice(service, priceOf(service));
+        if (under > 0) {
+            errors.services[service.id] = `Tổng chi phí các buổi còn thiếu ${under.toLocaleString("vi-VN")} ₫ so với giá dịch vụ. Tăng chi phí của một buổi.`;
+            errors.count += 1;
+        }
         if (typeOptionsOf(service).length > 0 && !service.typeId) {
             errors.types[service.id] = "Chọn loại dịch vụ.";
             errors.count += 1;
@@ -204,9 +214,13 @@ export const validatePlan = (services, typeOptionsOf = () => [], today = "", pri
             errors.quantities[service.id] = `Số lượng từ ${PLAN_QUANTITY.MIN} đến ${PLAN_QUANTITY.MAX}.`;
             errors.count += 1;
         }
+        // The service's next session to do (not done, not locked) needs its planned date; later ones may wait for it to be done
+        const firstOpen = service.sessions.find((session) => session.status !== "done");
+        const needsDate = firstOpen && !firstOpen.lockReason ? firstOpen.id : null;
         service.sessions.forEach((session) => {
             const sessionErrors = {};
             if (!session.title.trim()) sessionErrors.title = "Nhập nội dung điều trị.";
+            if (session.id === needsDate && !session.date) sessionErrors.date = "Nhập ngày dự kiến cho buổi đầu tiên chưa làm.";
             // A session done, being done or cancelled keeps its date, even one already past
             if (session.date && session.status !== "done" && !session.lockReason) {
                 if (today && session.date < today) sessionErrors.date = "Ngày dự kiến không được ở quá khứ.";

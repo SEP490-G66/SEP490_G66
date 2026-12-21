@@ -29,6 +29,9 @@ namespace OZE.Common.Models
         // The stage in progress, otherwise the first scheduled one; null when nothing is left to do
         public TreatmentPlanStageResponse? NextStage { get; set; }
         public List<TreatmentPlanStageResponse> Stages { get; set; } = new();
+        // Services (and types) already started in an earlier version of this plan (a session done, being done or invoiced
+        // there): the last session still to do of such a service carries the money left, so it is not removed
+        public List<TreatmentPlanStartedServiceResponse> StartedInOtherVersions { get; set; } = new();
     }
 }
 

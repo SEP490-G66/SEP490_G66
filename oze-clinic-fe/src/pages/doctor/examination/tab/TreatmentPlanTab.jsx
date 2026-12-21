@@ -6,7 +6,6 @@ import { serviceCost, validatePlan } from "@/utils/examination";
 import { getClinicToday } from "@/utils/format";
 import PlanConsentDialog from "@/components/examination/PlanConsentDialog";
 import PlanServiceList from "@/components/examination/PlanServiceList";
-import PlanSummaryCard from "@/components/examination/PlanSummaryCard";
 import StepBlockedCard from "@/components/examination/StepBlockedCard";
 import useExamDraft from "@/hooks/useExamDraft";
 
@@ -42,7 +41,11 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
     const rejected = plan.status === REJECTED;
     const locked = plan.status === "Completed" || rejected || (saved && !editing);
     const typeOptionsOf = (service) => record.planTypes?.[service.serviceId] ?? [];
-    const priceOf = (service) => serviceCost(service, typeOptionsOf(service), record.planPrices?.[service.serviceId]);
+    // A service of an agreed plan costs what was agreed (see planFromApi); otherwise the price list's price
+    const priceOf = (service) =>
+        service.agreedPrice != null && service.typeId === service.agreedTypeId
+            ? service.agreedPrice
+            : serviceCost(service, typeOptionsOf(service), record.planPrices?.[service.serviceId]);
     const groupNameOf = (service) => record.planNames?.[service.serviceId] ?? service.name;
     // record.planTemplates: { [serviceId]: …, ["serviceId:typeId"]: … } [{ content, percent }]: the sessions a service, or
     // one of its types, is filled in with; the type's own template first
@@ -180,7 +183,7 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                     Đang sửa phương án đã lưu. Bấm Lưu thay đổi để tạo phiên bản mới; bản cũ được giữ lại.
                 </p>
             )}
-            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18.75rem]">
+            <div className="grid grid-cols-1 items-start gap-5">
                 {/* A saved plan is shown with every field and button turned off */}
                 <div className="flex min-w-0 flex-col gap-4">
                     <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
@@ -226,9 +229,6 @@ const TreatmentPlanTab = ({ queueId, record, busy = false, onPlanChange, onCompl
                             </>
                         )}
                     </div>
-                </div>
-                <div className="lg:sticky lg:top-22">
-                    <PlanSummaryCard services={plan.services} titleOf={titleOf} />
                 </div>
             </div>
             {asking && (

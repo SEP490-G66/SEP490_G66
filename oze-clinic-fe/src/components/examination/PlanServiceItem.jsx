@@ -1,11 +1,12 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { cx } from "@/utils/cx";
-import { PLAN_QUANTITY, sessionsCost, sessionsOverPrice } from "@/utils/examination";
+import { sessionsCost, sessionsOverPrice, sessionsUnderPrice } from "@/utils/examination";
 import { formatNumber } from "@/utils/format";
 import { PLAN_SERVICE_STATUS } from "@/utils/messages";
 import PlanSessionForm from "./PlanSessionForm";
+import PlanTypePicker from "./PlanTypePicker";
 
 const money = (amount) => (amount == null ? "—" : `${formatNumber(amount)} ₫`);
 
@@ -26,14 +27,13 @@ const isFixed = (session) => session.status === "done" || Boolean(session.lockRe
 
 // One service of the plan, in treatment order. Header: the type's name as the title ("Điều trị tủy răng"), the service
 // under it ("Nha khoa tổng quát"), then "2 buổi · 1.500.000 ₫" and the status.
-// Expanded: "Loại dịch vụ" (chosen once for all the sessions; the type the patient booked, or the type of a session already
-// done or locked, is only shown), "Số lượng" (how many times: teeth pulled, teeth filled...), "Chi phí dự kiến" (read only: the type's
-// price × the quantity, from the price list), its sessions and "+ Thêm buổi điều trị".
+// Expanded: "Loại dịch vụ" (only while no type is chosen; the type is picked when the service is added), its sessions and
+// "+ Thêm buổi điều trị". The cost (the type's price × the quantity) is shown in the header.
 // price: the service's cost from the price list (null = not known / no type yet); groupName: the service's own name.
 // errors: { service?, type?, quantity?: message, sessions: { [sessionId]: {...} } } from validatePlan.
-// onRemove: takes the service out of the plan (not given once a session is done or started).
 // template: the service's treatment template [{ content, percent }]; onRefill: fills the sessions in again from it (not
 // given once a session is done or started, or when the service has no template).
+// onRemove: takes the service out of the plan (not given once a session is done or started).
 const PlanServiceItem = ({
     index,
     service,
@@ -51,7 +51,6 @@ const PlanServiceItem = ({
     onRemove,
     onRefill,
     onChangeType,
-    onChangeQuantity,
     onAddSession,
     onChangeSession,
     onMoveSession,
@@ -60,21 +59,30 @@ const PlanServiceItem = ({
     const panelId = useId();
     const typeId = useId();
     const typeErrorId = useId();
-    const costId = useId();
-    const quantityId = useId();
-    const quantityErrorId = useId();
     const ToggleIcon = expanded ? ChevronDown : ChevronRight;
     const hasErrors = Boolean(errors.service) || Boolean(errors.type) || Boolean(errors.quantity) || Object.keys(errors.sessions ?? {}).length > 0;
     const type = typeOptions.find((option) => option.id === service.typeId);
-    // The booked type, or one a done or locked session already has, stays as it is
-    const typeFixed = Boolean(type) && (service.typeLocked || service.sessions.some(isFixed));
     const title = type?.name ?? groupName;
     const subtitle = typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null;
     // The sessions' costs together, against the service's price: a warning as soon as they go over it
     const planned = sessionsCost(service.sessions);
     const over = sessionsOverPrice(service, price);
-    // Every open session still has the template's share: the split shown is the template's
+    const under = sessionsUnderPrice(service, price);
+    // Every open session still has the template's share: the sessions are as the template fills them in
     const open = service.sessions.filter((session) => !isFixed(session));
+    // Money of the service not collected by the sessions done, being done or invoiced: the last session not done carries it,
+    // so it cannot be removed (the doctor gets a warning instead)
+    const fixed = service.sessions.filter(isFixed);
+    const unpaid = price == null || !(fixed.length || service.startedBefore) ? 0 : Math.max(0, price - sessionsCost(fixed));
+    const lastCarriesUnpaid = unpaid > 0 && open.length === 1;
+    const [blockedId, setBlockedId] = useState(null);
+    const blocked = lastCarriesUnpaid && open[0].id === blockedId;
+    // The warning goes away by itself after 2 seconds
+    useEffect(() => {
+        if (blockedId == null) return undefined;
+        const timer = setTimeout(() => setBlockedId(null), 2000);
+        return () => clearTimeout(timer);
+    }, [blockedId]);
     const fromTemplate = template.length > 0 && open.length > 0 && open.every((session) => session.percent != null && !session.costEdited);
 
     return (
@@ -116,27 +124,21 @@ const PlanServiceItem = ({
 
             {expanded && (
                 <div id={panelId} className="flex flex-col gap-3 p-4">
-                    {typeOptions.length > 0 && !typeFixed && (
+                    {/* Only while no type is chosen (a plan made before the service had types): the type is picked when the service is added */}
+                    {typeOptions.length > 0 && !type && (
                         <div className="field">
                             <label htmlFor={typeId} className="label">
                                 Loại dịch vụ
                                 <span className="text-danger-solid"> *</span>
                             </label>
-                            <select
+                            <PlanTypePicker
                                 id={typeId}
-                                className="input"
+                                options={typeOptions}
                                 value={service.typeId ?? ""}
-                                aria-invalid={errors.type ? true : undefined}
-                                aria-describedby={errors.type ? typeErrorId : undefined}
-                                onChange={(event) => onChangeType(event.target.value)}
-                            >
-                                <option value="">Chọn loại dịch vụ</option>
-                                {typeOptions.map((option) => (
-                                    <option key={option.id} value={option.id}>
-                                        {option.name} · {formatNumber(option.price)} ₫
-                                    </option>
-                                ))}
-                            </select>
+                                invalid={Boolean(errors.type)}
+                                describedBy={errors.type ? typeErrorId : undefined}
+                                onChange={onChangeType}
+                            />
                             {errors.type && (
                                 <p id={typeErrorId} className="error-text">
                                     {errors.type}
@@ -144,68 +146,23 @@ const PlanServiceItem = ({
                             )}
                         </div>
                     )}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        {(
-                            <div className="field">
-                                <label htmlFor={quantityId} className="label">
-                                    Số lượng
-                                    <span className="text-danger-solid"> *</span>
-                                </label>
-                                <input
-                                    id={quantityId}
-                                    type="number"
-                                    className="input num"
-                                    min={PLAN_QUANTITY.MIN}
-                                    max={PLAN_QUANTITY.MAX}
-                                    step={1}
-                                    value={service.quantity ?? ""}
-                                    aria-invalid={errors.quantity ? true : undefined}
-                                    aria-describedby={errors.quantity ? quantityErrorId : undefined}
-                                    onChange={(event) => onChangeQuantity(event.target.value.replace(/\D/g, "").slice(0, 2))}
-                                />
-                                {errors.quantity && (
-                                    <p id={quantityErrorId} className="error-text">
-                                        {errors.quantity}
-                                    </p>
-                                )}
-                            </div>
-                        )}
-                        <div className="field">
-                            <label htmlFor={costId} className="label">
-                                Chi phí dự kiến
-                            </label>
-                            <div className="relative">
-                                <input id={costId} className="input num pr-8" readOnly value={price == null ? "—" : formatNumber(price)} />
-                                <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-muted">
-                                    ₫
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                    {price != null && service.sessions.length > 0 && (
-                        <div role={over > 0 ? "alert" : "status"} className={cx("alert flex-col gap-1", over > 0 ? "alert-danger" : "alert-info")}>
-                            <p className="num">
-                                Đã chia cho các buổi <b>{money(planned)}</b> / {money(price)}
-                                {over > 0 ? (
-                                    <span className="font-semibold"> · Vượt {money(over)}. Giảm chi phí của một buổi để tổng không quá giá dịch vụ.</span>
-                                ) : (
-                                    planned < price && <span> · Còn {money(price - planned)} chưa chia</span>
-                                )}
-                            </p>
-                            {template.length > 0 && (
-                                <p className="num text-caption">
-                                    {fromTemplate
-                                        ? `Điền theo template: ${open.map((session) => `${session.percent}%`).join(" / ")}`
-                                        : "Đã chỉnh so với template của dịch vụ"}
+                    {/* However many sessions there are, they must cost the service's price: over or under it is an error */}
+                    {/* One row: the sessions' total against the service's price when it does not match (an error), and "Điền lại" */}
+                    {((price != null && (over > 0 || under > 0)) || (onRefill && !fromTemplate)) && (
+                        <div className="flex items-center gap-3">
+                            {price != null && (over > 0 || under > 0) && (
+                                <p role="alert" className="num min-w-0 flex-1 text-body-sm text-danger">
+                                    Tổng các buổi {money(planned)} / {money(price)} ·{" "}
+                                    <b>{over > 0 ? `vượt ${money(over)}` : `còn thiếu ${money(under)}`}</b>
                                 </p>
                             )}
+                            {onRefill && !fromTemplate && (
+                                <button type="button" className="btn btn-secondary ml-auto shrink-0" onClick={onRefill}>
+                                    <RotateCcw className="size-4" aria-hidden="true" />
+                                    Điền lại
+                                </button>
+                            )}
                         </div>
-                    )}
-                    {onRefill && !fromTemplate && (
-                        <button type="button" className="btn btn-secondary self-end" onClick={onRefill}>
-                            <RotateCcw className="size-4" aria-hidden="true" />
-                            Điền lại theo template
-                        </button>
                     )}
                     {service.sessions.map((session, sessionIndex) => {
                         // A session done, being done or cancelled stays in its place, and nothing moves past it
@@ -223,7 +180,8 @@ const PlanServiceItem = ({
                                 onChange={(changes) => onChangeSession(session.id, changes)}
                                 onMoveUp={canMove(-1) ? () => onMoveSession(sessionIndex, -1) : undefined}
                                 onMoveDown={canMove(1) ? () => onMoveSession(sessionIndex, 1) : undefined}
-                                onRemove={() => onRemoveSession(session.id)}
+                                onRemove={() => (lastCarriesUnpaid && !isFixed(session) ? setBlockedId(session.id) : onRemoveSession(session.id))}
+                                notice={blocked && session.id === blockedId ? `Còn ${money(unpaid)} chưa thu nên không xóa được buổi cuối.` : ""}
                             />
                         );
                     })}

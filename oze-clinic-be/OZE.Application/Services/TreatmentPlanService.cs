@@ -162,6 +162,12 @@ namespace OZE.Application.Services
             // A session being treated goes on in the new version as it is
             var inProgressIds = open.Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.InProgress).Select(s => s.Id).ToHashSet();
             ConditionGuard.Ensure(inProgressIds.All(keptIds.Contains), ErrorConstants.TreatmentPlanMessage.LockedStageChanged);
+            var startedInOld = StartedIds(oldPlan.Stages,
+                await _treatmentPlanRepository.GetInvoicedStageIdsAsync(oldPlan.Id, cancellationToken) ?? new List<long>());
+            var startedElsewhere = await _treatmentPlanRepository.GetStartedInOtherVersionsAsync(oldPlan.ExaminationId, oldPlan.PatientId, oldPlan.Id,
+                cancellationToken) ?? new List<TreatmentPlanStartedServiceResponse>();
+            ConditionGuard.ThrowIf(DropsUnpaidRest(oldPlan.Stages, request.Stages, startedInOld, startedElsewhere),
+                ErrorConstants.TreatmentPlanMessage.UnpaidRestRemoved);
 
             // Only the sessions that change are checked: one being treated keeps its (maybe past) date and its service
             bool Unchanged(UpdateTreatmentPlanStageRequest s) => s.Id.HasValue && inProgressIds.Contains(s.Id.Value);
@@ -325,6 +331,15 @@ namespace OZE.Application.Services
             var existingStages = plan.Stages.ToDictionary(s => s.Id);
             ConditionGuard.Ensure<NotFoundException>(keptIds.All(existingStages.ContainsKey), ErrorConstants.TreatmentPlanMessage.StageNotFound);
             ConditionGuard.Ensure(lockedIds.All(keptIds.Contains), ErrorConstants.TreatmentPlanMessage.LockedStageChanged);
+            if (agreed)
+            {
+                var started = StartedIds(plan.Stages,
+                    await _treatmentPlanRepository.GetInvoicedStageIdsAsync(plan.Id, cancellationToken) ?? new List<long>());
+                var startedElsewhere = await _treatmentPlanRepository.GetStartedInOtherVersionsAsync(plan.ExaminationId, plan.PatientId, plan.Id,
+                    cancellationToken) ?? new List<TreatmentPlanStartedServiceResponse>();
+                ConditionGuard.ThrowIf(DropsUnpaidRest(plan.Stages, request.Stages, started, startedElsewhere),
+                    ErrorConstants.TreatmentPlanMessage.UnpaidRestRemoved);
+            }
 
             foreach (var removedStage in plan.Stages.Where(s => !keptIds.Contains(s.Id)).ToList())
             {
@@ -657,6 +672,8 @@ namespace OZE.Application.Services
         {
             var invoiced = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(response.TreatmentPlanId, cancellationToken) ?? new List<long>();
             response.Stages.ForEach(stage => stage.Invoiced = invoiced.Contains(stage.Id));
+            response.StartedInOtherVersions = await _treatmentPlanRepository.GetStartedInOtherVersionsAsync(response.ExaminationId,
+                response.PatientId, response.TreatmentPlanId, cancellationToken) ?? new List<TreatmentPlanStartedServiceResponse>();
             return response;
         }
 
@@ -1243,6 +1260,35 @@ namespace OZE.Application.Services
         // A service line of an agreed plan, in the version being replaced: what its sessions still to do cost, and its quantity
         private sealed record PreviousLine(decimal Total, int Quantity);
 
+        // A service of the plan already started (a session done or being done) or invoiced, with money still to collect on
+        // sessions not done: the new sessions must keep at least one session of that service (not a started or invoiced
+        // one) to collect it. Removing them all would drop the money left of the service.
+        // startedElsewhere: the services started in the other versions of the plan (their done sessions stay there).
+        private static bool DropsUnpaidRest(IEnumerable<TreatmentPlanStage> oldStages, IEnumerable<CreateTreatmentPlanStageRequest> requested,
+            ISet<long> startedIds, IEnumerable<TreatmentPlanStartedServiceResponse> startedElsewhere)
+        {
+            var asked = requested.ToList();
+            var elsewhere = startedElsewhere.Select(s => (s.ServiceId, s.ServiceVariantId)).ToHashSet();
+            return oldStages
+                .Where(s => s.StageStatus != TreatmentPlanConstants.StageStatus.Cancelled)
+                .GroupBy(s => (s.ServiceId, s.ServiceVariantId))
+                .Any(line => (line.Any(s => startedIds.Contains(s.Id)) || elsewhere.Contains(line.Key))
+                    && line.Where(s => !startedIds.Contains(s.Id)).Sum(s => s.EstimatedCost) > 0
+                    && !asked.Any(r => r.ServiceId == line.Key.ServiceId && r.ServiceVariantId == line.Key.ServiceVariantId
+                        && !(r is UpdateTreatmentPlanStageRequest { Id: { } id } && startedIds.Contains(id))));
+        }
+
+        private static HashSet<long> StartedIds(IEnumerable<TreatmentPlanStage> stages, IEnumerable<long> invoicedIds)
+        {
+            var invoiced = invoicedIds.ToHashSet();
+            return stages
+                .Where(s => s.StageStatus == TreatmentPlanConstants.StageStatus.Completed
+                    || s.StageStatus == TreatmentPlanConstants.StageStatus.InProgress
+                    || invoiced.Contains(s.Id))
+                .Select(s => s.Id)
+                .ToHashSet();
+        }
+
         // Price of a line in a new version: the money agreed in the old version for the same quantity. Units added are
         // priced at today's price; units taken away take their share of the agreed money off
         private static decimal LinePriceOf(PreviousLine previous, int quantity, decimal unitPrice) =>
@@ -1330,6 +1376,7 @@ namespace OZE.Application.Services
 
             // The doctor may move money between the sessions of a service, but not charge more than the service costs
             ConditionGuard.Ensure(!PlanCostCalculator.OverPrice(slots), ErrorConstants.TreatmentPlanMessage.SessionsOverPrice);
+            ConditionGuard.Ensure(!PlanCostCalculator.UnderPrice(slots), ErrorConstants.TreatmentPlanMessage.SessionsUnderPrice);
             var costs = PlanCostCalculator.Split(slots);
             return checkedStages
                 .Select((c, i) => c == null ? null : new ValidStage(stageRequests[i], c.Value.Service, c.Value.Variant, c.Value.Quantity, costs[i]))

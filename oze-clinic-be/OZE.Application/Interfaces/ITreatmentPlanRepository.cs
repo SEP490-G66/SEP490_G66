@@ -20,6 +20,10 @@ namespace OZE.Application.Interfaces
         Task<TreatmentPlan?> GetByStageIdWithStagesAsync(long stageId, CancellationToken cancellationToken = default);
         Task<bool> IsInvoicedAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
         Task<List<long>> GetInvoicedStageIdsAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
+        // The services (and types) already started in the other versions of a plan (same visit): a session done, being
+        // done or invoiced there. Its done sessions stay in the old version, so a new version alone does not show them.
+        Task<List<TreatmentPlanStartedServiceResponse>> GetStartedInOtherVersionsAsync(long examinationId, int patientId, long treatmentPlanId,
+            CancellationToken cancellationToken = default);
         // Tracked: a new version of the plan takes them over
         Task<List<Invoice>> GetTrackedPlanInvoicesAsync(long treatmentPlanId, CancellationToken cancellationToken = default);
         // Appointments booked for these sessions and not held yet (PENDING / CONFIRMED), tracked so they can be cancelled
