@@ -9,6 +9,7 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
 {
     public class GetServiceQueryIntegrationTests : ServiceCatalogIntegrationTestBase
     {
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT15_GetServices_WithDefaultPagination_ShouldReturnPagedResult()
         {
@@ -43,7 +44,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response.Data.HasNextPage.Should().BeTrue();
             response.Data.HasPreviousPage.Should().BeFalse();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("composite", 1)] // Matches by Name
         [InlineData("XRAY", 1)]      // Matches by Code
@@ -65,7 +68,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = okResult!.Value as ApiResponse<PagedResult<ServiceDto>>;
             response!.Data!.Items.Should().HaveCount(expectedCount);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT18_19_FilterServices_ByStatus_ShouldReturnMatchingServices()
         {
@@ -88,7 +93,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             inactiveResponse!.Data!.Items.Should().HaveCount(1);
             inactiveResponse.Data.Items.Should().OnlyContain(s => !s.IsActive);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT20_FilterServices_ByRequiredRoomType_ShouldReturnOnlySpecifiedRoom()
         {
@@ -107,7 +114,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response.Data!.Items.Should().HaveCount(1);
             response.Data.Items.First().ServiceCode.Should().Be("GEN01");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT21_FilterServices_ByPriceRange_ShouldReturnServicesWithinMinAndMax()
         {
@@ -131,7 +140,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response.Data!.Items.Should().HaveCount(2);
             response.Data.Items.Should().OnlyContain(s => s.ReferencePrice >= 200000m && s.ReferencePrice <= 600000m);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT22_23_SortServices_ByPrice_AscendingAndDescending()
         {
@@ -152,7 +163,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var descResponse = ((descResult.Result as OkObjectResult)!.Value as ApiResponse<PagedResult<ServiceDto>>)!;
             descResponse.Data!.Items.Select(s => s.ReferencePrice).Should().BeInDescendingOrder();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT25_26_Pagination_PageNumberAndPageSize()
         {
@@ -175,7 +188,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var size20Response = ((size20Result.Result as OkObjectResult)!.Value as ApiResponse<PagedResult<ServiceDto>>)!;
             size20Response.Data!.Items.Should().HaveCount(20);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT27_28_GetActiveServices_ShouldCacheResults_AndInvalidateOnMutation()
         {
@@ -210,7 +225,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response2 = (result2.Result as OkObjectResult)!.Value as ApiResponse<IReadOnlyList<ServiceDto>>;
             response2!.Data.Should().HaveCount(3);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT29_30_GetServiceById_WhenExistsAndWhenNotFound()
         {
@@ -231,7 +248,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var notFoundResponse = notFoundObj!.Value as ApiResponse<ServiceDto>;
             notFoundResponse!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT31_32_GetServiceByCode_WhenExistsAndWhenNotFound()
         {
@@ -252,5 +271,6 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var notFoundResponse = notFoundObj!.Value as ApiResponse<ServiceDto>;
             notFoundResponse!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
     }
 }

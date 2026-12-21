@@ -24,6 +24,7 @@ namespace OZE.UnitTest.Controllers
             _controller = new WorkShiftController(_workShiftServiceMock.Object);
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldReturnOk_WhenShiftCreatedSuccessfully()
         {
@@ -70,7 +71,9 @@ namespace OZE.UnitTest.Controllers
 
             _workShiftServiceMock.Verify(s => s.CreateWorkShipAsync(request), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreateWorkShiftAsync_ShouldPropagateException_WhenServiceThrows()
         {
@@ -94,7 +97,9 @@ namespace OZE.UnitTest.Controllers
             var error = await act.Should().ThrowAsync<NotFoundException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.StaffNotFound);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldReturnOk_WithShiftList()
         {
@@ -138,7 +143,9 @@ namespace OZE.UnitTest.Controllers
 
             _workShiftServiceMock.Verify(s => s.GetWorkShiftsAsync(query), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetWorkShiftsAsync_ShouldPropagateException_WhenServiceThrows()
         {
@@ -160,7 +167,9 @@ namespace OZE.UnitTest.Controllers
             var error = await act.Should().ThrowAsync<BadRequestException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.InvalidDateRange);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldReturnOk_WhenShiftExists()
         {
@@ -195,7 +204,9 @@ namespace OZE.UnitTest.Controllers
 
             _workShiftServiceMock.Verify(s => s.GetWorkShiftByIdAsync(shiftId), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetWorkShiftByIdAsync_ShouldPropagateNotFoundException_WhenShiftNotFound()
         {
@@ -213,5 +224,6 @@ namespace OZE.UnitTest.Controllers
             var error = await act.Should().ThrowAsync<NotFoundException>();
             error.Which.Message.Should().Be(ErrorConstants.WorkShiftMessage.WorkShiftNotFound);
         }
+#endif
     }
 }

@@ -104,6 +104,7 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             return page.Items.Select(i => i.Id).OrderBy(i => i).ToList();
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Received_IncludesRefundedInvoices_ExcludesUnpaidPendingCancelled()
         {
@@ -111,7 +112,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(InvoiceConstants.Collection.Received)).Should().Equal(1, 2, 3, 4);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Paid_UsesCollectedNotNetOfRefund()
         {
@@ -119,7 +122,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(InvoiceConstants.Collection.Paid)).Should().Equal(1, 3, 4);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Partial_CollectedBelowFinal()
         {
@@ -127,7 +132,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(InvoiceConstants.Collection.Partial)).Should().Equal(2);
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(" PAID ")]
         [InlineData("Paid")]
@@ -137,7 +144,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(collection)).Should().Equal(1, 3, 4);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task NoCollection_ListsEveryInvoiceAsBefore()
         {
@@ -145,7 +154,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             (await IdsAsync(null)).Should().Equal(1, 2, 3, 4, 5, 6, 7);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task UnknownCollection_IsRejected()
         {
@@ -153,7 +164,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
 
             await act.Should().ThrowAsync<BadRequestException>().WithMessage(ErrorConstants.InvoiceMessage.CollectionInvalid);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Summary_CollectedAmountIgnoresPendingAndRefund()
         {
@@ -169,7 +182,9 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             items[4].CollectedAmount.Should().Be(500_000m);
             items[4].CollectionStatus.Should().Be(InvoiceConstants.Paid);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CollectionStatus_IsUnpaid_WhenNothingConfirmed()
         {
@@ -182,5 +197,6 @@ namespace OZE.UnitTest.IntegrationTests.Invoices
             items[6].CollectedAmount.Should().Be(0m);
             items[6].CollectionStatus.Should().Be(InvoiceConstants.Unpaid);
         }
+#endif
     }
 }

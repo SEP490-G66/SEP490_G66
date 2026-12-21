@@ -59,6 +59,7 @@ namespace OZE.UnitTest.Controllers
 
         #region Login
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LoginAsync_WhenServiceSucceeds_ShouldReturnOkWithTokens()
         {
@@ -73,7 +74,9 @@ namespace OZE.UnitTest.Controllers
             var ok = actionResult.Result.Should().BeOfType<OkObjectResult>().Subject;
             ok.Value.As<ApiResponse<AuthResult>>().Data!.Token.Should().Be("access-token");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LoginAsync_WhenServiceFails_ShouldReturnUnauthorizedWithMessage()
         {
@@ -89,11 +92,13 @@ namespace OZE.UnitTest.Controllers
             var badRequest = actionResult.Result.Should().BeOfType<UnauthorizedObjectResult>().Subject;
             badRequest.Value.As<ApiResponse<AuthResult>>().Message.Should().Be(ErrorConstants.AuthMessage.InvalidLogin);
         }
+#endif
 
         #endregion
 
         #region Refresh token
 
+#if !REPORT_TESTS
         [Fact]
         public async Task RefreshTokenAsync_WhenServiceSucceeds_ShouldReturnOk()
         {
@@ -107,7 +112,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<OkObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task RefreshTokenAsync_WhenTokenInvalid_ShouldReturnUnauthorized()
         {
@@ -122,11 +129,13 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<UnauthorizedObjectResult>();
         }
+#endif
 
         #endregion
 
         #region Logout
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LogoutAsync_WithRefreshToken_ShouldSignOutThatDeviceOfCurrentUser()
         {
@@ -140,7 +149,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.LogoutAsync(UserId, "device-token"), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LogoutAsync_WithoutBody_ShouldSignOutAllDevices()
         {
@@ -154,7 +165,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.LogoutAsync(UserId, null), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LogoutAsync_WhenTokenUsesSubClaim_ShouldReadUserIdFromIt()
         {
@@ -168,7 +181,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             _authServiceMock.Verify(s => s.LogoutAsync("sub-user-id", null), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LogoutAsync_WhenUserIdMissing_ShouldReturnUnauthorized()
         {
@@ -182,7 +197,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<UnauthorizedObjectResult>();
             _authServiceMock.Verify(s => s.LogoutAsync(It.IsAny<string?>(), It.IsAny<string?>()), Times.Never);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task LogoutAsync_WithRefreshTokenOnly_ShouldSucceedWithoutAccessToken()
         {
@@ -197,11 +214,13 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.LogoutAsync(null, "device-token"), Times.Once);
         }
+#endif
 
         #endregion
 
         #region Change password
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ChangePasswordAsync_WhenServiceSucceeds_ShouldReturnOkForCurrentUser()
         {
@@ -216,7 +235,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.ChangePasswordAsync(UserId, request), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ChangePasswordAsync_WhenServiceFails_ShouldReturnBadRequest()
         {
@@ -231,7 +252,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ChangePasswordAsync_WhenUserIdMissing_ShouldReturnUnauthorized()
         {
@@ -245,11 +268,13 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<UnauthorizedObjectResult>();
             _authServiceMock.Verify(s => s.ChangePasswordAsync(It.IsAny<string>(), It.IsAny<ChangePasswordRequest>()), Times.Never);
         }
+#endif
 
         #endregion
 
         #region Register and OTP
 
+#if !REPORT_TESTS
         [Fact]
         public async Task RegisterAsync_ShouldPassRequestBaseUrlToService()
         {
@@ -264,7 +289,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.RegisterAsync(request, BaseUrl), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task RegisterAsync_WhenServiceFails_ShouldReturnBadRequest()
         {
@@ -279,7 +306,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task VerifyOtpAsync_ShouldPassRequestBaseUrlToService()
         {
@@ -294,7 +323,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.VerifyOtpAsync(request, BaseUrl), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task VerifyOtpAsync_WhenOtpInvalid_ShouldReturnBadRequest()
         {
@@ -309,7 +340,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ResendOtpAsync_WhenServiceSucceeds_ShouldReturnOk()
         {
@@ -323,7 +356,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<OkObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ResendOtpAsync_WhenTooSoon_ShouldReturnBadRequest()
         {
@@ -338,7 +373,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ConfirmEmailAsync_WhenServiceSucceeds_ShouldReturnOk()
         {
@@ -351,7 +388,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<OkObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ConfirmEmailAsync_WhenCodeInvalid_ShouldReturnBadRequest()
         {
@@ -366,11 +405,13 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
         #endregion
 
         #region Password recovery
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ForgotPasswordAsync_WhenServiceSucceeds_ShouldReturnOkWithSession()
         {
@@ -385,7 +426,9 @@ namespace OZE.UnitTest.Controllers
             var ok = actionResult.Result.Should().BeOfType<OkObjectResult>().Subject;
             ok.Value.As<ApiResponse<RegisterPendingResponse>>().Data!.SessionId.Should().Be("session-1");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ForgotPasswordAsync_WhenUserNotFound_ShouldReturnBadRequest()
         {
@@ -400,7 +443,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task VerifyResetOtpAsync_WhenOtpCorrect_ShouldReturnOk()
         {
@@ -415,7 +460,9 @@ namespace OZE.UnitTest.Controllers
             actionResult.Result.Should().BeOfType<OkObjectResult>();
             _authServiceMock.Verify(s => s.VerifyResetOtpAsync(request), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task VerifyResetOtpAsync_WhenOtpWrong_ShouldReturnBadRequest()
         {
@@ -430,7 +477,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ResetPasswordAsync_WhenServiceSucceeds_ShouldReturnOk()
         {
@@ -444,7 +493,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<OkObjectResult>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ResetPasswordAsync_WhenSessionInvalid_ShouldReturnBadRequest()
         {
@@ -459,6 +510,7 @@ namespace OZE.UnitTest.Controllers
             // Assert
             actionResult.Result.Should().BeOfType<BadRequestObjectResult>();
         }
+#endif
 
         #endregion
     }

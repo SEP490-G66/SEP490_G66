@@ -20,6 +20,7 @@ namespace OZE.UnitTest.Controllers
             _controller = new HomeController(_homeServiceMock.Object);
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetHomeAsync_ShouldReturnOk_WithHomePageData()
         {
@@ -53,7 +54,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Equal("Dr. Nguyễn Văn A", response.Data.Doctors[0].FullName);
             Assert.Equal("Niềng răng", response.Data.Services[0].ServiceName);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorsAsync_ShouldReturnOk_WhenDoctorsExist()
         {
@@ -86,7 +89,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Single(response.Data.Items);
             Assert.Equal("Dr. Nguyễn Văn A", response.Data.Items[0].FullName);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorsAsync_ShouldReturnNoDataMessage_WhenNoDoctorsMatch()
         {
@@ -115,7 +120,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Empty(response.Data.Items);
             Assert.Equal(ErrorConstants.Common.NoData, response.Message);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorByIdAsync_ShouldReturnOk_WhenDoctorExists()
         {
@@ -144,7 +151,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Equal(doctorId, response.Data.Id);
             Assert.Equal("Dr. Nguyễn Văn A", response.Data.FullName);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorByIdAsync_ShouldReturnNotFound_WhenDoctorDoesNotExist()
         {
@@ -164,5 +173,6 @@ namespace OZE.UnitTest.Controllers
             Assert.False(response.Success);
             Assert.Equal("Doctor not found.", response.Message);
         }
+#endif
     }
 }

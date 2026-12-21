@@ -30,7 +30,7 @@ concurrency:
 env:
   DOTNET_VERSION: '10.0.x'
   SOLUTION_PATH: 'oze-clinic-be/OZE.sln'
-  TEST_PROJECT: 'oze-clinic-be/OZE.UnitTest/OZE.UnitTest.csproj'
+  TEST_PROJECT: 'oze-clinic-be/OZE.UnitTest/OZE.Test.csproj'
 
 jobs:
   build-and-test:

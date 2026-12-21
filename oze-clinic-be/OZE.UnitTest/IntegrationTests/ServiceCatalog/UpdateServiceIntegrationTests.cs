@@ -11,6 +11,7 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
 {
     public class UpdateServiceIntegrationTests : ServiceCatalogIntegrationTestBase
     {
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT33_UpdateService_WithValidData_ShouldPersistAndRefreshUpdatedAt()
         {
@@ -47,7 +48,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             updatedEntity.RequiredRoomType.Should().Be("MinorSurgery");
             updatedEntity.UpdatedAt.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT34_UpdateService_WhenIsActiveIsNull_ShouldRetainCurrentStatus()
         {
@@ -68,7 +71,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var entity = await DbContext.Services.FindAsync(seeded.Id);
             entity!.IsActive.Should().BeTrue();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT35_UpdateService_WhenNotFound_ShouldReturn404()
         {
@@ -88,7 +93,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = notFound!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT36_UpdateService_WithDuplicateCode_ShouldReturn400()
         {
@@ -111,7 +118,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceCodeExist);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT37_UpdateService_WithDuplicateName_ShouldReturn400()
         {
@@ -134,7 +143,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNameExist);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         // SCIT17: booked appointments no longer block turning a service off; they stay as they are
         public async Task SCIT40_UpdateService_DeactivatingWithOpenAppointments_ShouldDeactivateAndKeepAppointments()
@@ -163,7 +174,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             (await DbContext.Services.FindAsync(service.Id))!.IsActive.Should().BeFalse();
             DbContext.Appointments.Should().OnlyContain(a => a.Status == AppointmentConstants.ConfirmedStatus);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT41_42_DeactivateAndActivateService_WithoutAppointments_ShouldSucceed()
         {
@@ -184,7 +197,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var actEntity = await DbContext.Services.FindAsync(service.Id);
             actEntity!.IsActive.Should().BeTrue();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         // SCIT17: booked appointments no longer block turning a service off; they stay as they are
         public async Task SCIT43_ToggleStatus_DeactivatingWithOpenAppointments_ShouldDeactivateAndKeepAppointments()
@@ -212,7 +227,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             (await DbContext.Services.FindAsync(service.Id))!.IsActive.Should().BeFalse();
             DbContext.Appointments.Should().OnlyContain(a => a.Status == AppointmentConstants.PendingStatus);
         }
+#endif
 
+#if !REPORT_TESTS
         // Checked-in, finished, cancelled and past appointments are not in the warning count
         [Fact]
         public async Task SCIT17_DeactivationImpact_CountsOnlyBookedUpcomingAppointments()
@@ -231,7 +248,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             result.Success.Should().BeTrue();
             result.Data!.UpcomingAppointmentCount.Should().Be(2);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT44_ToggleStatus_WithSameStatus_ShouldShortCircuit()
         {
@@ -251,7 +270,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response!.Success.Should().BeTrue();
             response.Message.Should().Be("Service activated successfully");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT45_ToggleStatus_NonExistentService_ShouldReturn404()
         {
@@ -267,5 +288,6 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = notFound!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNotFound);
         }
+#endif
     }
 }

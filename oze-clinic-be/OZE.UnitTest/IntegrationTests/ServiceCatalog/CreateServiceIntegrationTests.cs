@@ -10,6 +10,7 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
 {
     public class CreateServiceIntegrationTests : ServiceCatalogIntegrationTestBase
     {
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT01_CreateService_WithAllValidFields_ShouldSucceedAndPersistInDb()
         {
@@ -52,7 +53,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             entity.RequiredRoomType.Should().Be("GeneralTreatment");
             entity.IsActive.Should().BeTrue();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT02_CreateService_WithMandatoryFieldsOnly_ShouldSetDefaultsAndPersist()
         {
@@ -78,7 +81,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             entity.EstimatedMinutes.Should().BeNull();
             entity.RequiredRoomType.Should().BeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("MinorSurgery", "MinorSurgery")]
         [InlineData("minorsurgery", "MinorSurgery")]
@@ -107,7 +112,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             entity.Should().NotBeNull();
             entity!.RequiredRoomType.Should().Be(expectedRoomType);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT08_CreateService_WithDuplicateCode_CaseInsensitive_ShouldFailWith400()
         {
@@ -134,7 +141,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response!.Success.Should().BeFalse();
             response.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceCodeExist);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT10_CreateService_WithDuplicateName_CaseInsensitive_ShouldFailWith400()
         {
@@ -161,7 +170,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             response!.Success.Should().BeFalse();
             response.Message.Should().Be(ErrorConstants.ServiceMessage.ServiceNameExist);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT11_CreateService_WithNegativeReferencePrice_ShouldFailWith400()
         {
@@ -183,7 +194,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidPrice);
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(0)]
         [InlineData(-5)]
@@ -207,7 +220,9 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidEstimatedMinutes);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task SCIT13_CreateService_WithInvalidRoomType_ShouldFailWith400()
         {
@@ -229,5 +244,6 @@ namespace OZE.UnitTest.IntegrationTests.ServiceCatalog
             var response = badRequest!.Value as ApiResponse<ServiceDto>;
             response!.Message.Should().Be(ErrorConstants.ServiceMessage.InvalidRoomType);
         }
+#endif
     }
 }

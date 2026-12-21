@@ -20,6 +20,7 @@ namespace OZE.UnitTest.Controllers
             _controller = new DoctorsController(_homeServiceMock.Object);
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorsAsync_ShouldReturnOk_WhenDoctorsExist()
         {
@@ -52,7 +53,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Single(response.Data.Items);
             Assert.Equal("Dr. Trần Thị B", response.Data.Items[0].FullName);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorsAsync_ShouldReturnNoData_WhenNoneFound()
         {
@@ -73,7 +76,9 @@ namespace OZE.UnitTest.Controllers
             Assert.True(response.Success);
             Assert.Equal(ErrorConstants.Common.NoData, response.Message);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorByIdAsync_ShouldReturnDoctor_WhenFound()
         {
@@ -99,7 +104,9 @@ namespace OZE.UnitTest.Controllers
             Assert.True(response.Success);
             Assert.Equal("Dr. Trần Thị B", response.Data!.FullName);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetDoctorByIdAsync_ShouldReturnNotFound_WhenNotFound()
         {
@@ -118,5 +125,6 @@ namespace OZE.UnitTest.Controllers
             var response = Assert.IsType<ApiResponse<HomeDoctorResponse>>(notFoundResult.Value);
             Assert.False(response.Success);
         }
+#endif
     }
 }

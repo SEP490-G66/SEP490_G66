@@ -34,6 +34,7 @@ namespace OZE.UnitTest.Controllers
             };
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetAppointmentsAsync_ShouldReturnOk_WithPagedList()
         {
@@ -70,7 +71,9 @@ namespace OZE.UnitTest.Controllers
             response.Data!.Items.Should().HaveCount(1);
             response.Data.Items[0].PatientName.Should().Be("Nguyen Van A");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldReturnOk_WhenFound()
         {
@@ -101,7 +104,9 @@ namespace OZE.UnitTest.Controllers
             response.Data!.Id.Should().Be(100);
             response.Data.PatientName.Should().Be("Tran Thi B");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CancelAppointmentAsync_ShouldReturnOk_WhenCancelled()
         {
@@ -130,6 +135,7 @@ namespace OZE.UnitTest.Controllers
             response.Data!.Status.Should().Be(AppointmentConstants.CancelledStatus);
             response.Data.CancellationReason.Should().Be("Khách bận đột xuất");
         }
+#endif
 
         private void SignInAsPatient(string? userId)
         {
@@ -145,6 +151,7 @@ namespace OZE.UnitTest.Controllers
             };
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldPassOwnUserId_WhenPatient()
         {
@@ -160,7 +167,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             _appointmentServiceMock.Verify(s => s.GetAppointmentByIdAsync(100, "patient-user-1", It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CancelAppointmentAsync_ShouldPassOwnUserId_WhenPatient()
         {
@@ -178,7 +187,9 @@ namespace OZE.UnitTest.Controllers
             _appointmentServiceMock.Verify(
                 s => s.CancelAppointmentAsync(100, request, "patient-user-1", "patient-user-1", It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetAppointmentByIdAsync_ShouldNeverWidenAccess_WhenPatientHasNoUserId()
         {
@@ -194,7 +205,9 @@ namespace OZE.UnitTest.Controllers
             // Assert: an empty owner (not null) is passed, so the service matches no appointment
             _appointmentServiceMock.Verify(s => s.GetAppointmentByIdAsync(100, string.Empty, It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CheckInAppointmentAsync_ShouldReturnOk_WhenCheckedIn()
         {
@@ -222,7 +235,9 @@ namespace OZE.UnitTest.Controllers
             response.Data!.Status.Should().Be(AppointmentConstants.CheckedInStatus);
             response.Data.CheckInAt.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task StartExaminationAsync_ShouldPassTheSignedInDoctor_WhenStarted()
         {
@@ -250,7 +265,9 @@ namespace OZE.UnitTest.Controllers
             _appointmentServiceMock.Verify(
                 s => s.StartExaminationAsync(100, "doctor-user-1", It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task StartExaminationAsync_ShouldNeverWidenAccess_WhenDoctorHasNoUserId()
         {
@@ -264,6 +281,7 @@ namespace OZE.UnitTest.Controllers
             _appointmentServiceMock.Verify(
                 s => s.StartExaminationAsync(100, string.Empty, It.IsAny<CancellationToken>()), Times.Once);
         }
+#endif
 
         private void SignInAsDoctor(string? userId)
         {
