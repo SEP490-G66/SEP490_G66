@@ -3,7 +3,7 @@ import { GUEST_FIELD_IDS } from "@/utils/guestBooking";
 import { GUEST_BOOKING_TEXT as TEXT } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 import { cx } from "@/utils/cx";
-import { latestBookableBirthdate } from "@/utils/validation";
+import { EARLIEST_BIRTHDATE, latestBookableBirthdate } from "@/utils/validation";
 
 const errorId = (id) => `${id}-error`;
 
@@ -84,7 +84,7 @@ export const GuestPatientFields = ({ values, errors, onChange, today, showPhone 
                 )}
             </fieldset>
             <Field id={GUEST_FIELD_IDS.BIRTHDATE} label={TEXT.BIRTHDATE} required error={errors.birthdate}>
-                <input {...inputProps(GUEST_FIELD_IDS.BIRTHDATE, errors.birthdate)} type="date" max={latestBookableBirthdate(today)} value={values.birthdate} onChange={set("birthdate")} />
+                <input {...inputProps(GUEST_FIELD_IDS.BIRTHDATE, errors.birthdate)} type="date" min={EARLIEST_BIRTHDATE} max={latestBookableBirthdate(today)} value={values.birthdate} onChange={set("birthdate")} />
             </Field>
             {!showPhone && email}
             {showPhone && (

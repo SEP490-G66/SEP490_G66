@@ -7,7 +7,7 @@ import { register } from '../../services/authService';
 import { getClinicToday } from '../../utils/format';
 import { PROFILE_LIMITS, VALIDATION_MESSAGES, VERIFICATION_METHOD } from '../../utils/messages';
 import { ROUTES } from '../../utils/routes';
-import { validatePhone, validatePassword, requiredMessage, isRequiredEmpty, validateEmail, normalizePhone } from '../../utils/validation';
+import { validatePhone, validatePassword, requiredMessage, isRequiredEmpty, validateEmail, normalizePhone, isTooEarlyBirthdate } from '../../utils/validation';
 
 // Only the backend can tell these, and they belong next to the field.
 const SERVER_FIELD_ERRORS = {
@@ -48,6 +48,7 @@ const Register = () => {
 
     if (isRequiredEmpty(values.birthdate)) newErrors.birthdate = requiredMessage("ngày sinh");
     else if (values.birthdate > getClinicToday()) newErrors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
+    else if (isTooEarlyBirthdate(values.birthdate)) newErrors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_INVALID;
 
     const phoneErr = validatePhone(values.phone);
     if (phoneErr) newErrors.phone = phoneErr;

@@ -70,7 +70,7 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChan
                     Nội dung
                     <Required />
                 </label>
-                <input
+                <input maxLength={200}
                     id={ids.title}
                     className="input"
                     placeholder="Ví dụ: Lấy cao răng hai hàm"
@@ -124,7 +124,7 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, onChan
                 <label htmlFor={ids.note} className="label">
                     Ghi chú chuyên môn
                 </label>
-                <textarea
+                <textarea maxLength={2000}
                     id={ids.note}
                     className="input"
                     placeholder="Ví dụ: Đặt thuốc tạm Ca(OH)₂, hẹn kiểm tra triệu chứng buổi sau"

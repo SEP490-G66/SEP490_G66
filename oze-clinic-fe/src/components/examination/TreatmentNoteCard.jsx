@@ -11,7 +11,7 @@ const TreatmentNoteCard = ({ note = "", readOnly = false, onChange }) => {
             <label htmlFor={id} className="sr-only">
                 Ghi chú điều trị
             </label>
-            <textarea
+            <textarea maxLength={2000}
                 id={id}
                 className="input min-h-28"
                 placeholder="Ví dụ: Đã trám kín, bệnh nhân hết ê buốt; theo dõi 1 tuần, buổi sau kiểm tra lại vết trám."

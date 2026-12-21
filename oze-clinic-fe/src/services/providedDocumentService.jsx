@@ -18,7 +18,7 @@ const MESSAGES = [
     [/Performed date cannot be in the future/i, "Ngày thực hiện không được sau hôm nay."],
     [/choose at least one file/i, "Vui lòng chọn ít nhất một tệp."],
     [/at most 5 files/i, "Mỗi tài liệu tối đa 5 tệp."],
-    [/is not a supported file/i, "Chỉ nhận tệp .pdf, .jpg, .jpeg, .png hoặc .dcm."],
+    [/is not a supported file/i, "Chỉ nhận tệp .pdf, .jpg, .jpeg hoặc .png."],
     [/larger than 20 MB/i, "Mỗi tệp tối đa 20 MB."],
     [/is empty\./i, "Có tệp bị rỗng, vui lòng chọn lại."],
     [/Patient profile not found/i, "Tài khoản chưa được liên kết với hồ sơ bệnh nhân."],

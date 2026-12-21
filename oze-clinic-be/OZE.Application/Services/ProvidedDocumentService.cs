@@ -66,6 +66,9 @@ namespace OZE.Application.Services
                     ProvidedDocumentConstants.UploadExtensions.Contains(extension),
                     string.Format(ErrorConstants.ProvidedDocumentMessage.UploadFileTypeInvalid, file.FileName));
                 ConditionGuard.Ensure(
+                    file.Data == null || file.Data.Length == 0 || FileMimeTypeHelper.MatchesContent(extension, file.Data),
+                    string.Format(ErrorConstants.ProvidedDocumentMessage.UploadFileTypeInvalid, file.FileName));
+                ConditionGuard.Ensure(
                     file.Data != null && file.Data.Length > 0,
                     string.Format(ErrorConstants.ProvidedDocumentMessage.UploadFileEmpty, file.FileName));
                 ConditionGuard.Ensure(

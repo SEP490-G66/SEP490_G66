@@ -5,7 +5,7 @@ import DiffChip from "./DiffChip";
 import MoneyField from "./MoneyField";
 import MoneyLine from "./MoneyLine";
 import ShiftFigures from "./ShiftFigures";
-import { DENOMINATIONS, denominationTotal, parseMoney } from "@/utils/cashShift";
+import { DENOMINATIONS, MAX_CASH, denominationTotal, parseMoney } from "@/utils/cashShift";
 import { HANDOVER_TEXT as TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
 
@@ -28,9 +28,11 @@ const ShiftClosePanel = ({ openingCash, cashNet, system, onRequestClose, classNa
     const request = (print) => {
         const next = {};
         if (actualCash == null) next.cash = TEXT.ERR_CASH;
+        else if (actualCash > MAX_CASH) next.cash = TEXT.ERR_TOO_LARGE;
+        if (countedTransfer != null && countedTransfer > MAX_CASH) next.transfer = TEXT.ERR_TOO_LARGE;
         if (needsNote && note.trim().length < TEXT.NOTE_MIN) next.note = TEXT.ERR_NOTE;
         setErrors(next);
-        const first = next.cash ? (byNote ? `hc-note-${DENOMINATIONS[0]}` : "hc-cash") : next.note ? "hc-note" : null;
+        const first = next.cash ? (byNote ? `hc-note-${DENOMINATIONS[0]}` : "hc-cash") : next.transfer ? "hc-transfer" : next.note ? "hc-note" : null;
         if (first) {
             document.getElementById(first)?.focus();
             return;
@@ -112,10 +114,24 @@ const ShiftClosePanel = ({ openingCash, cashNet, system, onRequestClose, classNa
                     <label htmlFor="hc-transfer" className="label">
                         {TEXT.COUNTED_TRANSFER}
                     </label>
-                    <MoneyField id="hc-transfer" value={transfer} describedBy="hc-transfer-hint" onChange={setTransfer} />
+                    <MoneyField
+                        id="hc-transfer"
+                        value={transfer}
+                        invalid={Boolean(errors.transfer)}
+                        describedBy={errors.transfer ? "hc-transfer-error" : "hc-transfer-hint"}
+                        onChange={(v) => {
+                            setTransfer(v);
+                            clear("transfer");
+                        }}
+                    />
                     <p id="hc-transfer-hint" className="help-text">
                         {TEXT.COUNTED_TRANSFER_HINT}
                     </p>
+                    {errors.transfer && (
+                        <p id="hc-transfer-error" className="error-text">
+                            {errors.transfer}
+                        </p>
+                    )}
                 </div>
                 {countedTransfer != null && (
                     <dl>

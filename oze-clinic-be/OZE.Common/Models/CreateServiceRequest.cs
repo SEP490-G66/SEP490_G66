@@ -1,3 +1,4 @@
+using OZE.Common.Constants;
 using System.ComponentModel.DataAnnotations;
 
 namespace OZE.Common.Models
@@ -12,12 +13,13 @@ namespace OZE.Common.Models
         [MaxLength(200, ErrorMessage = "ServiceName cannot exceed 200 characters")]
         public string ServiceName { get; set; } = string.Empty;
 
+        [MaxLength(500, ErrorMessage = "Description cannot exceed 500 characters")]
         public string? Description { get; set; }
 
-        [Range(0, double.MaxValue, ErrorMessage = "ReferencePrice must be greater than or equal to 0")]
+        [Range(0, InvoiceConstants.MaxUnitPrice, ErrorMessage = ErrorConstants.InvoiceMessage.AmountTooLarge)]
         public decimal ReferencePrice { get; set; } = 0;
 
-        [Range(1, int.MaxValue, ErrorMessage = "EstimatedMinutes must be greater than 0")]
+        [Range(1, ServiceLimits.MaxEstimatedMinutes, ErrorMessage = ServiceLimits.EstimatedMinutesMessage)]
         public int? EstimatedMinutes { get; set; }
 
         // Months until the patient should come back (periodic recall); empty = no recall

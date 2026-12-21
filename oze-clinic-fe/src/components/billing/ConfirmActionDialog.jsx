@@ -34,7 +34,7 @@ const ConfirmActionDialog = ({ title, description, body, submitLabel, closeLabel
                         <label className="label label-required" htmlFor={reasonId}>
                             {reasonLabel}
                         </label>
-                        <textarea
+                        <textarea maxLength={500}
                             id={reasonId}
                             className="input h-24 py-2"
                             value={reason}

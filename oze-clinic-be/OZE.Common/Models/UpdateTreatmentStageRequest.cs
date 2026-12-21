@@ -1,7 +1,10 @@
+using OZE.Common.Constants;
+using System.ComponentModel.DataAnnotations;
 namespace OZE.Common.Models
 {
     public class UpdateTreatmentStageRequest
     {
+        [MaxLength(TextLimits.LongText, ErrorMessage = TextLimits.LongTextMessage)]
         public string? Notes { get; set; }
         public decimal? ActualCost { get; set; }
         // "Kết quả điều trị" (null = keep, empty = clear)

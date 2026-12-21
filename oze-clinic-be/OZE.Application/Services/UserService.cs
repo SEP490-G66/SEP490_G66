@@ -110,7 +110,7 @@ namespace OZE.Application.Services
 
             // BR-055: the date of birth cannot be in the future. The clinic works in Vietnam time (UTC+7).
             if (request.DateOfBirth is DateOnly dateOfBirth
-                && dateOfBirth > ClinicClock.TodayDate)
+                && (dateOfBirth > ClinicClock.TodayDate || dateOfBirth < PatientConstants.EarliestDateOfBirth))
             {
                 return ApiResponse<UpdateProfileResponse>.FailureResult(ErrorConstants.AuthMessage.DateOfBirthInvalid);
             }

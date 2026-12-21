@@ -15,7 +15,19 @@ namespace OZE.Common.Models
         // Also list follow-ups the patient declined (hidden by default)
         public bool IncludeClosed { get; set; }
         public string? SearchKeyword { get; set; }
-        public int PageNumber { get; set; } = 1;
-        public int PageSize { get; set; } = 10;
+        // Same bounds as PagedRequestBase: page from 1, at most 100 rows
+        private int _pageNumber = 1;
+        public int PageNumber
+        {
+            get => _pageNumber;
+            set => _pageNumber = value < 1 ? 1 : value;
+        }
+
+        private int _pageSize = 10;
+        public int PageSize
+        {
+            get => _pageSize;
+            set => _pageSize = value switch { < 1 => 10, > 100 => 100, _ => value };
+        }
     }
 }

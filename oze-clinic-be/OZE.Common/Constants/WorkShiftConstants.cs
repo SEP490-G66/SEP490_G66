@@ -9,6 +9,8 @@ namespace OZE.Common.Constants
     // Static like the other constant classes, so it cannot be instantiated
     public static class WorkShiftConstants
     {
+        // Widest date range one shift list may cover (about two months)
+        public const int MaxQueryDays = 62;
         public const int DaysInWeek = 7;
         public const DayOfWeek WeekStartDay = DayOfWeek.Monday;
 

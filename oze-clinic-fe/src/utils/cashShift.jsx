@@ -31,8 +31,9 @@ export const timeOf = (moment) => {
 
 export const dateTimeOf = (moment) => (moment ? `${dateKey(moment).split("-").reverse().join("/")} ${timeOf(moment)}` : "");
 
-// Up to 12 digits (under 1 000 tỷ): anything longer is a slip of the keyboard, not cash in a drawer.
-const MAX_DIGITS = 12;
+// The backend takes cash amounts up to 1 tỷ; 10 digits leave room to type a bit over and get the error.
+export const MAX_CASH = 1_000_000_000;
+const MAX_DIGITS = 10;
 
 export const parseMoney = (text) => {
     const digits = String(text ?? "").replace(/\D/g, "").slice(0, MAX_DIGITS);

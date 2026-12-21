@@ -1,4 +1,5 @@
-﻿using FluentAssertions;
+﻿using OZE.UnitTest.Helpers;
+using FluentAssertions;
 using Moq;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
@@ -31,7 +32,7 @@ namespace OZE.UnitTest.Services.ProvidedDocuments
                 .ReturnsAsync(new Patient { Id = PatientId, UserId = PatientUserId, FullName = "Nguyễn Văn A" });
         }
 
-        private static UploadedImagingFile File(string name, int size = 16) => new(name, null, new byte[size]);
+        private static UploadedImagingFile File(string name, int size = 16) => new(name, null, TestFileBytes.For(name, size));
 
         private static CreateProvidedDocumentRequest Request(string? name = "Xét nghiệm công thức máu", string? address = "Bệnh viện Bạch Mai", DateOnly? performedOn = null,
             string? category = ProvidedDocumentConstants.Category.LabResult, string? note = null) =>
@@ -67,7 +68,7 @@ namespace OZE.UnitTest.Services.ProvidedDocuments
             var result = await _service.CreateAsync(PatientUserId, Request(" Xét nghiệm máu ", " BV Bạch Mai ", performedOn, note: " Chụp trước khi nhổ răng "), new List<UploadedImagingFile>
             {
                 File("ket-qua.PDF"),
-                File("../../phim.dcm")
+                File("../../phim.jpeg")
             });
 
             added.Should().HaveCount(2);
@@ -76,8 +77,8 @@ namespace OZE.UnitTest.Services.ProvidedDocuments
                 d.PatientId == PatientId && d.DocumentRequestId == null && d.DocumentType == ProvidedDocumentConstants.DocumentType &&
                 d.Description == "Xét nghiệm máu" && d.ProviderAddress == "BV Bạch Mai" && d.PerformedOn == performedOn && d.UploadedByUserId == PatientUserId &&
                 d.Category == ProvidedDocumentConstants.Category.LabResult && d.Note == "Chụp trước khi nhổ răng" && d.SeenAt == null);
-            added[1].FileName.Should().Be("phim.dcm");
-            added[1].MimeType.Should().Be("application/dicom");
+            added[1].FileName.Should().Be("phim.jpeg");
+            added[1].MimeType.Should().Be("image/jpeg");
             savedPaths.Should().OnlyContain(p => p.StartsWith("documents/") && p.Contains("/PD-") && !p.Contains(".."));
             result.DocumentName.Should().Be("Xét nghiệm máu");
             result.Files.Should().HaveCount(2);

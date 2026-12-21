@@ -48,6 +48,15 @@ namespace OZE.Common.Constants
         public const int MinImageCount = 1;
         public const int MaxImageCount = 10;
 
+        // Exposure the technician may send: the widest range of the dental presets on the capture screen
+        // (panoramic and periapical). A value outside it is a typing mistake, not a real setting.
+        public const double MinKv = 60, MaxKv = 90;
+        public const double MinMa = 4, MaxMa = 15;
+        public const double MinExposureSeconds = 0.05, MaxExposureSeconds = 20;
+
+        public static bool InRange(double? value, double min, double max) =>
+            value == null || (!double.IsNaN(value.Value) && value.Value >= min && value.Value <= max);
+
         // Configuration
         public const string BaseUrlConfigKey = "XRaySimulator:BaseUrl";
         public const string ApiKeyConfigKey = "XRaySimulator:ApiKey";

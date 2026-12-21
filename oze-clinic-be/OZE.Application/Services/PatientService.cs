@@ -91,6 +91,22 @@ namespace OZE.Application.Services
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidDateOfBirth);
             }
 
+            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
+            {
+                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.DateOfBirthTooEarly);
+            }
+
+            // Same rule as a walk-in: a Vietnamese mobile number, stored normalized
+            string? emergencyPhone = null;
+            if (!string.IsNullOrWhiteSpace(request.EmergencyContactPhone))
+            {
+                if (!PhoneNumberHelper.TryNormalize(request.EmergencyContactPhone, out var validEmergency))
+                {
+                    return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidEmergencyPhone);
+                }
+                emergencyPhone = validEmergency;
+            }
+
             string? normalizedPhone = null;
             if (!string.IsNullOrWhiteSpace(request.PhoneNumber))
             {
@@ -128,7 +144,7 @@ namespace OZE.Application.Services
             patient.Address = request.Address?.Trim();
             patient.InsuranceNumber = request.InsuranceNumber?.Trim();
             patient.EmergencyContactName = request.EmergencyContactName?.Trim();
-            patient.EmergencyContactPhone = request.EmergencyContactPhone?.Trim();
+            patient.EmergencyContactPhone = emergencyPhone;
             patient.Notes = request.Notes?.Trim();
             patient.CreatedAt = ClinicClock.UtcNow;
 
@@ -171,6 +187,23 @@ namespace OZE.Application.Services
             if (request.DateOfBirth.HasValue && request.DateOfBirth.Value > DateOnly.FromDateTime(ClinicClock.Today))
             {
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            }
+
+            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
+            {
+                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.DateOfBirthTooEarly);
+            }
+
+            // Same rule as a walk-in: a Vietnamese mobile number, stored normalized. A number saved before this rule
+            // is kept as it is when the receptionist did not change it.
+            string? emergencyPhone = request.EmergencyContactPhone?.Trim();
+            if (!string.IsNullOrWhiteSpace(request.EmergencyContactPhone) && emergencyPhone != patient.EmergencyContactPhone)
+            {
+                if (!PhoneNumberHelper.TryNormalize(request.EmergencyContactPhone, out var validEmergency))
+                {
+                    return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidEmergencyPhone);
+                }
+                emergencyPhone = validEmergency;
             }
 
             // An empty phone number or email keeps the current one, so a form that leaves them out does not erase them
@@ -218,7 +251,7 @@ namespace OZE.Application.Services
             patient.Address = request.Address?.Trim();
             patient.InsuranceNumber = request.InsuranceNumber?.Trim();
             patient.EmergencyContactName = request.EmergencyContactName?.Trim();
-            patient.EmergencyContactPhone = request.EmergencyContactPhone?.Trim();
+            patient.EmergencyContactPhone = emergencyPhone;
             patient.Notes = request.Notes?.Trim();
             patient.UpdatedAt = ClinicClock.UtcNow;
 
@@ -286,6 +319,11 @@ namespace OZE.Application.Services
             if (!PatientConstants.MedicalProfile.TryNormalizeStatus(request.Status, out var normalizedStatus))
             {
                 return ApiResponse<PatientMedicalProfileDto>.FailureResult(ErrorConstants.PatientMessage.InvalidStatus);
+            }
+
+            if (request.StartDate.HasValue && request.EndDate.HasValue && request.StartDate.Value > request.EndDate.Value)
+            {
+                return ApiResponse<PatientMedicalProfileDto>.FailureResult(ErrorConstants.PatientMessage.MedicalProfileDateRange);
             }
 
             var profile = _mapper.Map<PatientMedicalProfile>(request);

@@ -9,8 +9,8 @@ import { PRIORITY_LABEL, STATUS_LABEL, dmy, hhmm, slotText, useSubmit } from "./
 import { addItem, canAddSelection, findService, isServiceFull, itemLabel, toServiceParams } from "@/utils/booking";
 import { cx } from "@/utils/cx";
 import { PATIENT_RECORD_TEXT, RESCHEDULE_TEXT, WALK_IN_TEXT } from "@/utils/messages";
-import { genderOf, phoneDisplay, walkInName } from "@/utils/patientRecord";
-import { isOldEnoughToBook, latestBookableBirthdate } from "@/utils/validation";
+import { genderOf, isValidPhone, phoneDisplay, walkInName } from "@/utils/patientRecord";
+import { EARLIEST_BIRTHDATE, isOldEnoughToBook, isTooEarlyBirthdate, latestBookableBirthdate } from "@/utils/validation";
 import { ROOM_TYPES, fitsRoomTypes } from "@/utils/constants/room";
 
 // Appointment lines the catalog still offers (same rule as patient reschedule)
@@ -555,7 +555,7 @@ export const CancelDialog = ({ appointment, onClose, onSubmit }) => {
                     <label className="label label-required" htmlFor="cancel-reason">
                         Lý do hủy
                     </label>
-                    <textarea
+                    <textarea maxLength={500}
                         id="cancel-reason"
                         className="input h-24 py-2"
                         value={reason}
@@ -880,10 +880,11 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
     };
 
     const errors = {
-        phone: !phone.trim(),
+        phone: !phone.trim() || !isValidPhone(phone),
         name: !found && !fullName.trim(),
         // The date of birth is optional; when known, the patient must be old enough, like for any booking
-        dob: !found && !!dateOfBirth && !isOldEnoughToBook(dateOfBirth, clinicToday()),
+        dob: !found && !!dateOfBirth && (isTooEarlyBirthdate(dateOfBirth) || !isOldEnoughToBook(dateOfBirth, clinicToday())),
+        guardianPhone: !found && !!guardianPhone.trim() && !isValidPhone(guardianPhone),
         foundTooYoung: !!found?.dateOfBirth && !isOldEnoughToBook(String(found.dateOfBirth).slice(0, 10), clinicToday()),
         doctor: !doctorId,
         priority: priority > PRIORITY.NORMAL && (!reasonPick || (reasonPick === T.PRIORITY_OTHER && !reasonOther.trim())),
@@ -954,7 +955,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                         onBlur={lookUp}
                                     />
                                     <p id={`${ids}-phone-help`} className={cx("help-text", found && "text-success", show("phone") && "text-danger")}>
-                                        {show("phone") ? T.ERR_PHONE : found ? T.PHONE_FOUND(found.fullName, found.patientCode) : found === false ? T.PHONE_NEW : T.PHONE_HINT}
+                                        {show("phone") ? (phone.trim() ? T.ERR_PHONE_INVALID : T.ERR_PHONE) : found ? T.PHONE_FOUND(found.fullName, found.patientCode) : found === false ? T.PHONE_NEW : T.PHONE_HINT}
                                     </p>
                                 </div>
                                 {found && <WalkInNotices notices={notices} />}
@@ -1004,6 +1005,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                     className="input"
                                                     type="date"
                                                     value={dateOfBirth}
+                                                    min={EARLIEST_BIRTHDATE}
                                                     max={latestBookableBirthdate(clinicToday())}
                                                     aria-invalid={show("dob") ? "true" : undefined}
                                                     aria-describedby={show("dob") ? `${ids}-dob-error` : undefined}
@@ -1011,7 +1013,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                 />
                                                 {show("dob") && (
                                                     <p id={`${ids}-dob-error`} className="error-text">
-                                                        {T.ERR_TOO_YOUNG}
+                                                        {isTooEarlyBirthdate(dateOfBirth) ? T.ERR_DOB_INVALID : T.ERR_TOO_YOUNG}
                                                     </p>
                                                 )}
                                             </div>
@@ -1044,7 +1046,21 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                         <label className="label" htmlFor={`${ids}-g-phone`}>
                                             {T.GUARDIAN_PHONE}
                                         </label>
-                                        <input id={`${ids}-g-phone`} className="input" inputMode="tel" value={guardianPhone} onChange={(e) => setGuardianPhone(e.target.value)} />
+                                        <input
+                                            id={`${ids}-g-phone`}
+                                            className="input"
+                                            inputMode="tel"
+                                            maxLength={20}
+                                            value={guardianPhone}
+                                            aria-invalid={show("guardianPhone") ? "true" : undefined}
+                                            aria-describedby={show("guardianPhone") ? `${ids}-g-phone-error` : undefined}
+                                            onChange={(e) => setGuardianPhone(e.target.value)}
+                                        />
+                                        {show("guardianPhone") && (
+                                            <p id={`${ids}-g-phone-error`} className="error-text">
+                                                {T.ERR_PHONE_INVALID}
+                                            </p>
+                                        )}
                                     </div>
                                 </div>
                             </Section>

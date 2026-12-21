@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using OZE.Common.Constants;
 
 namespace OZE.Common.Models
 {
@@ -16,10 +17,10 @@ namespace OZE.Common.Models
         /// If omitted, EstimatedTotalCost from the treatment plan is used.
         /// Ignored when Items is non-empty. Must be &gt; 0 when provided.
         /// </summary>
-        [Range(typeof(decimal), "0.01", "79228162514264337593543950335")]
+        [Range(typeof(decimal), "0.01", "1000000000", ErrorMessage = ErrorConstants.InvoiceMessage.AmountTooLarge)]
         public decimal? TotalAmount { get; set; }
 
-        [Range(0, double.MaxValue)]
+        [Range(0, InvoiceConstants.MaxUnitPrice, ErrorMessage = ErrorConstants.InvoiceMessage.AmountTooLarge)]
         public decimal DiscountAmount { get; set; }
 
         [MaxLength(1000)]
@@ -42,10 +43,10 @@ namespace OZE.Common.Models
         [MaxLength(500)]
         public string? Description { get; set; }
 
-        [Range(0, double.MaxValue)]
+        [Range(0, InvoiceConstants.MaxUnitPrice, ErrorMessage = ErrorConstants.InvoiceMessage.AmountTooLarge)]
         public decimal? UnitPrice { get; set; }
 
-        [Range(1, int.MaxValue)]
+        [Range(1, InvoiceConstants.MaxQuantity, ErrorMessage = ErrorConstants.InvoiceMessage.QuantityInvalid)]
         public int Quantity { get; set; } = 1;
 
         public long? TreatmentPlanStageId { get; set; }

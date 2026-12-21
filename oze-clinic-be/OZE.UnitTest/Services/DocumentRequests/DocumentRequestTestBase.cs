@@ -1,3 +1,4 @@
+using OZE.UnitTest.Helpers;
 using Moq;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
@@ -76,6 +77,6 @@ namespace OZE.UnitTest.Services.DocumentRequests
             return request;
         }
 
-        protected static UploadedImagingFile File(string name, int size = 16) => new(name, null, new byte[size]);
+        protected static UploadedImagingFile File(string name, int size = 16) => new(name, null, TestFileBytes.For(name, size));
     }
 }

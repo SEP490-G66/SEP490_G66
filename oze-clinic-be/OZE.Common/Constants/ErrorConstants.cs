@@ -203,6 +203,7 @@ namespace OZE.Common.Constants
 
         public static class WorkShiftMessage
         {
+            public const string DateRangeTooWide = "The date range cannot be longer than 62 days.";
             public const string StaffNotFound = "Staff not found";
             public const string StaffInactive = "Staff account is inactive";
             public const string RoomNotFound = "Room not found";
@@ -269,6 +270,7 @@ namespace OZE.Common.Constants
             public const string BreakTimeOrder = "The break must start before it ends, inside working hours.";
             public const string ServiceCodeNotFound = "No active service has this code.";
             public const string InvalidPhone = "Value must be a phone number of 8 to 15 digits.";
+            public const string OutOfRange = "Value is outside the allowed range.";
         }
 
         // Fake clinic time (clinic manager, test servers only)
@@ -484,6 +486,9 @@ namespace OZE.Common.Constants
         }
         public static class PatientMessage
         {
+            public const string DateOfBirthTooEarly = "Date of birth cannot be before 01/01/1900";
+            public const string InvalidEmergencyPhone = "Emergency contact phone number is invalid";
+            public const string MedicalProfileDateRange = "The start date must not be after the end date";
             public const string HasOpenAppointments = "This patient has appointments that are not finished yet; cancel or complete them first";
             public const string PatientNotFound = "Patient not found in system";
             public const string PhoneExist = "Phone number already exists in system";
@@ -715,7 +720,7 @@ namespace OZE.Common.Constants
             public const string PerformedOnInFuture = "Performed date cannot be in the future.";
             public const string UploadFilesRequired = "Please choose at least one file.";
             public const string UploadTooManyFiles = "You can upload at most 5 files for a document.";
-            public const string UploadFileTypeInvalid = "{0} is not a supported file. Use .pdf, .jpg, .jpeg, .png or .dcm.";
+            public const string UploadFileTypeInvalid = "{0} is not a supported file. Use .pdf, .jpg, .jpeg or .png.";
             public const string UploadFileTooLarge = "{0} is larger than 20 MB.";
             public const string UploadFileEmpty = "{0} is empty.";
             public const string DocumentNotFound = "Document not found.";
@@ -729,6 +734,7 @@ namespace OZE.Common.Constants
         {
             public const string TechnicianNotFound = "Imaging technician not found.";
             public const string DeviceRequired = "Please select an X-ray device.";
+            public const string ExposureOutOfRange = "Exposure must be 60–90 kV, 4–15 mA and 0.05–20 seconds.";
             public const string ImageCountInvalid = "Number of images must be between 1 and 10.";
             public const string ImagingTypeNotSupported = "The X-ray device cannot take {0}. Please upload the images by hand.";
             public const string RequestNotOpen = "Cannot capture because the imaging request is {0}.";
@@ -795,13 +801,16 @@ namespace OZE.Common.Constants
             public const string PatientRequired = "Please select a patient.";
             public const string PatientNotFound = "Patient not found.";
             public const string ItemsRequired = "Please add at least one invoice item.";
+            public const string AmountTooLarge = "Amount must be between 0 and 1,000,000,000.";
+            public const string UnitPriceFromCatalog = "The unit price of a service comes from the service catalog and cannot be changed.";
+            public const string PlanPackageTotalFromPlan = "The package total comes from the treatment plan and cannot be changed.";
             public const string PlanPackageTotalRequired =
                 "Plan invoice needs Items, or TotalAmount greater than 0, or a treatment plan EstimatedTotalCost greater than 0.";
             public const string PlanPackageTotalInvalid = "Plan package total must be greater than 0.";
             public const string PlanPackageRequiresTreatmentPlan =
                 "Package total without Items requires a TreatmentPlanId.";
             public const string ServiceNameRequired = "Please enter service name.";
-            public const string QuantityInvalid = "Quantity must be greater than 0.";
+            public const string QuantityInvalid = "Quantity must be a whole number from 1 to 999.";
             public const string UnitPriceInvalid = "Unit price must be greater than or equal to 0.";
             public const string DiscountInvalid = "Discount amount is invalid.";
             public const string DiscountExceedsTotal = "Discount amount cannot exceed the invoice total.";
