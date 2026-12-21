@@ -52,6 +52,7 @@ namespace OZE.Application
             services.AddScoped<IRoomService, RoomService>();
             services.AddScoped<ICatalogService, CatalogService>();
             services.AddScoped<IStaffService, StaffService>();
+            services.AddScoped<IPatientAccountService, PatientAccountService>();
             services.AddScoped<IRoleService, RoleService>();
             services.AddScoped<IEmailSender, EmailSender>();
             services.AddScoped<IHomeService, HomeService>();

@@ -15,11 +15,15 @@ using OZE.Persistence.Repositories;
 namespace OZE.Persistence.Seed
 {
     // Test data for every flow of the clinic, around today (the clinic clock, so Clinic.FakeClock moves it too):
-    //   - staff: keeps 5 doctors, 2 receptionists and 2 imaging technicians (the active ones with the smallest ids; missing
-    //     ones are created with DemoPatients:Password) and DELETES every other doctor, receptionist and technician account.
-    //     Clinic managers stay as they are.
+    //   - staff: keeps 5 doctors, 2 receptionists, 3 imaging technicians and 1 clinic manager (the test accounts of
+    //     TestStaffPhones first, then the active ones with the smallest ids; missing ones are created with
+    //     DemoPatients:Password) and DELETES every other staff account.
+    //   - rooms: exactly exam room 1 (2 seats), exam room 2 (1 seat), the X-ray room (1 seat) and the minor surgery room
+    //     (1 seat); every other room is deleted.
     //   - shifts from 14 days ago to 30 days ahead (morning and afternoon from Clinic.* hours, no Sunday except today and
-    //     tomorrow), everyone started today's and tomorrow's shifts; leave requests pending / approved / rejected.
+    //     tomorrow), never more people in a room than its seats: doctors 0 and 1 in exam room 1, doctor 2 mornings and
+    //     doctor 3 afternoons in exam room 2, doctor 4 in the minor surgery room, one technician a day in the X-ray room
+    //     (in turn, today the first), both receptionists every half day. Leave requests pending / approved / rejected.
     //   - 30 patients: 20 in the middle of a treatment plan (history, films with pictures, sessions paid per session, debts),
     //     10 new; 10 portal accounts; 3 dependents managed by another patient's account.
     //   - today: visits being examined, at imaging, back from imaging, waiting (with priorities), finished and waiting for
@@ -41,7 +45,22 @@ namespace OZE.Persistence.Seed
 
         private const int DoctorCount = 5;
         private const int ReceptionistCount = 2;
-        private const int TechnicianCount = 2;
+        private const int TechnicianCount = 3;
+        private const int ManagerCount = 1;
+
+        // The accounts the clinic is tested with (stored phone numbers): always kept, and first of their role, so they are
+        // doctor 0, receptionist 0, technician 0 and the manager
+        private static readonly string[] TestStaffPhones = { "+84912111222", "+84916555666", "+84915444555", "+84918777888" };
+
+        private record RoomSpec(string Name, string[] OldNames, string Type, int Seats, string Floor, string Description);
+
+        private static readonly RoomSpec[] RoomSpecs =
+        {
+            new("Phòng khám 1", new[] { "Phòng khám" }, RoomTypeConstants.GeneralTreatment, 2, "Tầng 1", "Khám, tư vấn, điều trị tổng quát"),
+            new("Phòng khám 2", Array.Empty<string>(), RoomTypeConstants.GeneralTreatment, 1, "Tầng 2", "Khám & điều trị tổng quát"),
+            new("Phòng chụp chiếu", Array.Empty<string>(), RoomTypeConstants.XRay, 1, "Tầng 1", "Panorama, Cephalometric"),
+            new("Phòng tiểu phẫu", Array.Empty<string>(), RoomTypeConstants.MinorSurgery, 1, "Tầng 2", "Nhổ răng khôn, cắt lợi, Implant"),
+        };
 
         public static async Task SeedAsync(IServiceProvider serviceProvider)
         {
@@ -82,8 +101,6 @@ namespace OZE.Persistence.Seed
                 await TimeConfigAsync(db, ConfigKeyConstants.ClinicBreakStartTime, "12:00"),
                 await TimeConfigAsync(db, ConfigKeyConstants.ClinicBreakEndTime, "13:30"),
                 await TimeConfigAsync(db, ConfigKeyConstants.ClinicWorkEndTime, "19:00"));
-            var rooms = await db.Rooms.Where(r => r.Status == "Active").OrderBy(r => r.Id).ToListAsync();
-            var manager = await StaffOfRoleAsync(db, RoleConstants.ClinicManagerRole);
             var password = configuration?[PasswordConfigKey];
             var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
 
@@ -93,20 +110,22 @@ namespace OZE.Persistence.Seed
             var doctors = await KeepStaffAsync(db, userManager, RoleConstants.DoctorRole, DoctorCount, password, logger);
             var receptionists = await KeepStaffAsync(db, userManager, RoleConstants.ReceptionistRole, ReceptionistCount, password, logger);
             var technicians = await KeepStaffAsync(db, userManager, RoleConstants.DentalImagingTechnicianRole, TechnicianCount, password, logger);
+            var managers = await KeepStaffAsync(db, userManager, RoleConstants.ClinicManagerRole, ManagerCount, password, logger);
             if (doctors.Count == 0 || receptionists.Count == 0)
             {
                 logger.LogWarning("Demo data skipped: no doctor or receptionist to keep (set {Key} so they can be created).", PasswordConfigKey);
                 return;
             }
-            var kept = doctors.Concat(receptionists).Concat(technicians).Select(s => s.Id).ToList();
+            var kept = doctors.Concat(receptionists).Concat(technicians).Concat(managers).Select(s => s.Id).ToList();
 
             var wiped = await WipeAsync(db, kept);
             logger.LogWarning("Demo data: deleted {Patients} patients, {Accounts} patient accounts and {Staff} staff accounts with all their data.",
                 wiped.Patients, wiped.Accounts, wiped.Staff);
+            var rooms = await EnsureRoomsAsync(db);
 
             var fileStore = serviceProvider.GetService<IImagingFileStore>();
             var builder = new Builder(db, ClinicClock.UtcNow, DateOnly.FromDateTime(ClinicClock.Today), hours, rooms, doctors, receptionists, technicians,
-                manager.FirstOrDefault()?.UserId, exam, services, catalog, fileStore, logger);
+                managers.FirstOrDefault()?.UserId, exam, services, catalog, fileStore, logger);
 
             // Accounts first: UserManager saves on its own, before the rest of the graph is added
             await builder.CreatePatientsAsync(userManager, password);
@@ -154,6 +173,7 @@ namespace OZE.Persistence.Seed
             db.StaffProfiles
                 .Where(s => db.UserRoles.Any(ur => ur.UserId == s.UserId && db.Roles.Any(r => r.Id == ur.RoleId && r.Name == role)))
                 .OrderByDescending(s => s.IsActive)
+                .ThenByDescending(s => db.Users.Any(u => u.Id == s.UserId && TestStaffPhones.Contains(u.PhoneNumber)))
                 .ThenBy(s => s.Id)
                 .ToListAsync();
 
@@ -232,8 +252,42 @@ namespace OZE.Persistence.Seed
             {
                 ("KTV. Lương Văn Phúc", "ktv.phuc.demo@oze.vn", null),
                 ("KTV. Bùi Ngọc Ánh", "ktv.anh.demo@oze.vn", null),
+                ("KTV. Trương Minh Đạt", "ktv.dat.demo@oze.vn", null),
+            },
+            [RoleConstants.ClinicManagerRole] = new (string, string, string?)[]
+            {
+                ("Trần Thị Lan", "quanly.demo@oze.vn", null),
             },
         };
+
+        // The four rooms of RoomSpecs, matched by name (an older name counts), seats and details set again; every other room
+        // goes (the wipe already removed the shifts and queue lines that pointed at rooms)
+        private static async Task<List<Room>> EnsureRoomsAsync(AppIdentityDbContext db)
+        {
+            var all = await db.Rooms.OrderBy(r => r.Id).ToListAsync();
+            var rooms = new List<Room>();
+            foreach (var spec in RoomSpecs)
+            {
+                var room = all.FirstOrDefault(r => !rooms.Contains(r) && r.RoomName == spec.Name)
+                    ?? all.FirstOrDefault(r => !rooms.Contains(r) && r.RoomType == spec.Type && spec.OldNames.Contains(r.RoomName));
+                if (room == null)
+                {
+                    room = new Room { CreatedAt = ClinicClock.UtcNow };
+                    db.Rooms.Add(room);
+                }
+                room.RoomName = spec.Name;
+                room.RoomType = spec.Type;
+                room.SlotCount = spec.Seats;
+                room.Floor = spec.Floor;
+                room.Description = spec.Description;
+                room.Status = RoomConstants.ActiveStatus;
+                room.UpdatedAt = ClinicClock.UtcNow;
+                rooms.Add(room);
+            }
+            db.Rooms.RemoveRange(all.Where(r => !rooms.Contains(r)));
+            await db.SaveChangesAsync();
+            return rooms;
+        }
 
         private static async Task<(int Patients, int Accounts, int Staff)> WipeAsync(AppIdentityDbContext db, List<int> keptStaff)
         {
@@ -258,7 +312,7 @@ WHERE EXISTS (SELECT 1 FROM [AspNetUserRoles] ur JOIN [AspNetRoles] r ON r.Id = 
 SELECT s.UserId AS Id FROM [StaffProfiles] s
 WHERE s.Id NOT IN ({0})
   AND EXISTS (SELECT 1 FROM [AspNetUserRoles] ur JOIN [AspNetRoles] r ON r.Id = ur.RoleId
-              WHERE ur.UserId = s.UserId AND r.[Name] IN (N'Doctor', N'Receptionist', N'DentalImagingTechnician'))";
+              WHERE ur.UserId = s.UserId AND r.[Name] IN (N'Doctor', N'Receptionist', N'DentalImagingTechnician', N'ClinicManager'))";
 
         // Children before parents; the reference loops (visit <-> plan stage, parent visit, retake, follow-up visit) are cut
         // first. Ids and patient codes start again from 1 / BN000001.
@@ -343,7 +397,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
         // Background items: "H:" dental history, "C:" condition, "A:" allergy, "M:" medication (title|description)
         private static readonly Person[] InTreatment =
         {
-            /* 0 */ new("Nguyễn Văn An", "Male", "1985-03-12", "0912000101", "an.nguyen@example.com", "12 Ngõ 34 Trần Duy Hưng, Trung Hòa, Cầu Giấy, Hà Nội", "O+", "DN4010120000101",
+            /* 0 */ new("Nguyễn Văn An", "Male", "1985-03-12", "0912345678", "an.nguyen@example.com", "12 Ngõ 34 Trần Duy Hưng, Trung Hòa, Cầu Giấy, Hà Nội", "O+", "DN4010120000101",
                 "Trần Thị Hoa (vợ)", "0912000201", null, new[] { "H:Chảy máu chân răng", "C:Tăng huyết áp", "M:Amlodipin 5mg|Uống mỗi sáng" }),
             /* 1 */ new("Trần Thị Bích Ngọc", "Female", "1992-07-25", "0983000102", "ngoc.tran@example.com", "45 Nguyễn Chí Thanh, Láng Thượng, Đống Đa, Hà Nội", "A+", "DN4010120000102",
                 "Trần Văn Bình (bố)", "0983000202", "Sợ đau, cần giải thích kỹ trước khi làm thủ thuật.", new[] { "H:Ê buốt răng", "A:Penicillin" }),
@@ -366,7 +420,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             /* 10 */ new("Phan Văn Hùng", "Male", "1975-06-27", "0903000111", null, "78 Giải Phóng, Đồng Tâm, Hai Bà Trưng, Hà Nội", "O+", "HT3010120000111",
                 "Phan Thị Ngân (vợ)", "0903000211", "Hút thuốc lá khoảng 10 điếu/ngày.", new[] { "H:Chảy máu chân răng", "C:Bệnh tim mạch", "M:Aspirin 81mg|Uống mỗi tối" }),
             /* 11 */ new("Nguyễn Minh Khôi", "Male", "2016-08-10", null, null, "12 Ngõ 34 Trần Duy Hưng, Trung Hòa, Cầu Giấy, Hà Nội", "O+", "HS4010120000112",
-                "Nguyễn Văn An (bố)", "0912000101", "Học sinh lớp 4, bố đưa đi khám.", new[] { "H:Răng mọc lệch, chen chúc" }, Holder: 0, Relationship: "CHILD"),
+                "Nguyễn Văn An (bố)", "0912345678", "Học sinh lớp 4, bố đưa đi khám.", new[] { "H:Răng mọc lệch, chen chúc" }, Holder: 0, Relationship: "CHILD"),
             /* 12 */ new("Lý Gia Huy", "Male", "1993-03-19", "0961000113", "huy.ly@example.com", "64 Nguyễn Trãi, Thượng Đình, Thanh Xuân, Hà Nội", "B+", "DN4010120000113",
                 "Lý Thị Hạnh (chị)", "0961000213", null, new[] { "H:Từng phẫu thuật răng miệng" }),
             /* 13 */ new("Mai Phương Thảo", "Female", "1986-12-08", "0889000114", "thao.mai@example.com", "17 Láng Hạ, Thành Công, Ba Đình, Hà Nội", "A+", "DN4010120000114",
@@ -407,7 +461,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             /* 28 */ new("Lâm Thị Bảo Ngân", "Female", "1989-03-03", "0935000309", "ngan.lam@example.com", "75 Khâm Thiên, Phương Liên, Đống Đa, Hà Nội", "B+", "DN4010120000309",
                 "Lâm Văn Hòa (chồng)", "0935000409", null, new[] { "C:Đang mang thai|Thai 20 tuần" }),
             /* 29 */ new("Trần Thị Hoa", "Female", "1987-06-06", null, "hoa.tran@example.com", "12 Ngõ 34 Trần Duy Hưng, Trung Hòa, Cầu Giấy, Hà Nội", "A+", "DN4010120000310",
-                "Nguyễn Văn An (chồng)", "0912000101", "Chồng đặt lịch qua tài khoản gia đình.", new[] { "A:Iod" }, Holder: 0, Relationship: "SPOUSE"),
+                "Nguyễn Văn An (chồng)", "0912345678", "Chồng đặt lịch qua tài khoản gia đình.", new[] { "A:Iod" }, Holder: 0, Relationship: "SPOUSE"),
         };
 
         // Roster indexes (InTreatment 0..19, Newcomers 20..29) that get a portal account: 10 in all
@@ -489,22 +543,25 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                 _fileStore = fileStore;
                 _logger = logger;
 
-                // Doctors share the treatment rooms by their places; the last doctor works in the minor surgery room (wisdom
-                // teeth, implants), technicians in the X-ray rooms, receptionists at the desk (no room)
+                // Seats as in BuildStaffDays: doctors 0 and 1 in exam room 1 (2 seats), doctors 2 and 3 in exam room 2 (1 seat,
+                // one in the morning, the other in the afternoon), doctor 4 in the minor surgery room (wisdom teeth, implants),
+                // technicians in the X-ray room, receptionists at the desk (no room)
                 var general = rooms.Where(r => r.RoomType == RoomTypeConstants.GeneralTreatment)
-                    .SelectMany(r => Enumerable.Repeat(r, Math.Max(1, r.SlotCount))).ToList();
+                    .OrderByDescending(r => r.SlotCount).ThenBy(r => r.Id).ToList();
                 var surgery = rooms.FirstOrDefault(r => r.RoomType == RoomTypeConstants.MinorSurgery);
-                var xray = rooms.Where(r => r.RoomType == RoomTypeConstants.XRay).ToList();
-                _xrayRoom = xray.FirstOrDefault();
+                _xrayRoom = rooms.FirstOrDefault(r => r.RoomType == RoomTypeConstants.XRay);
                 for (var i = 0; i < doctors.Count; i++)
                 {
-                    _staffRoom[doctors[i].Id] = i == DoctorCount - 1 && surgery != null
-                        ? surgery
-                        : general.Count > 0 ? general[Math.Min(i, general.Count - 1)] : surgery;
+                    _staffRoom[doctors[i].Id] = i switch
+                    {
+                        0 or 1 => general.FirstOrDefault(),
+                        2 or 3 => general.ElementAtOrDefault(1) ?? general.FirstOrDefault(),
+                        _ => surgery ?? general.FirstOrDefault()
+                    };
                 }
-                for (var i = 0; i < technicians.Count; i++)
+                foreach (var technician in technicians)
                 {
-                    _staffRoom[technicians[i].Id] = xray.Count > 0 ? xray[i % xray.Count] : null;
+                    _staffRoom[technician.Id] = _xrayRoom;
                 }
             }
 
@@ -518,16 +575,45 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             private StaffProfile Doc(int index) => _doctors[index % _doctors.Count];
             private StaffProfile Desk => _receptionists[0];
             private StaffProfile SecondDesk => _receptionists[_receptionists.Count > 1 ? 1 : 0];
-            private StaffProfile? Tech(int index) => _technicians.Count == 0 ? null : _technicians[index % _technicians.Count];
+            // The technician on duty that day: one a day in the X-ray room (1 seat), in turn, today the first
+            private StaffProfile? TechOn(DateOnly date)
+            {
+                if (_technicians.Count == 0)
+                {
+                    return null;
+                }
+                var n = _technicians.Count;
+                return _technicians[((date.DayNumber - _today.DayNumber) % n + n) % n];
+            }
+
+            // Whether the doctor works that half day: doctor 2 only in the morning, doctor 3 only in the afternoon (they share
+            // the one seat of exam room 2), the others both
+            private bool Works(StaffProfile doctor, bool morning) => _doctors.IndexOf(doctor) switch
+            {
+                2 => morning,
+                3 => !morning,
+                _ => true
+            };
+
+            // A visit time moved into the doctor's half day when the doctor does not work at that time
+            private string DutyTime(StaffProfile doctor, string time)
+            {
+                var start = Parse(time);
+                var morning = start < _hours.MorningEnd;
+                if (Works(doctor, morning))
+                {
+                    return time;
+                }
+                var gap = _hours.AfternoonStart - _hours.MorningStart;
+                var moved = morning ? start.Add(gap) : start.Add(-gap);
+                var latest = (morning ? _hours.AfternoonEnd : _hours.MorningEnd).AddMinutes(-30);
+                return (moved > latest ? latest : moved).ToString("HH:mm", CultureInfo.InvariantCulture);
+            }
 
             // ---------- Staff days ----------
 
             public void BuildStaffDays()
             {
-                var staff = _doctors.Select(s => (s, DoctorAssignment))
-                    .Concat(_receptionists.Select(s => (s, DeskAssignment)))
-                    .Concat(_technicians.Select(s => (s, ImagingAssignment)))
-                    .ToList();
                 for (var day = -14; day <= 30; day++)
                 {
                     var date = _today.AddDays(day);
@@ -535,10 +621,20 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                     {
                         continue;
                     }
+                    var staff = _doctors.Select(s => (s, DoctorAssignment))
+                        .Concat(_receptionists.Select(s => (s, DeskAssignment)))
+                        .Concat(TechOn(date) is StaffProfile technician ? new[] { (technician, ImagingAssignment) } : Array.Empty<(StaffProfile, string)>());
                     foreach (var (person, assignment) in staff)
                     {
-                        AddShift(person, assignment, date, day, _hours.MorningStart, _hours.MorningEnd, true);
-                        AddShift(person, assignment, date, day, _hours.AfternoonStart, _hours.AfternoonEnd, false);
+                        var doctor = assignment == DoctorAssignment;
+                        if (!doctor || Works(person, true))
+                        {
+                            AddShift(person, assignment, date, day, _hours.MorningStart, _hours.MorningEnd, true);
+                        }
+                        if (!doctor || Works(person, false))
+                        {
+                            AddShift(person, assignment, date, day, _hours.AfternoonStart, _hours.AfternoonEnd, false);
+                        }
                     }
                 }
 
@@ -869,6 +965,13 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                     index++;
                 }
 
+                // Every session done: the plan is finished
+                if (index == stages.Count)
+                {
+                    plan.Status = TreatmentPlanConstants.Completed;
+                    plan.UpdatedAt = At(course.Done.LastOrDefault(course.Start), "17:00");
+                }
+
                 // The next session, booked
                 var lastDay = course.Today != null ? 0 : course.Done.LastOrDefault(course.Start);
                 if (course.Next is { } next && index < stages.Count)
@@ -927,7 +1030,8 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             private void Missed(int patientIndex, int day, string status, string? reason)
             {
                 var course = Courses.First(c => c.Patient == patientIndex);
-                var visit = NewAppointment(_patients[patientIndex], Doc(course.Doctor), day, "15:00", new[] { Of(_exam) }, status,
+                var doctor = Doc(course.Doctor);
+                var visit = NewAppointment(_patients[patientIndex], doctor, day, DutyTime(doctor, "15:00"), new[] { Of(_exam) }, status,
                     "Tái khám theo hẹn", Desk.UserId);
                 if (status == AppointmentConstants.CancelledStatus)
                 {
@@ -951,10 +1055,10 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                 var duyen = InService(22, 2, "08:30", "Răng hàm lung lay, chảy máu chân răng");
                 OrderFilm(duyen, Doc(2), "PANORAMIC", "Hai hàm", "Đánh giá mức tiêu xương ổ răng", done: true);
 
-                var bao = Finished(_patients[27], Doc(3), 0, "08:30", new[] { Of(_exam) }, "Tư vấn niềng răng",
+                var bao = Finished(_patients[27], Doc(1), 0, "09:00", new[] { Of(_exam) }, "Tư vấn niềng răng",
                     "Răng cửa trên chen chúc 4 mm, khớp cắn sâu nhẹ. Tư vấn chỉnh nha mắc cài hoặc khay trong, hẹn quay lại sau khi cân nhắc chi phí.",
                     new[] { ("K07.3", "Bất thường vị trí răng", (string?)null) });
-                Film(bao, Doc(3), new FilmSpec("CEPHALOMETRIC", new[] { "Cephalometric" }, "Sọ nghiêng", "Phân tích xương hàm trước chỉnh nha",
+                Film(bao, bao.Doctor!, new FilmSpec("CEPHALOMETRIC", new[] { "Cephalometric" }, "Sọ nghiêng", "Phân tích xương hàm trước chỉnh nha",
                     "Góc ANB 4 độ, răng cửa trên nghiêng ra trước nhẹ."), t => t, true);
                 bao.Examination!.FollowUpDate = _today.AddDays(14);
                 bao.Examination.FollowUpNotes = "Quay lại chốt phương án chỉnh nha";
@@ -963,11 +1067,10 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                 CheckedIn(23, 0, "09:00", "Khám tổng quát, lấy cao răng", 0, null);
                 CheckedIn(28, 2, "09:00", "Khám răng định kỳ khi mang thai", 1, "Phụ nữ có thai");
                 CheckedIn(26, 0, "09:30", "Đau khớp hàm dữ dội, không há miệng được", 2, "Cấp cứu");
-                CheckedIn(25, 3, "09:30", "Đau khớp hàm khi nhai, nghiến răng ban đêm", 0, null);
-                CheckedIn(7, 3, "10:00", "Hàm tạm cấn lợi, đau khi nhai", 0, null);
+                CheckedIn(25, 2, "09:30", "Đau khớp hàm khi nhai, nghiến răng ban đêm", 0, null);
+                CheckedIn(7, 2, "10:00", "Hàm tạm cấn lợi, đau khi nhai", 0, null);
 
                 // Later today and the next days: to confirm, check in, move or cancel
-                Upcoming(_patients[29], Doc(2), 0, "17:00", new[] { Of(_exam) }, Confirmed, "Khám lần đầu: dị ứng Iod, cần lưu ý khi chụp", _userIds[0] ?? Desk.UserId);
                 Upcoming(_patients[24], Doc(3), 0, "18:00", new[] { Of(_exam) }, Pending, "Khám lần đầu: " + NewcomerReasons[4], _userIds[24] ?? Desk.UserId);
                 _ = trang;
             }
@@ -1042,7 +1145,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                 }
                 var exam = visit.Examination!;
                 var at = exam.CreatedAt.AddMinutes(10);
-                var technician = Tech(0);
+                var technician = TechOn(visit.AppointmentDate);
                 var request = new ImagingRequest
                 {
                     RequestedByDoctor = doctor,
@@ -1386,7 +1489,8 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             private Appointment Finished(Patient patient, StaffProfile doctor, int day, string time, Line[] lines, string complaint, string notes,
                 (string Code, string Name, string? Tooth)[] diagnoses, string? queueType = null)
             {
-                if (day < -3)
+                time = DutyTime(doctor, time);
+                if (day < 0)
                 {
                     day = PastDay(day);
                 }
@@ -1444,7 +1548,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
             // A booked visit ahead (the slot of the doctor moves by 30 minutes when already taken)
             private Appointment Upcoming(Patient patient, StaffProfile doctor, int day, string time, Line[] lines, string status, string notes, string? createdBy)
             {
-                var start = Parse(time);
+                var start = Parse(DutyTime(doctor, time));
                 var date = _today.AddDays(day);
                 while (!_busySlots.Add((doctor.Id, date, start)))
                 {
@@ -1504,7 +1608,7 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
 
                 var exam = visit.Examination!;
                 var at = exam.CreatedAt.AddMinutes(10);
-                var technician = Tech(VisitCount);
+                var technician = TechOn(visit.AppointmentDate);
                 var reading = text(film.Reading);
                 var request = new ImagingRequest
                 {
@@ -1898,18 +2002,20 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
 
         private static readonly Course[] Courses =
         {
-            new(0, "RootCanal", "36", 0, -21, new[] { -14 }, Next: new(0, "14:00", Confirmed), Picture: true),
+            // Patient 0 is the test patient account: his plan is finished and nothing is booked, so he can book for himself;
+            // his son (11) is in a plan with no session booked yet, his wife (29) has nothing booked
+            new(0, "RootCanal", "36", 0, -21, new[] { -14, -7, -3 }, Picture: true),
             new(1, "Veneer", null, 1, -30, new[] { -23 }, Next: new(1, "08:00", Confirmed)),
             new(2, "Braces", null, 0, -150, new[] { -143, -113, -83, -53 }, Next: new(1, "10:00", Pending, "self"), Picture: true),
-            new(3, "Perio", null, 3, -20, new[] { -13 }, Today: new("08:00", TodayPay.Unpaid)),
+            new(3, "Perio", null, 4, -20, new[] { -13 }, Today: new("08:00", TodayPay.Unpaid)),
             new(4, "Implant", "46", 4, -100, new[] { -90, -30 }, Next: new(1, "13:30", Confirmed), Picture: true),
             new(5, "Aligner", null, 1, -60, new[] { -50 }, Next: new(1, "14:30", Confirmed)),
             new(6, "Crowns", null, 3, -25, new[] { -18 }, Owe: 2000000m, Next: new(1, "15:30", Confirmed)),
-            new(7, "Denture", null, 3, -35, new[] { -28 }),
+            new(7, "Denture", null, 2, -35, new[] { -28 }),
             new(8, "Fillings", null, 0, -40, new[] { -33 }, Next: new(1, "16:30", Confirmed)),
             new(9, "Whitening", null, 2, -9, new[] { -2 }, Next: new(1, "17:30", Confirmed)),
             new(10, "Implant", "36", 4, -120, new[] { -110 }, Today: new("08:30", TodayPay.Unpaid)),
-            new(11, "ChildBraces", null, 1, -90, new[] { -83, -53 }, Next: new(0, "15:00", Confirmed), Picture: true),
+            new(11, "ChildBraces", null, 1, -90, new[] { -83, -53 }, Picture: true),
             new(12, "Bridge", null, 1, -45, new[] { -38 }, Today: new("08:00", TodayPay.Cash)),
             new(13, "RootCanal", "26", 2, -10, new[] { -3 }, Next: new(3, "10:00", Pending, "self")),
             new(14, "Wisdom", null, 4, -20, new[] { -13 }, Next: new(0, "16:00", Confirmed), Picture: true),
@@ -2052,7 +2158,8 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
 
             private void PastMissed(Patient patient, int day, string time, string status)
             {
-                var visit = NewAppointment(patient, Doc(_random.Next(DoctorCount - 1)), day, time, new[] { Of(_exam) }, status, "Khám răng định kỳ", Desk.UserId);
+                var doctor = Doc(_random.Next(DoctorCount - 1));
+                var visit = NewAppointment(patient, doctor, day, DutyTime(doctor, time), new[] { Of(_exam) }, status, "Khám răng định kỳ", Desk.UserId);
                 if (status == AppointmentConstants.CancelledStatus)
                 {
                     visit.CancellationReason = new[] { "Bận việc đột xuất", "Đã khỏi đau", "Đổi sang ngày khác", "Đi công tác" }[_random.Next(4)];

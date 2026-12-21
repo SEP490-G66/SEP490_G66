@@ -29,7 +29,13 @@ import { formatDate } from "@/utils/format";
 const READ = { skipErrorPage: true };
 const CRUMBS = [{ label: TEXT.CRUMB }, { label: TEXT.TITLE }];
 const STATUS_OPTIONS = [...CONFIRM_STATES.map((key) => [key, TEXT.STATES[key][0]]), ["", TEXT.ALL_STATUSES]];
-const WIDTHS = ["128px", "", "136px", "190px", "", "150px", "150px"];
+// Date, phone, status and actions hold short text of a known size (actions: the confirm button and the menu); patient,
+// doctor and service grow together with the table, service the most, so extra width is shared out evenly instead of
+// leaving one wide empty column. Below TABLE_MIN_WIDTH the table scrolls sideways (actions stay pinned) rather than
+// squeezing them.
+const WIDTHS = ["128px", "17%", "136px", "14%", "", "150px", "180px"];
+// Only as a real table (from a 56rem container, as .table-fixed-acts): the stacked cards keep the screen width
+const TABLE_MIN_WIDTH = "@min-[56rem]:min-w-[1080px]";
 
 const ReceptionConfirm = () => {
     const { state: navState } = useLocation();
@@ -155,7 +161,7 @@ const ReceptionConfirm = () => {
             );
         return (
             <div className={cx("table-wrap rounded-none border-0", !current && "opacity-60")} aria-busy={!current ? "true" : undefined}>
-                <table className="table table-stack table-fixed-acts [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_th]:px-3">
+                <table className={cx("table table-stack table-fixed-acts [&_td]:px-3 [&_td]:py-2.5 [&_td]:align-middle [&_th]:px-3", TABLE_MIN_WIDTH)}>
                     <colgroup>
                         {WIDTHS.map((w, i) => (
                             <col key={i} style={w ? { width: w } : undefined} />
