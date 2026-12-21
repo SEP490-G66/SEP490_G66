@@ -8,7 +8,13 @@ namespace OZE.Application.Helpers
     {
         // FixedCost: a session kept as it is (being treated); it keeps its cost, which is taken out of the line price first
         // RequestedCost: the doctor's share for the session (null = an even share of what is left)
-        public sealed record Slot(int? ServiceId, int? VariantId, decimal UnitPrice, int Quantity, decimal? FixedCost = null, decimal? RequestedCost = null);
+        // LinePrice: the line's price when it is not the price list's (a new version of an agreed plan keeps the money
+        // agreed for the sessions still to do); null = UnitPrice x Quantity
+        // KeptShare: RequestedCost is the session's share in the previous version, not a cost the doctor typed
+        public sealed record Slot(int? ServiceId, int? VariantId, decimal UnitPrice, int Quantity, decimal? FixedCost = null, decimal? RequestedCost = null,
+            decimal? LinePrice = null, bool KeptShare = false);
+
+        private static decimal PriceOf(Slot first) => first.LinePrice ?? first.UnitPrice * first.Quantity;
 
         // The lines (first and last slot index) of consecutive sessions of the same service and type
         private static IEnumerable<(int Start, int End)> Lines(IReadOnlyList<Slot> slots)
@@ -38,7 +44,7 @@ namespace OZE.Application.Helpers
                 if (priced.Count == 0) continue;
                 var first = slots[priced[0]];
                 var set = line.Sum(i => slots[i].FixedCost ?? slots[i].RequestedCost ?? 0m);
-                if (set > first.UnitPrice * first.Quantity) return true;
+                if (set > PriceOf(first)) return true;
             }
             return false;
         }
@@ -58,7 +64,7 @@ namespace OZE.Application.Helpers
                 if (priced.Count > 0)
                 {
                     var first = slots[priced[0]];
-                    var price = first.UnitPrice * first.Quantity;
+                    var price = PriceOf(first);
                     foreach (var i in priced.Where(i => slots[i].RequestedCost != null))
                     {
                         costs[i] = slots[i].RequestedCost!.Value;
@@ -74,6 +80,16 @@ namespace OZE.Application.Helpers
                             costs[i] = share;
                         }
                         costs[even[^1]] = left - share * (even.Count - 1);
+                    }
+                    else if (priced.All(i => slots[i].KeptShare))
+                    {
+                        // Every session keeps its share of the previous version and none was added: money of a session
+                        // left out goes on the last one, so the line still costs what was agreed
+                        var left = price - line.Sum(i => costs[i]);
+                        if (left > 0)
+                        {
+                            costs[priced[^1]] += left;
+                        }
                     }
                 }
             }

@@ -68,3 +68,14 @@ export const validatePassword = (value) => {
     if (!hasDigit(value)) return VALIDATION_MESSAGES.PASSWORD_DIGIT;
     return undefined;
 };
+
+// Bookings are only for someone at least this old (the server checks the same rule)
+export const MIN_BOOKING_AGE_YEARS = 3;
+
+// The latest birth date that can book on `today` ("YYYY-MM-DD"): the same day MIN_BOOKING_AGE_YEARS years earlier
+export const latestBookableBirthdate = (today) => {
+    const [year, rest] = [today.slice(0, 4), today.slice(4)];
+    return `${String(Number(year) - MIN_BOOKING_AGE_YEARS).padStart(4, "0")}${rest}`;
+};
+
+export const isOldEnoughToBook = (birthdate, today) => birthdate <= latestBookableBirthdate(today);

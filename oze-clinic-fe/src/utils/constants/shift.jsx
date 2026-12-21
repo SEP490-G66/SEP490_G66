@@ -77,3 +77,15 @@ export const leaveMessage = (message) => LEAVE_MESSAGES[message] ?? message;
 export const LEAVE_SLOT_OPTIONS = [{ value: null, label: "Cả ngày" }, ...SHIFT_SLOT_OPTIONS];
 
 export const leaveSlotLabel = (slot) => LEAVE_SLOT_OPTIONS.find((option) => option.value === slot)?.label ?? "";
+
+// Minutes a shift was started after its scheduled start ("HH:mm[:ss]" each); 0 when on time or not started
+export const shiftLateMinutes = (shiftStart, actualStart) => {
+    if (!shiftStart || !actualStart) return 0;
+    const minutes = (time) => {
+        const [h, m] = String(time).split(":").map(Number);
+        return h * 60 + m;
+    };
+    return Math.max(0, minutes(actualStart) - minutes(shiftStart));
+};
+
+export const lateLabel = (minutes) => (minutes > 0 ? `trễ ${minutes} phút` : "");

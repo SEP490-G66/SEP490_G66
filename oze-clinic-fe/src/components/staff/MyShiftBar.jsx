@@ -9,6 +9,7 @@ import { endMyShift, getMyShifts, startMyShift } from "@/services/myScheduleServ
 import { getSessionRole } from "@/services/sessionStore";
 import { USER_ROLES } from "@/utils/messages";
 import { cx } from "@/utils/cx";
+import { lateLabel, shiftLateMinutes } from "@/utils/constants/shift";
 
 // "Ca của tôi": the clock-in of every staff member (F-RCP-08). Shows today's shift and the room it is in,
 // "Bắt đầu ca" from 30 minutes before the shift, then "Đang làm từ 08:02" with "Kết thúc ca".
@@ -77,6 +78,8 @@ const MyShiftBar = ({ queueTo, queueLabel = "Mở hàng chờ", onChange }) => {
     const opensAt = Math.max(0, toMinutes(start) - CLOCK_IN_EARLY_MINUTES);
     const canStart = !shift.actualStartTime && !over && toMinutes(now) >= opensAt;
     const late = !shift.actualStartTime && !over && now > start ? toMinutes(now) - toMinutes(start) : 0;
+    // Once started: how late the start was, kept for the whole shift
+    const startedLate = shiftLateMinutes(shift.shiftStart, shift.actualStartTime);
     const otherShifts = state.shifts.length - 1;
 
     const tone = running ? "success" : late || over ? "warning" : "neutral";
@@ -106,6 +109,7 @@ const MyShiftBar = ({ queueTo, queueLabel = "Mở hàng chờ", onChange }) => {
                     <p className={cx("text-body-sm", tone === "warning" ? "text-warning" : "text-muted")}>
                         Ca {start}–{end}
                         {running && `, đang làm từ ${hhmm(shift.actualStartTime)}`}
+                        {shift.actualStartTime && startedLate > 0 && ` (vào ${lateLabel(startedLate)})`}
                         {ended && `, đã kết thúc lúc ${hhmm(shift.actualEndTime)}`}
                         {late > 0 && `, bạn đang trễ ${late} phút`}
                         {over && ", đã hết giờ mà chưa bắt đầu ca"}

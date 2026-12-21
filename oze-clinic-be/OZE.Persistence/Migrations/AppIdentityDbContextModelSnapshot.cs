@@ -3086,14 +3086,6 @@ namespace OZE.Persistence.Migrations
                         },
                         new
                         {
-                            Id = 3,
-                            ConfigKey = "CheckIn.EarlyMinutes",
-                            ConfigValue = "30",
-                            DataType = "Int",
-                            Description = "Số phút cho phép check-in sớm trước giờ hẹn"
-                        },
-                        new
-                        {
                             Id = 4,
                             ConfigKey = "CheckIn.LateMinutes",
                             ConfigValue = "15",

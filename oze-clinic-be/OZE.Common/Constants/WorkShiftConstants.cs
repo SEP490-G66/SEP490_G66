@@ -15,10 +15,9 @@ namespace OZE.Common.Constants
         // A doctor can start a shift this long before it is due to begin, until it is over
         public const int ClockInEarlyMinutes = 30;
 
-        // BR-073: a doctor who has not started the shift this long after it was due to begin is marked absent, and the
-        // patients booked in it are told
-        public const int AbsentAfterMinutes = 15;
-        public const string AutoAbsenceReason = "Không bắt đầu ca sau 15 phút";
+        // BR-073: a doctor who never started the shift is marked absent once it is over. Starting late is not an absence:
+        // the shift shows how many minutes late it was started
+        public const string AutoAbsenceReason = "Hết ca mà không bắt đầu ca";
 
         // Bulk create (F-ADM-09): max inclusive span between fromDate and toDate
         public const int MaxBulkRangeDays = 62;

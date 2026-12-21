@@ -435,7 +435,6 @@ namespace OZE.Persistence.Seed
             (ConfigKeyConstants.BookingPendingConfirmHours, "4", "Int", "Lịch chờ xác nhận quá số giờ này thì cảnh báo lễ tân (giờ)"),
             (ConfigKeyConstants.BookingConfirmCutoffHours, "1", "Int", "Lễ tân phải xác nhận lịch đặt online trước giờ khám ít nhất (giờ); quá hạn thì lịch tự hủy"),
             (ConfigKeyConstants.BookingPendingVisitSoonHours, "24", "Int", "Lịch chờ xác nhận sắp tới giờ khám trong số giờ này thì cảnh báo lễ tân (giờ)"),
-            ("CheckIn.EarlyMinutes", "30", "Int", "Cho check-in sớm tối đa (phút)"),
             (ConfigKeyConstants.CheckInLateMinutes, "15", "Int", "Đến trễ quá số phút này thì vẫn check-in, xếp sau người đến đúng giờ (phút)"),
             ("Queue.AutoExpireMinutes", "60", "Int", "Chờ quá thì tự huỷ khỏi hàng chờ (phút)"),
             (ConfigKeyConstants.QueueMaxSkips, "3", "Int", "Bệnh nhân được gọi mà vắng mặt quá số lần này thì lượt khám thành không đến"),

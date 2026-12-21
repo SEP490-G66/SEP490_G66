@@ -264,6 +264,7 @@ export const GUEST_BOOKING_TEXT = {
     ERR_GENDER: "Vui lòng chọn giới tính.",
     ERR_BIRTHDATE: "Vui lòng nhập ngày sinh.",
     ERR_BIRTHDATE_FUTURE: "Ngày sinh không được sau ngày hôm nay.",
+    ERR_BIRTHDATE_TOO_YOUNG: "Phòng khám chỉ nhận đặt lịch cho người từ đủ 3 tuổi trở lên.",
     // Every online booking waits for the receptionist's call
     SUCCESS_TEXT: "Lịch hẹn của bạn đang chờ phòng khám xác nhận. Lễ tân sẽ gọi điện cho bạn để xác nhận lịch. Muốn đổi hoặc hủy lịch, vui lòng gọi hotline.",
     ERROR_HAS_UNFINISHED: "Số điện thoại này đang có một lịch hẹn chưa hoàn tất. Để đổi hoặc hủy lịch đó, vui lòng gọi",
@@ -271,6 +272,7 @@ export const GUEST_BOOKING_TEXT = {
     ERROR_MULTIPLE_RECORDS: "Số điện thoại này gắn với nhiều hồ sơ bệnh nhân. Để đặt lịch, vui lòng gọi",
     ERROR_PHONE: "Số điện thoại không hợp lệ. Vui lòng kiểm tra lại hoặc gọi",
     ERROR_EMAIL: "Email không hợp lệ. Vui lòng kiểm tra lại hoặc gọi",
+    ERROR_TOO_YOUNG: "Phòng khám chỉ nhận đặt lịch cho người từ đủ 3 tuổi trở lên. Cần hỗ trợ, vui lòng gọi",
 };
 
 export const GENERIC_ERROR_MESSAGE = "Có lỗi xảy ra, vui lòng thử lại sau.";
@@ -772,6 +774,7 @@ export const RECEPTION_BOOKING_TEXT = {
     ERROR_EMAIL: "Email không hợp lệ.",
     ERROR_GENDER: "Giới tính không hợp lệ.",
     ERROR_BIRTHDATE: "Ngày sinh không được sau ngày hôm nay.",
+    ERROR_TOO_YOUNG: "Bệnh nhân phải từ đủ 3 tuổi trở lên mới đặt lịch được.",
     PLAN_SECTION: "Buổi điều trị theo kế hoạch",
     PLAN_HELP: "Chọn buổi nếu lịch này để làm buổi tiếp theo của kế hoạch. Bệnh nhân sẽ thấy lịch là buổi đó.",
     PLAN_NONE: "Không thuộc kế hoạch (khám lẻ)",
@@ -871,6 +874,7 @@ export const BOOKING_TEXT = {
     SUBMIT_ERROR: "Chưa đặt được lịch do lỗi kết nối. Thông tin bạn chọn vẫn được giữ, vui lòng bấm \"Đặt lịch khám\" lại. Nếu vẫn lỗi, gọi",
     // Followed by the hotline
     ERROR_ACTIVE_PLAN: "Bạn đang trong kế hoạch điều trị nên chưa đặt được lịch khám mới. Buổi điều trị tiếp theo do phòng khám hẹn; để đổi lịch hoặc huỷ kế hoạch, vui lòng gọi",
+    ERROR_TOO_YOUNG: "Phòng khám chỉ nhận đặt lịch cho người từ đủ 3 tuổi trở lên. Cần hỗ trợ, vui lòng gọi",
     SUBMIT: "Đặt lịch khám",
     SUBMITTING: "Đang đặt lịch…",
     LOAD_ERROR_TITLE: "Không thể tải thông tin đặt lịch",
@@ -1375,8 +1379,8 @@ export const FOLLOW_UP_TEXT = {
 };
 
 export const APPOINTMENT_ERROR_TEXT = [
+    ["at least 3 years old", "Bệnh nhân phải từ đủ 3 tuổi trở lên mới đặt lịch hoặc tiếp nhận được."],
     ["email already belongs to another patient record", "Email này đã thuộc hồ sơ khác. Liên kết lịch với hồ sơ đó, hoặc bỏ email trước khi tạo hồ sơ mới."],
-    ["too early to check in", "Chưa đến giờ check-in: chỉ check-in được trước giờ hẹn một khoảng thời gian theo cấu hình phòng khám."],
     ["booked with the doctor chosen for it", "Buổi điều trị chỉ được đặt với bác sĩ thực hiện đã chọn trong kế hoạch."],
     ["time slot is no longer available", "Khung giờ này vừa có người đặt. Vui lòng chọn giờ khác."],
     ["must be confirmed at least", "Đã quá hạn chót xác nhận trước giờ khám. Lịch này sẽ tự hủy; nếu bệnh nhân vẫn đến, tiếp nhận như vãng lai."],
@@ -1683,6 +1687,8 @@ export const WALK_IN_TEXT = {
     PRIORITY_HELP: "Bệnh nhân không thấy lý do ưu tiên.",
     ERR_PHONE: "Nhập số điện thoại.",
     ERR_NAME: "Nhập họ và tên.",
+    ERR_TOO_YOUNG: "Phòng khám chỉ tiếp nhận người từ đủ 3 tuổi trở lên.",
+    ERR_TOO_YOUNG_FOUND: "Hồ sơ này chưa đủ 3 tuổi nên không tiếp nhận được. Nếu ngày sinh trong hồ sơ bị sai, sửa trong Hồ sơ bệnh nhân trước.",
     ERR_DOCTOR: "Chọn bác sĩ khám.",
     ERR_PRIORITY_REASON: "Chọn hoặc ghi rõ lý do ưu tiên.",
     ERR_OTHER: "Ghi rõ mục Khác hoặc bỏ tích.",

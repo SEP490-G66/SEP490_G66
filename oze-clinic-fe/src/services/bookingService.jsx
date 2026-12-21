@@ -48,7 +48,13 @@ const PATIENT_ERRORS = [
 // The patient is in the middle of a treatment plan: only its sessions can be booked (by the clinic)
 const ACTIVE_PLAN = "undergoing a treatment plan";
 
-const PATIENT_TEXTS = [[ACTIVE_PLAN, BOOKING_TEXT.ERROR_ACTIVE_PLAN]];
+// The patient booked for (a family member) is under the minimum booking age
+const TOO_YOUNG = "at least 3 years old";
+
+const PATIENT_TEXTS = [
+    [ACTIVE_PLAN, BOOKING_TEXT.ERROR_ACTIVE_PLAN],
+    [TOO_YOUNG, BOOKING_TEXT.ERROR_TOO_YOUNG],
+];
 
 const GUEST_ERRORS = [
     ["not finished", GUEST_BOOKING_TEXT.ERROR_HAS_UNFINISHED],
@@ -56,6 +62,7 @@ const GUEST_ERRORS = [
     ["more than one patient record", GUEST_BOOKING_TEXT.ERROR_MULTIPLE_RECORDS],
     ["phone number is invalid", GUEST_BOOKING_TEXT.ERROR_PHONE],
     ["email is invalid", GUEST_BOOKING_TEXT.ERROR_EMAIL],
+    [TOO_YOUNG, GUEST_BOOKING_TEXT.ERROR_TOO_YOUNG],
 ];
 
 const toFailure = (result, { codes = [], texts = [] } = {}) => {
@@ -311,6 +318,7 @@ const RECEPTION_TEXTS = [
     ["phone number is invalid", RECEPTION_BOOKING_TEXT.ERROR_PHONE],
     ["email is invalid", RECEPTION_BOOKING_TEXT.ERROR_EMAIL],
     ["gender", RECEPTION_BOOKING_TEXT.ERROR_GENDER],
+    [TOO_YOUNG, RECEPTION_BOOKING_TEXT.ERROR_TOO_YOUNG],
     ["date of birth", RECEPTION_BOOKING_TEXT.ERROR_BIRTHDATE],
     ["session was not found", RECEPTION_BOOKING_TEXT.ERROR_STAGE_NOT_FOUND],
     ["session is already done", RECEPTION_BOOKING_TEXT.ERROR_STAGE_NOT_OPEN],

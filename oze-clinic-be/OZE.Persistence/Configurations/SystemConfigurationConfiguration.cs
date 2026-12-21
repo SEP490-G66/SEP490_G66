@@ -31,7 +31,6 @@ namespace OZE.Persistence.Configurations
             builder.HasData(
                 new SystemConfiguration { Id = 1, ConfigKey = "Booking.MaxDaysAhead", ConfigValue = "30", DataType = "Int", Description = "Số ngày tối đa cho phép đặt lịch trước" },
                 new SystemConfiguration { Id = 2, ConfigKey = "Booking.MinHoursAhead", ConfigValue = "2", DataType = "Int", Description = "Số giờ tối thiểu trước giờ hẹn để đặt lịch" },
-                new SystemConfiguration { Id = 3, ConfigKey = "CheckIn.EarlyMinutes", ConfigValue = "30", DataType = "Int", Description = "Số phút cho phép check-in sớm trước giờ hẹn" },
                 new SystemConfiguration { Id = 4, ConfigKey = "CheckIn.LateMinutes", ConfigValue = "15", DataType = "Int", Description = "Số phút đến muộn trước khi đánh dấu NO_SHOW" },
                 new SystemConfiguration { Id = 5, ConfigKey = "Queue.AutoExpireMinutes", ConfigValue = "60", DataType = "Int", Description = "Số phút chờ tối đa trong hàng chờ trước khi tự hủy" },
                 new SystemConfiguration { Id = 6, ConfigKey = "Clinic.WorkStartTime", ConfigValue = "08:00", DataType = "String", Description = "Giờ bắt đầu làm việc" },

@@ -10,6 +10,7 @@ import { addItem, canAddSelection, findService, isServiceFull, itemLabel, toServ
 import { cx } from "@/utils/cx";
 import { PATIENT_RECORD_TEXT, RESCHEDULE_TEXT, WALK_IN_TEXT } from "@/utils/messages";
 import { genderOf, phoneDisplay, walkInName } from "@/utils/patientRecord";
+import { isOldEnoughToBook, latestBookableBirthdate } from "@/utils/validation";
 import { ROOM_TYPES, fitsRoomTypes } from "@/utils/constants/room";
 
 // Appointment lines the catalog still offers (same rule as patient reschedule)
@@ -881,6 +882,9 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
     const errors = {
         phone: !phone.trim(),
         name: !found && !fullName.trim(),
+        // The date of birth is optional; when known, the patient must be old enough, like for any booking
+        dob: !found && !!dateOfBirth && !isOldEnoughToBook(dateOfBirth, clinicToday()),
+        foundTooYoung: !!found?.dateOfBirth && !isOldEnoughToBook(String(found.dateOfBirth).slice(0, 10), clinicToday()),
         doctor: !doctorId,
         priority: priority > PRIORITY.NORMAL && (!reasonPick || (reasonPick === T.PRIORITY_OTHER && !reasonOther.trim())),
         allergyOther: !found && allergyOther.on && !allergyOther.text.trim(),
@@ -954,6 +958,7 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                     </p>
                                 </div>
                                 {found && <WalkInNotices notices={notices} />}
+                                {errors.foundTooYoung && <p role="alert" className="alert alert-danger">{T.ERR_TOO_YOUNG_FOUND}</p>}
                                 {found ? (
                                     <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 rounded-lg bg-surface-muted px-3 py-2 text-body-sm">
                                         <dt className="text-muted">{T.FULL_NAME}</dt>
@@ -994,7 +999,21 @@ const NewWalkInDialog = ({ doctors, waiting, onClose, onSubmit }) => {
                                                 <label className="label" htmlFor={`${ids}-dob`}>
                                                     {T.DOB}
                                                 </label>
-                                                <input id={`${ids}-dob`} className="input" type="date" value={dateOfBirth} max={clinicToday()} onChange={(e) => setDateOfBirth(e.target.value)} />
+                                                <input
+                                                    id={`${ids}-dob`}
+                                                    className="input"
+                                                    type="date"
+                                                    value={dateOfBirth}
+                                                    max={latestBookableBirthdate(clinicToday())}
+                                                    aria-invalid={show("dob") ? "true" : undefined}
+                                                    aria-describedby={show("dob") ? `${ids}-dob-error` : undefined}
+                                                    onChange={(e) => setDateOfBirth(e.target.value)}
+                                                />
+                                                {show("dob") && (
+                                                    <p id={`${ids}-dob-error`} className="error-text">
+                                                        {T.ERR_TOO_YOUNG}
+                                                    </p>
+                                                )}
                                             </div>
                                             <fieldset className="field">
                                                 <legend className="label">{T.GENDER}</legend>

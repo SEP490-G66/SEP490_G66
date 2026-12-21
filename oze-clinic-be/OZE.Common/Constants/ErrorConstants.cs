@@ -439,7 +439,6 @@ namespace OZE.Common.Constants
             public const string OnlyConfirmedCanBeCheckedIn = "Only a confirmed appointment can be checked in";
             public const string CheckInNeedsConfirmation = "This appointment is not confirmed yet. Please confirm it before check-in";
             public const string CheckInWrongDay = "Check-in is only possible on the day of the appointment";
-            public const string CheckInTooEarly = "It is too early to check in: check-in opens {0} minutes before the appointment time";
             public const string PatientTimeOverlap = "The patient already has an appointment at this time";
             public const string CheckInDoctorShiftEnded = "The doctor has already ended the shift today";
             public const string DoctorNotOnShiftCannotStart = "You are not on a shift now. Start your shift to see new patients; only patients you have already examined can still be seen";
@@ -495,6 +494,7 @@ namespace OZE.Common.Constants
             public const string InvalidSeverity = "Severity must be one of: Mild, Moderate, Severe";
             public const string InvalidStatus = "Status must be one of: Active, Resolved, Discontinued";
             public const string InvalidDateOfBirth = "Date of birth cannot be in the future";
+            public const string TooYoungToBook = "The patient must be at least 3 years old to book an appointment";
             public const string ContactManagedByAccount = "This patient has an account; only the patient can change the phone number or email in the app";
         }
         // Family members a patient account books for (shown as is on the "Người thân" page)
@@ -505,6 +505,7 @@ namespace OZE.Common.Constants
             public const string FullNameTooLong = "Họ và tên tối đa 100 ký tự.";
             public const string DateOfBirthRequired = "Vui lòng nhập ngày sinh.";
             public const string DateOfBirthInFuture = "Ngày sinh không được sau ngày hôm nay.";
+            public const string TooYoungToBook = "Người thân phải từ đủ 3 tuổi trở lên mới đặt lịch được.";
             public const string GenderRequired = "Vui lòng chọn giới tính.";
             public const string RelationshipInvalid = "Vui lòng chọn quan hệ với người thân.";
             public const string TooMany = "Mỗi tài khoản chỉ thêm được tối đa 10 người thân.";

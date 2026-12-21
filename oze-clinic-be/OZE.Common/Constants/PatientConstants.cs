@@ -2,6 +2,13 @@ namespace OZE.Common.Constants
 {
     public static class PatientConstants
     {
+        // A booking (online, at the front desk, for a family member, or a walk-in) is only for someone at least this old
+        public const int MinBookingAgeYears = 3;
+
+        // Born on or before the same day MinBookingAgeYears years ago (a 29 Feb birthday counts from 28 Feb)
+        public static bool IsOldEnoughToBook(DateOnly dateOfBirth, DateOnly today) =>
+            dateOfBirth <= today.AddYears(-MinBookingAgeYears);
+
         public static class Gender
         {
             public const string Male = "Male";

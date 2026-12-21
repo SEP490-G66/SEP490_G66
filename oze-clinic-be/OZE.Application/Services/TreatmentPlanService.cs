@@ -165,8 +165,19 @@ namespace OZE.Application.Services
 
             // Only the sessions that change are checked: one being treated keeps its (maybe past) date and its service
             bool Unchanged(UpdateTreatmentPlanStageRequest s) => s.Id.HasValue && inProgressIds.Contains(s.Id.Value);
+            // The new version keeps the price agreed: each service line costs what its sessions still to do cost in the
+            // old version (not the price list's price now), and a session kept with the same service keeps its share
+            var previousLines = open
+                .GroupBy(s => (s.ServiceId, s.ServiceVariantId))
+                .ToDictionary(g => g.Key, g => new PreviousLine(g.Sum(s => s.EstimatedCost), g.Max(s => s.Quantity)));
+            decimal? KeptShare(CreateTreatmentPlanStageRequest s) =>
+                s is UpdateTreatmentPlanStageRequest { Id: { } id } && oldStages[id] is var old
+                    && old.ServiceId == s.ServiceId && old.ServiceVariantId == s.ServiceVariantId && old.Quantity == (s.Quantity ?? 1)
+                    ? old.EstimatedCost
+                    : null;
             var validStages = await ValidateStagesAsync(request.Stages, cancellationToken,
-                s => s is UpdateTreatmentPlanStageRequest u && Unchanged(u) ? oldStages[u.Id!.Value] : null);
+                s => s is UpdateTreatmentPlanStageRequest u && Unchanged(u) ? oldStages[u.Id!.Value] : null,
+                previousLines, KeptShare);
 
             var now = ClinicClock.UtcNow;
 
@@ -1229,6 +1240,18 @@ namespace OZE.Application.Services
 
         private sealed record ValidStage(CreateTreatmentPlanStageRequest Request, Service Service, ServiceVariant? Variant, int Quantity, decimal Cost);
 
+        // A service line of an agreed plan, in the version being replaced: what its sessions still to do cost, and its quantity
+        private sealed record PreviousLine(decimal Total, int Quantity);
+
+        // Price of a line in a new version: the money agreed in the old version for the same quantity. Units added are
+        // priced at today's price; units taken away take their share of the agreed money off
+        private static decimal LinePriceOf(PreviousLine previous, int quantity, decimal unitPrice) =>
+            quantity == previous.Quantity
+                ? previous.Total
+                : quantity > previous.Quantity
+                    ? previous.Total + (quantity - previous.Quantity) * unitPrice
+                    : decimal.Round(previous.Total * quantity / previous.Quantity, 0);
+
         // Checks every stage before anything changes: services and types exist and are active, quantities are 1-99,
         // dates are not in the past and do not go back before an earlier stage. The cost of each session comes from the
         // price list (PlanCostCalculator). keptAsIs: the stage a request keeps unchanged (being treated / locked); it is
@@ -1236,7 +1259,9 @@ namespace OZE.Application.Services
         private async Task<List<ValidStage?>> ValidateStagesAsync(
             IReadOnlyList<CreateTreatmentPlanStageRequest>? stageRequests,
             CancellationToken cancellationToken,
-            Func<CreateTreatmentPlanStageRequest, TreatmentPlanStage?>? keptAsIs = null)
+            Func<CreateTreatmentPlanStageRequest, TreatmentPlanStage?>? keptAsIs = null,
+            IReadOnlyDictionary<(int? ServiceId, int? VariantId), PreviousLine>? previousLines = null,
+            Func<CreateTreatmentPlanStageRequest, decimal?>? keptShare = null)
         {
             ConditionGuard.Ensure(stageRequests != null && stageRequests.Count > 0, ErrorConstants.TreatmentPlanMessage.StagesRequired);
             var kept = stageRequests!.Select(s => keptAsIs?.Invoke(s)).ToList();
@@ -1293,8 +1318,14 @@ namespace OZE.Application.Services
                 }
 
                 checkedStages.Add((service, variant, quantity));
-                slots.Add(new PlanCostCalculator.Slot(service.Id, variant?.Id, variant?.ReferencePrice ?? service.ReferencePrice, quantity,
-                    RequestedCost: stageRequest.Cost.HasValue ? decimal.Round(stageRequest.Cost.Value, 0) : null));
+                var unitPrice = variant?.ReferencePrice ?? service.ReferencePrice;
+                decimal? linePrice = previousLines != null && previousLines.TryGetValue((service.Id, variant?.Id), out var previous)
+                    ? LinePriceOf(previous, quantity, unitPrice)
+                    : null;
+                var typed = stageRequest.Cost.HasValue ? decimal.Round(stageRequest.Cost.Value, 0) : (decimal?)null;
+                var share = typed == null && linePrice != null ? keptShare?.Invoke(stageRequest) : null;
+                slots.Add(new PlanCostCalculator.Slot(service.Id, variant?.Id, unitPrice, quantity,
+                    RequestedCost: typed ?? share, LinePrice: linePrice, KeptShare: share != null));
             }
 
             // The doctor may move money between the sessions of a service, but not charge more than the service costs
