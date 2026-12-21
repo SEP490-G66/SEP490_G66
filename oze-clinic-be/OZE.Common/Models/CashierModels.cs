@@ -87,6 +87,15 @@ namespace OZE.Common.Models
         public string Code { get; set; } = string.Empty;
         public string Name { get; set; } = string.Empty;
         public string? Phone { get; set; }
+        // The account that receives the patient's notifications (a family member's go to the account holder)
+        public string? NotifyUserId { get; set; }
+    }
+
+    // "Nhắc thanh toán" on Công nợ: how much was asked for, and whether the patient has an account to receive it
+    public class CashierDebtReminderResponse
+    {
+        public decimal Owed { get; set; }
+        public bool Sent { get; set; }
     }
 
     public class CashierPlanData

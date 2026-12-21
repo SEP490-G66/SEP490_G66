@@ -12,17 +12,19 @@ import { phoneText, report, usePaging } from "@/components/reception/receptionUt
 import useAppointmentLink from "@/hooks/useAppointmentLink";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import {
+    appointmentErrorText,
     cancelAppointment,
     clinicToday,
     confirmAppointment,
     getAppointment,
     getAppointmentsInRange,
     getDoctorOptions,
+    remindFollowUpAppointment,
 } from "@/services/receptionService";
 import { addDays, hhmm } from "@/utils/calendar";
 import { allergiesOf, appointmentMenu, matchesKeyword, serviceNames, slotOf } from "@/utils/checkIn";
 import { CONFIRM_STATES, confirmDefaults, confirmStateOf, isConfirmFiltered, isConfirmListed, matchesConfirmState, shortDate, sortByVisit } from "@/utils/confirmAppointments";
-import { CONFIRM_TEXT as TEXT } from "@/utils/messages";
+import { CONFIRM_TEXT as TEXT, DASHBOARD_TEXT, FOLLOW_UP_TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
 import { formatDate } from "@/utils/format";
 
@@ -134,6 +136,13 @@ const ReceptionConfirm = () => {
     const close = () => setDialog(null);
     const a = dialog?.item;
 
+    // A follow-up appointment: the patient gets the follow-up reminder (email and in-app), like on Nhắc tái khám
+    const remindFollowUp = async (appointment) => {
+        const response = await remindFollowUpAppointment(appointment.id);
+        if (response.success) toast.success(FOLLOW_UP_TEXT.REMINDED, { role: "status" });
+        else toast.error(appointmentErrorText(response, FOLLOW_UP_TEXT.GENERIC_ERROR));
+    };
+
     const actions = (row, state) => {
         if (state === "cancelled") return null;
         const open = (type) => () => setDialog({ type, item: row });
@@ -141,7 +150,7 @@ const ReceptionConfirm = () => {
             <RowActions
                 name={row.patientName}
                 primary={state !== "confirmed" ? { label: TEXT.CONFIRM, onClick: open("confirm") } : null}
-                items={appointmentMenu(row, { open })}
+                items={appointmentMenu(row, { open, remind: remindFollowUp })}
             />
         );
     };
@@ -188,7 +197,10 @@ const ReceptionConfirm = () => {
                                         </div>
                                     </td>
                                     <td data-primary>
-                                        <span className="cell-primary block">{row.patientName}</span>
+                                        <span className="cell-primary block">
+                                            {row.patientName}
+                                            {row.parentAppointmentId != null && <span className="badge badge-info ml-2 align-middle">{DASHBOARD_TEXT.FOLLOW_UP_TAG}</span>}
+                                        </span>
                                         {(row.patientCode || row.patientDateOfBirth) && (
                                             <small className="num block text-caption text-muted">
                                                 {[row.patientCode, row.patientDateOfBirth && `NS ${formatDate(row.patientDateOfBirth)}`].filter(Boolean).join(" · ")}

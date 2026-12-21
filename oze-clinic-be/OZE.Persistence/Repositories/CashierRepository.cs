@@ -48,7 +48,7 @@ namespace OZE.Persistence.Repositories
             return _context.Patients
                 .AsNoTracking()
                 .Where(p => p.Id == patientId && p.DeletedAt == null)
-                .Select(p => new CashierPatientInfo { Id = p.Id, Code = p.PatientCode, Name = p.FullName, Phone = p.PhoneNumber })
+                .Select(p => new CashierPatientInfo { Id = p.Id, Code = p.PatientCode, Name = p.FullName, Phone = p.PhoneNumber, NotifyUserId = p.UserId ?? p.ManagedByUserId })
                 .FirstOrDefaultAsync(cancellationToken);
         }
 

@@ -31,7 +31,7 @@ const FollowUpScheduleDialog = ({ item, mode, doctors, onClose, onSaved }) => {
         const result = move ? await rescheduleAppointment(item.followUpAppointmentId, request) : await scheduleFollowUpAppointment(item.examinationId, request);
         setBusy(false);
         if (result.success) {
-            onSaved(move ? TEXT.MOVED(item.patientName) : TEXT.BOOKED(item.patientName));
+            onSaved(move ? TEXT.MOVED(item.patientName) : TEXT.BOOKED);
             return;
         }
         if (String(result.message ?? "").toLowerCase().includes(SLOT_TAKEN)) {

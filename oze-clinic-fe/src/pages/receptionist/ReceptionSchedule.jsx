@@ -10,10 +10,19 @@ import RoomDayGrid from "@/components/schedule/RoomDayGrid";
 import ScheduleToolbar from "@/components/schedule/ScheduleToolbar";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import { getBookingDays } from "@/services/bookingService";
-import { clinicToday, getAppointmentsInRange, getAvailableSlots, getDoctorsOnDuty, getPendingPlanSessions } from "@/services/receptionService";
+import {
+    appointmentErrorText,
+    clinicToday,
+    getAppointmentsInRange,
+    getAvailableSlots,
+    getDoctorsOnDuty,
+    getPendingPlanSessions,
+    remindFollowUpAppointment,
+} from "@/services/receptionService";
 import { addDays, ddmm, hhmm, mondayOf, weekdayIndex } from "@/utils/calendar";
 import { dayText } from "@/utils/booking";
-import { SCHEDULE_TEXT as TEXT } from "@/utils/messages";
+import { isUpcomingFollowUp } from "@/utils/checkIn";
+import { DASHBOARD_TEXT, FOLLOW_UP_TEXT, SCHEDULE_TEXT as TEXT } from "@/utils/messages";
 import {
     dayRows,
     displayStateOf,
@@ -260,6 +269,16 @@ const ReceptionSchedule = () => {
         if (state === "pending") list.push({ label: TEXT.OPEN_CONFIRM, to: withAppointment(ROUTES.RECEPTION_APPOINTMENTS, a.id), primary: true });
         // The confirm page lists only today and later, so a past day still open is settled from the patient's appointments
         if (state === "open") list.push({ label: TEXT.OPEN_CLOSE_OUT, to: getReceptionPatientRoute(a.patientId, RECEPTION_PATIENT_TABS.APPOINTMENTS), primary: true });
+        if (isUpcomingFollowUp(a)) {
+            list.push({
+                label: DASHBOARD_TEXT.ACT_REMIND_FOLLOW_UP,
+                onClick: async () => {
+                    const response = await remindFollowUpAppointment(a.id);
+                    if (response.success) toast.success(FOLLOW_UP_TEXT.REMINDED, { role: "status" });
+                    else toast.error(appointmentErrorText(response, FOLLOW_UP_TEXT.GENERIC_ERROR));
+                },
+            });
+        }
         if (MOVABLE.includes(state)) {
             list.push({
                 label: TEXT.RESCHEDULE,

@@ -13,6 +13,7 @@ import { clinicClock, clockOf, phoneText, PRIORITY_BADGE, PRIORITY_LABEL, report
 import useAppointmentLink from "@/hooks/useAppointmentLink";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import {
+    appointmentErrorText,
     cancelAppointment,
     checkInAppointment,
     clinicToday,
@@ -21,6 +22,7 @@ import {
     getTodayAppointments,
     getWaitingList,
     PRIORITY,
+    remindFollowUpAppointment,
 } from "@/services/receptionService";
 import { hhmm } from "@/utils/calendar";
 import {
@@ -36,7 +38,7 @@ import {
     sortCheckIn,
     stateOf,
 } from "@/utils/checkIn";
-import { CHECK_IN_TEXT as TEXT, PATIENT_LINK_TEXT } from "@/utils/messages";
+import { CHECK_IN_TEXT as TEXT, DASHBOARD_TEXT, FOLLOW_UP_TEXT, PATIENT_LINK_TEXT } from "@/utils/messages";
 import { cx } from "@/utils/cx";
 import { serverNow } from "@/services/clinicTimeService";
 
@@ -133,6 +135,13 @@ const ReceptionCheckIn = () => {
     const now = clinicClock();
     const checkedInText = (a) => (data) => TEXT.CHECKED_IN(a.patientName, data.queueNumber, data.roomName);
     // A booking without an account: the receptionist first says whose record it is, then the usual check-in follows
+    // A follow-up appointment: the patient gets the follow-up reminder (email and in-app), like on Nhắc tái khám
+    const remindFollowUp = async (appointment) => {
+        const response = await remindFollowUpAppointment(appointment.id);
+        if (response.success) toast.success(FOLLOW_UP_TEXT.REMINDED, { role: "status" });
+        else toast.error(appointmentErrorText(response, FOLLOW_UP_TEXT.GENERIC_ERROR));
+    };
+
     const startCheckIn = (a, linkPatientId) => {
         if (a.patientProvisional && linkPatientId === undefined) setDialog({ type: "linkPatient", item: a });
         else setDialog({ type: "checkIn", item: a, linkPatientId, away: isDoctorAway(a, doctors, doctorsLoaded) });
@@ -226,6 +235,7 @@ const ReceptionCheckIn = () => {
                                     <td data-primary>
                                         <span className={cx("cell-primary", done && "font-normal text-body", state === "cancelled" && "line-through")}>{a.patientName}</span>
                                         {session && <span className="badge badge-info ml-2 align-middle">{TEXT.PLAN_SESSION(session.stageNumber, session.totalStages)}</span>}
+                                        {!session && a.parentAppointmentId != null && <span className="badge badge-info ml-2 align-middle">{DASHBOARD_TEXT.FOLLOW_UP_TAG}</span>}
                                         {a.patientProvisional && <span className="badge badge-warning ml-2 align-middle">{PATIENT_LINK_TEXT.PROVISIONAL}</span>}
                                         {a.patientCode && !a.patientProvisional && <small className="block text-caption text-muted">{a.patientCode}</small>}
                                     </td>
@@ -265,7 +275,7 @@ const ReceptionCheckIn = () => {
                                                     id: `checkin-${a.id}`,
                                                     onClick: () => startCheckIn(a),
                                                 }}
-                                                items={appointmentMenu(a, { open: (type) => () => setDialog({ type, item: a }) })}
+                                                items={appointmentMenu(a, { open: (type) => () => setDialog({ type, item: a }), remind: remindFollowUp })}
                                             />
                                         )}
                                     </td>

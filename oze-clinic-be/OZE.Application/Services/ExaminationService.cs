@@ -532,7 +532,10 @@ namespace OZE.Application.Services
             var examination = await _examinationRepository.GetByIdWithFollowUpAsync(examinationId, cancellationToken);
             ConditionGuard.Ensure<NotFoundException>(examination != null, ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
 
-            var followUpDate = examination!.FollowUpDate ?? examination.FollowUpAppointment?.AppointmentDate;
+            // A booked follow-up is reminded of its appointment's day, which may differ from the day the doctor set
+            var booked = examination!.FollowUpAppointment;
+            var bookedLive = booked != null && booked.Status != AppointmentConstants.CancelledStatus && booked.Status != AppointmentConstants.NoShowStatus;
+            var followUpDate = bookedLive ? booked!.AppointmentDate : examination.FollowUpDate ?? booked?.AppointmentDate;
             ConditionGuard.Ensure(followUpDate.HasValue, ErrorConstants.ExaminationMessage.FollowUpNotSet);
 
             var now = ClinicClock.UtcNow;
@@ -564,6 +567,13 @@ namespace OZE.Application.Services
                 });
 
             return examination.ToFollowUpListItem();
+        }
+
+        public async Task<FollowUpListItemResponse> RemindFollowUpByAppointmentAsync(string userId, long appointmentId, CancellationToken cancellationToken = default)
+        {
+            var examinationId = await _examinationRepository.GetIdByFollowUpAppointmentAsync(appointmentId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(examinationId.HasValue, ErrorConstants.MedicalRecordMessage.ExaminationNotFound);
+            return await RemindFollowUpAsync(userId, examinationId!.Value, false, cancellationToken);
         }
 
         public async Task<BatchRemindFollowUpResponse> RemindDueFollowUpsAsync(

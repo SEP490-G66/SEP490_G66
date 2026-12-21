@@ -84,6 +84,8 @@ namespace OZE.Common.Constants
         public const string LeaveRejected = "LEAVE_REJECTED";
 
         public const string CashSessionEntity = "CashSession";
+        public const string DebtReminded = "DEBT_REMINDED";
+        public const string PatientDebtEntity = "PatientDebt";
         public const string CashSessionOpened = "CASH_SESSION_OPENED";
         public const string CashExpenseAdded = "CASH_EXPENSE_ADDED";
         public const string CashExpenseRemoved = "CASH_EXPENSE_REMOVED";

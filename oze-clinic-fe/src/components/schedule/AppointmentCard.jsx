@@ -30,6 +30,9 @@ const AppointmentCard = ({ appointment: a, state, tall, flash, onOpen }) => {
                         {TEXT.SESSION_TAG(a.planSession.stageNumber, a.planSession.totalStages)}
                     </span>
                 )}
+                {!a.planSession && a.parentAppointmentId != null && (
+                    <span className="shrink-0 rounded-full bg-primary-soft px-1.5 text-[11px] font-semibold text-primary">{TEXT.FOLLOW_UP_TAG}</span>
+                )}
             </span>
             <span className="num truncate text-caption text-muted">
                 {time} · <b className={cx("font-semibold", STATE_TEXT[state])}>{label}</b>

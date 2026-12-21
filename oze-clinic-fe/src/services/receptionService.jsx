@@ -135,6 +135,9 @@ export const getFollowUps = () =>
 
 export const remindFollowUp = (examinationId) => call(() => api.post(`/api/examinations/${examinationId}/remind-follow-up`));
 
+// The same reminder, from the follow-up appointment itself
+export const remindFollowUpAppointment = (appointmentId) => call(() => api.post(`/api/examinations/follow-up-appointments/${appointmentId}/remind`));
+
 export const remindDueFollowUps = () => call(() => api.post("/api/examinations/follow-ups/remind-due"));
 
 // ----- reports -----

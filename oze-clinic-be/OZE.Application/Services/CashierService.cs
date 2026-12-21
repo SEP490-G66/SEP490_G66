@@ -138,6 +138,30 @@ namespace OZE.Application.Services
             return await LoadAccountAsync(patient!, cancellationToken);
         }
 
+        // "Nhắc thanh toán" on Công nợ: an in-app notice with what is still owed, to the patient's account (or the account
+        // holder of a family member). A patient without an account gets nothing, and the desk is told so to call them.
+        public async Task<CashierDebtReminderResponse> RemindDebtAsync(int patientId, string userId, CancellationToken cancellationToken = default)
+        {
+            var patient = await _cashierRepository.GetPatientAsync(patientId, cancellationToken);
+            ConditionGuard.Ensure<NotFoundException>(patient != null, ErrorConstants.CashierMessage.PatientNotFound);
+            var account = await LoadAccountAsync(patient!, cancellationToken);
+            var owed = CashierCalculator.ComputePatient(account, DateOnly.FromDateTime(ClinicClock.Today)).Owed;
+            ConditionGuard.Ensure(owed > 0, ErrorConstants.CashierMessage.NothingOwed);
+
+            var sent = !string.IsNullOrEmpty(patient!.NotifyUserId) && _notifications != null;
+            if (sent)
+            {
+                var amount = string.Format(CultureInfo.GetCultureInfo("vi-VN"), "{0:N0} ₫", owed);
+                await _notifications!.NotifyUsersAsync(new[] { patient.NotifyUserId },
+                    new NotificationContent(NotificationConstants.Text.DebtReminderTitle,
+                        string.Format(NotificationConstants.Text.DebtReminderMessage, amount)), cancellationToken);
+            }
+
+            await _auditLogService.LogAsync(AuditConstants.DebtReminded, AuditConstants.PatientDebtEntity, patientId.ToString(),
+                newValues: new { PatientId = patientId, Owed = owed, Sent = sent, TriggeredBy = userId });
+            return new CashierDebtReminderResponse { Owed = owed, Sent = sent };
+        }
+
         public async Task<List<CashierPatientOption>> GetPatientOptionsAsync(string? search, CancellationToken cancellationToken = default)
         {
             var text = Clean(search);

@@ -998,6 +998,7 @@ namespace OZE.Common.Constants
         public static class CashierMessage
         {
             public const string PatientNotFound = "Patient not found.";
+            public const string NothingOwed = "This patient owes nothing now.";
             public const string PlanNotFound = "Treatment plan not found.";
             public const string PlanNotOpen = "This treatment plan is not agreed yet or is closed.";
             public const string NoLines = "Add at least one item to the receipt.";

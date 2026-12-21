@@ -18,6 +18,8 @@ namespace OZE.Application.Interfaces
         // Removes the prescription together with all of its medications
         void RemovePrescription(Prescription prescription);
         Task<Examination?> GetByIdWithFollowUpAsync(long examinationId, CancellationToken cancellationToken = default);
+        // The examination whose follow-up was booked as this appointment
+        Task<long?> GetIdByFollowUpAppointmentAsync(long appointmentId, CancellationToken cancellationToken = default);
         Task<PagedResult<Examination>> GetFollowUpsAsync(FollowUpQueryParameters parameters, CancellationToken cancellationToken = default);
         Task<List<Examination>> GetDueFollowUpsAsync(DateOnly targetDate, CancellationToken cancellationToken = default);
         Task<Patient?> GetPatientByUserIdAsync(string userId, CancellationToken cancellationToken = default);

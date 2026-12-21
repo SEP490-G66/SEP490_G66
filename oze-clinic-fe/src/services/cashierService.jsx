@@ -17,6 +17,7 @@ const fail = (message, extra = {}) => ({ success: false, message, data: null, er
 // Backend messages of the cashier endpoints, in Vietnamese; anything else keeps the generic text
 const backendErrors = {
     "Patient not found.": errors.NO_PATIENT,
+    "This patient owes nothing now.": "Bệnh nhân không còn nợ.",
     "Treatment plan not found.": errors.NO_PLAN,
     "This treatment plan is not agreed yet or is closed.": errors.PLAN_NOT_OPEN,
     "Add at least one item to the receipt.": errors.NO_LINES,
@@ -116,6 +117,9 @@ export const getPaymentPatients = async ({ q = "", date = "", status = "", page 
     const { items, totalCount, totalPages } = result.data;
     return ok({ items, totalCount, totalPages: Math.max(1, totalPages) });
 };
+
+// "Nhắc thanh toán": the patient gets an in-app notice of what they owe; data.sent is false when they have no account
+export const remindDebt = (patientId) => request(() => api.post(`/api/cashier/debts/${patientId}/remind`, null, { skipErrorPage: true }));
 
 export const getDebtPatients = async ({ q = "", age = "", fromDate = "", toDate = "", page = 1, pageSize = 10 } = {}) => {
     const result = await request(() =>

@@ -80,6 +80,14 @@ namespace OZE.Persistence.Repositories
             _context.ExaminationToothFindings.Remove(finding);
         }
 
+        public Task<long?> GetIdByFollowUpAppointmentAsync(long appointmentId, CancellationToken cancellationToken = default)
+        {
+            return _context.Examinations.AsNoTracking()
+                .Where(x => x.FollowUpAppointmentId == appointmentId)
+                .Select(x => (long?)x.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         public Task<Examination?> GetByIdWithFollowUpAsync(long examinationId, CancellationToken cancellationToken = default)
         {
             return _context.Examinations

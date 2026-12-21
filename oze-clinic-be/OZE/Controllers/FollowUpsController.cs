@@ -54,6 +54,16 @@ namespace OZE.Controllers
             return Ok(ApiResponse<AppointmentResponse>.SuccessResult(result, "Follow-up appointment scheduled successfully"));
         }
 
+        /// <summary>The same reminder from the follow-up appointment (Quản lý lịch hẹn).</summary>
+        [HttpPost("follow-up-appointments/{appointmentId:long}/remind")]
+        [Authorize(Roles = RoleConstants.ReceptionistRole)]
+        public async Task<ActionResult<ApiResponse<FollowUpListItemResponse>>> RemindFollowUpByAppointmentAsync(
+            long appointmentId, CancellationToken cancellationToken = default)
+        {
+            var result = await _examinationService.RemindFollowUpByAppointmentAsync(CurrentUserId ?? string.Empty, appointmentId, cancellationToken);
+            return Ok(ApiResponse<FollowUpListItemResponse>.SuccessResult(result, "Follow-up reminder sent successfully"));
+        }
+
         /// <summary>
         /// The receptionist reminds one patient of the follow-up (SMS, email and in-app notification).
         /// </summary>

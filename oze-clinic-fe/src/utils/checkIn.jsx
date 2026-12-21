@@ -59,7 +59,12 @@ export const sortCheckIn = (list) => {
 export const isLate = (appointment, now) => stateOf(appointment) === "notyet" && Boolean(appointment.timeSlotEnd) && hhmm(appointment.timeSlotEnd) <= now;
 
 // The "⋯" menu of an appointment row. open(type) returns the click handler that opens that dialog.
-export const appointmentMenu = (appointment, { open }) => [
+// A follow-up the doctor set (booked from an earlier visit), not yet come
+export const isUpcomingFollowUp = (appointment) =>
+    appointment.parentAppointmentId != null && (appointment.status === "PENDING" || appointment.status === "CONFIRMED");
+
+export const appointmentMenu = (appointment, { open, remind }) => [
+    ...(remind && isUpcomingFollowUp(appointment) ? [{ label: DASHBOARD_TEXT.ACT_REMIND_FOLLOW_UP, onSelect: () => remind(appointment) }] : []),
     ...(appointment.timeSlotStart ? [{ label: DASHBOARD_TEXT.ACT_RESCHEDULE, onSelect: open("reschedule") }] : []),
     null,
     { label: DASHBOARD_TEXT.ACT_CANCEL, danger: true, onSelect: open("cancel") },

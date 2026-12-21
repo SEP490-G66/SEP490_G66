@@ -15,6 +15,8 @@ namespace OZE.Application.Interfaces
 
         /// <summary>Truy vấn danh sách công nợ và các khoản cần thanh toán của bệnh nhân theo bộ lọc.</summary>
         Task<CashierDebtListResponse> GetDebtsAsync(CashierDebtQuery query, CancellationToken cancellationToken = default);
+        // Tells the patient (in the app) how much they still owe
+        Task<CashierDebtReminderResponse> RemindDebtAsync(int patientId, string userId, CancellationToken cancellationToken = default);
 
         /// <summary>Lấy chi tiết tài khoản thu ngân, số dư tạm ứng và lịch sử thanh toán của một bệnh nhân.</summary>
         Task<CashierAccountResponse> GetAccountAsync(int patientId, CancellationToken cancellationToken = default);

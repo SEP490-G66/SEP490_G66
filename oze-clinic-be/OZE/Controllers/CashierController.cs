@@ -33,6 +33,14 @@ namespace OZE.Controllers
             return Ok(ApiResponse<PagedResult<CashierPatientSummaryResponse>>.SuccessResult(result));
         }
 
+        /// <summary>Nhắc thanh toán: tells the patient in the app how much they still owe.</summary>
+        [HttpPost("debts/{patientId:int}/remind")]
+        public async Task<ActionResult<ApiResponse<CashierDebtReminderResponse>>> RemindDebtAsync(int patientId, CancellationToken cancellationToken)
+        {
+            var result = await _cashierService.RemindDebtAsync(patientId, CurrentUserId ?? string.Empty, cancellationToken);
+            return Ok(ApiResponse<CashierDebtReminderResponse>.SuccessResult(result));
+        }
+
         /// <summary>
         /// Công nợ: one row per patient still owing confirmed money, oldest debt first.
         /// Age = lt7 | 7to30 | gt30 (days since OwedSince); TotalOwed sums every matching row.

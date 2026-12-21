@@ -6,7 +6,8 @@ import Pagination from "@/components/ui/Pagination";
 import { money, dmy, phoneText } from "@/components/reception/receptionUtils";
 import { LoadError, Stat } from "@/components/cashier/cashierUi";
 import { useDebounced, usePageTitle } from "@/hooks/usePatientRecordNav";
-import { getDebtPatients } from "@/services/cashierService";
+import { toast } from "react-toastify";
+import { getDebtPatients, remindDebt } from "@/services/cashierService";
 import { clinicToday } from "@/services/receptionService";
 import { debtAgeTone } from "@/utils/billing";
 import { BILLING_TEXT as TEXT, CASHIER_TEXT as CT } from "@/utils/messages";
@@ -58,6 +59,16 @@ const ReceptionDebts = () => {
     const [sizeBox, setSizeBox] = useState(String(size));
     const [result, setResult] = useState(null);
     const [version, setVersion] = useState(0);
+    const [reminding, setReminding] = useState(null);
+
+    const remind = async (patient) => {
+        setReminding(patient.id);
+        const response = await remindDebt(patient.id);
+        setReminding(null);
+        if (!response.success) toast.error(response.message);
+        else if (response.data?.sent) toast.success(TEXT.DEBT_REMINDED, { role: "status" });
+        else toast.warning(TEXT.DEBT_NO_ACCOUNT);
+    };
     const { schedule, cancel } = useDebounced(300);
 
     usePageTitle(TEXT.DEBTS_DOC_TITLE);
@@ -273,6 +284,15 @@ const ReceptionDebts = () => {
                                                       {money(p.owed)}
                                                   </td>
                                                   <td data-actions className="whitespace-nowrap text-right">
+                                                      <button
+                                                          type="button"
+                                                          className="btn btn-secondary mr-2 h-8 px-2.5"
+                                                          disabled={reminding === p.id}
+                                                          onClick={() => remind(p)}
+                                                      >
+                                                          {reminding === p.id && <span className="btn-spinner" aria-hidden />}
+                                                          {TEXT.DEBT_REMIND}
+                                                      </button>
                                                       <Link to={getCashierAccountRoute(p.id)} state={accountState} className="btn btn-primary h-8 px-2.5">
                                                           {TEXT.COLLECT}
                                                       </Link>

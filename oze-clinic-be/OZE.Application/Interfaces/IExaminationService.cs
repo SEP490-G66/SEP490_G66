@@ -47,6 +47,8 @@ namespace OZE.Application.Interfaces
         Task<AppointmentResponse> ScheduleFollowUpAppointmentByDoctorAsync(string doctorUserId, long examinationId, ScheduleFollowUpRequest request, CancellationToken cancellationToken = default);
         Task<PagedResult<FollowUpListItemResponse>> GetFollowUpsAsync(FollowUpQueryParameters query, string? doctorUserId, CancellationToken cancellationToken = default);
         Task<FollowUpListItemResponse> RemindFollowUpAsync(string userId, long examinationId, bool force = false, CancellationToken cancellationToken = default);
+        // The same reminder, from the follow-up appointment itself (Quản lý lịch hẹn)
+        Task<FollowUpListItemResponse> RemindFollowUpByAppointmentAsync(string userId, long appointmentId, CancellationToken cancellationToken = default);
         Task<BatchRemindFollowUpResponse> RemindDueFollowUpsAsync(DateOnly? targetDate = null, string? initiatedByUserId = null, CancellationToken cancellationToken = default);
         Task<List<FollowUpListItemResponse>> GetMyFollowUpsAsync(string patientUserId, CancellationToken cancellationToken = default);
     }
