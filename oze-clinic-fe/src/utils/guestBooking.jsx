@@ -1,5 +1,5 @@
-import { GUEST_BOOKING_TEXT as TEXT } from "./messages";
-import { isOldEnoughToBook, isRequiredEmpty, isTooEarlyBirthdate, normalizePhone, validateEmail, validatePhone } from "./validation";
+import { PROFILE_LIMITS, VALIDATION_MESSAGES } from "./messages";
+import { normalizePhone, validateBirthdate, validateEmail, validateFullName, validatePhone } from "./validation";
 
 export const GUEST_FIELD_IDS = {
     FULL_NAME: "guest-full-name",
@@ -14,17 +14,15 @@ export const EMPTY_GUEST = { fullName: "", gender: "", birthdate: "", phone: "",
 
 export const validateGuest = (values, today) => {
     const errors = {};
-    const name = values.fullName.trim();
-    if (!name) errors.fullName = TEXT.ERR_FULL_NAME;
-    else if (name.length > 100) errors.fullName = TEXT.ERR_FULL_NAME_LONG;
-    if (!values.gender) errors.gender = TEXT.ERR_GENDER;
-    if (!values.birthdate) errors.birthdate = TEXT.ERR_BIRTHDATE;
-    else if (values.birthdate > today) errors.birthdate = TEXT.ERR_BIRTHDATE_FUTURE;
-    else if (isTooEarlyBirthdate(values.birthdate)) errors.birthdate = TEXT.ERR_BIRTHDATE_INVALID;
-    else if (!isOldEnoughToBook(values.birthdate, today)) errors.birthdate = TEXT.ERR_BIRTHDATE_TOO_YOUNG;
+    const name = validateFullName(values.fullName);
+    if (name) errors.fullName = name;
+    if (!values.gender) errors.gender = VALIDATION_MESSAGES.GENDER_REQUIRED;
+    const birthdate = validateBirthdate(values.birthdate, today);
+    if (birthdate) errors.birthdate = birthdate;
     const phone = validatePhone(values.phone);
     if (phone) errors.phone = phone;
-    const email = isRequiredEmpty(values.email) ? undefined : validateEmail(values.email.trim());
+    if (values.address.trim().length > PROFILE_LIMITS.ADDRESS_MAX) errors.address = VALIDATION_MESSAGES.ADDRESS_TOO_LONG;
+    const email = validateEmail(values.email);
     if (email) errors.email = email;
     return errors;
 };
@@ -35,6 +33,7 @@ export const firstGuestError = (errors) =>
         ["gender", GUEST_FIELD_IDS.GENDER],
         ["birthdate", GUEST_FIELD_IDS.BIRTHDATE],
         ["phone", GUEST_FIELD_IDS.PHONE],
+        ["address", GUEST_FIELD_IDS.ADDRESS],
         ["email", GUEST_FIELD_IDS.EMAIL],
     ].find(([key]) => errors[key])?.[1] ?? null;
 

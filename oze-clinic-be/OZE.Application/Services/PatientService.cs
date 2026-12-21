@@ -1,4 +1,4 @@
-using AutoMapper;
+﻿using AutoMapper;
 using Microsoft.Extensions.Logging;
 using OZE.Application.Helpers;
 using OZE.Application.Interfaces;
@@ -70,41 +70,16 @@ namespace OZE.Application.Services
             CreatePatientRequest request,
             CancellationToken cancellationToken = default)
         {
-            if (string.IsNullOrWhiteSpace(request.FullName))
+            var personError = CheckPersonDetails(request.FullName, request.Gender, request.DateOfBirth, request.Email,
+                request.EmergencyContactPhone, out var normalizedGender, out var emergencyPhone);
+            if (personError != null)
             {
-                return ApiResponse<PatientDto>.FailureResult("FullName is required.");
-            }
-
-            if (!PatientConstants.Gender.TryNormalize(request.Gender, out var normalizedGender))
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidGender);
+                return ApiResponse<PatientDto>.FailureResult(personError);
             }
 
             if (!PatientConstants.BloodType.TryNormalize(request.BloodType, out var normalizedBloodType))
             {
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidBloodType);
-            }
-
-            // The clinic works in Vietnam time: today's date of birth is valid from 00:00 local time
-            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value > DateOnly.FromDateTime(ClinicClock.Today))
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidDateOfBirth);
-            }
-
-            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.DateOfBirthTooEarly);
-            }
-
-            // Same rule as a walk-in: a Vietnamese mobile number, stored normalized
-            string? emergencyPhone = null;
-            if (!string.IsNullOrWhiteSpace(request.EmergencyContactPhone))
-            {
-                if (!PhoneNumberHelper.TryNormalize(request.EmergencyContactPhone, out var validEmergency))
-                {
-                    return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidEmergencyPhone);
-                }
-                emergencyPhone = validEmergency;
             }
 
             string? normalizedPhone = null;
@@ -127,7 +102,7 @@ namespace OZE.Application.Services
             }
 
             // One email belongs to one patient record (a family member's record leaves it empty)
-            if (!string.IsNullOrWhiteSpace(request.Email) && await _patientRepository.ExistsByEmailAsync(request.Email, null, cancellationToken))
+            if (!string.IsNullOrWhiteSpace(request.Email) && await _patientRepository.ExistsByEmailAsync(request.Email.Trim(), null, cancellationToken))
             {
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.EmailExist);
             }
@@ -141,11 +116,11 @@ namespace OZE.Application.Services
             patient.Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim().ToLowerInvariant();
             patient.Gender = normalizedGender;
             patient.BloodType = normalizedBloodType;
-            patient.Address = request.Address?.Trim();
-            patient.InsuranceNumber = request.InsuranceNumber?.Trim();
-            patient.EmergencyContactName = request.EmergencyContactName?.Trim();
+            patient.Address = TrimOrNull(request.Address);
+            patient.InsuranceNumber = TrimOrNull(request.InsuranceNumber);
+            patient.EmergencyContactName = TrimOrNull(request.EmergencyContactName);
             patient.EmergencyContactPhone = emergencyPhone;
-            patient.Notes = request.Notes?.Trim();
+            patient.Notes = TrimOrNull(request.Notes);
             patient.CreatedAt = ClinicClock.UtcNow;
 
             await _patientRepository.AddAsync(patient, cancellationToken);
@@ -168,42 +143,16 @@ namespace OZE.Application.Services
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.PatientNotFound);
             }
 
-            if (string.IsNullOrWhiteSpace(request.FullName))
+            var personError = CheckPersonDetails(request.FullName, request.Gender, request.DateOfBirth, request.Email,
+                request.EmergencyContactPhone, out var normalizedGender, out var emergencyPhone, patient);
+            if (personError != null)
             {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.AuthMessage.FullNameRequired);
-            }
-
-            if (!PatientConstants.Gender.TryNormalize(request.Gender, out var normalizedGender))
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidGender);
+                return ApiResponse<PatientDto>.FailureResult(personError);
             }
 
             if (!PatientConstants.BloodType.TryNormalize(request.BloodType, out var normalizedBloodType))
             {
                 return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidBloodType);
-            }
-
-            // The clinic works in Vietnam time: today's date of birth is valid from 00:00 local time
-            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value > DateOnly.FromDateTime(ClinicClock.Today))
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidDateOfBirth);
-            }
-
-            if (request.DateOfBirth.HasValue && request.DateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
-            {
-                return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.DateOfBirthTooEarly);
-            }
-
-            // Same rule as a walk-in: a Vietnamese mobile number, stored normalized. A number saved before this rule
-            // is kept as it is when the receptionist did not change it.
-            string? emergencyPhone = request.EmergencyContactPhone?.Trim();
-            if (!string.IsNullOrWhiteSpace(request.EmergencyContactPhone) && emergencyPhone != patient.EmergencyContactPhone)
-            {
-                if (!PhoneNumberHelper.TryNormalize(request.EmergencyContactPhone, out var validEmergency))
-                {
-                    return ApiResponse<PatientDto>.FailureResult(ErrorConstants.PatientMessage.InvalidEmergencyPhone);
-                }
-                emergencyPhone = validEmergency;
             }
 
             // An empty phone number or email keeps the current one, so a form that leaves them out does not erase them
@@ -248,11 +197,11 @@ namespace OZE.Application.Services
             patient.DateOfBirth = request.DateOfBirth;
             patient.Gender = normalizedGender;
             patient.BloodType = normalizedBloodType;
-            patient.Address = request.Address?.Trim();
-            patient.InsuranceNumber = request.InsuranceNumber?.Trim();
-            patient.EmergencyContactName = request.EmergencyContactName?.Trim();
+            patient.Address = TrimOrNull(request.Address);
+            patient.InsuranceNumber = TrimOrNull(request.InsuranceNumber);
+            patient.EmergencyContactName = TrimOrNull(request.EmergencyContactName);
             patient.EmergencyContactPhone = emergencyPhone;
-            patient.Notes = request.Notes?.Trim();
+            patient.Notes = TrimOrNull(request.Notes);
             patient.UpdatedAt = ClinicClock.UtcNow;
 
             await _patientRepository.UpdateAsync(patient, cancellationToken);
@@ -263,6 +212,74 @@ namespace OZE.Application.Services
             var dto = _mapper.Map<PatientDto>(patient);
             return ApiResponse<PatientDto>.SuccessResult(dto, "Patient updated successfully");
         }
+
+        // The rules every form with a person's details follows (register, profile, booking, walk-in, family member):
+        // name required, Male/Female, date of birth required, not in the future and at least 3 years ago,
+        // a valid email and a valid Vietnamese mobile for the emergency contact when they are given
+        // current: the record being edited. An older record keeps a gender saved as "Other" and an emergency phone
+        // saved before the phone rule while the edit leaves them as they are
+        private static string? CheckPersonDetails(string? fullName, string? gender, DateOnly? dateOfBirth, string? email,
+            string? emergencyContactPhone, out string? normalizedGender, out string? normalizedEmergencyPhone, Patient? current = null)
+        {
+            normalizedEmergencyPhone = null;
+            normalizedGender = null;
+            if (string.IsNullOrWhiteSpace(fullName))
+            {
+                return ErrorConstants.AuthMessage.FullNameRequired;
+            }
+            var keepsOther = current?.Gender == PatientConstants.Gender.Other
+                && string.Equals(gender?.Trim(), PatientConstants.Gender.Other, StringComparison.OrdinalIgnoreCase);
+            if (keepsOther)
+            {
+                normalizedGender = PatientConstants.Gender.Other;
+            }
+            else if (!PatientConstants.Gender.TryNormalize(gender, out normalizedGender))
+            {
+                return ErrorConstants.PatientMessage.InvalidGender;
+            }
+            if (normalizedGender == null)
+            {
+                return ErrorConstants.AuthMessage.GenderRequired;
+            }
+            if (dateOfBirth == null)
+            {
+                return ErrorConstants.AuthMessage.DateOfBirthRequired;
+            }
+            var today = DateOnly.FromDateTime(ClinicClock.Today);
+            if (dateOfBirth.Value > today)
+            {
+                return ErrorConstants.PatientMessage.InvalidDateOfBirth;
+            }
+            if (dateOfBirth.Value < PatientConstants.EarliestDateOfBirth)
+            {
+                return ErrorConstants.PatientMessage.DateOfBirthTooEarly;
+            }
+            if (!PatientConstants.IsOldEnoughToBook(dateOfBirth.Value, today))
+            {
+                return ErrorConstants.PatientMessage.TooYoungToBook;
+            }
+            var trimmedEmail = TrimOrNull(email);
+            if (trimmedEmail != null && !new System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(trimmedEmail))
+            {
+                return ErrorConstants.AuthMessage.EmailInvalid;
+            }
+            var keptPhone = current != null && emergencyContactPhone?.Trim() == current.EmergencyContactPhone;
+            if (keptPhone)
+            {
+                normalizedEmergencyPhone = current!.EmergencyContactPhone;
+            }
+            else if (!string.IsNullOrWhiteSpace(emergencyContactPhone))
+            {
+                if (!PhoneNumberHelper.TryNormalize(emergencyContactPhone, out var phone))
+                {
+                    return ErrorConstants.PatientMessage.InvalidEmergencyPhone;
+                }
+                normalizedEmergencyPhone = phone;
+            }
+            return null;
+        }
+
+        private static string? TrimOrNull(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
         public async Task<ApiResponse<bool>> DeletePatientAsync(
             int id,

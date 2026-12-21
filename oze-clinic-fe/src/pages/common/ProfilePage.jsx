@@ -21,14 +21,15 @@ import { ROUTES, getErrorRoute } from "@/utils/routes";
 import {
     EARLIEST_BIRTHDATE,
     isRequiredEmpty,
-    isTooEarlyBirthdate,
     normalizePhone,
     requiredMessage,
     validateEmail,
+    latestBookableBirthdate,
+    validateBirthdate,
     validateFullName,
     validatePhone,
 } from "@/utils/validation";
-import { serverNow } from "@/services/clinicTimeService";
+import { getClinicToday } from "@/utils/format";
 
 const PHONE_UNCHANGED = "Số điện thoại mới trùng với số hiện tại.";
 
@@ -37,7 +38,7 @@ const RELATIONSHIPS = ["Bố", "Mẹ", "Vợ", "Chồng", "Con", "Anh/chị/em",
 const EMPTY_CONTACT_PERSON = { fullname: "", relationship: "", phone: "" };
 
 // Local date as YYYY-MM-DD, the format of <input type="date">.
-const today = () => serverNow().toLocaleDateString("en-CA");
+const today = () => getClinicToday();
 
 // "1990-01-01" -> "01/01/1990"
 const formatDate = (value) => (value ? value.split("-").reverse().join("/") : "");
@@ -86,8 +87,10 @@ const validateIdentity = (request) => {
     const errors = {};
     const nameError = validateFullName(request.fullname);
     if (nameError) errors.fullname = nameError;
-    if (request.birthdate && request.birthdate > today()) errors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
-    else if (isTooEarlyBirthdate(request.birthdate)) errors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_INVALID;
+    // Date of birth and gender are required on every form, an account made with Google included
+    const birthError = validateBirthdate(request.birthdate, today());
+    if (birthError) errors.birthdate = birthError;
+    if (!request.gender) errors.gender = VALIDATION_MESSAGES.GENDER_REQUIRED;
     return errors;
 };
 
@@ -150,20 +153,20 @@ const IdentitySection = ({ profile, onChange }) => {
                             onChange={(event) => update({ fullname: event.target.value }, ["fullname"])}
                         />
                     </FormField>
-                    <FormField id="identity-birthdate" label="Ngày sinh" error={errors.birthdate}>
+                    <FormField id="identity-birthdate" label="Ngày sinh" required error={errors.birthdate}>
                         <input
                             id="identity-birthdate"
                             type="date"
                             className="input"
                             min={EARLIEST_BIRTHDATE}
-                            max={today()}
+                            max={latestBookableBirthdate(today())}
                             aria-invalid={Boolean(errors.birthdate)}
                             aria-describedby={errors.birthdate ? "identity-birthdate-error" : undefined}
                             value={values.birthdate}
                             onChange={(event) => update({ birthdate: event.target.value }, ["birthdate"])}
                         />
                     </FormField>
-                    <FormField id="identity-gender" label="Giới tính" error={errors.gender}>
+                    <FormField id="identity-gender" label="Giới tính" required error={errors.gender}>
                         <select
                             id="identity-gender"
                             className="input"
@@ -230,6 +233,7 @@ const validateContact = (request) => {
     const person = request.emergencyContact;
     if (person) {
         if (isRequiredEmpty(person.fullname)) errors.contactName = requiredMessage("họ tên người liên hệ");
+        else if (person.fullname.length > PROFILE_LIMITS.FULL_NAME_MAX) errors.contactName = VALIDATION_MESSAGES.FULL_NAME_TOO_LONG;
         if (!person.relationship) errors.contactRelationship = "Vui lòng chọn mối quan hệ.";
         const phoneError = validatePhone(person.phone);
         if (phoneError) errors.contactPhone = phoneError;

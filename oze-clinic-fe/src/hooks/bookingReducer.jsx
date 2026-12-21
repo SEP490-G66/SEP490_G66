@@ -159,6 +159,7 @@ const loadContext = (state, result) => {
         let status = "error";
         if (result.code === BOOKING_ERROR_CODE.PROFILE_NOT_FOUND) status = "unlinked";
         else if (result.code === BOOKING_ERROR_CODE.PHONE_NOT_VERIFIED) status = "phone-unverified";
+        else if (result.code === BOOKING_ERROR_CODE.BIRTHDATE_MISSING) status = "birthdate-missing";
         return requestFocus({ ...state, page: { status, profileLoaded: false } }, [BOOKING_IDS.STATE_TITLE]);
     }
     const { services, doctors, unfinished } = result.data;
@@ -222,6 +223,9 @@ const submitFailed = (state, { result, today, snapshot }) => {
             return requestFocus({ ...base, blockedByServer: true, blockedLoading: true }, [BOOKING_IDS.STATE_TITLE]);
         case BOOKING_ERROR_CODE.PHONE_NOT_VERIFIED:
             return requestFocus({ ...base, page: { status: "phone-unverified", profileLoaded: false } }, [BOOKING_IDS.STATE_TITLE]);
+        case BOOKING_ERROR_CODE.BIRTHDATE_MISSING:
+            if (state.embedded) return requestFocus({ ...base, submitError: BOOKING_TEXT.BIRTHDATE_MISSING_TEXT }, [BOOKING_IDS.SUBMIT]);
+            return requestFocus({ ...base, page: { status: "birthdate-missing", profileLoaded: false } }, [BOOKING_IDS.STATE_TITLE]);
         default:
             return requestFocus({ ...base, submitError: result.submitError ?? BOOKING_TEXT.SUBMIT_ERROR }, [BOOKING_IDS.SUBMIT]);
     }

@@ -1,15 +1,22 @@
-import { HISTORY_ALLERGY_OPTIONS, HISTORY_CONDITION_OPTIONS, HISTORY_DENTAL_OPTIONS, HISTORY_FEMALE_CONDITION_OPTIONS, PATIENT_RECORD_TEXT as TEXT } from "./messages";
+import { HISTORY_ALLERGY_OPTIONS, HISTORY_CONDITION_OPTIONS, HISTORY_DENTAL_OPTIONS, HISTORY_FEMALE_CONDITION_OPTIONS, PATIENT_RECORD_TEXT as TEXT, PROFILE_LIMITS, VALIDATION_MESSAGES } from "./messages";
+import { EMAIL_PATTERN, validateBirthdate } from "./validation";
 import { dmy } from "@/components/reception/receptionUtils";
-import { isTooEarlyBirthdate } from "./validation";
 import { genderOf, historyKey, isCompactPhone, isValidBloodType, isValidPhone, phoneDisplay, subscriberDigits } from "./patientRecord";
 
 export const ADMIN_FIELDS = ["fullName", "dateOfBirth", "gender", "phoneNumber", "email", "address", "emergencyContactName", "emergencyContactPhone", "bloodType"];
 
-export const FORM_LIMITS = { fullName: 100, emergencyContactName: 100, emergencyContactPhone: 20, email: 100, address: 500, historyTitle: 200 };
+// The same limits as every other form that takes a person's details (and the server)
+export const FORM_LIMITS = {
+    fullName: PROFILE_LIMITS.FULL_NAME_MAX,
+    emergencyContactName: PROFILE_LIMITS.FULL_NAME_MAX,
+    emergencyContactPhone: 20,
+    email: PROFILE_LIMITS.EMAIL_MAX,
+    address: PROFILE_LIMITS.ADDRESS_MAX,
+    historyTitle: 200,
+};
 
 export const HISTORY_TYPES = ["Allergy", "Condition", "History"];
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const emptyHistory = () => ({ Allergy: [], Condition: [], History: [] });
 
@@ -59,17 +66,13 @@ export const validateForm = ({ values, edited, patient, mode, today }) => {
     const editing = mode === "edit";
     const touched = (k) => !editing || edited.has(k);
     const had = (k) => editing && hasValue(patient?.[k]);
-    const gender = editing ? genderOf(patient?.gender) : null;
     if (!values.fullName.trim()) errors.fullName = TEXT.ERR_FULL_NAME;
-    if (!values.dateOfBirth) {
-        if (!editing) errors.dateOfBirth = TEXT.ERR_DOB;
-        else if (had("dateOfBirth")) errors.dateOfBirth = TEXT.ERR_CANNOT_CLEAR;
-    } else if (values.dateOfBirth > today) errors.dateOfBirth = TEXT.ERR_DOB_FUTURE;
-    else if (isTooEarlyBirthdate(values.dateOfBirth)) errors.dateOfBirth = TEXT.ERR_DOB_INVALID;
-    if (!values.gender) {
-        if (!editing || gender.unknown) errors.gender = TEXT.ERR_GENDER;
-        else if (had("gender")) errors.gender = TEXT.ERR_CANNOT_CLEAR;
-    }
+    else if (values.fullName.trim().length > FORM_LIMITS.fullName) errors.fullName = VALIDATION_MESSAGES.FULL_NAME_TOO_LONG;
+    // Date of birth and gender are required on every record, as on every other form: a record saved without them
+    // gets them on its next edit
+    const birthError = validateBirthdate(values.dateOfBirth, today);
+    if (birthError) errors.dateOfBirth = had("dateOfBirth") && !values.dateOfBirth ? TEXT.ERR_CANNOT_CLEAR : birthError;
+    if (!values.gender) errors.gender = had("gender") && !genderOf(patient?.gender).unknown ? TEXT.ERR_CANNOT_CLEAR : TEXT.ERR_GENDER;
     if (!patient?.userId) {
         if (!values.phoneNumber.trim()) {
             if (!editing) errors.phoneNumber = TEXT.ERR_PHONE;
@@ -79,9 +82,9 @@ export const validateForm = ({ values, edited, patient, mode, today }) => {
             if (had("email")) errors.email = TEXT.ERR_CANNOT_CLEAR;
         } else if (touched("email") && !EMAIL_PATTERN.test(values.email.trim())) errors.email = TEXT.ERR_EMAIL;
     }
-    if (touched("emergencyContactPhone") && values.emergencyContactPhone.trim() && !isValidPhone(values.emergencyContactPhone.trim())) {
-        errors.emergencyContactPhone = TEXT.ERR_EMERGENCY_PHONE;
-    }
+    if (values.emergencyContactName.trim().length > FORM_LIMITS.emergencyContactName) errors.emergencyContactName = VALIDATION_MESSAGES.FULL_NAME_TOO_LONG;
+    // The same mobile number rule as every phone field (the server checks it on every save)
+    if (values.emergencyContactPhone.trim() && !isValidPhone(values.emergencyContactPhone)) errors.emergencyContactPhone = TEXT.ERR_EMERGENCY_PHONE;
     if (editing && patient && !isValidBloodType(patient.bloodType) && !values.bloodType) errors.bloodType = TEXT.ERR_BLOOD_TYPE;
     return errors;
 };

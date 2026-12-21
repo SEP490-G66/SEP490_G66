@@ -1,12 +1,13 @@
 using OZE.Common.Constants;
 using System.ComponentModel.DataAnnotations;
+using OZE.Common.Constants;
 
 namespace OZE.Common.Models
 {
     public class CreatePatientRequest
     {
         [Required(ErrorMessage = "FullName is required")]
-        [MaxLength(100, ErrorMessage = "FullName cannot exceed 100 characters")]
+        [MaxLength(PatientConstants.Person.FullNameMaxLength, ErrorMessage = "FullName cannot exceed 100 characters")]
         public string FullName { get; set; } = string.Empty;
 
         [MaxLength(20, ErrorMessage = "PhoneNumber cannot exceed 20 characters")]
@@ -27,7 +28,7 @@ namespace OZE.Common.Models
         [MaxLength(50, ErrorMessage = "InsuranceNumber cannot exceed 50 characters")]
         public string? InsuranceNumber { get; set; }
 
-        [MaxLength(200, ErrorMessage = "EmergencyContactName cannot exceed 200 characters")]
+        [MaxLength(PatientConstants.Person.FullNameMaxLength, ErrorMessage = "EmergencyContactName cannot exceed 100 characters")]
         public string? EmergencyContactName { get; set; }
 
         [MaxLength(20, ErrorMessage = "EmergencyContactPhone cannot exceed 20 characters")]

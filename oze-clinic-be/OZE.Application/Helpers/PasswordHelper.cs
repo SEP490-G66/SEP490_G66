@@ -4,6 +4,16 @@ namespace OZE.Application.Helpers
 {
     public static class PasswordHelper
     {
+        public const int MinLength = 8;
+        public const int MaxLength = 32;
+
+        // The one password rule (register, change, reset): 8-32 characters with at least one lower-case letter and one digit
+        public static bool IsValid(string? password) =>
+            password != null
+            && password.Length is >= MinLength and <= MaxLength
+            && password.Any(char.IsLower)
+            && password.Any(char.IsDigit);
+
         // Always contains an upper-case letter, a lower-case letter and a digit, so it passes the Identity password policy.
         public static string GenerateTemporaryPassword(int length = 12)
         {

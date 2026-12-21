@@ -9,6 +9,7 @@ using OZE.Application.Helpers;
 using OZE.Application.Interfaces;
 using OZE.Application.Services;
 using OZE.Common.Constants;
+using OZE.Common.Helpers;
 using OZE.Common.Models;
 using OZE.Domain.Entities;
 using Xunit;
@@ -186,19 +187,61 @@ namespace OZE.UnitTest.Services.Auth
 
         // OZ-AUTH-01 Register UTC009
         [Fact]
-        public async Task RegisterAsync_WithDateOfBirthToday_ShouldBeAccepted()
+        public async Task RegisterAsync_WithDateOfBirthToday_ShouldFail_TooYoung()
         {
-            // Arrange: a baby born today in Vietnam time is a valid patient
+            // Arrange: the clinic sees patients from 3 years old, the same rule as every booking
             var request = ValidRegisterRequest();
-            request.DateOfBirth = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
-            SetupFindByPhone(null);
-            SetupIdentityWritesSucceed();
+            request.DateOfBirth = ClinicClock.TodayDate;
 
             // Act
             var result = await _authService.RegisterAsync(request, BaseUrl);
 
             // Assert
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.PatientMessage.TooYoungToBook);
+        }
+
+        [Fact]
+        public async Task RegisterAsync_WithDateOfBirthExactlyThreeYearsAgo_ShouldBeAccepted()
+        {
+            var request = ValidRegisterRequest();
+            request.DateOfBirth = ClinicClock.TodayDate.AddYears(-3);
+            SetupFindByPhone(null);
+            SetupIdentityWritesSucceed();
+
+            var result = await _authService.RegisterAsync(request, BaseUrl);
+
             result.Success.Should().BeTrue();
+        }
+
+        [Theory]
+        [InlineData("Other")]
+        [InlineData("Unknown")]
+        public async Task RegisterAsync_WithGenderNotMaleOrFemale_ShouldFail(string gender)
+        {
+            var request = ValidRegisterRequest();
+            request.Gender = gender;
+
+            var result = await _authService.RegisterAsync(request, BaseUrl);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.AuthMessage.GenderInvalid);
+        }
+
+        [Theory]
+        [InlineData("ABCDEFGH1")]
+        [InlineData("abcdefghi")]
+        public async Task RegisterAsync_WithPasswordWithoutLowercaseOrDigit_ShouldFail(string password)
+        {
+            // The same password rule as changing or resetting it
+            var request = ValidRegisterRequest();
+            request.Password = password;
+            request.ConfirmPassword = password;
+
+            var result = await _authService.RegisterAsync(request, BaseUrl);
+
+            result.Success.Should().BeFalse();
+            result.Message.Should().Be(ErrorConstants.AuthMessage.PasswordInvalid);
         }
 
         // OZ-AUTH-01 Register UTC010

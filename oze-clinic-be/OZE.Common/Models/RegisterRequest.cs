@@ -6,14 +6,14 @@ namespace OZE.Common.Models
     public class RegisterRequest
     {
         [Required(ErrorMessage = ErrorConstants.AuthMessage.FullNameRequired)]
-        [MaxLength(100, ErrorMessage = ErrorConstants.AuthMessage.FullNameInvalid)]
+        [MaxLength(PatientConstants.Person.FullNameMaxLength, ErrorMessage = ErrorConstants.AuthMessage.FullNameInvalid)]
         public string FullName { get; set; } = string.Empty;
 
         [Required(ErrorMessage = ErrorConstants.AuthMessage.DateOfBirthRequired)]
         public DateOnly? DateOfBirth { get; set; }
 
+        // Male or Female (any letter case), checked in the service like every other form
         [Required(ErrorMessage = ErrorConstants.AuthMessage.GenderRequired)]
-        [RegularExpression("^(Male|Female)$", ErrorMessage = ErrorConstants.AuthMessage.GenderInvalid)]
         public string Gender { get; set; } = string.Empty;
 
         [Required(ErrorMessage = ErrorConstants.AuthMessage.PhoneRequired)]

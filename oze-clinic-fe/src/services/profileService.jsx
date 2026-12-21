@@ -40,6 +40,9 @@ const ERRORS = new Map([
         "Too many codes were requested for this phone number or email. Please try again later",
         { message: "Bạn đã yêu cầu quá nhiều mã cho số điện thoại hoặc email này. Vui lòng thử lại sau." },
     ],
+    ["Date of birth is invalid. Please check again.", { field: "birthdate", message: VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE }],
+    ["The patient must be at least 3 years old to book an appointment", { field: "birthdate", message: VALIDATION_MESSAGES.BIRTHDATE_TOO_YOUNG }],
+    ["Gender is invalid. Please check again.", { field: "gender", message: VALIDATION_MESSAGES.GENDER_INVALID }],
     ["Please enter gender.", { message: PROFILE_MESSAGES.MISSING_IDENTITY }],
     ["Please enter date of birth.", { message: PROFILE_MESSAGES.MISSING_IDENTITY }],
 ]);

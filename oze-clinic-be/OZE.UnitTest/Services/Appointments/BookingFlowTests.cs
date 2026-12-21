@@ -113,7 +113,7 @@ namespace OZE.UnitTest.Services.Appointments
     public class BookAsGuestTests : BookingFlowTestBase
     {
         private static GuestBookingRequest Guest(string phone = Phone, string? email = null, TimeOnly? slot = null) =>
-            Booking(new GuestBookingRequest { FullName = " Nguyen Van A ", PhoneNumber = phone, Email = email }, slot: slot);
+            Booking(new GuestBookingRequest { FullName = " Nguyen Van A ", PhoneNumber = phone, Email = email, Gender = "Male", DateOfBirth = new DateOnly(1990, 1, 1) }, slot: slot);
 
         // a new phone gets a new patient record and a PENDING booking
         // OZ-APPT-03 BookAsGuest UTC009
@@ -140,6 +140,19 @@ namespace OZE.UnitTest.Services.Appointments
             var act = () => _service.BookAsGuestAsync(Guest(phone: "abc123"));
 
             (await act.Should().ThrowAsync<BadRequestException>()).Which.Message.Should().Be(ErrorConstants.AuthMessage.InvalidPhone);
+        }
+
+        // a guest must give the date of birth (the 3-year minimum is checked on it) and the gender
+        [Fact]
+        public async Task BookAsGuestAsync_ShouldThrow_WhenDateOfBirthOrGenderMissing()
+        {
+            var noBirth = Guest(); noBirth.DateOfBirth = null;
+            var noGender = Guest(); noGender.Gender = null;
+
+            (await FluentActions.Invoking(() => _service.BookAsGuestAsync(noBirth)).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.DateOfBirthRequired);
+            (await FluentActions.Invoking(() => _service.BookAsGuestAsync(noGender)).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.GenderRequired);
         }
 
         // the email is not valid
@@ -196,6 +209,19 @@ namespace OZE.UnitTest.Services.Appointments
             saved.Status.Should().Be(AppointmentConstants.PendingStatus);
             saved.Notes.Should().Be("Dau rang");
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
+        }
+
+        // a profile without a date of birth (signed in with Google) must add it before booking
+        [Fact]
+        public async Task BookAsPatientAsync_ShouldThrow_WhenProfileHasNoDateOfBirth()
+        {
+            _patient.DateOfBirth = null;
+
+            var act = () => _service.BookAsPatientAsync(Booking(new BookingRequest { Note = "Dau rang" }), UserId);
+
+            (await act.Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.PatientMessage.DateOfBirthMissing);
+            _appointmentRepoMock.Verify(r => r.AddAsync(It.IsAny<Appointment>()), Times.Never);
         }
 
         // the account has no patient record
@@ -358,6 +384,7 @@ namespace OZE.UnitTest.Services.Appointments
             FullName = "Tran Van B",
             PhoneNumber = phone,
             Gender = PatientConstants.Gender.Male,
+            DateOfBirth = new DateOnly(1990, 1, 1),
             DoctorId = DoctorId
         };
 
@@ -366,6 +393,20 @@ namespace OZE.UnitTest.Services.Appointments
 
         // a new person is registered and checked in at once
         // OZ-APPT-05 CreateWalkIn UTC023
+        [Fact]
+        public async Task CreateWalkInAsync_ShouldThrow_WhenNewPatientMissesGenderOrDateOfBirth()
+        {
+            using var clock = FixedMorning();
+            var noGender = WalkIn(); noGender.Gender = null;
+            var noBirth = WalkIn(); noBirth.DateOfBirth = null;
+
+            (await FluentActions.Invoking(() => _service.CreateWalkInAsync(noGender, "receptionist-1")).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.GenderRequired);
+            (await FluentActions.Invoking(() => _service.CreateWalkInAsync(noBirth, "receptionist-1")).Should().ThrowAsync<BadRequestException>())
+                .Which.Message.Should().Be(ErrorConstants.AuthMessage.DateOfBirthRequired);
+            _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);
+        }
+
         [Fact]
         public async Task CreateWalkInAsync_ShouldCreatePatientAndCheckIn()
         {
@@ -697,7 +738,7 @@ namespace OZE.UnitTest.Services.Appointments
         {
             SetupEarlierBooking(null);
 
-            var result = await _service.BookAsGuestAsync(Booking(new GuestBookingRequest { FullName = "Nguyen Van A", PhoneNumber = Phone }), Key);
+            var result = await _service.BookAsGuestAsync(Booking(new GuestBookingRequest { FullName = "Nguyen Van A", PhoneNumber = Phone, Gender = "Male", DateOfBirth = new DateOnly(1990, 1, 1) }), Key);
 
             result.Id.Should().Be(700);
             _appointmentRepoMock.Verify(r => r.AddPatientAsync(It.IsAny<Patient>()), Times.Never);

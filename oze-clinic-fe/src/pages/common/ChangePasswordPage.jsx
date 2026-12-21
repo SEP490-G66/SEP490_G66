@@ -8,7 +8,7 @@ import { changePassword, signOut } from "@/services/authService";
 import { cx } from "@/utils/cx";
 import { CHANGE_PASSWORD_TEXT, MESSAGES, PASSWORD_LENGTH, VALIDATION_MESSAGES } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
-import { hasDigit, hasLowercase, isPasswordEmpty, requiredMessage } from "@/utils/validation";
+import { hasDigit, hasLowercase, isPasswordEmpty, requiredMessage, validatePassword } from "@/utils/validation";
 
 const EMPTY_VALUES = { currentPassword: "", newPassword: "", confirmPassword: "" };
 const FIELD_ORDER = ["currentPassword", "newPassword", "confirmPassword"];
@@ -39,14 +39,13 @@ const validateField = (name, values) => {
     if (name === "currentPassword") return isPasswordEmpty(value) ? requiredMessage("mật khẩu hiện tại") : undefined;
     if (name === "newPassword") {
         if (isPasswordEmpty(value)) return requiredMessage("mật khẩu mới");
-        if (!hasValidLength(value)) return VALIDATION_MESSAGES.PASSWORD_LENGTH;
-        if (!hasLowercase(value)) return VALIDATION_MESSAGES.PASSWORD_LOWERCASE;
-        if (!hasDigit(value)) return VALIDATION_MESSAGES.PASSWORD_DIGIT;
+        const ruleError = validatePassword(value);
+        if (ruleError) return ruleError;
         if (value === values.currentPassword) return MESSAGES.MSG25;
         return undefined;
     }
     if (isPasswordEmpty(value)) return requiredMessage("xác nhận mật khẩu mới");
-    if (value !== values.newPassword) return "Mật khẩu xác nhận không khớp với mật khẩu mới.";
+    if (value !== values.newPassword) return VALIDATION_MESSAGES.PASSWORD_MISMATCH;
     return undefined;
 };
 
@@ -120,6 +119,7 @@ const ChangePasswordPage = () => {
         id: name,
         name,
         autoComplete,
+        maxLength: name === "currentPassword" ? undefined : PASSWORD_LENGTH.MAX,
         "aria-required": true,
         "aria-invalid": errors[name] ? true : undefined,
         "aria-describedby": cx(errors[name] && `${name}-error`, name === "newPassword" && "newPassword-rules") || undefined,

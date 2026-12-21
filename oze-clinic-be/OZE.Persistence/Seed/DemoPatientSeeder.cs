@@ -586,9 +586,11 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                 });
             }
 
-            // Past shifts are worked; today's and tomorrow's are started (everyone is on duty); later ones not yet
+            // Past shifts are worked; today's is started once its start time has come (on time); later ones not yet,
+            // so starting a shift early, late or never (auto absent at the end) can still be tried
             private void AddShift(StaffProfile person, string assignment, DateOnly date, int day, TimeOnly start, TimeOnly end, bool morning)
             {
+                var started = day < 0 || (day == 0 && start <= TimeOnly.FromDateTime(ClinicClock.ToClinicTime(_now)));
                 var shift = new StaffSchedule
                 {
                     StaffProfileId = person.Id,
@@ -597,8 +599,8 @@ ALTER SEQUENCE [dbo].[PatientCodeNumbers] RESTART WITH 1;";
                     ShiftStart = start,
                     ShiftEnd = end,
                     Assignment = assignment,
-                    IsPresent = day <= 1 ? true : null,
-                    ActualStartTime = day <= 1 ? start : null,
+                    IsPresent = started ? true : null,
+                    ActualStartTime = started ? start : null,
                     ActualEndTime = day < 0 ? end : null,
                     CreatedAt = At(Math.Min(day, 0) - 20, "08:00")
                 };

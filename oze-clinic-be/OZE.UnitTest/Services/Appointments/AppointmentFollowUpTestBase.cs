@@ -57,6 +57,8 @@ namespace OZE.UnitTest.Services.Appointments
                 FullName = "Tran Van C",
                 PatientCode = "BN000015",
                 PhoneNumber = "0987654321",
+                Gender = "Male",
+                DateOfBirth = new DateOnly(1990, 1, 1),
                 UserId = PatientUserId
             };
 

@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using OZE.Common.Constants;
 
 namespace OZE.Common.Models
 {
@@ -20,7 +21,7 @@ namespace OZE.Common.Models
         // The guest's details, kept on the patient record so the front desk sees them when it calls to confirm
         public string? Gender { get; set; }
         public DateOnly? DateOfBirth { get; set; }
-        [MaxLength(255)]
+        [MaxLength(PatientConstants.Person.AddressMaxLength)]
         public string? Address { get; set; }
     }
 }

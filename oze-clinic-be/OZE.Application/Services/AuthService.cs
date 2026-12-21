@@ -83,9 +83,23 @@ namespace OZE.Application.Services
             {
                 return ApiResponse<RegisterPendingResponse>.FailureResult(ErrorConstants.AuthMessage.DateOfBirthInvalid);
             }
+            if (!PatientConstants.IsOldEnoughToBook(dateOfBirth, ClinicClock.TodayDate))
+            {
+                return ApiResponse<RegisterPendingResponse>.FailureResult(ErrorConstants.PatientMessage.TooYoungToBook);
+            }
+
+            if (!PatientConstants.Gender.TryNormalize(request.Gender, out var gender) || gender == null)
+            {
+                return ApiResponse<RegisterPendingResponse>.FailureResult(ErrorConstants.AuthMessage.GenderInvalid);
+            }
+
+            if (!PasswordHelper.IsValid(request.Password))
+            {
+                return ApiResponse<RegisterPendingResponse>.FailureResult(ErrorConstants.AuthMessage.PasswordInvalid);
+            }
 
             var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
-            if (email != null && (email.Length > 256 || !new EmailAddressAttribute().IsValid(email)))
+            if (email != null && (email.Length > PatientConstants.Person.EmailMaxLength || !new EmailAddressAttribute().IsValid(email)))
             {
                 return ApiResponse<RegisterPendingResponse>.FailureResult(ErrorConstants.AuthMessage.EmailInvalid);
             }
@@ -140,7 +154,7 @@ namespace OZE.Application.Services
                 VerificationMethod = VerificationMethodConstants.Sms,
                 FullName = request.FullName.Trim(),
                 DateOfBirth = dateOfBirth,
-                Gender = request.Gender,
+                Gender = gender,
                 Email = email,
                 PhoneNumber = phoneNumber,
                 ExpiresAt = now.AddMinutes(OtpExpiresInMinutes),
@@ -639,13 +653,11 @@ namespace OZE.Application.Services
 
         private static string ResolveGoogleDisplayName(string? name, string email)
         {
-            if (!string.IsNullOrWhiteSpace(name))
-            {
-                return name.Trim();
-            }
-
-            var at = email.IndexOf('@');
-            return at > 0 ? email[..at] : email;
+            var fullName = !string.IsNullOrWhiteSpace(name)
+                ? name.Trim()
+                : email.IndexOf('@') is var at && at > 0 ? email[..at] : email;
+            // Same limit as every name typed in a form
+            return fullName.Length > PatientConstants.Person.FullNameMaxLength ? fullName[..PatientConstants.Person.FullNameMaxLength] : fullName;
         }
 
         private async Task<ApiResponse<AuthResult>> IssueAuthResultAsync(ApplicationUser user)
@@ -969,6 +981,11 @@ namespace OZE.Application.Services
                 return ApiResponse.FailureResult(ErrorConstants.AuthMessage.SamePassword);
             }
 
+            if (!PasswordHelper.IsValid(request.NewPassword))
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.PasswordInvalid);
+            }
+
             if (!string.IsNullOrEmpty(request.ConfirmPassword) && request.NewPassword != request.ConfirmPassword)
             {
                 return ApiResponse.FailureResult(ErrorConstants.AuthMessage.PasswordMismatch);
@@ -1014,6 +1031,17 @@ namespace OZE.Application.Services
             {
                 _passwordResetStore.Remove(session.SessionId);
                 return ApiResponse.FailureResult(ErrorConstants.AuthMessage.UserNotFound);
+            }
+
+            if (!PasswordHelper.IsValid(request.NewPassword))
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.PasswordInvalid);
+            }
+
+            // As when changing it: the new password must not be the one in use
+            if (await _userManager.CheckPasswordAsync(user, request.NewPassword))
+            {
+                return ApiResponse.FailureResult(ErrorConstants.AuthMessage.SamePassword);
             }
 
             var result = await _userManager.ResetPasswordAsync(user, session.ResetToken, request.NewPassword);

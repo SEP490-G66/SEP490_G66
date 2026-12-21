@@ -493,13 +493,14 @@ namespace OZE.Common.Constants
             public const string PatientNotFound = "Patient not found in system";
             public const string PhoneExist = "Phone number already exists in system";
             public const string EmailExist = "Email already belongs to another patient record";
-            public const string InvalidGender = "Gender must be one of: Male, Female, Other";
+            public const string InvalidGender = "Gender must be Male or Female";
             public const string InvalidBloodType = "Blood type must be one of: A+, A-, B+, B-, AB+, AB-, O+, O-";
             public const string InvalidRecordType = "Record type must be one of: History, Condition, Allergy, Medication";
             public const string InvalidSeverity = "Severity must be one of: Mild, Moderate, Severe";
             public const string InvalidStatus = "Status must be one of: Active, Resolved, Discontinued";
             public const string InvalidDateOfBirth = "Date of birth cannot be in the future";
             public const string TooYoungToBook = "The patient must be at least 3 years old to book an appointment";
+            public const string DateOfBirthMissing = "The patient record has no date of birth. Please add it before booking";
             public const string ContactManagedByAccount = "This patient has an account; only the patient can change the phone number or email in the app";
         }
         // Family members a patient account books for (shown as is on the "Người thân" page)

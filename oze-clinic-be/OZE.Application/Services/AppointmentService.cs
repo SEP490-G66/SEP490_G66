@@ -217,8 +217,11 @@ namespace OZE.Application.Services
             var email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
             ConditionGuard.ThrowIf(email != null && (email.Length > 256 || !new EmailAddressAttribute().IsValid(email)),
                 ErrorConstants.AuthMessage.EmailInvalid);
+            // The booking form asks for both: without a date of birth the 3-year minimum could not be checked
+            ConditionGuard.Ensure(!string.IsNullOrWhiteSpace(request.Gender), ErrorConstants.AuthMessage.GenderRequired);
+            ConditionGuard.Ensure(request.DateOfBirth.HasValue, ErrorConstants.AuthMessage.DateOfBirthRequired);
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
-            ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
+            ConditionGuard.Ensure(request.DateOfBirth!.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value >= PatientConstants.EarliestDateOfBirth,
                 ErrorConstants.PatientMessage.DateOfBirthTooEarly);
@@ -263,8 +266,7 @@ namespace OZE.Application.Services
             // The account comes from the token: its own profile, or one of its family members when PatientId is sent
             var existing = await _appointmentRepository.GetAccessiblePatientAsync(userId, request.PatientId);
             ConditionGuard.Ensure<NotFoundException>(existing != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
-            ConditionGuard.Ensure(existing!.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(existing.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
-                ErrorConstants.PatientMessage.TooYoungToBook);
+            EnsureBirthDateOnRecord(existing!);
 
             // Booked for the account holder or a family member, it is PENDING until the receptionist calls and confirms it
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
@@ -293,14 +295,19 @@ namespace OZE.Application.Services
             {
                 known = await _appointmentRepository.GetPatientByIdAsync(request.PatientId.Value);
                 ConditionGuard.Ensure<NotFoundException>(known != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
+                // The record's own date of birth, as for walk-in
+                EnsureBirthDateOnRecord(known!);
             }
             else
             {
+                // A new record: the same details as any other form
                 ConditionGuard.Ensure(!string.IsNullOrWhiteSpace(request.FullName), ErrorConstants.AuthMessage.FullNameRequired);
                 ConditionGuard.Ensure(PhoneNumberHelper.TryNormalize(request.PhoneNumber, out var normalized), ErrorConstants.AuthMessage.InvalidPhone);
                 phone = normalized;
                 email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim();
                 ConditionGuard.ThrowIf(email != null && !new EmailAddressAttribute().IsValid(email), ErrorConstants.AuthMessage.EmailInvalid);
+                ConditionGuard.Ensure(!string.IsNullOrWhiteSpace(request.Gender), ErrorConstants.AuthMessage.GenderRequired);
+                ConditionGuard.Ensure(request.DateOfBirth.HasValue, ErrorConstants.AuthMessage.DateOfBirthRequired);
             }
 
             // Basic details for a new record; an existing record is never overwritten
@@ -1961,7 +1968,6 @@ namespace OZE.Application.Services
                 ErrorConstants.PatientMessage.DateOfBirthTooEarly);
             ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
                 ErrorConstants.PatientMessage.TooYoungToBook);
-
             // Normal unless the desk says otherwise; above normal needs a reason, like at check-in
             var priority = request.Priority ?? PriorityConstants.Normal;
             EnsureValidPriority(priority, request.Reason);
@@ -2017,11 +2023,16 @@ namespace OZE.Application.Services
                 }
 
                 var patient = patients.FirstOrDefault();
-                // An existing record keeps the minimum age rule of any booking
-                ConditionGuard.ThrowIf(patient?.DateOfBirth != null && !PatientConstants.IsOldEnoughToBook(patient.DateOfBirth.Value, today),
-                    ErrorConstants.PatientMessage.TooYoungToBook);
+                // An existing record keeps the date of birth rules of any booking
+                if (patient != null)
+                {
+                    EnsureBirthDateOnRecord(patient);
+                }
                 if (patient == null)
                 {
+                    // A new record needs the same details as any other form
+                    ConditionGuard.Ensure(gender != null, ErrorConstants.AuthMessage.GenderRequired);
+                    ConditionGuard.Ensure(request.DateOfBirth.HasValue, ErrorConstants.AuthMessage.DateOfBirthRequired);
                     // One email belongs to one patient record
                     ConditionGuard.ThrowIf(email != null && await _registrationRepository.IsPatientEmailInUseAsync(email),
                         ErrorConstants.PatientMessage.EmailExist);
@@ -2638,6 +2649,14 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure<NotFoundException>(
                 appointment.Patient != null && (appointment.Patient.UserId == ownerUserId || appointment.Patient.ManagedByUserId == ownerUserId),
                 ErrorConstants.AppointmentMessage.AppointmentNotFound);
+        }
+
+        // Every booking is for someone whose record has a date of birth at least 3 years ago
+        private static void EnsureBirthDateOnRecord(Patient patient)
+        {
+            ConditionGuard.Ensure(patient.DateOfBirth.HasValue, ErrorConstants.PatientMessage.DateOfBirthMissing);
+            ConditionGuard.Ensure(PatientConstants.IsOldEnoughToBook(patient.DateOfBirth!.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+                ErrorConstants.PatientMessage.TooYoungToBook);
         }
 
         private async Task EnsurePatientPhoneVerifiedAsync(string userId)

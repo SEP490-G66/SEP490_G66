@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { GUEST_FIELD_IDS } from "@/utils/guestBooking";
-import { GUEST_BOOKING_TEXT as TEXT } from "@/utils/messages";
+import { GUEST_BOOKING_TEXT as TEXT, PROFILE_LIMITS } from "@/utils/messages";
 import { ROUTES } from "@/utils/routes";
 import { cx } from "@/utils/cx";
 import { EARLIEST_BIRTHDATE, latestBookableBirthdate } from "@/utils/validation";
@@ -37,6 +37,7 @@ export const GuestPatientFields = ({ values, errors, onChange, today, showPhone 
                 {...inputProps(GUEST_FIELD_IDS.EMAIL, errors.email)}
                 type="email"
                 autoComplete="email"
+                maxLength={PROFILE_LIMITS.EMAIL_MAX}
                 placeholder={TEXT.EMAIL_PLACEHOLDER}
                 value={values.email}
                 onChange={set("email")}
@@ -50,7 +51,7 @@ export const GuestPatientFields = ({ values, errors, onChange, today, showPhone 
                 <input
                     {...inputProps(GUEST_FIELD_IDS.FULL_NAME, errors.fullName)}
                     autoComplete="name"
-                    maxLength={100}
+                    maxLength={PROFILE_LIMITS.FULL_NAME_MAX}
                     placeholder={TEXT.FULL_NAME_PLACEHOLDER}
                     value={values.fullName}
                     onChange={set("fullName")}
@@ -100,11 +101,11 @@ export const GuestPatientFields = ({ values, errors, onChange, today, showPhone 
                     />
                 </Field>
             )}
-            <Field id={GUEST_FIELD_IDS.ADDRESS} label={TEXT.ADDRESS} optional className="md:col-span-2">
+            <Field id={GUEST_FIELD_IDS.ADDRESS} label={TEXT.ADDRESS} optional error={errors.address} className="md:col-span-2">
                 <input
-                    {...inputProps(GUEST_FIELD_IDS.ADDRESS)}
+                    {...inputProps(GUEST_FIELD_IDS.ADDRESS, errors.address)}
                     autoComplete="street-address"
-                    maxLength={255}
+                    maxLength={PROFILE_LIMITS.ADDRESS_MAX}
                     placeholder={TEXT.ADDRESS_PLACEHOLDER}
                     value={values.address}
                     onChange={set("address")}

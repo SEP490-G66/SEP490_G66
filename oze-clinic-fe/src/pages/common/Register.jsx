@@ -5,9 +5,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { register } from '../../services/authService';
 import { getClinicToday } from '../../utils/format';
-import { PROFILE_LIMITS, VALIDATION_MESSAGES, VERIFICATION_METHOD } from '../../utils/messages';
+import { PASSWORD_LENGTH, PROFILE_LIMITS, VALIDATION_MESSAGES, VERIFICATION_METHOD } from '../../utils/messages';
 import { ROUTES } from '../../utils/routes';
-import { validatePhone, validatePassword, requiredMessage, isRequiredEmpty, validateEmail, normalizePhone, isTooEarlyBirthdate } from '../../utils/validation';
+import { validatePhone, validatePassword, requiredMessage, isRequiredEmpty, validateEmail, normalizePhone, validateFullName, validateBirthdate, latestBookableBirthdate } from '../../utils/validation';
 
 // Only the backend can tell these, and they belong next to the field.
 const SERVER_FIELD_ERRORS = {
@@ -43,12 +43,11 @@ const Register = () => {
 
   const validate = () => {
     const newErrors = {};
-    if (isRequiredEmpty(values.fullname)) newErrors.fullname = requiredMessage("họ và tên");
-    else if (values.fullname.trim().length > PROFILE_LIMITS.FULL_NAME_MAX) newErrors.fullname = VALIDATION_MESSAGES.FULL_NAME_TOO_LONG;
+    const nameErr = validateFullName(values.fullname);
+    if (nameErr) newErrors.fullname = nameErr;
 
-    if (isRequiredEmpty(values.birthdate)) newErrors.birthdate = requiredMessage("ngày sinh");
-    else if (values.birthdate > getClinicToday()) newErrors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
-    else if (isTooEarlyBirthdate(values.birthdate)) newErrors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_INVALID;
+    const birthErr = validateBirthdate(values.birthdate, getClinicToday());
+    if (birthErr) newErrors.birthdate = birthErr;
 
     const phoneErr = validatePhone(values.phone);
     if (phoneErr) newErrors.phone = phoneErr;
@@ -63,7 +62,7 @@ const Register = () => {
     if (isRequiredEmpty(values.confirm_password)) {
       newErrors.confirm_password = requiredMessage("xác nhận mật khẩu");
     } else if (values.password !== values.confirm_password) {
-      newErrors.confirm_password = "Mật khẩu không khớp.";
+      newErrors.confirm_password = VALIDATION_MESSAGES.PASSWORD_MISMATCH;
     }
     
     return newErrors;
@@ -88,7 +87,7 @@ const Register = () => {
         birthdate: values.birthdate,
         gender: values.gender,
         phone,
-        email: values.email,
+        email: values.email.trim(),
         password: values.password,
         confirmPassword: values.confirm_password,
         method: VERIFICATION_METHOD.SMS
@@ -142,6 +141,7 @@ const Register = () => {
                 value={values.fullname}
                 onChange={handleChange}
                 error={errors.fullname}
+                maxLength={PROFILE_LIMITS.FULL_NAME_MAX}
                 required
               />
             </div>
@@ -153,6 +153,7 @@ const Register = () => {
                 type="date"
                 label={<>Ngày sinh <span className="text-danger-solid">*</span></>}
                 value={values.birthdate}
+                max={latestBookableBirthdate(getClinicToday())}
                 onChange={handleChange}
                 error={errors.birthdate}
                 required
@@ -213,6 +214,7 @@ const Register = () => {
                 value={values.email}
                 onChange={handleChange}
                 error={errors.email}
+                maxLength={PROFILE_LIMITS.EMAIL_MAX}
               />
             </div>
 
@@ -227,6 +229,7 @@ const Register = () => {
                 value={values.password}
                 onChange={handleChange}
                 error={errors.password}
+                maxLength={PASSWORD_LENGTH.MAX}
                 required
               />
             </div>
@@ -242,6 +245,7 @@ const Register = () => {
                 value={values.confirm_password}
                 onChange={handleChange}
                 error={errors.confirm_password}
+                maxLength={PASSWORD_LENGTH.MAX}
                 required
               />
             </div>
