@@ -146,6 +146,30 @@ namespace OZE.Controllers
         }
 
         /// <summary>
+        /// Sets the treatment template of a clinic service (the sessions and the share of the cost collected in each),
+        /// used to fill in the sessions when the doctor plans the service. Requires ClinicManager role.
+        /// </summary>
+        [HttpPut("{id:int}/session-template")]
+        [Authorize(Roles = RoleConstants.ClinicManagerRole)]
+        public async Task<ActionResult<ApiResponse<ServiceDto>>> SaveSessionTemplateAsync(
+            [FromRoute] int id,
+            [FromBody] SaveServiceSessionTemplateRequest request,
+            CancellationToken cancellationToken)
+        {
+            var result = await _clinicService.SaveSessionTemplateAsync(id, request, cancellationToken);
+            if (!result.Success)
+            {
+                if (result.Message == ErrorConstants.ServiceMessage.ServiceNotFound)
+                {
+                    return NotFound(result);
+                }
+                return BadRequest(result);
+            }
+
+            return Ok(result);
+        }
+
+        /// <summary>
         /// Toggles or updates the active status of a clinic service. Requires ClinicManager role.
         /// </summary>
         [HttpPatch("{id:int}/status")]

@@ -97,6 +97,27 @@ export const splitCost = (total, count) => {
     return Array.from({ length: count }, (_, index) => (index === count - 1 ? total - share * (count - 1) : share));
 };
 
+// A service's treatment template (ServiceSessionTemplate on the backend): at most 20 sessions, content up to 200 characters
+export const SESSION_TEMPLATE_LIMITS = { sessions: 20, content: 200 };
+
+// 2.500.000 at 30% / 30% / 40% -> [750.000, 750.000, 1.000.000]: each share rounded down to thousands of đồng, the
+// remainder on the last session that collects something (a 0% session stays free), so the shares always add up to the
+// total. Percents adding up to 0 split evenly.
+export const splitByPercent = (total, percents) => {
+    if (!Number.isFinite(total) || !percents.length) return [];
+    const sum = percents.reduce((all, percent) => all + percent, 0);
+    if (sum <= 0) return splitCost(total, percents.length);
+    const shares = percents.map((percent) => Math.floor((total * percent) / sum / 1000) * 1000);
+    const last = percents.findLastIndex((percent) => percent > 0);
+    shares[last] += total - shares.reduce((all, share) => all + share, 0);
+    return shares;
+};
+
+// The sessions of a template, to fill in a planned service: the content as the session's name and the template's percent
+// (its cost is worked out by priceSessions). template: [{ content, percent }]; typeId: the service's type.
+export const templateSessions = (template, idPrefix, typeId = "") =>
+    template.map((item, index) => ({ ...newPlanSession(`${idPrefix}-${index + 1}`), title: item.content, percent: item.percent, typeId }));
+
 // The chosen type of a planned service (null = none chosen, or a service without types)
 export const planTypeOf = (service, typeOptions = []) => typeOptions.find((option) => option.id === service.typeId) ?? null;
 
@@ -114,12 +135,19 @@ const isFixedSession = (session) => Boolean(session.lockReason) || session.statu
 
 // The cost of a service is planned for the service as a whole (total, null = not known). Each stage keeps a share of it
 // (the backend bills by stage): the fixed sessions and the ones the doctor priced keep their cost, and what is left of
-// the total is split evenly over the other sessions (as PlanCostCalculator on the backend).
+// the total is split over the other sessions: by the template's percents when they all come from the service's
+// template (see templateSessions), evenly otherwise (as PlanCostCalculator on the backend).
 export const priceSessions = (service, total) => {
     const even = service.sessions.filter((session) => !isFixedSession(session) && !session.costEdited);
     if (!even.length) return service;
     const set = sessionsCost(service.sessions.filter((session) => isFixedSession(session) || session.costEdited));
-    const costs = total == null ? [] : splitCost(Math.max(0, total - set), even.length);
+    const left = Math.max(0, total - set);
+    const costs =
+        total == null
+            ? []
+            : even.every((session) => session.percent != null)
+              ? splitByPercent(left, even.map((session) => session.percent))
+              : splitCost(left, even.length);
     let next = 0;
     return {
         ...service,

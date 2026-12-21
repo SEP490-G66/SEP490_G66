@@ -79,6 +79,7 @@ jobs:
           SEPAY_ACCOUNT_NUMBER=${{ secrets.SEPAY_ACCOUNT_NUMBER || '' }}
           SEPAY_ACCOUNT_NAME=${{ secrets.SEPAY_ACCOUNT_NAME || '' }}
           SEPAY_WEBHOOK_API_KEY=${{ secrets.SEPAY_WEBHOOK_API_KEY || '' }}
+          CORS_ALLOWED_ORIGINS_0=${{ secrets.CORS_ALLOWED_ORIGINS_0 || 'https://oze-clinic.vercel.app' }}
           EOF
 
       - name: Deploy application using Docker Compose

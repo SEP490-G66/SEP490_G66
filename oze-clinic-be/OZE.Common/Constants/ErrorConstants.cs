@@ -250,6 +250,10 @@ namespace OZE.Common.Constants
             public const string WebsiteSlugInvalid = "The web address may only contain lowercase letters a-z, digits and dashes.";
             public const string WebsiteSlugExist = "Another service already uses this web address.";
             public const string WebsiteContentInvalid = "Each benefit and step needs a title.";
+            public const string SessionTemplateTooManySessions = "A treatment template can have at most 20 sessions.";
+            public const string SessionTemplateContentInvalid = "Each session of the template needs a content of at most 200 characters.";
+            public const string SessionTemplatePercentInvalid = "The sessions' percentages must be whole numbers from 0 to 100 that add up to 100%.";
+            public const string SessionTemplateSaved = "Treatment template saved.";
             public const string HasOpenAppointments = "This service is in appointments that are not finished yet; it cannot be turned off now";
             public const string ImagingModalityInvalid = "Imaging modality must be one of: PANORAMIC, PERIAPICAL, CEPHALOMETRIC, CBCT";
             public const string ImagingAreaModeInvalid = "Imaging area mode must be one of: TEETH, SIDES, FIXED";

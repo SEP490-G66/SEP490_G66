@@ -295,6 +295,41 @@ namespace OZE.Application.Services
             return ApiResponse<ServiceDto>.SuccessResult(dto, "Service updated successfully");
         }
 
+        public async Task<ApiResponse<ServiceDto>> SaveSessionTemplateAsync(
+            int id,
+            SaveServiceSessionTemplateRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            var service = await _serviceRepository.GetByIdAsync(id, cancellationToken);
+            if (service == null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(ErrorConstants.ServiceMessage.ServiceNotFound);
+            }
+
+            var error = ServiceSessionTemplate.Validate(request.Sessions);
+            if (error != null)
+            {
+                return ApiResponse<ServiceDto>.FailureResult(error);
+            }
+
+            // Plans already made keep their sessions and costs: the template is only read when a service is planned
+            var before = ServiceSessionTemplate.Read(service.SessionTemplate);
+            service.SessionTemplate = ServiceSessionTemplate.Write(request.Sessions);
+            service.UpdatedAt = ClinicClock.UtcNow;
+
+            await _serviceRepository.UpdateAsync(service, cancellationToken);
+            await _serviceRepository.SaveChangesAsync(cancellationToken);
+
+            InvalidateActiveServicesCache();
+
+            _logger.LogInformation("Treatment template of clinic service {ServiceId} saved: {SessionCount} sessions", id, request.Sessions.Count);
+            await AuditAsync(AuditConstants.ServiceSessionTemplateUpdated, service.Id.ToString(),
+                new { Sessions = before }, new { Sessions = ServiceSessionTemplate.Read(service.SessionTemplate) });
+
+            var dto = _mapper.Map<ServiceDto>(service);
+            return ApiResponse<ServiceDto>.SuccessResult(dto, ErrorConstants.ServiceMessage.SessionTemplateSaved);
+        }
+
         public async Task<ApiResponse<ServiceDto>> ToggleServiceStatusAsync(
             int id,
             bool isActive,

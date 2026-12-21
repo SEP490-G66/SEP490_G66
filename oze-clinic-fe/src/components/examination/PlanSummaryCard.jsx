@@ -30,7 +30,7 @@ const PlanSummaryCard = ({ services = [], titleOf = (service) => service.name })
                                 <span className="min-w-0 font-semibold text-ink">
                                     {index + 1}. {titleOf(service)}
                                 </span>
-                                <span className="num shrink-0 font-semibold text-ink">{money(summary.perService[index].cost)}</span>
+                                <span className="num shrink-0 font-semibold text-ink text-[18px]">{money(summary.perService[index].cost)}</span>
                             </p>
                             <p className="num text-caption text-muted">{service.sessions.length} buổi điều trị</p>
                         </li>
@@ -40,7 +40,7 @@ const PlanSummaryCard = ({ services = [], titleOf = (service) => service.name })
 
             <div className="flex items-baseline justify-between gap-3 border-t border-border pt-4">
                 <span className="font-semibold text-ink">Tổng chi phí dự kiến</span>
-                <span className="num font-heading text-heading-2 text-primary">{money(summary.total)}</span>
+                <span className="num font-heading text-heading-3 text-primary">{money(summary.total)}</span>
             </div>
         </ClinicalExamSection>
     );
