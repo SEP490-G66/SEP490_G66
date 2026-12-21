@@ -1,5 +1,5 @@
 import { GUEST_BOOKING_TEXT as TEXT } from "./messages";
-import { isRequiredEmpty, normalizePhone, validateEmail, validatePhone } from "./validation";
+import { isOldEnoughToBook, isRequiredEmpty, normalizePhone, validateEmail, validatePhone } from "./validation";
 
 export const GUEST_FIELD_IDS = {
     FULL_NAME: "guest-full-name",
@@ -20,6 +20,7 @@ export const validateGuest = (values, today) => {
     if (!values.gender) errors.gender = TEXT.ERR_GENDER;
     if (!values.birthdate) errors.birthdate = TEXT.ERR_BIRTHDATE;
     else if (values.birthdate > today) errors.birthdate = TEXT.ERR_BIRTHDATE_FUTURE;
+    else if (!isOldEnoughToBook(values.birthdate, today)) errors.birthdate = TEXT.ERR_BIRTHDATE_TOO_YOUNG;
     const phone = validatePhone(values.phone);
     if (phone) errors.phone = phone;
     const email = isRequiredEmpty(values.email) ? undefined : validateEmail(values.email.trim());

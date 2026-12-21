@@ -122,9 +122,6 @@ namespace OZE.Common.Constants
             public const string TreatmentPlanUpdatedForPatientTitle = "Phương án điều trị đã được cập nhật";
             // {0} plan name, {1} version number, {2} number of sessions
             public const string TreatmentPlanUpdatedForPatientMessage = "Bác sĩ đã cập nhật phương án điều trị \"{0}\" (phiên bản {1}) theo trao đổi trong buổi khám, gồm {2} buổi điều trị. Bấm để xem chi tiết.";
-            public const string ShiftAbsentForPatientTitle = "Bác sĩ vắng ca khám của bạn";
-            // {0} doctor, {1} shift start, {2} shift end, {3} date, {4} appointment time
-            public const string ShiftAbsentForPatientMessage = "{0} không có mặt ca {1}–{2} ngày {3}. Lịch hẹn lúc {4} của bạn bị ảnh hưởng, vui lòng liên hệ phòng khám để đổi lịch.";
             // Title PaymentConfirmedTitle. {0} amount of this receipt on the invoice
             public const string InvoicePaidMessage = "Phòng khám đã nhận {0}, hóa đơn của bạn đã được thanh toán đủ.";
 

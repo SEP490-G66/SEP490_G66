@@ -1,7 +1,7 @@
 import { formatDate, toDateOnly } from "../utils/format";
 import { BACKEND_ROLE_NAMES, USER_ROLES } from "../utils/messages";
 import { RECEPTION_DESK, ROOM_STATUSES, ROOM_TYPES } from "../utils/constants/room";
-import { AFTERNOON_STARTS_AT, LEAVE_REQUEST_STATUSES, SHIFT_SLOTS, SHIFT_SLOT_OPTIONS, SHIFT_STATUSES } from "../utils/constants/shift";
+import { AFTERNOON_STARTS_AT, LEAVE_REQUEST_STATUSES, SHIFT_SLOTS, SHIFT_SLOT_OPTIONS, SHIFT_STATUSES, shiftLateMinutes } from "../utils/constants/shift";
 import api from "./api";
 import { call } from "./receptionService";
 import { serverNow } from "@/services/clinicTimeService";
@@ -258,7 +258,13 @@ const buildCell = (shift, room, staffById, leaves) => {
     }
     if (shift.isPresent === false) return { ...cell, status: SHIFT_STATUSES.ABSENT, absenceReason: shift.absenceReason };
     if (shift.actualStartTime || shift.isPresent === true) {
-        return { ...cell, status: SHIFT_STATUSES.PRESENT, checkIn: hhmm(shift.actualStartTime), checkOut: hhmm(shift.actualEndTime) };
+        return {
+            ...cell,
+            status: SHIFT_STATUSES.PRESENT,
+            checkIn: hhmm(shift.actualStartTime),
+            checkOut: hhmm(shift.actualEndTime),
+            lateMinutes: shiftLateMinutes(shift.shiftStart, shift.actualStartTime),
+        };
     }
     return { ...cell, status: SHIFT_STATUSES.PENDING };
 };

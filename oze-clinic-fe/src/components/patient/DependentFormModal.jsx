@@ -3,7 +3,7 @@ import { toast } from "react-toastify";
 import FormField from "@/components/ui/FormField";
 import Modal from "@/components/ui/Modal";
 import { createDependent, updateDependent } from "@/services/dependentService";
-import { validatePhone } from "@/utils/validation";
+import { isOldEnoughToBook, latestBookableBirthdate, validatePhone } from "@/utils/validation";
 import { getClinicToday } from "@/utils/format";
 import { DEPENDENT_TEXT as TEXT, GENERIC_ERROR_MESSAGE, GUEST_BOOKING_TEXT } from "@/utils/messages";
 
@@ -19,6 +19,7 @@ const validate = (values, today) => {
     if (!values.gender) errors.gender = GUEST_BOOKING_TEXT.ERR_GENDER;
     if (!values.birthdate) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE;
     else if (values.birthdate > today) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE_FUTURE;
+    else if (!isOldEnoughToBook(values.birthdate, today)) errors.birthdate = GUEST_BOOKING_TEXT.ERR_BIRTHDATE_TOO_YOUNG;
     if (!values.relationship) errors.relationship = TEXT.ERR_RELATIONSHIP;
     // The phone is optional: checked only when given
     if (values.phone.trim()) errors.phone = validatePhone(values.phone);
@@ -129,7 +130,7 @@ const DependentFormModal = ({ dependent, onClose, onSaved }) => {
                     )}
                 </fieldset>
                 <FormField id={IDS.BIRTHDATE} label={TEXT.BIRTHDATE} required error={errors.birthdate}>
-                    <input {...fieldProps(IDS.BIRTHDATE, errors.birthdate)} type="date" max={today} value={values.birthdate} onChange={change("birthdate")} />
+                    <input {...fieldProps(IDS.BIRTHDATE, errors.birthdate)} type="date" max={latestBookableBirthdate(today)} value={values.birthdate} onChange={change("birthdate")} />
                 </FormField>
                 <FormField id={IDS.RELATIONSHIP} label={TEXT.RELATIONSHIP} required error={errors.relationship}>
                     <select {...fieldProps(IDS.RELATIONSHIP, errors.relationship)} value={values.relationship} onChange={change("relationship")}>

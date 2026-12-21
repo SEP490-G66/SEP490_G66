@@ -112,7 +112,9 @@ namespace OZE.Application.Services
             _workShiftRepository.Update(shift);
             await _workShiftRepository.SaveChangesAsync();
 
-            await LogAsync(AuditConstants.ShiftStarted, shift.Id, new { shift.ActualStartTime });
+            // Started after the scheduled start: the log keeps how many minutes late (0 = on time)
+            var lateMinutes = Math.Max(0, (int)Math.Floor((shift.ActualStartTime.Value.ToTimeSpan() - shift.ShiftStart.ToTimeSpan()).TotalMinutes));
+            await LogAsync(AuditConstants.ShiftStarted, shift.Id, new { shift.ActualStartTime, LateMinutes = lateMinutes });
 
             var appointments = await _appointmentRepository.GetDoctorAppointmentsAsync(doctor.Id, shift.ScheduleDate, shift.ScheduleDate);
             return ToResponse(shift, appointments);

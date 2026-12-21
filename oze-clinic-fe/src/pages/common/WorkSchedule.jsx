@@ -18,6 +18,7 @@ import {
 } from "@/services/myScheduleService";
 import { clinicToday } from "@/services/receptionService";
 import { cx } from "@/utils/cx";
+import { lateLabel, shiftLateMinutes } from "@/utils/constants/shift";
 
 // "Lịch làm việc" for doctors, receptionists and imaging technicians: the week as a grid of two shifts a day
 // (Ca sáng 08:00–12:00, Ca chiều 13:30–19:00, see SHIFT_SESSIONS) and seven days, each cell showing my shift there.
@@ -53,7 +54,10 @@ const TONES = {
 // Attendance of a shift, as one line
 const attendanceOf = (shift) => {
     if (shift.isPresent === false) return `Vắng${shift.absenceReason ? ` · ${shift.absenceReason}` : ""}`;
-    if (shift.actualStartTime) return `Vào ${hhmm(shift.actualStartTime)}${shift.actualEndTime ? ` · Ra ${hhmm(shift.actualEndTime)}` : " · đang trong ca"}`;
+    if (shift.actualStartTime) {
+        const late = lateLabel(shiftLateMinutes(shift.shiftStart, shift.actualStartTime));
+        return `Vào ${hhmm(shift.actualStartTime)}${late ? ` (${late})` : ""}${shift.actualEndTime ? ` · Ra ${hhmm(shift.actualEndTime)}` : " · đang trong ca"}`;
+    }
     return "Chưa chấm công";
 };
 

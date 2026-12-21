@@ -3,7 +3,7 @@ import Avatar from "@/components/ui/Avatar";
 import Modal from "@/components/ui/Modal";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { ShiftStatusPill } from "@/components/shift/ShiftStatus";
-import { LEAVE_REQUEST_STATUS_LABELS, SHIFT_STATUSES } from "@/utils/constants/shift";
+import { LEAVE_REQUEST_STATUS_LABELS, SHIFT_STATUSES, lateLabel } from "@/utils/constants/shift";
 import { formatShiftPlace } from "@/services/shiftService";
 import { formatPhone } from "@/utils/format";
 import { ROUTES } from "@/utils/routes";
@@ -38,7 +38,10 @@ const statusRows = (cell) => {
         ];
     }
     if (cell.status === SHIFT_STATUSES.PENDING) return [{ label: "Giờ vào – ra thực tế", value: "" }];
-    return [{ label: "Giờ vào – ra thực tế", value: <span className="num font-medium">{actualTimes(cell)}</span> }];
+    return [
+        { label: "Giờ vào – ra thực tế", value: <span className="num font-medium">{actualTimes(cell)}</span> },
+        ...(cell.lateMinutes > 0 ? [{ label: "Vào ca muộn", value: <span className="font-medium text-warning">{lateLabel(cell.lateMinutes)}</span> }] : []),
+    ];
 };
 
 // "Chi tiết ca" popup of an assigned shift: who works, where, and how it went (present, absent, on leave or not started).

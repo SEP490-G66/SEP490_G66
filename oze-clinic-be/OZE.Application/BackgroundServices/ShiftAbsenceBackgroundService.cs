@@ -6,8 +6,7 @@ using OZE.Application.Interfaces;
 namespace OZE.Application.BackgroundServices
 {
     /// <summary>
-    /// Every minute: a doctor's shift not started 15 minutes after it was due is marked absent and its patients are
-    /// told (BR-073, ShiftAbsenceService).
+    /// Every minute: a doctor's shift that is over and was never started is marked absent (BR-073, ShiftAbsenceService).
     /// </summary>
     public class ShiftAbsenceBackgroundService : BackgroundService
     {

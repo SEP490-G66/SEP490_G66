@@ -17,7 +17,6 @@ namespace OZE.Common.Constants
         public const string GeneralExamServiceCode = "Booking.GeneralExamServiceCode";
         // A booked patient who checks in more than this many minutes after the slot start is "late" in the waiting list
         public const string CheckInLateMinutes = "CheckIn.LateMinutes";
-        public const string CheckInEarlyMinutes = "CheckIn.EarlyMinutes";
         public const string ClinicWorkStartTime = "Clinic.WorkStartTime";
         public const string ClinicWorkEndTime = "Clinic.WorkEndTime";
         // Lunch break (HH:mm): no appointment slot starts or runs inside it

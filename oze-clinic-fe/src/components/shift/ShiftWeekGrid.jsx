@@ -45,7 +45,7 @@ const ShiftCard = ({ cell, editable, onClick }) => {
             ) : (
                 <span className="block truncate text-label font-semibold text-ink">{cell.staff.name}</span>
             )}
-            {!empty && <ShiftStatusText status={cell.status} />}
+            {!empty && <ShiftStatusText status={cell.status} lateMinutes={cell.lateMinutes} />}
         </button>
     );
 };

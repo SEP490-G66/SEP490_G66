@@ -227,13 +227,12 @@ namespace OZE.UnitTest.Services.Appointments
     [Trait("Tab", "OZ-APPT-14")]
     public class CheckInAppointmentTests : AppointmentActionTestBase
     {
-        // 00:00 has always passed today, so the patient is never too early (a late arrival is checked in any time that day)
+        // 00:00 has always passed today (a late arrival is checked in any time that day)
         private static readonly TimeOnly Passed = TimeOnly.MinValue;
 
         public CheckInAppointmentTests()
         {
             SetupDoctorShift(Today, TimeOnly.MinValue, TimeOnly.MaxValue);
-            _appointmentRepoMock.Setup(r => r.GetConfigValueAsync(ConfigKeyConstants.CheckInEarlyMinutes)).ReturnsAsync("30");
         }
 
         // a confirmed patient of today is checked in and sent to the doctor's room
@@ -249,6 +248,17 @@ namespace OZE.UnitTest.Services.Appointments
             appointment.Priority.Should().Be(PriorityConstants.Normal);
             appointment.CheckInAt.Should().NotBeNull();
             result.RoomId.Should().Be(RoomId);
+        }
+
+        // a patient who comes hours before the appointment time is checked in at once
+        [Fact]
+        public async Task CheckInAppointmentAsync_ShouldCheckIn_WhenFarAheadOfTime()
+        {
+            var appointment = Existing(AppointmentConstants.ConfirmedStatus, Today, new TimeOnly(23, 30));
+
+            await _service.CheckInAppointmentAsync(Id, null);
+
+            appointment.Status.Should().Be(AppointmentConstants.CheckedInStatus);
         }
 
         // an urgent patient with a reason

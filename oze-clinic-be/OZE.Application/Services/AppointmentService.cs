@@ -220,6 +220,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+                ErrorConstants.PatientMessage.TooYoungToBook);
             var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
             var lines = await ResolveBookingLinesAsync(request.ServiceId, request.VariantId);
@@ -259,6 +261,8 @@ namespace OZE.Application.Services
             // The account comes from the token: its own profile, or one of its family members when PatientId is sent
             var existing = await _appointmentRepository.GetAccessiblePatientAsync(userId, request.PatientId);
             ConditionGuard.Ensure<NotFoundException>(existing != null, ErrorConstants.AppointmentMessage.PatientProfileNotFound);
+            ConditionGuard.Ensure(existing!.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(existing.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+                ErrorConstants.PatientMessage.TooYoungToBook);
 
             // Booked for the account holder or a family member, it is PENDING until the receptionist calls and confirms it
             var (appointment, patient, slot) = await CreateBookingAsync(lines, request.Date!.Value, request.SlotStart!.Value,
@@ -301,6 +305,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+                ErrorConstants.PatientMessage.TooYoungToBook);
             var address = string.IsNullOrWhiteSpace(request.Address) ? null : request.Address.Trim();
 
             // A visit for a treatment plan session: the session must belong to this patient and still be ahead
@@ -1263,13 +1269,7 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(appointment.Status != AppointmentConstants.ConfirmedStatus, ErrorConstants.AppointmentMessage.OnlyConfirmedCanBeCheckedIn);
             // Check-in only on the day; the waiting order decides who is seen first
             ConditionGuard.ThrowIf(appointment.AppointmentDate != DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.AppointmentMessage.CheckInWrongDay);
-            // Early arrivals are checked in from CheckIn.EarlyMinutes before the time; late ones any time that day
-            if (appointment.TimeSlotStart.HasValue)
-            {
-                var earlyMinutes = await GetIntConfigAsync(ConfigKeyConstants.CheckInEarlyMinutes);
-                var opensAt = appointment.AppointmentDate.ToDateTime(appointment.TimeSlotStart.Value).AddMinutes(-earlyMinutes);
-                ConditionGuard.ThrowIf(ClinicClock.Now < opensAt, string.Format(ErrorConstants.AppointmentMessage.CheckInTooEarly, earlyMinutes));
-            }
+            // Any time that day, however early or late: a patient who comes early is checked in at once
 
             var priority = request?.Priority ?? PriorityConstants.Normal;
             EnsureValidPriority(priority, request?.Reason);
@@ -1953,6 +1953,8 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);
             ConditionGuard.Ensure(request.DateOfBirth == null || request.DateOfBirth.Value <= DateOnly.FromDateTime(ClinicClock.Today),
                 ErrorConstants.PatientMessage.InvalidDateOfBirth);
+            ConditionGuard.Ensure(request.DateOfBirth == null || PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)),
+                ErrorConstants.PatientMessage.TooYoungToBook);
 
             // Normal unless the desk says otherwise; above normal needs a reason, like at check-in
             var priority = request.Priority ?? PriorityConstants.Normal;
@@ -2009,6 +2011,9 @@ namespace OZE.Application.Services
                 }
 
                 var patient = patients.FirstOrDefault();
+                // An existing record keeps the minimum age rule of any booking
+                ConditionGuard.ThrowIf(patient?.DateOfBirth != null && !PatientConstants.IsOldEnoughToBook(patient.DateOfBirth.Value, today),
+                    ErrorConstants.PatientMessage.TooYoungToBook);
                 if (patient == null)
                 {
                     // One email belongs to one patient record

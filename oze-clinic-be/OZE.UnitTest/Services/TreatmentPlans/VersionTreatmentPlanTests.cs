@@ -76,11 +76,36 @@ namespace OZE.UnitTest.Services.TreatmentPlans
             _added.ApprovedAt.Should().NotBeNull();
             _added.Stages.Should().HaveCount(2);
             _added.Stages.Should().Contain(_stage2);
-            // One service line of two sessions: the service price split over both
-            _stage2.EstimatedCost.Should().Be(150000m);
+            // The line keeps the money agreed for the session still to do (2.000.000), not today's price (300.000):
+            // the moved session keeps its share and the added one gets what is left
+            _stage2.EstimatedCost.Should().Be(2000000m);
             _added.Stages.Select(s => s.StageNumber).Should().Equal(2, 3);
-            _added.EstimatedTotalCost.Should().Be(300000m);
+            _added.EstimatedTotalCost.Should().Be(2000000m);
             _planRepo.Verify(r => r.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        // both sessions still to do move, at the old price; a session left out gives its money to the last one
+        [Fact]
+        public async Task CreateNewVersionAsync_ShouldKeepAgreedPrice_WhenPriceListChanged()
+        {
+            var result = await _service.CreateNewVersionAsync(PlanId, Request(Stage(301, 0m)), DoctorUserId);
+
+            // 1.000.000 + 2.000.000 agreed; the price list now says 300.000
+            _stage1.EstimatedCost.Should().Be(3000000m);
+            _added!.EstimatedTotalCost.Should().Be(3000000m);
+            _stage2.StageStatus.Should().Be(TreatmentPlanConstants.StageStatus.Cancelled);
+        }
+
+        // more units of the service: the agreed money plus the added units at today's price
+        [Fact]
+        public async Task CreateNewVersionAsync_ShouldPriceAddedUnitsAtTodayPrice()
+        {
+            var stage = Stage(301, 0m);
+            stage.Quantity = 2;
+
+            await _service.CreateNewVersionAsync(PlanId, Request(stage, Stage(302, 0m)), DoctorUserId);
+
+            _added!.EstimatedTotalCost.Should().Be(3300000m);
         }
 
         // a draft or proposed plan is edited directly, not versioned
