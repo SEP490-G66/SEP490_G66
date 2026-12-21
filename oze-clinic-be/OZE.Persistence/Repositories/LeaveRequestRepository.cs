@@ -123,6 +123,7 @@ namespace OZE.Persistence.Repositories
         {
             return _context.LeaveRequests
                 .AsNoTracking()
+                .Include(x => x.StaffProfile)
                 .Where(x => x.LeaveDate == date && x.Status == LeaveRequestConstants.Approved)
                 .ToListAsync(cancellationToken);
         }

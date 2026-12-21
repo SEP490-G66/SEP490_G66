@@ -123,9 +123,9 @@ const WorkSchedule = () => {
         return TONES.work;
     };
 
-    // Shifts starting at least 24 hours from now, without leave yet, can still be asked off
-    const noticeEnds = `${addDays(clinicToday(), 1)}T${clinicClock()}`;
-    const leaveable = shifts.filter((shift) => `${shift.scheduleDate}T${hhmm(shift.shiftStart)}` >= noticeEnds && !leaveOf(shift));
+    // Shifts not started yet, without leave yet, can still be asked off
+    const now = `${clinicToday()}T${clinicClock()}`;
+    const leaveable = shifts.filter((shift) => !shift.actualStartTime && `${shift.scheduleDate}T${hhmm(shift.shiftStart)}` > now && !leaveOf(shift));
 
     // shiftsBySlot[day][session] = my shifts of that day in that shift
     const shiftsBySlot = useMemo(() => {
@@ -388,7 +388,10 @@ const LeaveDialog = ({ shifts, initialDate, onClose, onSubmit }) => {
                         ))}
                     </div>
                     <p className="text-caption text-muted">
-                        Nghỉ {covered.length} ca: {covered.map(shiftRange).join(", ")}
+                        Ca bị ảnh hưởng:{" "}
+                        <span className="font-semibold text-ink">
+                            {covered.map((shift) => `${sessionOf(shift).label}, ${shiftRange(shift)}`).join("; ")}
+                        </span>
                     </p>
                 </fieldset>
                 <div className="field">

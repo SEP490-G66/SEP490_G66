@@ -60,10 +60,13 @@ const AffectedShifts = ({ shifts }) => (
 // "Đơn xin nghỉ" popup: what was requested is read only. A pending request needs a substitute to approve, or a reason to reject.
 // request: { senderName, senderRole, submittedAt, date, slot, reason, status, substituteName, rejectReason,
 // affectedAppointments: [{ id, time, patientName, serviceName }] }. substituteOptions: [{ value, label }].
-// onApprove(substituteId) and onReject(reason) save the decision; the parent closes the popup when that succeeds.
+// substituteOptions: [{ value, label, hasShiftOnDate }].
+// onApprove(substituteId, substituteContacted) and onReject(reason) save the decision; the parent closes the popup when that succeeds.
 const LeaveRequestDetailPopup = ({ request, substituteOptions, onClose, onApprove, onReject }) => {
     const [substituteId, setSubstituteId] = useState("");
+    const [contacted, setContacted] = useState(false);
     const [error, setError] = useState(null);
+    const [contactError, setContactError] = useState(null);
     const [saving, setSaving] = useState(false);
     const [rejecting, setRejecting] = useState(false);
     // Modal would pick the first field, which is disabled here and cannot take focus.
@@ -74,6 +77,12 @@ const LeaveRequestDetailPopup = ({ request, substituteOptions, onClose, onApprov
     const cancelled = request.status === LEAVE_REQUEST_STATUSES.CANCELLED;
     // A rejected or withdrawn request takes nobody off a shift, so its shifts and appointments are not listed
     const showsImpact = !rejected && !cancelled;
+    const working = substituteOptions.filter((option) => option.hasShiftOnDate);
+    const notWorking = substituteOptions.filter((option) => !option.hasShiftOnDate);
+    const chosen = substituteOptions.find((option) => option.value === substituteId);
+    // Someone with no shift that day is called in on a day off, so the manager confirms they were contacted
+    const needsContact = Boolean(chosen) && !chosen.hasShiftOnDate;
+    const hasTreatment = request.affectedAppointments.some((appointment) => appointment.isTreatment);
 
     const handleApprove = async (event) => {
         event.preventDefault();
@@ -83,9 +92,13 @@ const LeaveRequestDetailPopup = ({ request, substituteOptions, onClose, onApprov
             focusRef.current?.focus();
             return;
         }
+        if (needsContact && !contacted) {
+            setContactError("Vui lòng xác nhận đã liên hệ người thay.");
+            return;
+        }
 
         setSaving(true);
-        await onApprove(substituteId);
+        await onApprove(substituteId, needsContact && contacted);
         setSaving(false);
     };
 
@@ -136,16 +149,49 @@ const LeaveRequestDetailPopup = ({ request, substituteOptions, onClose, onApprov
                             value={substituteId}
                             onChange={(event) => {
                                 setSubstituteId(event.target.value);
+                                setContacted(false);
                                 setError(null);
+                                setContactError(null);
                             }}
                         >
                             <option value="">{request.affectedAppointments.length > 0 ? "Chọn người thay" : "Không cần người thay"}</option>
-                            {substituteOptions.map((option) => (
-                                <option key={option.value} value={option.value}>
-                                    {option.label}
-                                </option>
-                            ))}
+                            {[
+                                ["Có lịch làm trong ngày", working],
+                                ["Chưa có lịch làm trong ngày", notWorking],
+                            ].map(
+                                ([label, options]) =>
+                                    options.length > 0 && (
+                                        <optgroup key={label} label={label}>
+                                            {options.map((option) => (
+                                                <option key={option.value} value={option.value}>
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </optgroup>
+                                    ),
+                            )}
                         </select>
+                        {needsContact && (
+                            <>
+                                <p className="alert alert-warning mt-2 border-0">{chosen.label} chưa có lịch làm trong ngày này.</p>
+                                <label className="mt-2 flex items-start gap-2 text-body-sm text-ink">
+                                    <input
+                                        type="checkbox"
+                                        className="mt-0.5 size-4"
+                                        checked={contacted}
+                                        onChange={(event) => {
+                                            setContacted(event.target.checked);
+                                            setContactError(null);
+                                        }}
+                                    />
+                                    Đã liên hệ, người này có thể đến làm
+                                </label>
+                                {contactError && <p className="text-caption text-danger">{contactError}</p>}
+                            </>
+                        )}
+                        {chosen && hasTreatment && (
+                            <p className="alert alert-warning mt-2 border-0">Có lịch điều trị. Kiểm tra người thay có phù hợp với dịch vụ đã hẹn.</p>
+                        )}
                     </FormField>
                 )}
                 {request.status === LEAVE_REQUEST_STATUSES.APPROVED && (

@@ -902,7 +902,6 @@ namespace OZE.Common.Constants
             public const string DateInPast = "Leave can only be requested for a future shift.";
             public const string NoShiftToLeave = "You have no shift in that time to take leave from.";
             public const string ShiftAlreadyStarted = "A shift in that time has already started.";
-            public const string NoticeTooShort = "Leave must be requested at least 24 hours before the shift starts.";
             public const string AlreadyRequested = "You already have a pending or approved leave request for that time.";
             public const string NotOwner = "You can only cancel your own leave request.";
             public const string NotPending = "This leave request has already been decided.";
@@ -912,6 +911,7 @@ namespace OZE.Common.Constants
             public const string SubstituteSamePerson = "The substitute must be another staff member.";
             public const string SubstituteWrongRole = "The substitute must have the same role.";
             public const string SubstituteBusy = "The substitute already has a shift or leave in that time.";
+            public const string SubstituteNotContacted = "The substitute has no shift that day. Confirm they were contacted and can come in.";
             public const string Created = "Leave request has been sent.";
             public const string Cancelled = "Leave request has been cancelled.";
             public const string Approved = "Leave request has been approved.";

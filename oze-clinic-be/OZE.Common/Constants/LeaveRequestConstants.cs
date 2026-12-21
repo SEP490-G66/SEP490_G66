@@ -15,9 +15,6 @@ namespace OZE.Common.Constants
 
         public static readonly string[] Slots = { SlotMorning, SlotAfternoon };
 
-        // Leave is asked at least this long before the shift starts; a sudden absence is handled by the manager reassigning the shift
-        public const int NoticeHours = 24;
-
         // A shift starting before this time belongs to the morning, otherwise to the afternoon
         public static readonly TimeOnly AfternoonStartsAt = new(12, 0);
 

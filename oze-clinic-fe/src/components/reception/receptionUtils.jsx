@@ -128,8 +128,14 @@ export const useDoctorsOnDuty = (refreshKey = 0) => {
     return useMemo(() => {
         const now = clinicClock();
         const RANK = { Working: 0, NotStarted: 1, Ended: 2, OnLeave: 3 };
-        // A shift never started whose time is over matters less than the next one
-        const rankOf = (s) => (s.status === "NotStarted" && hhmm(s.shiftEnd) <= now ? 2.5 : RANK[s.status]);
+        // A shift never started whose time is over matters less than the next one; a leave not over yet (morning worked,
+        // afternoon off) matters more than the shift already ended, so the room shows "Nghỉ phép" for the rest of the day
+        const rankOf = (s) => {
+            if (s.status === "NotStarted" && hhmm(s.shiftEnd) <= now) return 2.5;
+            if (s.status === "OnLeave" && hhmm(s.shiftEnd) > now) return 1.5;
+            return RANK[s.status];
+        };
+        const halfOf = (s) => (hhmm(s.shiftStart) < "12:00" ? "am" : "pm");
         const map = new Map();
         shifts.forEach((s) => {
             const known = map.get(s.doctorId);
@@ -145,11 +151,14 @@ export const useDoctorsOnDuty = (refreshKey = 0) => {
                 roomType: s.roomType ?? null,
                 status: s.status,
                 rank: rankOf(s),
+                half: halfOf(s),
                 shift: `${hhmm(s.shiftStart)}–${hhmm(s.shiftEnd)}`,
                 start: hhmm(s.shiftStart),
                 end: hhmm(s.shiftEnd),
                 endedAt: s.actualEndTime ? hhmm(s.actualEndTime) : null,
                 absenceReason: s.absenceReason ?? null,
+                // The doctor on leave whose shift this one took over
+                substituteFor: s.substituteFor ?? null,
                 // Patients checked in with this doctor and not examined yet (same on every shift of the doctor)
                 waiting: Number(s.waitingCount) || 0,
             });
@@ -163,7 +172,8 @@ export const useDoctorsOnDuty = (refreshKey = 0) => {
             const pm = own.some((s) => hhmm(s.shiftEnd) > "13:00");
             return am && pm ? "day" : am ? "am" : "pm";
         };
-        const doctors = [...map.values()].map((d) => ({ ...d, session: sessionOf(d.id), roomTypes: roomTypesOf.get(d.id) ?? [] }));
+        // A doctor shown on leave belongs to the half of the day of that leave, not to the whole day they were rostered
+        const doctors = [...map.values()].map((d) => ({ ...d, session: d.status === "OnLeave" ? d.half : sessionOf(d.id), roomTypes: roomTypesOf.get(d.id) ?? [] }));
         return { doctors, loaded, available: doctors.filter((d) => d.status === "Working" || d.status === "NotStarted") };
     }, [shifts, loaded]);
 };
