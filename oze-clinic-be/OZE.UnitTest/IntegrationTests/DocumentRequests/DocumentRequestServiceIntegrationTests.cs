@@ -61,6 +61,7 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             _dbContext.ChangeTracker.Clear();
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreateThenSubmit_ShouldStoreTheRequestAndItsDocuments()
         {
@@ -93,6 +94,7 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             var file = await _service.GetFileAsync(PatientUserId, true, rows[0].Id);
             file.Data.Should().Equal(TestFileBytes.For("ket-qua.pdf", 3));
         }
+#endif
 
         public void Dispose()
         {

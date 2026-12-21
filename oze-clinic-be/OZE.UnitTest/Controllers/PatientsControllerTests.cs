@@ -36,6 +36,7 @@ namespace OZE.UnitTest.Controllers
             };
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetPatientsAsync_ShouldReturnOk_WhenCalled()
         {
@@ -61,7 +62,9 @@ namespace OZE.UnitTest.Controllers
             response!.Success.Should().BeTrue();
             response.Data!.Items.Should().HaveCount(1);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetPatientByIdAsync_ShouldReturnOk_WhenPatientExists()
         {
@@ -87,7 +90,9 @@ namespace OZE.UnitTest.Controllers
             response!.Success.Should().BeTrue();
             response.Data!.Id.Should().Be(1);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetPatientByIdAsync_ShouldReturnNotFound_WhenPatientDoesNotExist()
         {
@@ -103,7 +108,9 @@ namespace OZE.UnitTest.Controllers
             var notFoundResult = actionResult.Result as NotFoundObjectResult;
             notFoundResult.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnOk_WhenSuccessful()
         {
@@ -121,7 +128,9 @@ namespace OZE.UnitTest.Controllers
             okResult.Should().NotBeNull();
             (okResult!.Value as ApiResponse<PatientDto>)!.Data!.FullName.Should().Be("Nguyen Van A Updated");
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnNotFound_WhenPatientDoesNotExist()
         {
@@ -137,7 +146,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             (actionResult.Result as NotFoundObjectResult).Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task UpdatePatientAsync_ShouldReturnBadRequest_WhenContactBelongsToAccount()
         {
@@ -153,7 +164,9 @@ namespace OZE.UnitTest.Controllers
             // Assert
             (actionResult.Result as BadRequestObjectResult).Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreatePatientAsync_ShouldReturnCreatedAtAction_WhenValidRequest()
         {
@@ -187,7 +200,9 @@ namespace OZE.UnitTest.Controllers
             response!.Success.Should().BeTrue();
             response.Data!.Id.Should().Be(2);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreatePatientAsync_ShouldReturnBadRequest_WhenInvalid()
         {
@@ -205,7 +220,9 @@ namespace OZE.UnitTest.Controllers
             var badRequestResult = actionResult.Result as BadRequestObjectResult;
             badRequestResult.Should().NotBeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         // BR-043: only the clinic manager deletes a patient record
         [Fact]
         public void DeletePatientAsync_ShouldOnlyAllowTheClinicManager()
@@ -215,7 +232,9 @@ namespace OZE.UnitTest.Controllers
 
             roles.Should().Equal(RoleConstants.ClinicManagerRole);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task DeletePatientAsync_ShouldReturnOk_WhenDeleted()
         {
@@ -234,7 +253,9 @@ namespace OZE.UnitTest.Controllers
             response!.Success.Should().BeTrue();
             response.Data.Should().BeTrue();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task AddMedicalProfileAsync_ShouldReturnOk_WhenAdded()
         {
@@ -268,5 +289,6 @@ namespace OZE.UnitTest.Controllers
             response!.Success.Should().BeTrue();
             response.Data!.Title.Should().Be("Di ung Penicillin");
         }
+#endif
     }
 }

@@ -19,6 +19,7 @@ namespace OZE.UnitTest.Controllers
             _controller = new ServicesController(_clinicServiceMock.Object);
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task GetServicesAsync_ShouldReturnOk_WhenServicesExist()
         {
@@ -61,7 +62,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Single(response.Data.Items);
             Assert.Equal("DV-001", response.Data.Items[0].ServiceCode);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreateServiceAsync_ShouldReturnCreatedAtAction_WhenValidRequest()
         {
@@ -106,7 +109,9 @@ namespace OZE.UnitTest.Controllers
             Assert.Equal(2, response.Data.Id);
             Assert.Equal("DV-002", response.Data.ServiceCode);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ToggleStatusAsync_ShouldReturnOk_WhenServiceExists()
         {
@@ -137,7 +142,9 @@ namespace OZE.UnitTest.Controllers
             Assert.NotNull(response.Data);
             Assert.False(response.Data.IsActive);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task DeactivateServiceAsync_ShouldReturnOk_WhenServiceDeactivatedSuccessfully()
         {
@@ -167,7 +174,9 @@ namespace OZE.UnitTest.Controllers
             Assert.NotNull(response.Data);
             Assert.False(response.Data.IsActive);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task ActivateServiceAsync_ShouldReturnOk_WhenServiceActivatedSuccessfully()
         {
@@ -197,7 +206,9 @@ namespace OZE.UnitTest.Controllers
             Assert.NotNull(response.Data);
             Assert.True(response.Data.IsActive);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task DeleteServiceAsync_ShouldReturnOk_WhenServiceDeletedSuccessfully()
         {
@@ -218,7 +229,9 @@ namespace OZE.UnitTest.Controllers
             Assert.True(response.Success);
             Assert.True(response.Data);
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task UpdateServiceAsync_ShouldReturnOk_WhenServiceUpdatedSuccessfully()
         {
@@ -263,5 +276,6 @@ namespace OZE.UnitTest.Controllers
             Assert.Equal("DV-001-UPDATED", response.Data.ServiceCode);
             Assert.Equal(300000m, response.Data.ReferencePrice);
         }
+#endif
     }
 }

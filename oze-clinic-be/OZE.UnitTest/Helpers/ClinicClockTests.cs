@@ -12,6 +12,7 @@ namespace OZE.UnitTest.Helpers
     // ClinicClock with and without a fake time (Clinic:FakeNow)
     public class ClinicClockTests
     {
+#if !REPORT_TESTS
         [Fact]
         public void WithoutFakeNow_FollowsTheRealClock()
         {
@@ -23,7 +24,9 @@ namespace OZE.UnitTest.Helpers
             now.Should().BeOnOrAfter(before).And.BeOnOrBefore(after);
             ClinicClock.Now.Should().BeCloseTo(DateTime.UtcNow.AddHours(7), TimeSpan.FromSeconds(5));
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData("2026-11-29 07:25", 2026, 11, 29, 7, 25)]
         [InlineData("2026-11-29 09:45", 2026, 11, 29, 9, 45)]
@@ -37,14 +40,18 @@ namespace OZE.UnitTest.Helpers
             // Vietnam is UTC+7, so 16:55 clinic time is 09:55 UTC
             moment!.Value.UtcDateTime.Should().BeCloseTo(new DateTime(y, m, d, h, min, 0, DateTimeKind.Utc).AddHours(-7), TimeSpan.FromMinutes(1));
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void ParseFakeNow_AcceptsAnExplicitOffset()
         {
             ClinicClock.ParseFakeNow("2026-11-29T09:55:00Z")!.Value.Should().Be(new DateTimeOffset(2026, 11, 29, 9, 55, 0, TimeSpan.Zero));
             ClinicClock.ParseFakeNow("2026-11-29T16:55:00+07:00")!.Value.Should().Be(new DateTimeOffset(2026, 11, 29, 9, 55, 0, TimeSpan.Zero));
         }
+#endif
 
+#if !REPORT_TESTS
         [Theory]
         [InlineData(null)]
         [InlineData("")]
@@ -53,7 +60,9 @@ namespace OZE.UnitTest.Helpers
         {
             ClinicClock.ParseFakeNow(value).Should().BeNull();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void ParseFakeNow_RejectsUnreadableValue()
         {
@@ -61,7 +70,9 @@ namespace OZE.UnitTest.Helpers
 
             act.Should().Throw<FormatException>();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void Use_FreezesEveryViewOfTheClock()
         {
@@ -78,7 +89,9 @@ namespace OZE.UnitTest.Helpers
 
             ClinicClock.IsFake.Should().BeFalse();
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void Use_JustAfterMidnightInVietnam_IsStillThePreviousDayInUtc()
         {
@@ -88,7 +101,9 @@ namespace OZE.UnitTest.Helpers
                 ClinicClock.UtcNow.UtcDateTime.Date.Should().Be(new DateTime(2026, 11, 29));
             }
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public async Task Use_RunningMode_TicksOnFromTheFakeMoment()
         {
@@ -101,7 +116,9 @@ namespace OZE.UnitTest.Helpers
                 ClinicClock.IsFrozen.Should().BeFalse();
             }
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void ClinicNowEndpoint_ReturnsTheClinicClock()
         {
@@ -117,6 +134,7 @@ namespace OZE.UnitTest.Helpers
                 body.Data.UtcNow.Should().Be(new DateTimeOffset(2026, 11, 29, 2, 45, 0, TimeSpan.Zero));
             }
         }
+#endif
     }
 
     // Configure changes the process-wide clock, so these tests run alone, after the parallel ones
@@ -128,6 +146,7 @@ namespace OZE.UnitTest.Helpers
     [Collection(nameof(ClinicClockConfigureCollection))]
     public class ClinicClockConfigureTests
     {
+#if !REPORT_TESTS
         [Fact]
         public void Configure_WithFakeNow_HoldsTheTime_AndEmptyValueRestoresTheRealClock()
         {
@@ -146,7 +165,9 @@ namespace OZE.UnitTest.Helpers
                 ClinicClock.Configure(null);
             }
         }
+#endif
 
+#if !REPORT_TESTS
         [Fact]
         public void Configure_RejectsAnUnknownMode()
         {
@@ -161,5 +182,6 @@ namespace OZE.UnitTest.Helpers
                 ClinicClock.Configure(null);
             }
         }
+#endif
     }
 }

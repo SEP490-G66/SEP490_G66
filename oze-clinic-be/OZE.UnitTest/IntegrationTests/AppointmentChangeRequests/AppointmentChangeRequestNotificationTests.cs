@@ -71,6 +71,7 @@ namespace OZE.UnitTest.IntegrationTests.AppointmentChangeRequests
             _dbContext.ChangeTracker.Clear();
         }
 
+#if !REPORT_TESTS
         [Fact]
         public async Task CreateAsync_ShouldNotifyTheReceptionists()
         {
@@ -93,6 +94,7 @@ namespace OZE.UnitTest.IntegrationTests.AppointmentChangeRequests
             result.DoctorName.Should().Be("BS. Trần Minh Khoa");
             (await _dbContext.AppointmentChangeRequests.AsNoTracking().SingleAsync()).Status.Should().Be(AppointmentChangeRequestConstants.Status.Pending);
         }
+#endif
 
         public void Dispose()
         {

@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <!-- Mặc định chỉ build các test có trong báo cáo Report-5.1_Unit Test (704 case).
+       Chạy toàn bộ test: dotnet test -p:AllTests=true -->
+  <PropertyGroup Condition="'$(AllTests)' != 'true'">
+    <DefineConstants>$(DefineConstants);REPORT_TESTS</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.0" />
+    <PackageReference Include="FluentAssertions" Version="6.12.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.2" />
+    <PackageReference Include="Moq" Version="4.20.70" />
+    <PackageReference Include="xunit" Version="2.5.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OZE\OZE.csproj" />
+    <ProjectReference Include="..\OZE.Application\OZE.Application.csproj" />
+    <ProjectReference Include="..\OZE.Common\OZE.Common.csproj" />
+    <ProjectReference Include="..\OZE.Domain\OZE.Domain.csproj" />
+    <ProjectReference Include="..\OZE.Persistence\OZE.Persistence.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="OZE.Common.Helpers" />
+  </ItemGroup>
+
+</Project>
