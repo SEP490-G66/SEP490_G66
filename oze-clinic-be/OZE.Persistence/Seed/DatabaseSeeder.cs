@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using OZE.Common.Constants;
@@ -34,10 +35,15 @@ namespace OZE.Persistence.Seed
                 }
             }
 
-            // 2. Seed Default Clinic Manager account (each user has exactly one role)
+            // The test data of DemoPatientSeeder replaces the sample patients and keeps one clinic manager
+            var configuration = serviceProvider.GetService<IConfiguration>();
+            var demoData = bool.TryParse(configuration?[DemoPatientSeeder.EnabledConfigKey], out var enabled) && enabled;
+
+            // 2. Seed Default Clinic Manager account (each user has exactly one role), only while the clinic has no manager
             var adminEmail = "admin@oze.com";
             var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
-            if (existingAdmin == null)
+            var hasManager = (await userManager.GetUsersInRoleAsync(RoleConstants.ClinicManagerRole)).Count > 0;
+            if (existingAdmin == null && !hasManager)
             {
                 var adminUser = new ApplicationUser
                 {
@@ -66,13 +72,16 @@ namespace OZE.Persistence.Seed
             // 3. Sample data (Development only), built from the FE mock data so every screen shows the same clinic
             if (seedSampleData)
             {
-                await SampleDataSeeder.SeedAsync(serviceProvider);
+                await SampleDataSeeder.SeedAsync(serviceProvider, addTestShifts: !demoData);
                 // Sample patients are written with fixed codes: new codes continue after the highest one
                 await PatientCodeSequence.SyncAsync(serviceProvider.GetRequiredService<AppIdentityDbContext>());
-                // TEMPORARY: patients BNTN01..09 with plans, visits and receipts for the cashier pages
-                await CashierDemoSeeder.SeedAsync(serviceProvider);
-                // TEMPORARY: patients BNCC01..06 with a confirmed visit today, to test the imaging flow from check-in
-                await ImagingFlowDemoSeeder.SeedAsync(serviceProvider);
+                if (!demoData)
+                {
+                    // TEMPORARY: patients BNTN01..09 with plans, visits and receipts for the cashier pages
+                    await CashierDemoSeeder.SeedAsync(serviceProvider);
+                    // TEMPORARY: patients BNCC01..06 with a confirmed visit today, to test the imaging flow from check-in
+                    await ImagingFlowDemoSeeder.SeedAsync(serviceProvider);
+                }
             }
 
             // 4. Imaging services the doctor orders (any environment; only the ones not there yet)

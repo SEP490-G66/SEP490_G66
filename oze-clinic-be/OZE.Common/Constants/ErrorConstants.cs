@@ -146,6 +146,17 @@ namespace OZE.Common.Constants
         }
 
         // Manage User (UC-44). Texts follow the System Messages table of SRS Report 3.
+        // Patient accounts on the manager's account page (api/PatientAccounts)
+        public static class PatientAccountMessage
+        {
+            public const string NotFound = "Patient account not found.";
+            public const string AlreadyInactive = "This patient account is already deactivated.";
+            public const string AlreadyActive = "This patient account is already active.";
+            public const string Deactivated = "Deactivate patient account success!";
+            public const string Activated = "Activate patient account success!";
+            public const string UpdateFailed = "Update patient account failed";
+        }
+
         public static class StaffMessage
         {
             public const string ImageUrlInvalid = "The photo path cannot exceed 500 characters.";

@@ -36,7 +36,10 @@ namespace OZE.Common.Constants
         public const string ShiftReopened = "STAFF_SHIFT_REOPENED";
         public const string ShiftBulkCreated = "STAFF_SHIFT_BULK_CREATED";
         public const string AppointmentNoShowReverted = "APPOINTMENT_NO_SHOW_REVERTED";
+        public const string PatientAccountDeactivated = "PATIENT_ACCOUNT_DEACTIVATED";
+        public const string PatientAccountActivated = "PATIENT_ACCOUNT_ACTIVATED";
         public const string StaffScheduleEntity = "StaffSchedule";
+        public const string UserAccountEntity = "UserAccount";
         public const string AppointmentEntity = "Appointment";
         public const string QueueEntryEntity = "QueueEntry";
         public const string ExaminationEntity = "Examination";

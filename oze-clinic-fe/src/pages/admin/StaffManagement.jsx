@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Eye, Lock, LockOpen, Pencil, Users } from "lucide-react";
 import { toast } from "react-toastify";
+import AppointmentTabs from "@/components/appointment/AppointmentTabs";
 import LockAccountPopup from "@/components/popup/staff/LockAccountPopup";
 import StaffDetailPopup from "@/components/popup/staff/StaffDetailPopup";
 import StaffFormPopup from "@/components/popup/staff/StaffFormPopup";
+import PatientAccountsPanel from "@/components/staff/PatientAccountsPanel";
 import FilterBar, { FILTER_SEARCH_CLASS, FILTER_SELECT_CLASS } from "@/components/ui/FilterBar";
 import FilterSelect from "@/components/ui/FilterSelect";
 import Pagination from "@/components/ui/Pagination";
@@ -20,6 +23,13 @@ const SEARCH_DELAY_MS = 300;
 const SKELETON_ROW_COUNT = 5;
 const COLUMN_COUNT = 5;
 const ACTION_CLASS = "btn btn-secondary btn-icon size-8";
+const TITLE_ID = "staff-page-title";
+const TAB_PARAM = "tab";
+const TAB = { STAFF: "staff", PATIENTS: "patients" };
+const TABS = [
+    { key: TAB.STAFF, label: "Nhân sự phòng khám" },
+    { key: TAB.PATIENTS, label: "Tài khoản bệnh nhân" },
+];
 
 const StaffRow = ({ member, onView, onEdit, onLock, onUnlock }) => {
     const locked = member.status === ACCOUNT_STATUSES.LOCKED;
@@ -61,14 +71,16 @@ const StaffRow = ({ member, onView, onEdit, onLock, onUnlock }) => {
     );
 };
 
-const StaffManagement = () => {
+// "Nhân sự phòng khám" tab. The "Tạo tài khoản" button sits in the page header: creating / onCreateClose open and
+// close the create form from there.
+const StaffAccountsPanel = ({ creating, onCreateClose }) => {
     const [searchInput, setSearchInput] = useState("");
     const [keyword, setKeyword] = useState("");
     const [role, setRole] = useState("");
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
     const [reloadKey, setReloadKey] = useState(0);
-    // null = closed; { kind: "form" | "detail" | "lock", member }. A form with member = null creates an account.
+    // null = closed; { kind: "form" | "detail" | "lock", member } (the create form is the creating prop)
     const [dialog, setDialog] = useState(null);
 
     const { loading, value: result } = useAsync(() => getStaffAccounts({ keyword, role, status, page }), [keyword, role, status, page, reloadKey]);
@@ -100,7 +112,6 @@ const StaffManagement = () => {
         setPage(1);
     };
 
-    const openCreate = () => setDialog({ kind: "form", member: null });
     const openView = (member) => setDialog({ kind: "detail", member });
     const openEdit = (member) => setDialog({ kind: "form", member });
     const openLock = (member) => setDialog({ kind: "lock", member });
@@ -114,10 +125,13 @@ const StaffManagement = () => {
     // A new account goes to the top of the list, so show page 1 without filters.
     // After an update or lock, keep the filters and page so the row stays in view.
     const handleSaved = (message) => {
-        const created = dialog?.kind === "form" && !dialog.member;
         setDialog(null);
         reload(message);
-        if (!created) return;
+    };
+
+    const handleCreated = (message) => {
+        onCreateClose();
+        reload(message);
         setSearchInput("");
         setKeyword("");
         setRole("");
@@ -136,13 +150,6 @@ const StaffManagement = () => {
 
     return (
         <div className="flex flex-col gap-6">
-            <div className="page-header mb-0 items-center">
-                <h1 className="page-title">Tài khoản &amp; nhân sự</h1>
-                <button type="button" className="btn btn-primary" onClick={openCreate}>
-                    Tạo tài khoản
-                </button>
-            </div>
-
             <FilterBar
                 canClear={Boolean(filtered || searchInput)}
                 onClear={clearFilters}
@@ -227,9 +234,39 @@ const StaffManagement = () => {
                 )}
             </div>
 
-            {dialog?.kind === "form" && <StaffFormPopup key={dialog.member?.id ?? "new"} member={dialog.member} onClose={closeDialog} onSaved={handleSaved} />}
+            {creating && <StaffFormPopup key="new" member={null} onClose={onCreateClose} onSaved={handleCreated} />}
+            {dialog?.kind === "form" && <StaffFormPopup key={dialog.member.id} member={dialog.member} onClose={closeDialog} onSaved={handleSaved} />}
             {dialog?.kind === "detail" && <StaffDetailPopup member={dialog.member} onClose={closeDialog} onEdit={openEdit} />}
             {dialog?.kind === "lock" && <LockAccountPopup member={dialog.member} onClose={closeDialog} onSaved={handleSaved} />}
+        </div>
+    );
+};
+
+const StaffManagement = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
+    const tab = searchParams.get(TAB_PARAM) === TAB.PATIENTS ? TAB.PATIENTS : TAB.STAFF;
+    const [creating, setCreating] = useState(false);
+
+    const selectTab = (key) => setSearchParams(key === TAB.STAFF ? {} : { [TAB_PARAM]: key }, { replace: true });
+
+    return (
+        <div className="flex flex-col gap-6">
+            <div className="page-header mb-0 items-center">
+                <h1 id={TITLE_ID} className="page-title">
+                    Tài khoản &amp; nhân sự
+                </h1>
+                {tab === TAB.STAFF && (
+                    <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
+                        Tạo tài khoản
+                    </button>
+                )}
+            </div>
+            <div>
+                <AppointmentTabs tabs={TABS} selected={tab} onSelect={selectTab} labelledBy={TITLE_ID} idPrefix="accounts" />
+                <div id="accounts-panel" role="tabpanel" aria-labelledby={`accounts-tab-${tab}`} className="mt-6">
+                    {tab === TAB.STAFF ? <StaffAccountsPanel creating={creating} onCreateClose={() => setCreating(false)} /> : <PatientAccountsPanel />}
+                </div>
+            </div>
         </div>
     );
 };

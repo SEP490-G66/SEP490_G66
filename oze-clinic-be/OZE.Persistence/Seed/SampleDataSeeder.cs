@@ -24,7 +24,9 @@ namespace OZE.Persistence.Seed
         public const string SamplePassword = "password123";
         private const string MarkerEmail = "khoa.tm@oze.vn";
 
-        public static async Task SeedAsync(IServiceProvider serviceProvider)
+        // addTestShifts: add the receptionist week and the full-day doctors (off when DemoPatientSeeder makes the shifts, so no
+        // room gets more people than its seats)
+        public static async Task SeedAsync(IServiceProvider serviceProvider, bool addTestShifts = true)
         {
             var logger = serviceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("SampleDataSeeder");
             var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -37,11 +39,14 @@ namespace OZE.Persistence.Seed
             logger.LogInformation("Service catalog synced: {Services} services, {Variants} variants.",
                 ServiceRows.Length, VariantRows.Length);
 
-            var addedReceptionShifts = await EnsureReceptionWeekAsync(db);
-            logger.LogInformation("Reception week checked: {Count} shifts added.", addedReceptionShifts);
+            if (addTestShifts)
+            {
+                var addedReceptionShifts = await EnsureReceptionWeekAsync(db);
+                logger.LogInformation("Reception week checked: {Count} shifts added.", addedReceptionShifts);
 
-            var addedDoctorShifts = await EnsureFullDayDoctorsAsync(db);
-            logger.LogInformation("Full-day doctors checked: {Count} shifts added.", addedDoctorShifts);
+                var addedDoctorShifts = await EnsureFullDayDoctorsAsync(db);
+                logger.LogInformation("Full-day doctors checked: {Count} shifts added.", addedDoctorShifts);
+            }
 
             if (await userManager.FindByEmailAsync(MarkerEmail) != null)
             {
