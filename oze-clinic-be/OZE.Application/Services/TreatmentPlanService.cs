@@ -672,6 +672,16 @@ namespace OZE.Application.Services
         {
             var invoiced = await _treatmentPlanRepository.GetInvoicedStageIdsAsync(response.TreatmentPlanId, cancellationToken) ?? new List<long>();
             response.Stages.ForEach(stage => stage.Invoiced = invoiced.Contains(stage.Id));
+            var payments = await _treatmentPlanRepository.GetStagePaymentsAsync(response.TreatmentPlanId, cancellationToken)
+                ?? new List<TreatmentPlanStagePaymentResponse>();
+            foreach (var payment in payments)
+            {
+                var stage = response.Stages.FirstOrDefault(s => s.Id == payment.StageId);
+                if (stage == null) continue;
+                stage.PaymentStatus = payment.Due > 0 ? "Owing" : "Paid";
+                stage.AmountDue = payment.Due;
+                stage.AmountPaid = payment.Paid;
+            }
             response.StartedInOtherVersions = await _treatmentPlanRepository.GetStartedInOtherVersionsAsync(response.ExaminationId,
                 response.PatientId, response.TreatmentPlanId, cancellationToken) ?? new List<TreatmentPlanStartedServiceResponse>();
             return response;

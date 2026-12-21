@@ -11,12 +11,11 @@ import PosDueList from "@/components/cashier/PosDueList";
 import PosOtherItems from "@/components/cashier/PosOtherItems";
 import PosReceiptHistory from "@/components/cashier/PosReceiptHistory";
 import { ITEM_STATE, groupsOf, itemKeysOf, linesOfItems } from "@/components/cashier/posRows";
-import { ConfirmDialog, ReasonDialog } from "@/components/cashier/ReceiptActionDialogs";
 import ShiftLockAlert from "@/components/cashier/ShiftLockAlert";
 import useCashShiftLock from "@/components/cashier/useCashShiftLock";
 import { usePageTitle } from "@/hooks/usePatientRecordNav";
 import { collect, getEditableReceipt, getPaymentAccount, getReceipts, updateReceipt } from "@/services/cashierService";
-import { LINE, METHOD, RECEIPT_STATUS } from "@/utils/cashier";
+import { METHOD, RECEIPT_STATUS } from "@/utils/cashier";
 import { CASHIER_POS_TEXT as T, CASHIER_TEXT } from "@/utils/messages";
 import { safeListSearch } from "@/utils/patientRecord";
 import { ROUTES } from "@/utils/routes";
@@ -24,8 +23,6 @@ import { ROUTES } from "@/utils/routes";
 const POS_METHODS = [METHOD.CASH, METHOD.BANK_TRANSFER];
 // A transfer receipt still waiting for the money
 const waitingTransfer = (receipt) => receipt.status === RECEIPT_STATUS.PENDING && receipt.method !== METHOD.CASH;
-const totalOf = (receipt) => receipt.lines.reduce((s, l) => s + l.amount, 0);
-const sameTarget = (a, b) => a.kind === b.kind && (a.kind === LINE.VISIT_SERVICE ? a.visitId === b.visitId : a.periodId === b.periodId);
 
 // Thu tiền: one patient at the till (BR-TT-01..07). Each visit lists what was done in it (exam, X-ray, each procedure)
 // with its price; tick what the patient pays now (each at its full price), pick cash or a QR transfer, check the
@@ -45,7 +42,6 @@ const CashierPos = () => {
     const [saving, setSaving] = useState(false);
     const [shown, setShown] = useState(null);
     // A waiting transfer being confirmed or failed by hand: { kind: "confirm" | "reject", receipt }
-    const [act, setAct] = useState(null);
 
     usePageTitle(T.DOC_TITLE);
 
@@ -141,19 +137,6 @@ const CashierPos = () => {
         setVersion((v) => v + 1);
     };
 
-    // Waiting transfers of this patient, in the shape the confirm / reject dialogs show
-    const allItems = groups.flatMap((g) => g.items);
-    const lineName = (line) => {
-        const own = allItems.filter((i) => sameTarget(i.part.line, line));
-        const paid = line.itemIds?.length ? own.filter((i) => line.itemIds.includes(i.id)) : own;
-        return (paid.length ? paid : (line.items ?? [])).map((x) => x.name).join(", ");
-    };
-    const waitingReceipts = view ? state.receipts.filter(waitingTransfer) : [];
-    const asItem = (r) => ({ ...r, patientId: Number(patientId), patientName: view.name, patientCode: view.code, items: r.lines.map(lineName), total: totalOf(r) });
-    const actDone = () => {
-        setAct(null);
-        setVersion((v) => v + 1);
-    };
 
     return (
         <div className="space-y-6">
@@ -167,12 +150,20 @@ const CashierPos = () => {
                 </div>
                 <h1 className="page-title">{T.TITLE}</h1>
                 {view && (
-                    <p className="mt-1 text-body-sm">
-                        <b className="font-semibold text-ink">{view.name}</b>{" "}
-                        <span className="num text-muted">
-                            · {view.code} · {String(view.phone ?? "").replace(/^\+84/, "0")}
+                    // The patient at the till: initial, name, then code and phone
+                    <div className="mt-3 flex items-center gap-3 rounded-xl border border-border bg-canvas px-4 py-3 shadow-sm">
+                        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-body font-bold text-on-primary" aria-hidden="true">
+                            {String(view.name ?? "").trim().split(/\s+/).pop()?.charAt(0).toUpperCase()}
                         </span>
-                    </p>
+                        <div className="min-w-0">
+                            <p className="font-heading text-heading-3 font-bold text-ink">{view.name}</p>
+                            <p className="num flex flex-wrap items-center gap-x-3 gap-y-1 text-body-sm font-semibold text-body">
+                                <span>{view.code}</span>
+                                <span className="text-border" aria-hidden="true">|</span>
+                                <span>{String(view.phone ?? "").replace(/^\+84/, "0")}</span>
+                            </p>
+                        </div>
+                    </div>
                 )}
             </div>
             <ShiftLockAlert lock={lock} />
@@ -187,23 +178,6 @@ const CashierPos = () => {
                     </button>
                 </div>
             )}
-            {view &&
-                waitingReceipts.map((r) => (
-                    <div key={r.id} role="status" className="alert alert-info flex flex-wrap items-center gap-3">
-                        <span className="min-w-60 flex-1">
-                            <b className="num text-ink">{T.PENDING_BAR(r.id, money(totalOf(r)))}</b>
-                            <span className="block text-caption">{r.id === editing?.id ? T.PENDING_BAR_IN_TILL : T.PENDING_BAR_HINT}</span>
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                            <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "confirm", receipt: r })}>
-                                {T.CONFIRM_SUBMIT}
-                            </button>
-                            <button type="button" className="btn btn-secondary h-9" disabled={!lock.open} onClick={() => setAct({ kind: "reject", receipt: r })}>
-                                {T.REJECT}
-                            </button>
-                        </div>
-                    </div>
-                ))}
             {loading ? (
                 <PageSkeleton />
             ) : !view ? (
@@ -230,8 +204,6 @@ const CashierPos = () => {
             )}
             {review && <PosReviewDialog patient={view} review={review} saving={saving} onBack={() => setReview(null)} onSave={save} />}
             {shown && <PosReceiptDialog patientId={Number(patientId)} receipt={shown} onClose={closeShown} onSettled={(status) => setShown((r) => (r ? { ...r, status } : r))} />}
-            {act?.kind === "confirm" && <ConfirmDialog receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
-            {act?.kind === "reject" && <ReasonDialog kind="reject" receipt={asItem(act.receipt)} onClose={() => setAct(null)} onDone={actDone} />}
         </div>
     );
 };

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
+import SessionPaymentBadge from "@/components/examination/SessionPaymentBadge";
 import StatusBadge from "@/components/ui/StatusBadge";
 import { formatNumber } from "@/utils/format";
 import { PLAN_SESSION_STATUS } from "@/utils/messages";
@@ -57,6 +58,7 @@ const PlanSessionForm = ({ index, session, errors = {}, costOver = false, notice
                 ) : (
                     <StatusBadge status={session.status} labels={PLAN_SESSION_STATUS} />
                 )}
+                <SessionPaymentBadge session={session} />
                 {!locked && (
                     <span className="ml-auto inline-flex items-center gap-1">
                         <MoveButton icon={ArrowUp} label={`Đưa buổi ${index + 1} lên trước`} onClick={onMoveUp} />

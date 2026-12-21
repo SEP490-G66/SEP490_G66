@@ -31,5 +31,10 @@ namespace OZE.Common.Models
 
         // On an invoice already (paid or billed): kept as it is when the plan is changed
         public bool Invoiced { get; set; }
+
+        // Payment of the session, for the doctor to follow: null = not on an invoice yet, "Paid", or "Owing" with AmountDue
+        public string? PaymentStatus { get; set; }
+        public decimal? AmountDue { get; set; }
+        public decimal? AmountPaid { get; set; }
     }
 }

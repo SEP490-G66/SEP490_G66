@@ -355,6 +355,42 @@ namespace OZE.Persistence.Repositories
                 .ToListAsync(cancellationToken);
         }
 
+        public async Task<List<TreatmentPlanStagePaymentResponse>> GetStagePaymentsAsync(long treatmentPlanId, CancellationToken cancellationToken = default)
+        {
+            var lines = await _context.InvoiceItems
+                .AsNoTracking()
+                .Where(x => x.TreatmentPlanStageId != null
+                    && x.TreatmentPlanStage!.TreatmentPlanId == treatmentPlanId
+                    && x.Invoice.PaymentStatus != InvoiceConstants.Cancelled)
+                .Select(x => new
+                {
+                    StageId = x.TreatmentPlanStageId!.Value,
+                    x.Amount,
+                    x.Invoice.PaymentStatus,
+                    x.Invoice.FinalAmount,
+                    x.Invoice.PaidAmount
+                })
+                .ToListAsync(cancellationToken);
+
+            // A paid invoice owes nothing; otherwise each line owes its share of what the invoice still owes
+            return lines
+                .GroupBy(x => x.StageId)
+                .Select(stage =>
+                {
+                    var due = stage.Sum(x =>
+                        x.PaymentStatus == InvoiceConstants.Paid || x.FinalAmount <= 0 || x.PaidAmount >= x.FinalAmount
+                            ? 0m
+                            : Math.Round(x.Amount * (x.FinalAmount - x.PaidAmount) / x.FinalAmount, 0));
+                    return new TreatmentPlanStagePaymentResponse
+                    {
+                        StageId = stage.Key,
+                        Due = due,
+                        Paid = Math.Max(0m, stage.Sum(x => x.Amount) - due)
+                    };
+                })
+                .ToList();
+        }
+
         public async Task<List<TreatmentPlanStartedServiceResponse>> GetStartedInOtherVersionsAsync(long examinationId, int patientId,
             long treatmentPlanId, CancellationToken cancellationToken = default)
         {

@@ -368,6 +368,9 @@ const planFromApi = (plan, item, doctorName) => {
             status: stage.stageStatus === "Completed" ? "done" : "pending",
             // The day the session was done ("yyyy-mm-dd"), once done
             actualDate: stage.actualDate ?? "",
+            // Its payment: "Paid" once its invoice is paid; null or "Owing" otherwise
+            payment: stage.paymentStatus ?? null,
+            amountPaid: Number(stage.amountPaid) || 0,
             // Done or cancelled (stays in the old version) or being done (moves as it is): not changed in a new version
             lockReason:
                 stage.stageStatus === "Completed"

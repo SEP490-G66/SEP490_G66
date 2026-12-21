@@ -10,7 +10,7 @@ import PlanTypePicker from "./PlanTypePicker";
 
 const money = (amount) => (amount == null ? "—" : `${formatNumber(amount)} ₫`);
 
-const MoveButton =({ icon: Icon, label, disabled, onClick }) => (
+const MoveButton = ({ icon: Icon, label, disabled, onClick }) => (
     <button
         type="button"
         className="btn btn-secondary btn-icon size-8 shrink-0"
@@ -66,6 +66,11 @@ const PlanServiceItem = ({
     const subtitle = typeOptions.length ? (type ? groupName : "Chưa chọn loại dịch vụ") : null;
     // The sessions' costs together, against the service's price: a warning as soon as they go over it
     const planned = sessionsCost(service.sessions);
+    // An agreed service: what the patient paid for its sessions against its price
+    const billed = service.agreedPrice != null || service.sessions.some((session) => session.payment);
+    const paid = service.sessions.reduce((total, session) => total + (session.amountPaid || 0), 0);
+    const toPay = price ?? planned;
+    const paidPercent = toPay > 0 ? Math.min(100, Math.round((paid / toPay) * 100)) : 0;
     const over = sessionsOverPrice(service, price);
     const under = sessionsUnderPrice(service, price);
     // Every open session still has the template's share: the sessions are as the template fills them in
@@ -87,39 +92,59 @@ const PlanServiceItem = ({
 
     return (
         <li className={cx("overflow-hidden rounded-[10px] border", expanded ? "border-primary" : hasErrors ? "border-danger" : "border-border")}>
-            <div className={cx("flex items-center gap-3 px-4 py-3", expanded && "border-b border-primary/30 bg-primary-softer")}>
-                <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-primary text-caption font-semibold text-on-primary">{index + 1}</span>
-                <button
-                    type="button"
-                    aria-expanded={expanded}
-                    aria-controls={panelId}
-                    className="min-w-0 flex-1 cursor-pointer rounded text-left outline-none focus-visible:shadow-focus"
-                    onClick={onToggle}
-                >
-                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="font-semibold text-ink">{title}</span>
-                        <StatusBadge status={service.status} labels={PLAN_SERVICE_STATUS} />
+            <div className={cx("px-4 py-3", expanded && "border-b border-primary/30 bg-primary-softer")}>
+                <div className="flex items-center gap-3">
+                    <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-primary text-caption font-semibold text-on-primary">
+                        {index + 1}
                     </span>
-                    {subtitle && <span className="num block text-caption text-body">{subtitle}</span>}
-                    <span className="num block text-caption text-muted">
-                        {service.sessions.length} buổi · {money(planned)}
-                        {over > 0 && <span className="font-semibold text-danger"> · Vượt giá dịch vụ {money(over)}</span>}
-                        {hasErrors && !expanded && <span className="text-danger"> · Còn thông tin chưa nhập</span>}
-                    </span>
-                </button>
-                <MoveButton icon={ArrowUp} label={`Đưa ${title} lên trước`} disabled={!canMoveUp} onClick={onMoveUp} />
-                <MoveButton icon={ArrowDown} label={`Đưa ${title} xuống sau`} disabled={!canMoveDown} onClick={onMoveDown} />
-                {onRemove && <MoveButton icon={Trash2} label={`Bỏ ${title} khỏi phương án`} onClick={onRemove} />}
-                <button
-                    type="button"
-                    className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted outline-none hover:bg-surface-tint focus-visible:shadow-focus"
-                    aria-label={expanded ? `Thu gọn ${title}` : `Mở ${title}`}
-                    aria-expanded={expanded}
-                    aria-controls={panelId}
-                    onClick={onToggle}
-                >
-                    <ToggleIcon className="size-5" aria-hidden="true" />
-                </button>
+                    <button
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        className="min-w-0 flex-1 cursor-pointer rounded text-left outline-none focus-visible:shadow-focus"
+                        onClick={onToggle}
+                    >
+                        <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-semibold text-ink">{title}</span>
+                            <StatusBadge status={service.status} labels={PLAN_SERVICE_STATUS} />
+                        </span>
+                        {subtitle && <span className="num block text-caption text-body">{subtitle}</span>}
+                        <span className="num block text-caption text-muted">
+                            {service.sessions.length} buổi · {money(planned)}
+                            {over > 0 && <span className="font-semibold text-danger"> · Vượt giá dịch vụ {money(over)}</span>}
+                            {hasErrors && !expanded && <span className="text-danger"> · Còn thông tin chưa nhập</span>}
+                        </span>
+                    </button>
+                    <MoveButton icon={ArrowUp} label={`Đưa ${title} lên trước`} disabled={!canMoveUp} onClick={onMoveUp} />
+                    <MoveButton icon={ArrowDown} label={`Đưa ${title} xuống sau`} disabled={!canMoveDown} onClick={onMoveDown} />
+                    {onRemove && <MoveButton icon={Trash2} label={`Bỏ ${title} khỏi phương án`} onClick={onRemove} />}
+                    <button
+                        type="button"
+                        className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-md text-muted outline-none hover:bg-surface-tint focus-visible:shadow-focus"
+                        aria-label={expanded ? `Thu gọn ${title}` : `Mở ${title}`}
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        onClick={onToggle}
+                    >
+                        <ToggleIcon className="size-5" aria-hidden="true" />
+                    </button>
+                </div>
+                {/* An agreed service: what the patient paid against its price, as a bar under the header */}
+                {billed && (
+                    <div className="mt-3 flex items-center gap-3 border-t border-border pt-3 pl-10">
+                        <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-border" aria-hidden="true">
+                            <span className="block h-full rounded-full bg-success" style={{ width: `${paidPercent}%` }} />
+                        </span>
+                        <span
+                            className="num shrink-0 text-caption whitespace-nowrap"
+                            aria-label={`Đã thanh toán ${money(paid)} trên ${money(toPay)}`}
+                        >
+                            <span className="text-muted">Đã thanh toán </span>
+                            <b className={paid >= toPay && toPay > 0 ? "text-success" : "text-ink"}>{money(paid)}</b>
+                            <span className="text-muted"> / {money(toPay)}</span>
+                        </span>
+                    </div>
+                )}
             </div>
 
             {expanded && (

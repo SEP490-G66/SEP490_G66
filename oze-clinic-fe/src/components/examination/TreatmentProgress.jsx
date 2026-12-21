@@ -1,4 +1,5 @@
 import { Check } from "lucide-react";
+import SessionPaymentBadge from "@/components/examination/SessionPaymentBadge";
 import { cx } from "@/utils/cx";
 import { planProgress, planSessionList } from "@/utils/examination";
 import { formatDate } from "@/utils/format";
@@ -65,8 +66,11 @@ const ProgressBody = ({ sessions, percent, currentSessionId, titleOf }) => (
                         <li key={session.id} aria-current={isCurrent ? "step" : undefined} className="flex items-start gap-2.5">
                             <SessionDot session={session} current={isCurrent} />
                             <span className="flex min-w-0 flex-1 flex-col">
-                                <span className={cx("font-medium", isCurrent ? "text-primary" : "text-ink")}>
-                                    {titleOf(session.service)} · Buổi {session.number}
+                                <span className="flex flex-wrap items-center gap-2">
+                                    <span className={cx("font-medium", isCurrent ? "text-primary" : "text-ink")}>
+                                        {titleOf(session.service)} · Buổi {session.number}
+                                    </span>
+                                    <SessionPaymentBadge session={session} />
                                 </span>
                                 {session.title && <span className="truncate text-caption text-muted">{session.title}</span>}
                             </span>

@@ -2233,6 +2233,8 @@ export const CASHIER_POS_TEXT = {
     SESSION_GROUP: (name, date) => `Buổi điều trị ${date} · ${name}`,
     AHEAD_GROUP: (name, date) => (date ? `Buổi hẹn ${date} · ${name}` : `Buổi chưa làm · ${name}`),
     AHEAD_HINT: "Chưa làm. Chỉ chọn khi bệnh nhân muốn trả trước để lần sau không phải thanh toán.",
+    // Whether the session or visit has been done
+    DONE_STATE: { DONE: ["Đã thực hiện", "badge-success"], NOT_DONE: ["Chưa thực hiện", "badge-neutral"] },
     ITEM_STATE: { PAID: "Đã thu", PENDING: "Chờ chuyển khoản" },
     PICK_ALL: (name) => `Chọn tất cả việc của ${name}`,
     PICKED_TOTAL: "Tổng tiền đã chọn",
