@@ -1,3 +1,4 @@
+using OZE.Common.Constants;
 using System.ComponentModel.DataAnnotations;
 
 namespace OZE.Common.Models
@@ -12,6 +13,7 @@ namespace OZE.Common.Models
         [MaxLength(200, ErrorMessage = "Title cannot exceed 200 characters")]
         public string Title { get; set; } = string.Empty;
 
+        [MaxLength(TextLimits.LongText, ErrorMessage = TextLimits.LongTextMessage)]
         public string? Description { get; set; }
 
         [MaxLength(20, ErrorMessage = "Severity cannot exceed 20 characters")]

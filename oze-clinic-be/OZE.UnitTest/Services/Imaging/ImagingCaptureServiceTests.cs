@@ -1,3 +1,4 @@
+using OZE.UnitTest.Helpers;
 using System.Net;
 using FluentAssertions;
 using Microsoft.Extensions.Configuration;
@@ -101,7 +102,7 @@ namespace OZE.UnitTest.Services.Imaging
     public class UploadImagingResultTests : ImagingCaptureTestBase
     {
         private static UploadedImagingFile Png(string name = "pano.png", byte[]? data = null) =>
-            new(name, "image/png", data ?? new byte[] { 1, 2, 3, 4 });
+            new(name, "image/png", data ?? TestFileBytes.For(name, 4));
 
         // upload one PNG on a pending request → saved and request moves to InProgress
         // OZ-IMG-07 UploadImagingResult UTC029

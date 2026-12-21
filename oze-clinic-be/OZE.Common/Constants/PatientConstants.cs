@@ -5,6 +5,9 @@ namespace OZE.Common.Constants
         // A booking (online, at the front desk, for a family member, or a walk-in) is only for someone at least this old
         public const int MinBookingAgeYears = 3;
 
+        // No date of birth before this one is accepted anywhere (same as the frontend)
+        public static readonly DateOnly EarliestDateOfBirth = new(1900, 1, 1);
+
         // Born on or before the same day MinBookingAgeYears years ago (a 29 Feb birthday counts from 28 Feb)
         public static bool IsOldEnoughToBook(DateOnly dateOfBirth, DateOnly today) =>
             dateOfBirth <= today.AddYears(-MinBookingAgeYears);

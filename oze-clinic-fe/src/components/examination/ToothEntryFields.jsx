@@ -16,7 +16,7 @@ export const ConditionField = ({ value, onChange, error, hint, autoFocus = false
             <label htmlFor={inputId} className="label">
                 Tình trạng <span className="text-danger-solid">*</span>
             </label>
-            <input
+            <input maxLength={CONDITION_MAX_LENGTH}
                 id={inputId}
                 className="input"
                 placeholder="Ví dụ: sâu ngà, lung lay độ 2"
@@ -84,7 +84,7 @@ export const NoteField = ({ label, value, onChange, placeholder }) => {
             <label htmlFor={id} className="label">
                 {label}
             </label>
-            <textarea id={id} className="input min-h-20" placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />
+            <textarea maxLength={500} id={id} className="input min-h-20" placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />
         </div>
     );
 };

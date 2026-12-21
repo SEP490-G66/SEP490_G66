@@ -6,7 +6,7 @@ export const PROVIDED_DOCUMENT_NAME_MAX = 200;
 export const PROVIDED_DOCUMENT_ADDRESS_MAX = 300;
 export const PROVIDED_DOCUMENT_NOTE_MAX = 500;
 
-export const PROVIDED_DOCUMENT_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png", ".dcm"];
+export const PROVIDED_DOCUMENT_EXTENSIONS = [".pdf", ".jpg", ".jpeg", ".png"];
 export const PROVIDED_DOCUMENT_MAX_MB = 20;
 export const PROVIDED_DOCUMENT_MAX_FILES = 5;
 

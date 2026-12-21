@@ -23,7 +23,7 @@ namespace OZE.Common.Constants
 
         public static readonly string[] Categories = { Category.Imaging, Category.LabResult, Category.Prescription, Category.MedicalPaper, Category.Other };
 
-        public static readonly string[] UploadExtensions = { ".pdf", ".jpg", ".jpeg", ".png", ".dcm" };
+        public static readonly string[] UploadExtensions = { ".pdf", ".jpg", ".jpeg", ".png" };
         public const int UploadMaxFiles = 5;
         public const long UploadMaxFileBytes = 20 * 1024 * 1024;
         // Whole multipart body: the largest valid upload plus 1 MB for the form fields, boundaries and headers

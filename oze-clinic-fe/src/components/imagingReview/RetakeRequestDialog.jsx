@@ -23,7 +23,7 @@ const RetakeRequestDialog = ({ subtitle, busy = false, onSubmit, onClose }) => {
         <Modal title="Yêu cầu chụp lại" description={subtitle} onClose={onClose} closeDisabled={busy}>
             <form noValidate onSubmit={handleSubmit} className="mt-4">
                 <FormField id={reasonId} label="Lý do" required error={error}>
-                    <textarea
+                    <textarea maxLength={500}
                         id={reasonId}
                         className="input"
                         placeholder="Ví dụ: Ảnh mờ vùng răng hàm dưới trái, cần chụp lại chân răng 37–38."

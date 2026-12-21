@@ -159,7 +159,7 @@ const DiagnosisDialog = ({ diagnosis = null, recordedTeeth = [], usedCodes = [],
                     <label htmlFor={noteId} className="label">
                         Mô tả chi tiết
                     </label>
-                    <textarea
+                    <textarea maxLength={1000}
                         id={noteId}
                         className="input"
                         placeholder="Ví dụ: Sâu ngà răng 36, 37 mặt nhai, ê buốt khi uống lạnh."

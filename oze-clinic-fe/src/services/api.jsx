@@ -11,6 +11,7 @@ import {
     showErrorPage,
     showSessionExpired,
 } from "../utils/errorHandler";
+import { localizeErrorBody } from "../utils/apiValidationMessages";
 import { getSessionRefreshToken, getSessionToken, isSameSessionUser, saveSession, sessionFromAuthResult } from "./sessionStore";
 
 const api = axios.create({
@@ -174,6 +175,7 @@ api.interceptors.response.use(
         if (error.config?.skipAuthRefresh) return Promise.reject(error);
 
         const status = getErrorStatus(error);
+        if (status === 400) localizeErrorBody(error.response?.data);
 
         if (status === 401 && getSessionToken()) return handleUnauthorized(error);
         if (status === 401 && error.config?.headers?.Authorization) return Promise.reject(error);

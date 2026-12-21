@@ -1,3 +1,4 @@
+using OZE.UnitTest.Helpers;
 using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using OZE.Application.Interfaces;
@@ -73,8 +74,8 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
 
             var submitted = await _service.SubmitAsync(PatientUserId, created.Id, new List<UploadedImagingFile>
             {
-                new("ket-qua.pdf", "application/pdf", new byte[] { 1, 2, 3 }),
-                new("phim.png", "image/png", new byte[] { 4, 5 })
+                new("ket-qua.pdf", "application/pdf", TestFileBytes.For("ket-qua.pdf", 3)),
+                new("phim.png", "image/png", TestFileBytes.For("phim.png", 2))
             }, new SubmitDocumentRequestDetails { Note = "Bác sĩ xem giúp", PerformedOn = new DateOnly(2025, 5, 2), ProviderAddress = "BV Bạch Mai" });
 
             submitted.Status.Should().Be(DocumentRequestConstants.Submitted);
@@ -90,7 +91,7 @@ namespace OZE.UnitTest.IntegrationTests.DocumentRequests
             (await _dbContext.DocumentRequests.AsNoTracking().SingleAsync()).Status.Should().Be(DocumentRequestConstants.Submitted);
 
             var file = await _service.GetFileAsync(PatientUserId, true, rows[0].Id);
-            file.Data.Should().Equal(1, 2, 3);
+            file.Data.Should().Equal(TestFileBytes.For("ket-qua.pdf", 3));
         }
 
         public void Dispose()

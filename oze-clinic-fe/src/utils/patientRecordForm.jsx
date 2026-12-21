@@ -1,15 +1,15 @@
 import { HISTORY_ALLERGY_OPTIONS, HISTORY_CONDITION_OPTIONS, HISTORY_DENTAL_OPTIONS, HISTORY_FEMALE_CONDITION_OPTIONS, PATIENT_RECORD_TEXT as TEXT } from "./messages";
 import { dmy } from "@/components/reception/receptionUtils";
+import { isTooEarlyBirthdate } from "./validation";
 import { genderOf, historyKey, isCompactPhone, isValidBloodType, isValidPhone, phoneDisplay, subscriberDigits } from "./patientRecord";
 
 export const ADMIN_FIELDS = ["fullName", "dateOfBirth", "gender", "phoneNumber", "email", "address", "emergencyContactName", "emergencyContactPhone", "bloodType"];
 
-export const FORM_LIMITS = { fullName: 200, emergencyContactName: 100, emergencyContactPhone: 20, email: 100, address: 500, historyTitle: 200 };
+export const FORM_LIMITS = { fullName: 100, emergencyContactName: 100, emergencyContactPhone: 20, email: 100, address: 500, historyTitle: 200 };
 
 export const HISTORY_TYPES = ["Allergy", "Condition", "History"];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const EMERGENCY_PATTERN = /^[\d\s.+-]+$/;
 
 export const emptyHistory = () => ({ Allergy: [], Condition: [], History: [] });
 
@@ -65,6 +65,7 @@ export const validateForm = ({ values, edited, patient, mode, today }) => {
         if (!editing) errors.dateOfBirth = TEXT.ERR_DOB;
         else if (had("dateOfBirth")) errors.dateOfBirth = TEXT.ERR_CANNOT_CLEAR;
     } else if (values.dateOfBirth > today) errors.dateOfBirth = TEXT.ERR_DOB_FUTURE;
+    else if (isTooEarlyBirthdate(values.dateOfBirth)) errors.dateOfBirth = TEXT.ERR_DOB_INVALID;
     if (!values.gender) {
         if (!editing || gender.unknown) errors.gender = TEXT.ERR_GENDER;
         else if (had("gender")) errors.gender = TEXT.ERR_CANNOT_CLEAR;
@@ -78,7 +79,7 @@ export const validateForm = ({ values, edited, patient, mode, today }) => {
             if (had("email")) errors.email = TEXT.ERR_CANNOT_CLEAR;
         } else if (touched("email") && !EMAIL_PATTERN.test(values.email.trim())) errors.email = TEXT.ERR_EMAIL;
     }
-    if (touched("emergencyContactPhone") && values.emergencyContactPhone.trim() && !EMERGENCY_PATTERN.test(values.emergencyContactPhone.trim())) {
+    if (touched("emergencyContactPhone") && values.emergencyContactPhone.trim() && !isValidPhone(values.emergencyContactPhone.trim())) {
         errors.emergencyContactPhone = TEXT.ERR_EMERGENCY_PHONE;
     }
     if (editing && patient && !isValidBloodType(patient.bloodType) && !values.bloodType) errors.bloodType = TEXT.ERR_BLOOD_TYPE;

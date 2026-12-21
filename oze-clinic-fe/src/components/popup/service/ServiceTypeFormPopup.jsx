@@ -16,6 +16,7 @@ const validateType = (form) => {
     if (isRequiredEmpty(form.name)) errors.name = requiredMessage("tên loại");
     if (form.price === "") errors.price = requiredMessage("giá tham khảo");
     if (form.durationMinutes !== "" && Number(form.durationMinutes) === 0) errors.durationMinutes = "Thời gian phải lớn hơn 0.";
+    else if (Number(form.durationMinutes) > 480) errors.durationMinutes = "Thời gian tối đa 480 phút.";
     return errors;
 };
 

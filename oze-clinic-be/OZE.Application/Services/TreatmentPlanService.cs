@@ -826,7 +826,7 @@ namespace OZE.Application.Services
             if (request.ActualCost.HasValue)
             {
                 ConditionGuard.Ensure(
-                    request.ActualCost.Value >= 0,
+                    request.ActualCost.Value >= 0 && request.ActualCost.Value <= TreatmentPlanConstants.MaxActualCost,
                     ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
             }
 
@@ -1136,7 +1136,7 @@ namespace OZE.Application.Services
             if (request?.ActualCost != null)
             {
                 ConditionGuard.Ensure(
-                    request.ActualCost.Value >= 0,
+                    request.ActualCost.Value >= 0 && request.ActualCost.Value <= TreatmentPlanConstants.MaxActualCost,
                     ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
                 actualCost = request.ActualCost;
             }
@@ -1201,7 +1201,7 @@ namespace OZE.Application.Services
             if (request.ActualCost.HasValue)
             {
                 ConditionGuard.Ensure(
-                    request.ActualCost.Value >= 0,
+                    request.ActualCost.Value >= 0 && request.ActualCost.Value <= TreatmentPlanConstants.MaxActualCost,
                     ErrorConstants.TreatmentPlanMessage.InvalidActualCost);
             }
 

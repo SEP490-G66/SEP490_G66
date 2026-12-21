@@ -18,7 +18,10 @@ namespace OZE.Common.Models
         [Required]
         public TimeOnly? ShiftEnd { get; set; }
         public int? RoomId { get; set; }
+        // Same limits as the bulk request and the StaffSchedules columns
+        [MaxLength(200)]
         public string? Assignment { get; set; }
+        [MaxLength(500)]
         public string? Note { get; set; }
 
     }

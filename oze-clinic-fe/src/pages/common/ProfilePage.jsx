@@ -19,7 +19,9 @@ import {
 import { GENDER_LABELS, PROFILE_LIMITS, PROFILE_MESSAGES, ROLE_LABELS, USER_ROLES, VALIDATION_MESSAGES } from "@/utils/messages";
 import { ROUTES, getErrorRoute } from "@/utils/routes";
 import {
+    EARLIEST_BIRTHDATE,
     isRequiredEmpty,
+    isTooEarlyBirthdate,
     normalizePhone,
     requiredMessage,
     validateEmail,
@@ -85,6 +87,7 @@ const validateIdentity = (request) => {
     const nameError = validateFullName(request.fullname);
     if (nameError) errors.fullname = nameError;
     if (request.birthdate && request.birthdate > today()) errors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_IN_FUTURE;
+    else if (isTooEarlyBirthdate(request.birthdate)) errors.birthdate = VALIDATION_MESSAGES.BIRTHDATE_INVALID;
     return errors;
 };
 
@@ -152,6 +155,7 @@ const IdentitySection = ({ profile, onChange }) => {
                             id="identity-birthdate"
                             type="date"
                             className="input"
+                            min={EARLIEST_BIRTHDATE}
                             max={today()}
                             aria-invalid={Boolean(errors.birthdate)}
                             aria-describedby={errors.birthdate ? "identity-birthdate-error" : undefined}

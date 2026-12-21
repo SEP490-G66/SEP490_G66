@@ -290,16 +290,12 @@ namespace OZE.Application.Services
             decimal? requestedTotalAmount)
         {
             decimal packageTotal;
-            if (requestedTotalAmount.HasValue)
-            {
-                packageTotal = MoneyHelper.Round(requestedTotalAmount.Value);
-                ConditionGuard.Ensure(packageTotal > 0, ErrorConstants.InvoiceMessage.PlanPackageTotalInvalid);
-            }
-            else
-            {
-                packageTotal = MoneyHelper.Round(treatmentPlan.EstimatedTotalCost);
-                ConditionGuard.Ensure(packageTotal > 0, ErrorConstants.InvoiceMessage.PlanPackageTotalRequired);
-            }
+            // The package total is the plan's estimate; the receptionist cannot set another amount
+            packageTotal = MoneyHelper.Round(treatmentPlan.EstimatedTotalCost);
+            ConditionGuard.Ensure(packageTotal > 0, ErrorConstants.InvoiceMessage.PlanPackageTotalRequired);
+            ConditionGuard.ThrowIf(
+                requestedTotalAmount.HasValue && MoneyHelper.Round(requestedTotalAmount.Value) != packageTotal,
+                ErrorConstants.InvoiceMessage.PlanPackageTotalFromPlan);
 
             var serviceName = string.IsNullOrWhiteSpace(treatmentPlan.PlanName)
                 ? "Gói điều trị"
@@ -344,7 +340,11 @@ namespace OZE.Application.Services
                     serviceName = string.IsNullOrWhiteSpace(itemRequest.ServiceName)
                         ? service!.ServiceName
                         : itemRequest.ServiceName.Trim();
-                    unitPrice = itemRequest.UnitPrice ?? service!.ReferencePrice;
+                    // The receptionist cannot change the price of a catalog service
+                    ConditionGuard.ThrowIf(
+                        itemRequest.UnitPrice.HasValue && itemRequest.UnitPrice.Value != service!.ReferencePrice,
+                        ErrorConstants.InvoiceMessage.UnitPriceFromCatalog);
+                    unitPrice = service!.ReferencePrice;
                 }
                 else
                 {

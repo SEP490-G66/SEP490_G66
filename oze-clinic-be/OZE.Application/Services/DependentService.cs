@@ -96,6 +96,7 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(fullName.Length <= FullNameMaxLength, ErrorConstants.DependentMessage.FullNameTooLong);
             ConditionGuard.Ensure(request!.DateOfBirth.HasValue, ErrorConstants.DependentMessage.DateOfBirthRequired);
             ConditionGuard.Ensure(request.DateOfBirth!.Value <= DateOnly.FromDateTime(ClinicClock.Today), ErrorConstants.DependentMessage.DateOfBirthInFuture);
+            ConditionGuard.Ensure(request.DateOfBirth.Value >= PatientConstants.EarliestDateOfBirth, ErrorConstants.PatientMessage.DateOfBirthTooEarly);
             ConditionGuard.Ensure(PatientConstants.IsOldEnoughToBook(request.DateOfBirth.Value, DateOnly.FromDateTime(ClinicClock.Today)), ErrorConstants.DependentMessage.TooYoungToBook);
             ConditionGuard.Ensure(!string.IsNullOrWhiteSpace(request.Gender), ErrorConstants.DependentMessage.GenderRequired);
             ConditionGuard.Ensure(PatientConstants.Gender.TryNormalize(request.Gender, out var gender), ErrorConstants.PatientMessage.InvalidGender);

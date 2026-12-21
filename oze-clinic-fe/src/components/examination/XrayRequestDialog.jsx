@@ -220,7 +220,7 @@ const OrderItem = ({ index, service, detail, open, busy, error, onOpen, onChange
                     <label htmlFor={noteId} className="label">
                         Yêu cầu chụp
                     </label>
-                    <textarea
+                    <textarea maxLength={500}
                         id={noteId}
                         className="input border-primary"
                         rows={2}

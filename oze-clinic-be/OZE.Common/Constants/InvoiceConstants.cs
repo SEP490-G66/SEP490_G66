@@ -2,6 +2,10 @@ namespace OZE.Common.Constants
 {
     public static class InvoiceConstants
     {
+        // Upper bounds so amounts fit decimal(18,2) with room for totals
+        public const double MaxUnitPrice = 1_000_000_000;
+        public const int MaxQuantity = 999;
+
         // Must match CK_Invoices_PaymentStatus in InvoiceConfiguration (distinct from Payment.PaymentStatus)
         public const string Unpaid = "UNPAID";
         public const string PendingConfirmation = "PENDING_CONFIRMATION";

@@ -90,6 +90,11 @@ namespace OZE.Application.Services
             ConditionGuard.Ensure(
                 request.ImageCount >= ImagingCaptureConstants.MinImageCount && request.ImageCount <= ImagingCaptureConstants.MaxImageCount,
                 ErrorConstants.ImagingCaptureMessage.ImageCountInvalid);
+            ConditionGuard.Ensure(
+                ImagingCaptureConstants.InRange(request.Kv, ImagingCaptureConstants.MinKv, ImagingCaptureConstants.MaxKv)
+                && ImagingCaptureConstants.InRange(request.Ma, ImagingCaptureConstants.MinMa, ImagingCaptureConstants.MaxMa)
+                && ImagingCaptureConstants.InRange(request.ExposureSeconds, ImagingCaptureConstants.MinExposureSeconds, ImagingCaptureConstants.MaxExposureSeconds),
+                ErrorConstants.ImagingCaptureMessage.ExposureOutOfRange);
 
             var technician = await _staffRepository.GetByUserIdAsync(technicianUserId);
             ConditionGuard.Ensure<NotFoundException>(technician != null, ErrorConstants.ImagingCaptureMessage.TechnicianNotFound);
@@ -168,6 +173,9 @@ namespace OZE.Application.Services
                 var extension = Path.GetExtension(file.FileName ?? string.Empty).ToLowerInvariant();
                 ConditionGuard.Ensure(
                     ImagingRequestConstants.UploadExtensions.Contains(extension),
+                    string.Format(ErrorConstants.ImagingCaptureMessage.UploadFileTypeInvalid, file.FileName));
+                ConditionGuard.Ensure(
+                    file.Data == null || file.Data.Length == 0 || FileMimeTypeHelper.MatchesContent(extension, file.Data),
                     string.Format(ErrorConstants.ImagingCaptureMessage.UploadFileTypeInvalid, file.FileName));
                 ConditionGuard.Ensure(file.Data.Length > 0, string.Format(ErrorConstants.ImagingCaptureMessage.UploadFileEmpty, file.FileName));
                 ConditionGuard.Ensure(

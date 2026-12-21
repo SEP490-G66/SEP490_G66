@@ -1,3 +1,4 @@
+using OZE.Common.Constants;
 using System;
 using System.ComponentModel.DataAnnotations;
 
@@ -7,9 +8,11 @@ namespace OZE.Common.Models
     public class BookingRequest
     {
         // Services the patient picked; the general exam is added by the system, so this may be empty
+        [MaxLength(AppointmentConstants.MaxServicesPerBooking, ErrorMessage = AppointmentConstants.TooManyServicesMessage)]
         public List<int> ServiceId { get; set; } = new();
 
         // Variants the patient picked; each one belongs to a service, which the system finds from the variant
+        [MaxLength(AppointmentConstants.MaxServicesPerBooking, ErrorMessage = AppointmentConstants.TooManyServicesMessage)]
         public List<int> VariantId { get; set; } = new();
 
         [Required]

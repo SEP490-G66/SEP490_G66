@@ -443,6 +443,7 @@ namespace OZE.Application.Services
             var toDate = query.ToDate ?? fromDate.AddDays(WorkShiftConstants.DaysInWeek - 1);
 
             ConditionGuard.Ensure(fromDate <= toDate, ErrorConstants.WorkShiftMessage.InvalidDateRange);
+            ConditionGuard.Ensure(toDate.DayNumber - fromDate.DayNumber < WorkShiftConstants.MaxQueryDays, ErrorConstants.WorkShiftMessage.DateRangeTooWide);
 
             var shifts = await _workShipRepository.GetAllAsync(fromDate, toDate, query.StaffUserId, query.RoomId);
             return shifts.Select(x => ToResponse(x, x.StaffProfile, x.Room)).ToList();
