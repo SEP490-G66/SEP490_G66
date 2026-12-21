@@ -49,21 +49,8 @@ const ServiceRow = ({ service, index, selected, onOpen, onEdit, onToggleActive }
             <td data-hide-stack className={cx("num", dimmed && "opacity-60")}>{index}</td>
             <td data-label="Mã" className={cx("num whitespace-nowrap", dimmed && "opacity-60")}>{service.code}</td>
             <td data-primary className={cx("min-w-56", dimmed && "opacity-60")}>
+                {/* Only the name: the description and the types show in the detail opened by clicking the row */}
                 <p className="font-semibold text-ink">{service.name}</p>
-                <p className="text-caption font-normal text-muted">
-                    {service.description}
-                    {service.typeCount > 0 && ` · ${service.typeCount} loại`}
-                </p>
-                {/* What the booking form offers: nothing for a service that is not active */}
-                {service.isActive && service.activeTypeNames.length > 0 && (
-                    <ul className="mt-1 flex flex-wrap gap-1" aria-label={`Loại của ${service.name}`}>
-                        {service.activeTypeNames.map((name) => (
-                            <li key={name} className="rounded-full bg-surface-tint px-2 py-0.5 text-caption font-normal text-body">
-                                {name}
-                            </li>
-                        ))}
-                    </ul>
-                )}
             </td>
             <td data-label="Loại phòng" className={cx("whitespace-nowrap", dimmed && "opacity-60")}>{roomTypeLabel(service.roomType) || "—"}</td>
             <td data-label="Giá tham khảo" className={cx("num whitespace-nowrap text-right", dimmed && "opacity-60")}>
