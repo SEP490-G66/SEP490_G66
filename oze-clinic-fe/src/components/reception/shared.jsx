@@ -96,8 +96,11 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
     const [tried, setTried] = useState(false);
     const [busy, setBusy] = useState(false);
     const anyDoctor = doctor === "any";
-    // A treatment plan session stays with the doctor and services chosen for it in the plan
-    const doctorLocked = Boolean(a.planSession && a.doctorId);
+    // A treatment plan session keeps the services chosen for it in the plan, and its doctor unless that doctor has no
+    // free time on the day picked (then another doctor may take it)
+    const planDoctorValue = a.planSession?.doctorId ?? (a.planSession ? a.doctorId : null);
+    const planDoctorId = planDoctorValue ? String(planDoctorValue) : null;
+    const otherDoctor = Boolean(planDoctorId && doctor !== planDoctorId);
     const servicesLocked = Boolean(a.planSession);
 
     const startParams = useMemo(() => (catalog ? toServiceParams(itemsFromAppointment(a, catalog), catalog) : null), [a, catalog]);
@@ -149,24 +152,30 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
         let active = true;
         // The ids come from the key, so the lookup runs again only when they really change
         const [serviceIds, variantIds] = slotQueryKey.split("|").map((ids) => (ids ? ids.split(",").map(Number) : []));
-        getAvailableSlots(
-            {
-                date,
-                doctorId: anyDoctor ? null : Number(doctor),
-                serviceIds,
-                variantIds,
-                // The appointment being moved: its own time is free and, with no new services, the server reads its services
-                appointmentId: a.id,
-            },
-            { skipErrorPage: true },
-        ).then((result) => active && setSlots({ loading: false, ok: result.success, items: result.success && Array.isArray(result.data) ? result.data : [] }));
+        // The appointment being moved: its own time is free and, with no new services, the server reads its services
+        const lookup = (doctorId) => getAvailableSlots({ date, doctorId, serviceIds, variantIds, appointmentId: a.id }, { skipErrorPage: true });
+        const load = async () => {
+            // Another doctor takes a plan session only on a day its own doctor has no free time
+            if (otherDoctor) {
+                const own = await lookup(Number(planDoctorId));
+                if (!active) return;
+                if (own.success && Array.isArray(own.data) && own.data.length > 0) {
+                    setSlots({ loading: false, ok: true, items: [], planDoctorFree: true });
+                    return;
+                }
+            }
+            const result = await lookup(anyDoctor ? null : Number(doctor));
+            if (active) setSlots({ loading: false, ok: result.success, items: result.success && Array.isArray(result.data) ? result.data : [] });
+        };
+        load();
         return () => {
             active = false;
         };
-    }, [date, doctor, anyDoctor, slotQueryKey, a.id]);
+    }, [date, doctor, anyDoctor, otherDoctor, planDoctorId, slotQueryKey, a.id]);
 
     const doctorOptions = [...doctorList];
     if (a.doctorId && !doctorOptions.some((d) => d.id === String(a.doctorId))) doctorOptions.unshift({ id: String(a.doctorId), name: a.doctorName ?? "" });
+    const planDoctorName = planDoctorId ? (doctorOptions.find((d) => d.id === planDoctorId)?.name ?? null) : null;
     const times = [...new Map(slots.items.map((s) => [s.slotStart, slots.items.filter((x) => x.slotStart === s.slotStart).length])).entries()];
     const doctorName = anyDoctor ? null : (doctorOptions.find((d) => d.id === doctor)?.name ?? slots.items[0]?.doctorName ?? null);
     const slotMissing = !slotStart;
@@ -290,23 +299,22 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
                             id={`${ids}-doctor`}
                             className="input"
                             value={doctor}
-                            disabled={doctorLocked}
-                            aria-describedby={doctorLocked ? `${ids}-doctor-locked` : undefined}
+                            aria-describedby={otherDoctor ? `${ids}-doctor-other` : undefined}
                             onChange={(e) => {
                                 setDoctor(e.target.value);
                                 resetSlot();
                             }}
                         >
-                            <option value="any">{T.ANY_DOCTOR}</option>
+                            {!planDoctorId && <option value="any">{T.ANY_DOCTOR}</option>}
                             {doctorOptions.map((d) => (
                                 <option key={d.id} value={d.id}>
                                     {d.id === String(a.doctorId) ? T.CURRENT_DOCTOR(d.name) : d.name}
                                 </option>
                             ))}
                         </select>
-                        {doctorLocked && (
-                            <p id={`${ids}-doctor-locked`} className="help-text">
-                                {T.DOCTOR_LOCKED}
+                        {otherDoctor && (
+                            <p id={`${ids}-doctor-other`} className="help-text text-warning">
+                                {T.OTHER_DOCTOR(planDoctorName)}
                             </p>
                         )}
                     </div>
@@ -406,6 +414,8 @@ export const RescheduleDialog = ({ appointment: a, onClose, onDone }) => {
                         <p className="text-body-sm text-muted">{T.SLOTS_LOADING}</p>
                     ) : !slots.ok ? (
                         <p className="text-body-sm text-danger">{T.SLOTS_ERROR}</p>
+                    ) : slots.planDoctorFree ? (
+                        <p className="text-body-sm text-muted">{T.PLAN_DOCTOR_FREE(planDoctorName)}</p>
                     ) : times.length === 0 ? (
                         <p className="text-body-sm text-muted">{T.SLOTS_EMPTY}</p>
                     ) : (

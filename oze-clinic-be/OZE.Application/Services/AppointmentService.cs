@@ -454,7 +454,8 @@ namespace OZE.Application.Services
                 StageNumber = position >= 0 ? position + 1 : stage.StageNumber,
                 StageName = stage.StageName,
                 TotalStages = counted.Count > 0 ? counted.Count : stage.TreatmentPlan?.TotalStages ?? 0,
-                StageStatus = stage.StageStatus
+                StageStatus = stage.StageStatus,
+                DoctorId = stage.AssignedDoctorId ?? stage.TreatmentPlan?.CreatedByDoctorId
             };
         }
 

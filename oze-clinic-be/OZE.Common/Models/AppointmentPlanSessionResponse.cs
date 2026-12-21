@@ -11,5 +11,8 @@ namespace OZE.Common.Models
         // Sessions of the plan, cancelled ones left out
         public int TotalStages { get; set; }
         public string StageStatus { get; set; } = string.Empty;
+        // The doctor chosen for the session in the plan (the planning doctor when none was chosen): the session stays
+        // with them unless they have no free time on the day it is moved to
+        public int? DoctorId { get; set; }
     }
 }

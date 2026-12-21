@@ -166,7 +166,7 @@ const ReceptionFollowUps = () => {
         const response = await remindFollowUp(item.examinationId);
         setReminding(null);
         if (response.success) {
-            toast.success(TEXT.REMINDED(item.patientName), { role: "status" });
+            toast.success(TEXT.REMINDED, { role: "status" });
             setReload((n) => n + 1);
         } else toast.error(appointmentErrorText(response, TEXT.GENERIC_ERROR));
     };
