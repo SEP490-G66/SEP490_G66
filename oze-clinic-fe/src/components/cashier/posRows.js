@@ -70,6 +70,8 @@ export const groupsOf = (view) => {
             });
     });
     return [...groups.values()]
+        // A procedure included in the session's price costs 0: nothing to collect, so it is not on the till
+        .map((g) => ({ ...g, items: g.items.filter((i) => i.amount > 0) }))
         .map((g) => ({
             ...g,
             due: g.items.filter((i) => i.state === ITEM_STATE.DUE).reduce((s, i) => s + i.left, 0),

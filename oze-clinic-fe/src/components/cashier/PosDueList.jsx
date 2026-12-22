@@ -83,7 +83,7 @@ export const PosVisitGroup = ({ group, isPicked, onPick, disabled = false, compa
                                         onChange={(e) => onPick(item, e.target.checked)}
                                     />
                                     <span className="min-w-0 flex-1 break-words text-body-sm text-body">{item.name}</span>
-                                    {!open && item.amount > 0 && <span className={cx("badge shrink-0", item.state === ITEM_STATE.PAID ? "badge-success" : "badge-warning")}>{T.ITEM_STATE[item.state]}</span>}
+                                    {!open && <span className={cx("badge shrink-0", item.state === ITEM_STATE.PAID ? "badge-success" : "badge-warning")}>{T.ITEM_STATE[item.state]}</span>}
                                     <span className="num shrink-0 text-body-sm whitespace-nowrap text-ink">{money(open ? item.left : item.amount)}</span>
                                 </label>
                             </li>
