@@ -975,7 +975,8 @@ namespace OZE.Application.Services
         private async Task ResolveBookedItemsAsync(IEnumerable<Payment> payments, CancellationToken cancellationToken)
         {
             var changed = false;
-            foreach (var payment in payments)
+            // On a session's payment a negative id is the session itself (CashierCalculator.SessionItems), not a booked service
+            foreach (var payment in payments.Where(p => p.TreatmentPlanStageId == null))
             {
                 var ids = PaidItemsJson.Read(payment.PaidItems);
                 if (!ids.Any(id => id < 0)) continue;

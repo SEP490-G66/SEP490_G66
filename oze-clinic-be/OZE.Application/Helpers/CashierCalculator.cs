@@ -63,6 +63,30 @@ namespace OZE.Application.Helpers
                 ? stage.ActualCost.Value
                 : stage.EstimatedCost;
 
+        // What a session charges, item by item: its share of the plan (the session itself, Id = -stage id), then its
+        // procedures. The share is what the procedures do not add up to, so the items always cost what the session costs.
+        // Empty when no procedure is recorded: the session is then one item.
+        public static List<CashierVisitServiceData> SessionItems(TreatmentPlanStage stage)
+        {
+            var items = stage.Procedures
+                .OrderBy(p => p.SortOrder)
+                .ThenBy(p => p.Id)
+                .Select(p => new CashierVisitServiceData
+                {
+                    Id = p.Id,
+                    Name = p.Quantity > 1 ? $"{p.Name.Trim()} × {p.Quantity}" : p.Name.Trim(),
+                    Amount = MoneyHelper.Round(p.UnitPrice * p.Quantity)
+                })
+                .ToList();
+            var share = MoneyHelper.Round(AmountOf(stage)) - items.Sum(i => i.Amount);
+            if (items.Count > 0 && share > 0)
+            {
+                var name = string.IsNullOrWhiteSpace(stage.StageName) ? $"Đợt {stage.StageNumber}" : stage.StageName.Trim();
+                items.Insert(0, new CashierVisitServiceData { Id = -stage.Id, Name = name, Amount = share });
+            }
+            return items;
+        }
+
         public static List<Line> LinesOf(IEnumerable<CashierReceiptData> receipts) =>
             receipts.SelectMany(r => r.Lines.Select(l => new Line(l.Kind, l.PlanId, l.PeriodId, l.VisitId, l.Amount, r.Status))).ToList();
 
