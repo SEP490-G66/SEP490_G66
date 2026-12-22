@@ -58,3 +58,4 @@ Click a pull request to open it on GitHub:
 ## 5. Fixing an old PR that is not linked
 
 Edit the PR title on GitHub and add the key, for example change `Feat/scrum890 develop notification` to `SCRUM-890 Develop notification`. Jira picks up the change after the next sync. Commits that are already merged cannot be renamed. The PR link is enough to see the description and the merge status.
+
