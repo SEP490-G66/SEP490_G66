@@ -1,8 +1,7 @@
-import { SOON_MINUTES, examMinutes, minutesLeft, useClinicMinute } from "@/utils/visitTime";
+import { SOON_MINUTES, examMinutes, useClinicMinute, visitMinutesLeft } from "@/utils/visitTime";
 
-// "Quá giờ 15 phút" once the time held has passed, "Còn 4 phút" just before; nothing otherwise
-export const OverrunBadge = ({ slotEnd, now }) => {
-    const left = minutesLeft(slotEnd, now);
+// left: visitMinutesLeft. "Quá giờ 15 phút" once the time held has passed, "Còn 4 phút" just before; nothing otherwise
+export const OverrunBadge = ({ left }) => {
     if (left === null || left > SOON_MINUTES) return null;
     return left < 0 ? <span className="badge badge-danger">Quá giờ {-left} phút</span> : <span className="badge badge-warning">Còn {left} phút</span>;
 };
@@ -23,7 +22,7 @@ const VisitTime = ({ slotStart, slotEnd, startedAt, elapsedSeconds = 0, runningS
     if (!slotStart || !slotEnd) {
         return spent === null ? null : <ExamDuration minutes={spent} paused={!runningSince} />;
     }
-    const left = minutesLeft(slotEnd, now);
+    const left = visitMinutesLeft({ slotStart, slotEnd, started: Boolean(startedAt), elapsedSeconds, runningSince }, now);
     const started = startedAt
         ? new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(startedAt))
         : null;
@@ -43,7 +42,7 @@ const VisitTime = ({ slotStart, slotEnd, startedAt, elapsedSeconds = 0, runningS
                     Còn <b className="num text-ink">{left}</b> phút
                 </span>
             ) : (
-                <OverrunBadge slotEnd={slotEnd} now={now} />
+                <OverrunBadge left={left} />
             )}
         </p>
     );

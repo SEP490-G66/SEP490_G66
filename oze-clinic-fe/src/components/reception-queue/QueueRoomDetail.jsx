@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import DutyBadge from "./DutyBadge";
 import CalledAheadIcon from "@/components/examination/CalledAheadIcon";
 import { OverrunBadge } from "@/components/examination/VisitTime";
-import { examMinutes, minutesLeft, useClinicMinute } from "@/utils/visitTime";
+import { examMinutes, useClinicMinute, visitMinutesLeft } from "@/utils/visitTime";
 import { PRIORITY_BADGE, PRIORITY_LABEL, clockOf } from "@/components/reception/receptionUtils";
 import { NO_DOCTOR_KEY, isWaitingRow, isWithStaffRow, needsDecision } from "@/utils/queueBoard";
 import { QUEUE_TEXT as TEXT } from "@/utils/messages";
@@ -43,6 +43,9 @@ const PriorityCell = ({ row }) =>
 // Minutes in the room so far, once the patient has been marked present (null before)
 const roomMinutes = (row) => (row.clockStarted ? examMinutes(row.elapsedSeconds, row.runningSince) : null);
 
+// Minutes left of the time held for the patient being examined (negative once over, null for a walk-in)
+const rowMinutesLeft = (row, now) => visitMinutesLeft({ ...row, started: row.clockStarted }, now);
+
 // The patient(s) with the staff now (called, present or being served), with their state
 const CurrentPatients = ({ rows, tab, highlightId, now }) =>
     rows.length ? (
@@ -55,7 +58,7 @@ const CurrentPatients = ({ rows, tab, highlightId, now }) =>
                 {r.state === "called" && <span className="badge badge-warning">{TEXT.CALLED}</span>}
                 {r.state === "attended" && <span className="badge badge-success">{TEXT.ATTENDED}</span>}
                 {roomMinutes(r) !== null && <span className="num text-body-sm text-body">{TEXT.ROOM_TIME[tab](roomMinutes(r))}</span>}
-                {r.state === "serving" && <OverrunBadge slotEnd={r.slotEnd} now={now} />}
+                {r.state === "serving" && <OverrunBadge left={rowMinutesLeft(r, now)} />}
             </span>
         ))
     ) : (
@@ -93,9 +96,9 @@ const DoctorQueue = ({ room, rows, hit, highlightId, canMove, onMove, onMoveAll,
     const waiting = [...inLine, ...rows.filter((r) => r.state === "paused")];
     const movable = waiting.filter(canMove);
     const alert = room.ended && (inLine.length > 0 || booked);
-    // BR-SCH-12: the visit in the room is past the end of its time held; nothing is ended or moved on its own
+    // BR-SCH-12: the visit in the room is over its time held (visitMinutesLeft); nothing is ended or moved on its own
     const now = useClinicMinute();
-    const left = serving?.slotEnd ? minutesLeft(serving.slotEnd, now) : null;
+    const left = serving?.slotEnd ? rowMinutesLeft(serving, now) : null;
     const overrun = !room.ended && left !== null && left < 0 ? -left : 0;
 
     return (
@@ -235,7 +238,7 @@ const DoctorTabsDetail = ({ room, rows, footer, ...rest }) => {
     const needsAttention = (m) => {
         const mine = rowsOf(m);
         const serving = mine.find((r) => r.state === "serving");
-        const over = !m.ended && serving?.slotEnd && minutesLeft(serving.slotEnd, now) < 0;
+        const over = !m.ended && serving?.slotEnd && rowMinutesLeft(serving, now) < 0;
         return (m.ended && waitingCount(mine) > 0) || Boolean(over);
     };
     const onKey = (event) => {
