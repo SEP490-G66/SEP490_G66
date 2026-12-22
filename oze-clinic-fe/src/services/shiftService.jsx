@@ -69,6 +69,7 @@ const MESSAGES = {
     "Shift date cannot be in the past": "Không thể phân ca cho ngày đã qua.",
     "This staff member already has a shift that overlaps this time": "Nhân viên này đã có ca khác trùng giờ.",
     "This room is already used by another shift at that time": "Phòng này đã đủ người trực trong ca (mỗi ghế một người).",
+    "The reception desk already has a receptionist on this shift": "Quầy tiếp tân đã có người trực trong ca này.",
     "Work shift not found": "Ca này không còn tồn tại.",
     "Cannot delete a work shift that has already started or passed": "Ca này đã bắt đầu, không thể xoá.",
     "Cannot delete this work shift because it has booked appointments. Please move the appointments first":

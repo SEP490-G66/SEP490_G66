@@ -91,6 +91,25 @@ namespace OZE.Persistence.Repositories
                 && shiftStart < x.ShiftEnd);
         }
 
+        public async Task<int> CountReceptionOverlapsAsync(DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null)
+        {
+            return await context.StaffSchedules.CountAsync(x =>
+                x.RoomId == null
+                && x.ScheduleDate == scheduleDate
+                && x.Id != excludeShiftId
+                && x.ShiftStart < shiftEnd
+                && shiftStart < x.ShiftEnd
+                && context.UserRoles.Any(ur => ur.UserId == x.StaffProfile.UserId
+                    && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == RoleConstants.ReceptionistRole)));
+        }
+
+        public async Task<bool> IsReceptionistAsync(int staffProfileId)
+        {
+            return await context.StaffProfiles.AnyAsync(s => s.Id == staffProfileId
+                && context.UserRoles.Any(ur => ur.UserId == s.UserId
+                    && context.Roles.Any(r => r.Id == ur.RoleId && r.Name == RoleConstants.ReceptionistRole)));
+        }
+
         public async Task<bool> HasOverlapAsync(int staffProfileId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null)
         {
             return await context.StaffSchedules.AnyAsync(x =>

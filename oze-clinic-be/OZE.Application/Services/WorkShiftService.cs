@@ -66,6 +66,10 @@ namespace OZE.Application.Services
             {
                 await EnsureRoomHasCapacityAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd);
             }
+            else
+            {
+                await EnsureReceptionHasCapacityAsync(staff.Id, scheduleDate, shiftStart, shiftEnd);
+            }
 
             var schedule = new StaffSchedule
             {
@@ -223,6 +227,17 @@ namespace OZE.Application.Services
                 roomCapacity = await GetRoomCapacityAsync(request.RoomId.Value);
             }
 
+            // Without a room the shift is at the reception desk, which holds one receptionist at a time
+            var receptionists = new HashSet<int>();
+            if (!request.RoomId.HasValue)
+            {
+                foreach (var staff in staffByUserId.Values)
+                {
+                    if (await _workShipRepository.IsReceptionistAsync(staff.Id))
+                        receptionists.Add(staff.Id);
+                }
+            }
+
             var pendingBatch = new List<(int StaffProfileId, DateOnly Date, TimeOnly Start, TimeOnly End, int? RoomId)>();
             var items = new List<BulkWorkShiftPreviewItem>();
             var valid = new List<BulkValidItem>();
@@ -267,6 +282,13 @@ namespace OZE.Application.Services
                             && await IsRoomAtCapacityAsync(request.RoomId.Value, day, slot.Start, slot.End, roomCapacity))
                         {
                             MarkInvalid(preview, ErrorConstants.WorkShiftMessage.RoomOverlap);
+                        }
+                        else if (receptionists.Contains(staff.Id)
+                            && (pendingBatch.Count(p => p.RoomId == null && receptionists.Contains(p.StaffProfileId) && p.Date == day
+                                    && TimesOverlap(p.Start, p.End, slot.Start, slot.End))
+                                + await _workShipRepository.CountReceptionOverlapsAsync(day, slot.Start, slot.End)) >= RoomConstants.DefaultSlotCount)
+                        {
+                            MarkInvalid(preview, ErrorConstants.WorkShiftMessage.ReceptionOverlap);
                         }
 
                         items.Add(preview);
@@ -374,6 +396,21 @@ namespace OZE.Application.Services
             ConditionGuard.ThrowIf(
                 await IsRoomAtCapacityAsync(roomId, scheduleDate, shiftStart, shiftEnd, excludeShiftId: excludeShiftId),
                 ErrorConstants.WorkShiftMessage.RoomOverlap);
+        }
+
+        // The reception desk counts as one seat: a receptionist's shift with no room may not overlap another one there
+        private async Task EnsureReceptionHasCapacityAsync(
+            int staffProfileId,
+            DateOnly scheduleDate,
+            TimeOnly shiftStart,
+            TimeOnly shiftEnd,
+            long? excludeShiftId = null)
+        {
+            if (!await _workShipRepository.IsReceptionistAsync(staffProfileId))
+                return;
+
+            var overlapping = await _workShipRepository.CountReceptionOverlapsAsync(scheduleDate, shiftStart, shiftEnd, excludeShiftId);
+            ConditionGuard.ThrowIf(overlapping >= RoomConstants.DefaultSlotCount, ErrorConstants.WorkShiftMessage.ReceptionOverlap);
         }
 
         private static bool TimesOverlap(TimeOnly startA, TimeOnly endA, TimeOnly startB, TimeOnly endB)
@@ -535,6 +572,10 @@ namespace OZE.Application.Services
             if (request.RoomId.HasValue)
             {
                 await EnsureRoomHasCapacityAsync(request.RoomId.Value, scheduleDate, shiftStart, shiftEnd, id);
+            }
+            else
+            {
+                await EnsureReceptionHasCapacityAsync(staff.Id, scheduleDate, shiftStart, shiftEnd, id);
             }
 
             // The absence (a leave approved without a substitute) was the old person's: the new person starts unmarked,

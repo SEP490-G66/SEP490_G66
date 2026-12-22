@@ -224,6 +224,7 @@ namespace OZE.Common.Constants
             public const string PastDate = "Shift date cannot be in the past";
             public const string ShiftOverlap = "This staff member already has a shift that overlaps this time";
             public const string RoomOverlap = "This room is already used by another shift at that time";
+            public const string ReceptionOverlap = "The reception desk already has a receptionist on this shift";
             public const string WorkShiftNotFound = "Work shift not found";
             public const string InvalidDateRange = "From date must be earlier than or equal to to date";
             public const string ShiftAlreadyStarted = "Cannot delete a work shift that has already started or passed";

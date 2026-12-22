@@ -12,6 +12,10 @@ namespace OZE.Application.Interfaces
         Task<bool> HasOverlapAsync(int staffProfileId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
         // How many other shifts use the same room at a time that overlaps
         Task<int> CountRoomOverlapsAsync(int roomId, DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
+        // How many other receptionist shifts at the desk (no room) overlap that time
+        Task<int> CountReceptionOverlapsAsync(DateOnly scheduleDate, TimeOnly shiftStart, TimeOnly shiftEnd, long? excludeShiftId = null);
+        // Whether the staff profile's account has the receptionist role
+        Task<bool> IsReceptionistAsync(int staffProfileId);
         // A system setting (Clinic.SlotDurationMinutes: shift starts must fall on a slot boundary)
         Task<string?> GetConfigValueAsync(string configKey);
         Task AddAsync(StaffSchedule schedule);
