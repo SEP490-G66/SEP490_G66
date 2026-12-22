@@ -21,3 +21,4 @@ SCRUM-
 - [ ] Every commit message contains `SCRUM-<number>` (e.g. `feat(SCRUM-890): add notification API`)
 - [ ] No `appsettings*.json` secrets committed
 - [ ] Builds locally
+
