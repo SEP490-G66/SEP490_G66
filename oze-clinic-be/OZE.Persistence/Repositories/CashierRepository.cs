@@ -206,16 +206,7 @@ namespace OZE.Persistence.Repositories
                     PlanAmount = CashierCalculator.AmountOf(s),
                     ExtraAmount = 0m,
                     Finished = s.StageStatus == TreatmentPlanConstants.StageStatus.Completed,
-                    Items = s.Procedures
-                        .OrderBy(p => p.SortOrder)
-                        .ThenBy(p => p.Id)
-                        .Select(p => new CashierVisitServiceData
-                        {
-                            Id = p.Id,
-                            Name = p.Quantity > 1 ? $"{p.Name.Trim()} × {p.Quantity}" : p.Name.Trim(),
-                            Amount = MoneyHelper.Round(p.UnitPrice * p.Quantity)
-                        })
-                        .ToList()
+                    Items = CashierCalculator.SessionItems(s)
                 }).ToList()
             };
         }

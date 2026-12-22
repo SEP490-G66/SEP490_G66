@@ -123,7 +123,8 @@ namespace OZE.Common.Models
         public decimal ExtraAmount { get; set; }
         // Paid once it is done, for its estimate plus phát sinh
         public bool Finished { get; set; }
-        // What the doctor did in the session (procedure name, quantity x price); empty before it is done
+        // The session's share of the plan and what the doctor did in it (procedure name, quantity x price); empty when no
+        // procedure is recorded
         public List<CashierVisitServiceData> Items { get; set; } = new();
     }
 
